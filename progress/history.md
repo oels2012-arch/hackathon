@@ -5,3 +5,5 @@
 - 2026-12-10 — Eddy: eliminar `ui-ux-pro-max` y `frontend-design`; nada que estandarice componentes.
 - 2026-12-10 — Eddy: video con Circuito Animado, ~2 min, voz "voz de ventas IQUORA". 5 preguntas por tema.
 - 2026-12-10 — Eddy: caso de éxito de Circuito Animado = Chefi presentación v7. Repo privado en la cuenta `oels2012-arch`, con Diego (`gorra2451-ai`).
+- 2026-12-10 — Eddy: Cloudflare en su cuenta OELS (no TYPEGREEN); el proyecto se llama **Deskathon**. Mismo nombre en Neon. Reemplaza el nombre Hackathon.
+- 2026-12-10 — Eddy: nada de cajas de color en el texto de los videos. Tipografías: explorar Envato. Diego ya está en el repo; su script de seguridad está en `seguridad/`.

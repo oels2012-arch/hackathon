@@ -10,4 +10,5 @@ Empieza aquí: `AGENTS.md` (reglas) → `bash init.sh` → `progress/current.md`
 - `docs/buenas-practicas-ia.md`, `docs/harness-engineering.md` — tus documentos
 - `investigacion/01…05` — tipografía, color, animación, texto animado, loaders (con bancos de preguntas)
 - `referencias/` — web (3 analizadas), video (5 analizados), panel y tipografía (pendientes)
+- `seguridad/` — modo hackathon para el wifi del evento
 - `design-system/PLANTILLA.md` — se llena en el paso 5

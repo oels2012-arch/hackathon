@@ -14,19 +14,19 @@
 
 **Regla:** como hay 3 cuentas de Cloudflare, cada comando lleva `CLOUDFLARE_ACCOUNT_ID=...` o `account_id` en `wrangler.jsonc`. Sin eso wrangler falla en modo no interactivo.
 
-## Regla: todo nuevo, todo se llama Hackathon
-- **Neon:** un proyecto nuevo `Hackathon` (org Typegreen) con dos bases: `interno` y `clientes`.
-- **Cloudflare:** no tiene "proyectos" que agrupen todo, así que cada recurso lleva el prefijo `hackathon-`. Una sola cuenta: propuesta TYPEGREEN Clientes, porque ya tiene R2 (**Eddy confirma**).
+## Regla: todo nuevo, todo se llama Deskathon
+- **Neon:** un proyecto nuevo `Deskathon` (org Typegreen) con dos bases: `interno` y `clientes`.
+- **Cloudflare:** no tiene "proyectos" que agrupen todo, así que cada recurso lleva el prefijo `deskathon-`. Cuenta: **la de Eddy OELS**, con el perfil de wrangler `deskathon`. Nunca las de TYPEGREEN.
 - **No tocar** nada existente: `typegreen-interno`, `unir-c`, `my-first-project`, `iq-documentos`, `iq-documentos-pruebas` ni Workers ajenos. `wrangler deploy` sobrescribe si el nombre ya existe: revisar antes.
 - Al 2026-12-10 no se ha creado nada todavía.
 
 ## Arquitectura recomendada
 ```
 apps/
-  web/           → Worker `hackathon-web`
-  panel/         → Worker `hackathon-panel`
-  api-clientes/  → Worker `hackathon-api-clientes` + base `clientes` (+ R2 `hackathon-imagenes` si hace falta)
-  api-interna/   → Worker `hackathon-api-interna`  + base `interno`
+  web/           → Worker `deskathon-web`
+  panel/         → Worker `deskathon-panel`
+  api-clientes/  → Worker `deskathon-api-clientes` + base `clientes` (+ R2 `deskathon-imagenes` si hace falta)
+  api-interna/   → Worker `deskathon-api-interna`  + base `interno`
   shared/        → tipos, validaciones, tokens del design system — SIN secretos ni acceso a datos
 ```
 - Frontend: Vite + React (o Astro para la web si es casi todo contenido). Animación: GSAP + ScrollTrigger + Lenis (lo mismo que usan las 3 webs de referencia).
@@ -45,11 +45,13 @@ apps/
 # 1. Confirmar que no existe
 neonctl projects list --org-id org-mute-tooth-46943249
 # 2. Crear lo nuevo
-neonctl projects create --name Hackathon --org-id org-mute-tooth-46943249 --region-id aws-us-east-2
+neonctl projects create --name Deskathon --org-id org-mute-tooth-46943249 --region-id aws-us-east-2
 neonctl databases create --project-id <ID_NUEVO> --name interno
 neonctl databases create --project-id <ID_NUEVO> --name clientes
-# 3. Cloudflare (cuenta propuesta: TYPEGREEN Clientes)
-export CLOUDFLARE_ACCOUNT_ID=a1c275997b6a69d8f78bdc877d1ec77a
-npx wrangler r2 bucket create hackathon-imagenes   # solo si se suben imágenes
-npx wrangler deploy                                # desde apps/<app>, con name "hackathon-..."
+# 3. Cloudflare (cuenta OELS). Una sola vez: Eddy inicia sesión y se amarra el perfil a esta carpeta
+npx wrangler auth create deskathon
+npx wrangler auth activate deskathon .
+npx wrangler whoami   # debe decir la cuenta OELS
+npx wrangler r2 bucket create deskathon-imagenes   # solo si se suben imágenes
+npx wrangler deploy                                # desde apps/<app>, con name "deskathon-..."
 ```

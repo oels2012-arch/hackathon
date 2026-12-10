@@ -7,7 +7,7 @@ Analizado por cuadros y cortes medidos. Las 3 grabaciones de pantalla **no traen
 ### Circuito Animado — Chefi presentación (2:33, vertical)
 - `circuito-chefi-presentacion-v7.mp4` = **el caso de éxito**: Eddy confirmó el 2026-12-10 que este es el que salió bien.
 - Ilustración con personajes, objetos que se transforman en el siguiente, cámara continua casi sin cortes, texto sincronizado con la voz, logo reveal de bolitas.
-- Ojo: v7 lleva algunas palabras en cajas de color, y las notas de la skill dicen que después Eddy pidió quitarlas. Preguntar antes de usarlas.
+- **Sin cajas de color en el texto:** v7 todavía trae algunas; Eddy confirmó que no le gustan. Se calca todo lo demás.
 - Guion: dolor → Chefi → cada persona del negocio → precio → cliente final → frase de marca. Transcrito en `transcripciones/`.
 
 ### SaaS launch — Chefi Panel Pitch (0:39, horizontal) · "no tan bien, pero bastante decente"

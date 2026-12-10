@@ -33,14 +33,16 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 - Cloudflare (Workers + Static Assets) para web, panel, APIs y agentes. Neon (Postgres) para datos. R2 solo para archivos/imágenes.
 - **Dos backends aislados:** `api-interna` (operación de la empresa) y `api-clientes` (cara al cliente).
   Credenciales, base de datos y despliegue separados. `api-clientes` NUNCA tiene acceso a la BD interna.
-- **Todo se crea NUEVO y se llama Hackathon.** Neon: proyecto `Hackathon`. Cloudflare: recursos `hackathon-*`.
+- **Todo se crea NUEVO y se llama Deskathon.** Neon: proyecto `Deskathon`. Cloudflare: recursos `deskathon-*`, SOLO en la cuenta OELS de Eddy.
   PROHIBIDO escribir, migrar, desplegar o borrar en proyectos que ya existen (`typegreen-interno`, `unir-c`, `my-first-project`,
   buckets `iq-documentos*`, Workers ajenos). Antes de crear o desplegar: listar y confirmar que el nombre no existe.
 - Secretos solo con `wrangler secret put` / `.dev.vars` (en .gitignore). Nunca en código ni en chat.
-- Cuenta Cloudflare: `CLOUDFLARE_ACCOUNT_ID` explícito en cada comando (hay 3 cuentas).
+- Cloudflare: perfil de wrangler `deskathon` (cuenta OELS). PROHIBIDO desplegar en TYPEGREEN Clientes, TYPEGREEN Interno o Ariasmichelle.
+  Antes de desplegar, `npx wrangler whoami` debe mostrar la cuenta OELS.
 
 ## Video final (docs/video.md, docs/guion-pitch.md)
 - Skill `skill-circuito-animado`. Voz SIEMPRE "voz de ventas IQUORA" (`5Fn67DOUB7bmJYb8tMaH`). ~2 min. Guion aprobado antes de gastar créditos.
+- Texto en pantalla SIN cajas de color ni subrayados detrás de las palabras.
 
 ## SDD
 1. Tarea en `features.json` → 2. `specs/<feature>/requirements.md` en EARS ("Cuando X, el sistema debe Y")
@@ -56,6 +58,7 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 - Automejora: si detectas un error repetido, PREGUNTA antes de agregar una regla aquí.
 
 ## Mapa
+- `seguridad/` — modo hackathon para el wifi del evento (leer su README). Claude no lo enciende ni lo apaga: lo hace cada quien en su Mac.
 - `docs/` — buenas prácticas IA, harness, flujo, principios de diseño, stack, video, auditoría de skills.
 - `investigacion/` — tipografía, color, animación, animación de texto, loaders (+ `00-preguntas-clave.md`).
 - `referencias/` — web, panel, video, tipografía (análisis + lo que Eddy quiere calcar).
