@@ -1,0 +1,12 @@
+node_modules/
+.dev.vars
+.env
+.env.*
+!.env.example
+.wrangler/
+dist/
+.DS_Store
+out/
+# videos pesados: solo locales
+referencias/video/*.mp4
+referencias/video/*.mov

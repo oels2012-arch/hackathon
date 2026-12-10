@@ -1,0 +1,64 @@
+# AGENTS.md — Hackathon (Eddy + Diego)
+
+Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Driven Development y verificación real.
+**Prioridad: velocidad sin perder calidad.** Habla en español, en palabras humanas, breve. Eddy no usa jerga de programador.
+
+## Inicio obligatorio
+1. `bash init.sh` — si falla, DETENTE y arréglalo antes de cualquier otra cosa.
+2. Lee `progress/current.md` (dónde nos quedamos) y `features.json` (qué toca).
+3. Si te piden algo que no está en `features.json` ni en `specs/`, avisa:
+   "Esta tarea no existe en features.json ni tiene spec aprobada. ¿Alineamos antes de seguir?"
+
+## Flujo del día (no saltarse pasos — detalle en docs/flujo-hackathon.md)
+1. Input (Wispr Flow) → 2. Plan breve + modelo de negocio → 3. **Referencias primero** →
+4. Preguntas (**5 por tema**, en `investigacion/00-preguntas-clave.md`) → 5. Design system (`design-system/`) →
+6. Estandarización de componentes + loader → 7. Plan de construcción (`specs/`) →
+8. Construcción (web, panel, backends) → 9. Video del producto.
+
+## Skills prohibidas
+- NO usar `ui-ux-pro-max` ni `frontend-design` (ninguna copia, tampoco las de plugins): Eddy las rechazó por mala calidad.
+- No usar skills que decidan o estandaricen componentes (`21st-ui-*`). Los componentes salen de las referencias y del design system.
+
+## Reglas de diseño (detalle en docs/principios-diseno.md)
+- Siempre muestra referencias antes de diseñar y pregunta qué quiere sacar de cada una.
+- Prohibidas tipografías genéricas (Inter, Roboto, Arial, Helvetica, Open Sans, Lato, Montserrat, Poppins, Space Grotesk, system-ui).
+- Nada de párrafos largos ni información en cards. Textos = insights. Gráficos protagonistas.
+- Scrollytelling con entrada Y salida en cada elemento; ritmo medio; todo responsive (móvil primero).
+- Siempre loader al cargar; antes de construirlo, haz las 5 preguntas de loader.
+- Accesible con Tab (foco visible) y `prefers-reduced-motion`, aunque haya scrollytelling.
+- Paneles: de lo general a lo particular; menú izquierdo con secciones y subsecciones de color emparentado.
+- Todo valor visual sale de los tokens del design system. Nunca colores/tamaños sueltos.
+
+## Stack (detalle en docs/stack.md)
+- Cloudflare (Workers + Static Assets) para web, panel, APIs y agentes. Neon (Postgres) para datos. R2 solo para archivos/imágenes.
+- **Dos backends aislados:** `api-interna` (operación de la empresa) y `api-clientes` (cara al cliente).
+  Credenciales, base de datos y despliegue separados. `api-clientes` NUNCA tiene acceso a la BD interna.
+- **Todo se crea NUEVO y se llama Hackathon.** Neon: proyecto `Hackathon`. Cloudflare: recursos `hackathon-*`.
+  PROHIBIDO escribir, migrar, desplegar o borrar en proyectos que ya existen (`typegreen-interno`, `unir-c`, `my-first-project`,
+  buckets `iq-documentos*`, Workers ajenos). Antes de crear o desplegar: listar y confirmar que el nombre no existe.
+- Secretos solo con `wrangler secret put` / `.dev.vars` (en .gitignore). Nunca en código ni en chat.
+- Cuenta Cloudflare: `CLOUDFLARE_ACCOUNT_ID` explícito en cada comando (hay 3 cuentas).
+
+## Video final (docs/video.md, docs/guion-pitch.md)
+- Skill `skill-circuito-animado`. Voz SIEMPRE "voz de ventas IQUORA" (`5Fn67DOUB7bmJYb8tMaH`). ~2 min. Guion aprobado antes de gastar créditos.
+
+## SDD
+1. Tarea en `features.json` → 2. `specs/<feature>/requirements.md` en EARS ("Cuando X, el sistema debe Y")
+   + `design.md` + `tasks.md` → 3. **Aprobación humana** → 4. Implementa (subagente con contexto limpio si es grande)
+   → 5. Demuestra: build/tests + screenshot móvil y escritorio (Playwright) → 6. Registra en `progress/`.
+- No hay terminado sin evidencia. Reporta lo que NO pudiste verificar.
+- En hackathon: tests solo para lógica crítica (dinero, permisos, datos de clientes). UI se verifica visualmente.
+
+## Memoria y contexto
+- No leas todo el repo de golpe. Lee solo el doc que la tarea necesita.
+- Lo intermedio va a `progress/current.md`; decisiones e hitos a `progress/history.md`.
+- Si el contexto pasa ~40%, corre `bash closure.sh` y propone `/clear` con el prompt de handoff.
+- Automejora: si detectas un error repetido, PREGUNTA antes de agregar una regla aquí.
+
+## Mapa
+- `docs/` — buenas prácticas IA, harness, flujo, principios de diseño, stack, video, auditoría de skills.
+- `investigacion/` — tipografía, color, animación, animación de texto, loaders (+ `00-preguntas-clave.md`).
+- `referencias/` — web, panel, video, tipografía (análisis + lo que Eddy quiere calcar).
+- `design-system/` — el design system del proyecto (tokens + componentes + recursos).
+- `specs/`, `progress/`, `features.json`, `init.sh`, `closure.sh` — el arnés.
+- `apps/` (se crea mañana) — `web/`, `panel/`, `api-interna/`, `api-clientes/`, `shared/`.
