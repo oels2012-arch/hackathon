@@ -15,10 +15,11 @@
 **Regla:** como hay 3 cuentas de Cloudflare, cada comando lleva `CLOUDFLARE_ACCOUNT_ID=...` o `account_id` en `wrangler.jsonc`. Sin eso wrangler falla en modo no interactivo.
 
 ## Regla: todo nuevo, todo se llama Deskathon
-- **Neon:** un proyecto nuevo `Deskathon` (org Typegreen) con dos bases: `interno` y `clientes`.
-- **Cloudflare:** no tiene "proyectos" que agrupen todo, así que cada recurso lleva el prefijo `deskathon-`. Cuenta: **la de Eddy OELS**, con el perfil de wrangler `deskathon`. Nunca las de TYPEGREEN.
+- **Neon (11 dic, decisión de Eddy):** org `Typegreen` (org-mute-tooth-46943249), solo proyectos NUEVOS. Creados: `deskathon-interno` (`mute-field-35241328`) y `deskathon-clientes` (`steep-flower-06552566`), aws-us-east-2, Postgres 18. Falta: usuarios propios por SQL y probar el aislamiento.
+- **Cloudflare (11 dic, decisión de Eddy):** dos cuentas nuevas. `Deskathon` (`b6eb66af2e1bdaddd253ba9609509403`, a renombrar **Deskathon Clientes**): web, panel, api-clientes. **Deskathon Interno** (por crear): api-interna. Así una clave de despliegue filtrada del lado clientes no puede tocar lo interno (los permisos de Cloudflare son por cuenta, no por Worker). Cada `wrangler.jsonc` lleva el `account_id` de su cuenta.
+- **Cloudflare:** cada recurso lleva el prefijo `deskathon-` y va SOLO en las cuentas Deskathon. Nunca TYPEGREEN Clientes/Interno ni Ariasmichelle.
 - **No tocar** nada existente: `typegreen-interno`, `unir-c`, `my-first-project`, `iq-documentos`, `iq-documentos-pruebas` ni Workers ajenos. `wrangler deploy` sobrescribe si el nombre ya existe: revisar antes.
-- Al 2026-12-10 no se ha creado nada todavía.
+- 2026-12-11: creados los 2 proyectos de Neon. Cuenta Cloudflare `Deskathon` creada (vacía).
 
 ## Arquitectura recomendada
 ```

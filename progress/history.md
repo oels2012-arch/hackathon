@@ -7,3 +7,8 @@
 - 2026-12-10 — Eddy: caso de éxito de Circuito Animado = Chefi presentación v7. Repo privado en la cuenta `oels2012-arch`, con Diego (`gorra2451-ai`).
 - 2026-12-10 — Eddy: Cloudflare en su cuenta OELS (no TYPEGREEN); el proyecto se llama **Deskathon**. Mismo nombre en Neon. Reemplaza el nombre Hackathon.
 - 2026-12-10 — Eddy: nada de cajas de color en el texto de los videos. Tipografías: explorar Envato. Diego ya está en el repo; su script de seguridad está en `seguridad/`.
+
+- 2026-12-11: Eddy eligió la idea de **Citas** sobre el Explicador. Detalle en `investigacion/06-ideas-producto.md`, rondas 9 a 9c.
+- 2026-12-11: Neon en org Typegreen (aprobado por Eddy): creados deskathon-interno y deskathon-clientes.
+- 2026-12-11: Cloudflare en cuenta nueva Deskathon (b6eb66af…), aprobado por Eddy. Ya no OELS.
+- 2026-12-11: Cloudflare también se separa en dos cuentas (Clientes / Interno). Plan breve en specs/00-plan.md.

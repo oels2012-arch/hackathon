@@ -1,7 +1,15 @@
 # Estado actual (handoff)
-- Fecha: 2026-12-10 (preparación). El hackathon dura 2 días.
-- Fase: preparación. Falta el input (tema + reto).
-- Siguiente paso: recibir el audio/transcripción de Wispr Flow → plan breve.
-- Pendientes de Eddy: iniciar sesión de Cloudflare OELS (`npx wrangler auth create deskathon`), referencias de panel, qué le llama la atención de cada video.
-- Pendiente de Diego: compartir `SEGURIDAD-HACKATHON.md`.
+- Fecha: 2026-12-10, día 1. **Entrega: sábado 12 dic, 12:00 p.m.** (repo público + video máx. 2 min + descripción).
+- Tema: "Agentes para todos": producto para alguien que no programa, donde agentes de IA hacen un trabajo completo. No otro chat.
+- Fase: elegir idea. Análisis en `investigacion/06-ideas-producto.md`.
+- Rondas 1, 2 y 3 (webs) descartadas por Eddy. Ronda 4: 5 negocios de lo general a lo particular; Claude recomienda "Cóbrale". Seguridad: `investigacion/07-seguridad-del-proyecto.md`. **Falta que Eddy y Diego decidan.**
+- Ronda 5: Eddy propuso un **Jarvis por voz para todos**. Ronda 6: Muse (Meta) ya cubre casi todo eso y está en México; Claude recomienda la plataforma **Ruta** conservando voz, personajes y uso en el auto. Ronda 7: Eddy propuso **voz dentro del panel del negocio** (cotización en vivo frente al cliente); Claude recomienda elegir esta. **Falta el sí de Eddy y Diego + 3 respuestas.**
+- Ronda 8: Eddy descartó cotizaciones. Claude propone **Remodela** (tu web rediseñada y editada con voz y mano). **Falta que Eddy elija: webs o video.**
+- Ronda 9 (11 dic): **Citas por voz** vs **Explicador en vivo**. Claude recomienda Explicador para el hackathon y Citas como negocio después. **Falta el sí de Eddy y Diego**, y permiso para leer el artifact de Diego.
+- **DECISIÓN (11 dic): Eddy eligió CITAS** (negocios con sillas: uñas, barbería, tatuajes, estética, dentistas, clínicas). Corazón: un agente llena cancelaciones desde la lista de espera; panel que cambia por voz; onboarding hablado. WhatsApp que contesta = servicio aparte, después (trámite con Meta). Falta: giro para la demo, nombre y aprobar `specs/00-plan.md`.
+- Demo: **barbería**. Benchmark de precios en `investigacion/08-benchmark-precios-citas.md`. Voz: ElevenLabs Agents con client tools (propuesta). Pendiente: nombre, login de Eddy en Neon y Cloudflare personales, aprobar plan.
+- Siguiente paso: idea elegida → `specs/00-plan.md` → referencias.
+- Pendientes de Eddy: confirmar registro del equipo, sesión de Cloudflare OELS (`npx wrangler auth create deskathon`), referencias de panel.
+- Entrega en repo público NUEVO y limpio; este sigue privado (propuesta, falta aprobación).
 - Repo: https://github.com/oels2012-arch/hackathon (privado). Diego = `gorra2451-ai`.
+- **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); falta que Eddy cree **Deskathon Interno** y renombre la actual. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).

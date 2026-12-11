@@ -33,12 +33,11 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 - Cloudflare (Workers + Static Assets) para web, panel, APIs y agentes. Neon (Postgres) para datos. R2 solo para archivos/imágenes.
 - **Dos backends aislados:** `api-interna` (operación de la empresa) y `api-clientes` (cara al cliente).
   Credenciales, base de datos y despliegue separados. `api-clientes` NUNCA tiene acceso a la BD interna.
-- **Todo se crea NUEVO y se llama Deskathon.** Neon: proyecto `Deskathon`. Cloudflare: recursos `deskathon-*`, SOLO en la cuenta OELS de Eddy.
+- **Todo se crea NUEVO y se llama Deskathon.** Neon: org Typegreen, proyectos `deskathon-interno` y `deskathon-clientes`. Cloudflare: recursos `deskathon-*` en DOS cuentas: **Deskathon Clientes** (b6eb66af2e1bdaddd253ba9609509403: web, panel, api-clientes) y **Deskathon Interno** (por crear: api-interna).
   PROHIBIDO escribir, migrar, desplegar o borrar en proyectos que ya existen (`typegreen-interno`, `unir-c`, `my-first-project`,
   buckets `iq-documentos*`, Workers ajenos). Antes de crear o desplegar: listar y confirmar que el nombre no existe.
 - Secretos solo con `wrangler secret put` / `.dev.vars` (en .gitignore). Nunca en código ni en chat.
-- Cloudflare: perfil de wrangler `deskathon` (cuenta OELS). PROHIBIDO desplegar en TYPEGREEN Clientes, TYPEGREEN Interno o Ariasmichelle.
-  Antes de desplegar, `npx wrangler whoami` debe mostrar la cuenta OELS.
+- Cloudflare: cada `wrangler.jsonc` lleva el `account_id` de su cuenta (Clientes o Interno), nunca se mezclan. PROHIBIDO desplegar en TYPEGREEN Clientes, TYPEGREEN Interno o Ariasmichelle.
 
 ## Video final (docs/video.md, docs/guion-pitch.md)
 - Skill `skill-circuito-animado`. Voz SIEMPRE "voz de ventas IQUORA" (`5Fn67DOUB7bmJYb8tMaH`). ~2 min. Guion aprobado antes de gastar créditos.
