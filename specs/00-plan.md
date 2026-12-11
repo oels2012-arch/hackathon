@@ -51,6 +51,5 @@ Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínica
 - [ ] Aprobar este plan (Eddy y Diego).
 - [x] Cuentas Cloudflare **Deskathon clientes** y **Deskathon Interno** creadas (vacías).
 - [x] Frase: "La forma más fácil de llevar tu negocio."
-- [ ] Dar acceso a Diego (lo hace Eddy en la consola; la terminal no tiene permiso):
-  - Neon: org Typegreen → People → Invite, rol **Collaborator** (no ve nada) → en cada proyecto deskathon-* Settings → Project permissions → **Editor**.
-  - Cloudflare: en Deskathon clientes y Deskathon Interno, Access management → Members → Invite, rol **Administrator**. Nunca en las cuentas TYPEGREEN.
+- [x] Neon: Diego es Collaborator en la org Typegreen + Editor solo en deskathon-interno y deskathon-clientes (verificado: sin acceso a typegreen-interno).
+- [ ] Cloudflare: invitar a Diego como Administrator en Deskathon clientes y Deskathon Interno (Eddy, en consola).

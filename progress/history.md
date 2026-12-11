@@ -14,3 +14,4 @@
 - 2026-12-11: Cloudflare también se separa en dos cuentas (Clientes / Interno). Plan breve en specs/00-plan.md.
 - 2026-12-11: Cuenta Cloudflare Deskathon Interno creada (528eeef1…). Frase de Eddy: "La forma más fácil de trabajar".
 - 2026-12-11: Frase elegida: "La forma más fácil de llevar tu negocio." Acceso de Diego: Collaborator+Editor en Neon (deskathon-*), Administrator en las 2 cuentas CF Deskathon; lo hace Eddy en consola.
+- 2026-12-11: Neon: Diego Collaborator + Editor en deskathon-* (verificado por API, sin acceso a typegreen-interno).
