@@ -55,7 +55,7 @@
       "owner": "claude",
       "module": "contrato",
       "title": "Contrato de herramientas del asistente (apps/shared/src/herramientas.ts), neutral al proveedor",
-      "status": "in_progress",
+      "status": "done",
       "risk_level": "MEDIUM",
       "priority": "P0",
       "lane": [
