@@ -66,11 +66,13 @@
 
 **Recomendación para empezar:** Reservas. Es el corazón de los datos (citas) y lo usan el panel y el llenahuecos. Antes: aprobar el contrato `apps/shared` y aceptar los 2 correos de Cloudflare.
 
-**Sesiones a crear (en su propio clon):**
-| Pestaña | Comando | Primer prompt |
-|---|---|---|
-| reservas | `git worktree add ../deskathon-wt/reservas -b t-020-reservas` | "Eres la sesión reservas. Solo `apps/reservas`, cajones `reservas/`, `alta/`, `lector/` y `apps/panel/src/alta/`. Escribe specs/T-020 y T-021 y espera aprobación." |
-| interno | `git worktree add ../deskathon-wt/interno -b t-060-interno` | "Eres la sesión interno. Solo `apps/interno` y `apps/api-interna`. Arranca cuando Reservas funcione." |
+**Sesiones a crear (en su propio clon, `git clone https://github.com/oels2012-arch/hackathon.git ~/deskathon`):**
+| Pestaña | Carpeta | Comando | Primer prompt |
+|---|---|---|---|
+| principal | `~/deskathon` (main) | — | "Eres la sesión principal de Diego. Solo `git pull`, revisar PRs y coordinar; no programas aquí." |
+| reservas | `~/deskathon-wt/reservas` | `git worktree add ../deskathon-wt/reservas -b t-020-reservas` | "Eres la sesión reservas (T-020). Solo `apps/reservas` y `apps/api-clientes/src/reservas/`. Escribe specs/T-020 y espera aprobación." |
+| alta | `~/deskathon-wt/alta` | `git worktree add ../deskathon-wt/alta -b t-021-alta` | "Eres la sesión alta (T-021). Solo `apps/panel/src/alta/`, `apps/api-clientes/src/alta/` y `lector/`. Escribe specs/T-021 y espera aprobación." |
+| interno | `~/deskathon-wt/interno` | `git worktree add ../deskathon-wt/interno -b t-060-interno` | "Eres la sesión interno (T-060). Solo `apps/interno` y `apps/api-interna`. Arranca cuando Reservas funcione." |
 
 ## 4. Reglas que aplican a todos
 Una sesión por carpeta · spec aprobada antes de código · cada quien en su carril · PR a `main` · nada terminado sin prueba (init.sh, tests críticos, screenshots 390/1440). Detalle: `AGENTS.md` y `specs/00-plan.md` §3.

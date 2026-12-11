@@ -46,8 +46,10 @@ Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subid
 | panel | Eddy | 3 Panel + 4 Llenahuecos | `~/deskathon-wt/panel` | `t-030-panel` |
 | web | Eddy | Design system + 5 Web | `~/deskathon-wt/web` | `t-050-web` |
 | video | Eddy | 7 Video | `~/deskathon-wt/video` | `t-070-video` |
-| reservas | Diego | 1 Reservas + 2 Alta | su clon, worktree `reservas` | `t-020-reservas` |
-| interno | Diego | 6 Panel interno | su clon, worktree `interno` | `t-060-interno` |
+| principal | Diego | Coordinar, PRs | su clon `~/deskathon` | `main` |
+| reservas | Diego | 1 Reservas | `~/deskathon-wt/reservas` | `t-020-reservas` |
+| alta | Diego | 2 Alta platicada | `~/deskathon-wt/alta` | `t-021-alta` |
+| interno | Diego | 6 Panel interno | `~/deskathon-wt/interno` | `t-060-interno` |
 
 Crear una copia de carpeta: `git worktree add ../deskathon-wt/<sesión> -b <rama>`. Nunca dos sesiones en la misma carpeta.
 
