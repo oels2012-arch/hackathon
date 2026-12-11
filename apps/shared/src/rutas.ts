@@ -7,6 +7,12 @@ import { z } from 'zod';
 import { NegocioPublicoEsquema, NegocioEsquema, SlugEsquema } from './entidades';
 import { PreguntaPanelEsquema, RespuestaPanelEsquema, VistaPorRutaEsquema } from './vistas';
 import {
+  CitaMarcadaEsquema, NotaClienteEsquema, NotaEntradaEsquema, PanelAgendaEsquema, PanelClientesEntradaEsquema, PanelClientesEsquema,
+  PanelDatosEntradaEsquema, PanelDatosEsquema, PanelFichaEntradaEsquema, PanelFichaEsquema, PanelInicioEsquema,
+  PanelListaEsperaEntradaEsquema, PanelListaEsperaEsquema, PanelVentanaEntradaEsquema, PanelVentasEsquema, PanelVistaEntradaEsquema,
+  PanelVistaEsquema,
+} from './panel';
+import {
   AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
   DisponibilidadEntradaEsquema, DisponibilidadEsquema,
 } from './reservas';
@@ -82,7 +88,17 @@ export const RUTAS = {
   faltantesAlta: { metodo: 'GET', ruta: '/alta/faltantes', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Qué falta por preguntar al dueño.', salida: PENDIENTE },
 
   // ── Panel del cliente (Eddy, T-030) ────────────────────────────────────────
-  vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'Datos de una vista del panel (agenda, clientes, lista_espera, ventas).', parametros: z.object({ vista: VistaPorRutaEsquema }), salida: PENDIENTE },
+  vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Datos de una vista (agenda, clientes, lista_espera, ventas) con periodo y persona opcionales: respalda la herramienta mostrar_vista.', parametros: z.object({ vista: VistaPorRutaEsquema }), entrada: PanelVistaEntradaEsquema, salida: PanelVistaEsquema },
+  panelInicio: { metodo: 'GET', ruta: '/panel/inicio', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Contadores de hoy: citas, por marcar, en espera y vendido.', salida: PanelInicioEsquema },
+  panelAgenda: { metodo: 'GET', ruta: '/panel/agenda', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas de un periodo o rango (hasta 31 días), con filtro por persona.', entrada: PanelVentanaEntradaEsquema, salida: PanelAgendaEsquema },
+  panelClientes: { metodo: 'GET', ruta: '/panel/clientes', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes con última visita y visitas; búsqueda y paginación.', entrada: PanelClientesEntradaEsquema, salida: PanelClientesEsquema },
+  panelFicha: { metodo: 'GET', ruta: '/panel/clientes/:id', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Ficha de un cliente: resumen, historial y notas.', parametros: IdParam, entrada: PanelFichaEntradaEsquema, salida: PanelFichaEsquema },
+  panelListaEspera: { metodo: 'GET', ruta: '/panel/lista-espera', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Lista de espera vigente (solo lectura).', entrada: PanelListaEsperaEntradaEsquema, salida: PanelListaEsperaEsquema },
+  panelVentas: { metodo: 'GET', ruta: '/panel/ventas', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Ventas de un periodo o rango: total, por persona, por servicio y por día.', entrada: PanelVentanaEntradaEsquema, salida: PanelVentasEsquema },
+  panelDatos: { metodo: 'GET', ruta: '/panel/datos', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Números para responder_en_pantalla: 5 consultas × 3 periodos × agrupar por día, persona o servicio.', entrada: PanelDatosEntradaEsquema, salida: PanelDatosEsquema },
+  marcarAtendida: { metodo: 'POST', ruta: '/panel/citas/:id/atendida', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Marca una cita que ya empezó como atendida (repetirlo es seguro).', parametros: IdParam, salida: CitaMarcadaEsquema },
+  marcarNoVino: { metodo: 'POST', ruta: '/panel/citas/:id/no-vino', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Marca una cita que ya empezó como no vino (repetirlo es seguro).', parametros: IdParam, salida: CitaMarcadaEsquema },
+  agregarNota: { metodo: 'POST', ruta: '/panel/clientes/:id/notas', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Agrega una nota con fecha a la ficha del cliente.', parametros: IdParam, entrada: NotaEntradaEsquema, salida: NotaClienteEsquema },
   preguntarPanel: { metodo: 'POST', ruta: '/panel/preguntar', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'El orbe convierte una pregunta en una pantalla de respuesta.', entrada: PreguntaPanelEsquema, salida: RespuestaPanelEsquema },
 
   // ── Llenahuecos (Diego) ────────────────────────────────────────────────────
