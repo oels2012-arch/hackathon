@@ -41,14 +41,15 @@
       "owner": "eddy",
       "module": "diseno",
       "title": "Referencias + 5 preguntas por tema + design system + loader",
-      "status": "pending",
+      "status": "cancelled",
       "risk_level": "MEDIUM",
       "priority": "P0",
       "lane": [
         "design-system/"
       ],
       "depends_on": [],
-      "spec": "specs/T-001/"
+      "spec": "specs/T-001/",
+      "note": "Tachada por Eddy (11 dic): sin design system cerrado. La web nace del logo y sus íconos (design-system/decisiones.md). El loader pasa a T-050."
     },
     {
       "id": "T-010",
@@ -114,8 +115,7 @@
         "apps/api-clientes/src/panel/"
       ],
       "depends_on": [
-        "T-010",
-        "T-001"
+        "T-010"
       ],
       "spec": "specs/T-030/"
     },
@@ -146,9 +146,7 @@
       "lane": [
         "apps/web/"
       ],
-      "depends_on": [
-        "T-001"
-      ],
+      "depends_on": [],
       "spec": "specs/T-050/"
     },
     {
