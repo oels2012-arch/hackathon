@@ -1,11 +1,228 @@
 /**
- * Cajón `reservas/` — dueño: Diego. Disponibilidad, crear/cancelar cita, listar citas (T-020). Reservar/cancelar nunca esperan a la IA.
- * Rutas declaradas en apps/shared/src/rutas.ts (cajon: 'reservas').
- * Reglas: datos del negocio SOLO con `porNegocio(c, …)` tras `requiereSesion`; entradas con `validar`/`validarCuerpo`
- * y esquemas de @deskathon/shared; errores con `throw new FalloApi('CODIGO')`; IA solo con `llamarIA`.
+ * Cajón `reservas/` — dueño: Diego (T-020). Disponibilidad, crear/cancelar cita, agenda del dueño.
+ * Rutas declaradas en apps/shared/src/rutas.ts (cajon: 'reservas'); formas en apps/shared/src/reservas.ts.
+ *
+ * - Público (sin sesión): SOLO por funciones SECURITY DEFINER de 0201, con `sinSesion`.
+ * - Del dueño: `requiereSesion` + `porNegocio` (el RLS aísla aunque el SQL no filtre por negocio).
+ * - Cada ruta es UN lote de consultas (transacción no interactiva, como el driver HTTP de Neon): la lógica que
+ *   necesita leer-y-luego-escribir vive en la función SQL (reservar_*, cancelar_*), no en TypeScript.
+ * - Crear y cancelar nunca esperan a la IA ni a otro producto: los avisos van en segundo plano (R12).
  */
-import { Hono } from 'hono';
-import type { Entorno } from '../base';
+import { Hono, type Context } from 'hono';
+import {
+  AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
+  DisponibilidadEntradaEsquema, DisponibilidadEsquema, IdEsquema, NegocioPublicoEsquema, SlugEsquema,
+  type CitaCancelada, type CrearCitaEntrada, type NegocioPublico,
+} from '@deskathon/shared';
+import {
+  enSegundoPlano, FalloApi, porNegocio, puertosDe, requiereSesion, sinSesion, validar, validarCuerpo, validarSalida,
+  type Entorno, type Fila,
+} from '../base';
+import { horasLibres } from './horas';
+import { alCancelar, type CitaCanceladaEvento } from './eventos';
 
+/** R4: lo más pronto que alguien puede reservar desde la liga pública. */
+export const MARGEN_RESERVA_MIN = 30;
+const TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
+const DIA_MS = 24 * 3600 * 1000;
+
+type Ctx = Context<Entorno>;
 export const reservas = new Hono<Entorno>();
-// Vacío a propósito: lo llena Diego en su rama.
+
+// ── Ayudas ──────────────────────────────────────────────────────────────────────────────────────────────────────
+const iso = (v: unknown) => new Date(v as string | Date).toISOString();
+
+function slugDe(c: Ctx): string {
+  const s = SlugEsquema.safeParse(c.req.param('slug'));
+  if (!s.success) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese negocio no existe.' });
+  return s.data;
+}
+
+/** SQLSTATE de las funciones de 0201 → error de la API en español. Otro error pasa tal cual. */
+function errorDeReserva(e: unknown): unknown {
+  switch ((e as { code?: unknown } | null)?.code) {
+    case 'RS409': return new FalloApi('CONFLICTO', { mensaje: 'Esa hora ya se ocupó. Elige otra.' });
+    case 'RS404': return new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese negocio no existe.' });
+    case 'RS001': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Ese servicio no es de este negocio.' });
+    case 'RS002': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa persona no hace ese servicio.' });
+    case 'RS003': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa hora está fuera del horario.' });
+    case 'RS004': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa hora ya pasó. Elige otra.' });
+    case 'RS005': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Revisa el nombre y el teléfono (10 dígitos).' });
+    default: return e;
+  }
+}
+
+function exigirFutura(c: Ctx, inicio: string, margenMin: number): void {
+  if (Date.parse(inicio) <= puertosDe(c).reloj.ahora().getTime() + margenMin * 60_000) {
+    throw new FalloApi('DATOS_INVALIDOS', {
+      mensaje: margenMin > 0 ? 'Esa hora ya pasó o es muy pronto. Elige otra.' : 'Esa hora ya pasó. Elige otra.',
+    });
+  }
+}
+
+interface FilaReserva {
+  cita_id: string; persona_id: string; inicio: unknown; fin: unknown; precio_centavos: number; token_cancelar: string;
+}
+function citaCreada(f: FilaReserva, e: CrearCitaEntrada, nombres: { persona: string; servicio: string }) {
+  return validarSalida(CitaCreadaEsquema, {
+    cita: {
+      id: f.cita_id,
+      inicio: iso(f.inicio),
+      fin: iso(f.fin),
+      persona: { id: f.persona_id, nombre: nombres.persona },
+      servicio: { id: e.servicio_id, nombre: nombres.servicio },
+      precio_centavos: f.precio_centavos,
+    },
+    token_cancelar: f.token_cancelar,
+  });
+}
+
+interface FilaCancelada {
+  resultado: string; cita_id: string; negocio_id: string; persona_id: string; servicio_id: string; inicio: unknown; fin: unknown;
+}
+const YA_CANCELADA = 'Esa cita ya estaba cancelada.';
+const YA_PASO = 'Esa cita ya pasó; ya no se puede cancelar.';
+const CANCELADA: CitaCancelada = { ok: true, estado: 'cancelada' };
+
+/** Resultado de cancelar_publico / cancelar_dueno → respuesta; si fue 'ok', avisa en segundo plano. */
+function responderCancelacion(c: Ctx, f: FilaCancelada | undefined, por: 'cliente' | 'dueno', noExiste: string) {
+  switch (f?.resultado) {
+    case 'ok': {
+      const ev: CitaCanceladaEvento = {
+        cita_id: f.cita_id, negocio_id: f.negocio_id, persona_id: f.persona_id, servicio_id: f.servicio_id,
+        inicio: iso(f.inicio), fin: iso(f.fin), cancelada_por: por,
+      };
+      enSegundoPlano(c, 'alCancelar', () => alCancelar(c, ev));
+      return c.json(validarSalida(CitaCanceladaEsquema, CANCELADA));
+    }
+    case 'ya_cancelada': throw new FalloApi('CONFLICTO', { mensaje: YA_CANCELADA });
+    case 'ya_paso': throw new FalloApi('CONFLICTO', { mensaje: YA_PASO });
+    default: throw new FalloApi('NO_ENCONTRADO', { mensaje: noExiste });
+  }
+}
+
+// ── Públicas ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// R1–R6: horas libres por persona (solo horas, nunca datos de otros clientes). Un solo viaje a la base.
+reservas.get('/negocios/:slug/disponibilidad', async (c) => {
+  const slug = slugDe(c);
+  const q = validar(DisponibilidadEntradaEsquema, c.req.query());
+  // Rango amplio alrededor del día local; horasLibres recorta.
+  const base = Date.parse(`${q.fecha}T00:00:00Z`);
+  const [[neg] = [], [pub] = [], ocupados = []] = await sinSesion(c, (sql) => [
+    sql`select negocio_publico(${slug}) as datos`,
+    sql`select negocio_publicado(${slug}) as publicado`,
+    sql`select persona_id, inicio, fin from ocupado_publico(${slug}, ${new Date(base - DIA_MS).toISOString()}, ${new Date(base + 2 * DIA_MS).toISOString()})`,
+  ]);
+  // Un negocio en alta (sin publicar) no se puede reservar: como si no existiera.
+  if (!neg?.datos || pub?.publicado !== true) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese negocio no existe.' });
+  const n: NegocioPublico = validarSalida(NegocioPublicoEsquema, neg.datos);
+
+  const servicio = n.servicios.find((s) => s.id === q.servicio);
+  if (!servicio) throw new FalloApi('DATOS_INVALIDOS', { mensaje: 'Ese servicio no es de este negocio.' });
+  const hacen = new Set(n.persona_servicio.filter((ps) => ps.servicio_id === servicio.id).map((ps) => ps.persona_id));
+  const personas = n.personas.filter((p) => hacen.has(p.id)).map((p) => p.id); // por nombre = orden de asignación
+
+  const horas = horasLibres({
+    horarios: n.horarios,
+    personas,
+    duracionMin: servicio.duracion_min,
+    ocupados: ocupados.map((o) => ({ persona_id: String(o.persona_id), inicio: new Date(o.inicio as string), fin: new Date(o.fin as string) })),
+    fecha: q.fecha,
+    ahora: puertosDe(c).reloj.ahora(),
+    zona: n.negocio.zona_horaria,
+    margenMin: MARGEN_RESERVA_MIN,
+    persona: q.persona,
+  });
+  return c.json(validarSalida(DisponibilidadEsquema, {
+    fecha: q.fecha,
+    servicio_id: servicio.id,
+    zona_horaria: n.negocio.zona_horaria,
+    horas: horas.map((h) => ({ inicio: h.inicio.toISOString(), personas: h.personas })),
+  }));
+});
+
+// R7–R11: apartar. La exclusión de la base decide quién gana si llegan dos a la vez (R9).
+reservas.post('/negocios/:slug/citas', async (c) => {
+  const slug = slugDe(c);
+  const e = await validarCuerpo(c, CrearCitaEntradaEsquema);
+  exigirFutura(c, e.inicio, MARGEN_RESERVA_MIN);
+  let filas: Fila[][];
+  try {
+    filas = await sinSesion(c, (sql) => [
+      sql`select * from reservar_publico(${slug}, ${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.nombre}, ${e.telefono})`,
+      sql`select negocio_publico(${slug}) as datos`,
+    ]);
+  } catch (err) {
+    throw errorDeReserva(err);
+  }
+  const f = filas[0]?.[0] as FilaReserva | undefined;
+  if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_publico no devolvió fila' });
+  const n = validarSalida(NegocioPublicoEsquema, filas[1]?.[0]?.datos);
+  return c.json(citaCreada(f, e, {
+    persona: n.personas.find((p) => p.id === f.persona_id)?.nombre ?? '',
+    servicio: n.servicios.find((s) => s.id === e.servicio_id)?.nombre ?? '',
+  }), 201);
+});
+
+// R13, R15, R16: cancelar con la liga privada. Nunca revela datos de la cita.
+reservas.post('/citas/cancelar/:token', async (c) => {
+  const token = c.req.param('token');
+  if (!TOKEN.test(token)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Esa liga no es válida.' });
+  const [[f] = []] = await sinSesion(c, (sql) => [sql`select * from cancelar_publico(${token})`]);
+  return responderCancelacion(c, f as FilaCancelada | undefined, 'cliente', 'Esa liga no es válida.');
+});
+
+// ── Del dueño ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+// R17: agenda por rango, con cliente, persona y servicio.
+reservas.get('/citas', requiereSesion, async (c) => {
+  const q = validar(AgendaEntradaEsquema, c.req.query());
+  const [filas = []] = await porNegocio(c, (sql) => [sql`
+    select c.id, c.inicio, c.fin, c.estado, c.origen, c.precio_centavos,
+           p.id as p_id, p.nombre as p_nombre, s.id as s_id, s.nombre as s_nombre,
+           cl.id as cl_id, cl.nombre as cl_nombre, cl.telefono as cl_telefono
+      from cita c
+      join persona p  on p.id = c.persona_id
+      join servicio s on s.id = c.servicio_id
+      join cliente cl on cl.id = c.cliente_id
+     where c.inicio < ${q.hasta} and c.fin > ${q.desde}
+     order by c.inicio, c.id`]);
+  return c.json(validarSalida(AgendaEsquema, {
+    citas: filas.map((f) => ({
+      id: f.id, inicio: iso(f.inicio), fin: iso(f.fin), estado: f.estado, origen: f.origen, precio_centavos: f.precio_centavos,
+      persona: { id: f.p_id, nombre: f.p_nombre },
+      servicio: { id: f.s_id, nombre: f.s_nombre },
+      cliente: { id: f.cl_id, nombre: f.cl_nombre, telefono: f.cl_telefono },
+    })),
+  }));
+});
+
+// R18: el dueño aparta a mano con las mismas reglas que la liga (sin el margen de 30 min); queda con origen panel.
+reservas.post('/citas', requiereSesion, async (c) => {
+  const e = await validarCuerpo(c, CrearCitaEntradaEsquema);
+  exigirFutura(c, e.inicio, 0);
+  let filas: Fila[][];
+  try {
+    // Tres consultas en un lote (no un JOIN con la función: el planeador podría no llegar a ejecutarla).
+    filas = await porNegocio(c, (sql) => [
+      sql`select * from reservar_dueno(${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.nombre}, ${e.telefono})`,
+      sql`select id, nombre from persona`,
+      sql`select nombre from servicio where id = ${e.servicio_id}`,
+    ]);
+  } catch (err) {
+    throw errorDeReserva(err);
+  }
+  const f = filas[0]?.[0] as FilaReserva | undefined;
+  if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_dueno no devolvió fila' });
+  const persona = String(filas[1]?.find((p) => p.id === f.persona_id)?.nombre ?? '');
+  return c.json(citaCreada(f, e, { persona, servicio: String(filas[2]?.[0]?.nombre ?? '') }), 201);
+});
+
+// R14: el dueño cancela una cita de su negocio (la de otro negocio "no existe", por RLS).
+reservas.post('/citas/:id/cancelar', requiereSesion, async (c) => {
+  const id = IdEsquema.safeParse(c.req.param('id'));
+  if (!id.success) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Esa cita no existe.' });
+  const [[f] = []] = await porNegocio(c, (sql) => [sql`select * from cancelar_dueno(${id.data})`]);
+  return responderCancelacion(c, f as FilaCancelada | undefined, 'dueno', 'Esa cita no existe.');
+});
