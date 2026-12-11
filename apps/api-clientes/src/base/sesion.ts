@@ -1,6 +1,6 @@
 /**
  * Sesión del dueño (R20): cookie firmada con HMAC-SHA256 (SESSION_SECRET) que guarda negocio_id y expiración.
- * HttpOnly, Secure, SameSite=Lax. Sin cookie válida → 401 NO_AUTORIZADO.
+ * HttpOnly, Secure, SameSite=None (las apps viven en subdominios workers.dev distintos; CORS con lista cerrada). Sin cookie válida → 401 NO_AUTORIZADO.
  */
 import { createMiddleware } from 'hono/factory';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
@@ -23,7 +23,7 @@ export async function abrirSesion(c: Context<Entorno>, negocioId: string, ahora 
   await setSignedCookie(c, COOKIE_SESION, `${negocioId}.${expira}`, secreto(c), {
     httpOnly: true,
     secure: true,
-    sameSite: 'Lax',
+    sameSite: 'None',
     path: '/',
     maxAge: DURACION_SESION_S,
   });

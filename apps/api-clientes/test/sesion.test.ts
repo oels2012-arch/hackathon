@@ -26,13 +26,13 @@ async function entrar(ahora?: number) {
 }
 
 describe('sesión (R20)', () => {
-  it('la cookie es HttpOnly, Secure y SameSite=Lax', async () => {
+  it('la cookie es HttpOnly, Secure y SameSite=None', async () => {
     const { res } = await entrar();
     const sc = res.headers.get('set-cookie') ?? '';
     expect(sc).toContain(`${COOKIE_SESION}=`);
     expect(sc).toMatch(/HttpOnly/i);
     expect(sc).toMatch(/Secure/i);
-    expect(sc).toMatch(/SameSite=Lax/i);
+    expect(sc).toMatch(/SameSite=None/i);
   });
 
   it('con cookie válida sabe de qué negocio es', async () => {
