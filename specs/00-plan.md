@@ -3,7 +3,7 @@
 Estado: **borrador, falta aprobación de Eddy y Diego.** Entrega: sábado 12 dic, 12:00 p.m.
 
 ## Qué es (una frase)
-Frase de Eddy: **"La forma más fácil de trabajar"** (variante a confirmar abajo).
+**"La forma más fácil de llevar tu negocio."** (elegida por Eddy, 11 dic)
 Qué hace: lo das de alta hablando, tu panel te responde cuando le hablas y un agente cuida tu agenda (llena cancelaciones, manda recordatorios).
 
 ## Para quién
@@ -50,5 +50,7 @@ Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínica
 - [ ] Nombre del producto.
 - [ ] Aprobar este plan (Eddy y Diego).
 - [x] Cuentas Cloudflare **Deskathon clientes** y **Deskathon Interno** creadas (vacías).
-- [ ] Frase final (variante de "La forma más fácil de trabajar").
-- [ ] Dar acceso a Diego en Neon y Cloudflare.
+- [x] Frase: "La forma más fácil de llevar tu negocio."
+- [ ] Dar acceso a Diego (lo hace Eddy en la consola; la terminal no tiene permiso):
+  - Neon: org Typegreen → People → Invite, rol **Collaborator** (no ve nada) → en cada proyecto deskathon-* Settings → Project permissions → **Editor**.
+  - Cloudflare: en Deskathon clientes y Deskathon Interno, Access management → Members → Invite, rol **Administrator**. Nunca en las cuentas TYPEGREEN.
