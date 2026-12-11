@@ -14,3 +14,11 @@
 - Entrega en repo público NUEVO y limpio; este sigue privado (propuesta, falta aprobación).
 - Repo: https://github.com/oels2012-arch/hackathon (privado). Diego = `gorra2451-ai`.
 - **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); Deskathon clientes y Deskathon Interno ya creadas. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).
+
+## HANDOFF infraestructura (11 dic, noche) — retomar desde aquí
+- ✅ T-010 Cimientos (PR #1) y T-011 Herramientas del asistente (PR #2) en main. API: https://deskathon-api-clientes.deskathon-clientes.workers.dev
+- ✅ adr/0006: solo 2 agentes con IA (asistente del dueño con modos panel=Eddy / alta=Diego; lector=Diego). Llenahuecos y "qué falta" = reglas sin IA. Fase 2: modelo local.
+- Secretos fuera del repo en ~/.deskathon-secretos/ (Diego necesita su .dev.vars por medio privado).
+- Pestañas de Eddy: panel cliente (~/deskathon-wt/panel), web, video. Diego: principal, reservas, alta, interno (su clon).
+- **Pendiente infraestructura:** 1) publicar páginas vacías de web/reservas/panel y probar la cookie en navegador real; 2) entregar llaves a Diego; 3) revisar y unir PRs de las otras pestañas.
+- Post-hackathon: apagar DEMO y localhost en ORIGENES.

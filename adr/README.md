@@ -9,3 +9,4 @@ Una decisión por archivo: `NNNN-tema.md` con Estado, Contexto, Decisión y Cons
 | 0004 | Nombre ¡YAKéDO! | Aceptada |
 | 0005 | Panel con orbe y esquinas | Aceptada |
 - [0006 · Agentes mínimos](0006-agentes-minimos.md)
+- [0007 · OpenRouter, escalera de modelos y auto-mejora](0007-openrouter-escalera-automejora.md)

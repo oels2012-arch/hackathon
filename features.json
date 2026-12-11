@@ -85,6 +85,23 @@
       "evidencia": "init.sh verde; tests shared 15/15, api-clientes 43/43, db 15/15; revisor independiente sin bloqueantes; https://deskathon-api-clientes.deskathon-clientes.workers.dev"
     },
     {
+      "id": "T-012",
+      "owner": "claude",
+      "module": "ia",
+      "title": "IA por OpenRouter: escalera de modelos por tarea + bitácora ia_ejecucion (sin texto) + tope de gasto; verificar ElevenLabs con modelo propio",
+      "status": "pending",
+      "risk_level": "MEDIUM",
+      "priority": "P1",
+      "lane": [
+        "apps/api-clientes/src/base/ia/",
+        "db/"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "adr/0007-openrouter-escalera-automejora.md"
+    },
+    {
       "id": "T-020",
       "owner": "diego",
       "module": "reservas",

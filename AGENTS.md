@@ -63,7 +63,11 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
   Interno (`apps/interno`, `apps/api-interna`). Diego construye los agentes backstage (Lector, Llenahuecos).
   Eddy = design system, Panel (`apps/panel`, `panel/`; pinta el aviso del llenahuecos), Web (`apps/web`), Video (`video/`).
   Cimientos (`apps/api-clientes/src/base/`, `db/`) = sesión infraestructura. `apps/shared/` solo con el sí de los dos.
-- Diego trabaja en su propio clon. Cada tarea en rama `t-0xx-nombre` → PR a `main`. Nadie empuja directo a `main` código.
+- **Todo a `main` al momento (Eddy, 11 dic).** Cada cambio que funcione: commit y se sube a `main` enseguida, para que
+  Eddy y Diego siempre vean lo último. Antes de subir: `git pull --rebase origin main` y `init.sh` en verde; si está
+  en rojo, no se sube. En pestaña con rama: `git rebase origin/main` y `git push origin HEAD:main`. Sin PR en hackathon.
+- Aviso automático: `.claude/hooks/novedades-main.sh` revisa GitHub al abrir sesión y en cada mensaje; si hay cambios
+  nuevos en `main`, dilo en una línea y tráelos antes de seguir. Si chocan, explica el choque en simple y pregunta.
 
 ## Memoria y contexto
 - No leas todo el repo de golpe. Lee solo el doc que la tarea necesita.

@@ -20,3 +20,4 @@
 - 2026-12-11: Diego construye los agentes backstage (Lector y Llenahuecos). Eddy pinta el aviso del llenahuecos en el panel.
 - 2026-12-11: T-010 Cimientos DONE. Contrato apps/shared, esqueleto apps/*, BD clientes (RLS forzado, roles separados, semilla El Güero Barbería), API base publicada (rastreo, errores, porNegocio, sesión, CSRF, IA con breaker). Revisor independiente sin bloqueantes. Pendiente post-hackathon: apagar DEMO y localhost en ORIGENES.
 - 2026-12-11: adr/0006 agentes mínimos: 2 con IA (asistente del dueño con modos alta/panel, lector); llenahuecos y 'qué falta' son reglas. Fase 2: modelo local cuantizado.
+- 2026-12-11: Eddy: todo cambio que funcione se sube a main al momento (sin PR en hackathon). Aviso automático de cambios nuevos en main (.claude/hooks/novedades-main.sh) + init.sh revisa si estás al día.
