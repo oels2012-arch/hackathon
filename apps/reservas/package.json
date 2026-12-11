@@ -1,0 +1,7 @@
+{
+  "name": "@deskathon/reservas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reservas: el cliente final aparta su cita (Diego)"
+}

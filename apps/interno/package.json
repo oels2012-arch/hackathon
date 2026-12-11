@@ -1,0 +1,7 @@
+{
+  "name": "@deskathon/interno",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Panel interno de la operación (Diego)"
+}

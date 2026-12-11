@@ -1,0 +1,14 @@
+{
+  "name": "deskathon-db",
+  "private": true,
+  "type": "module",
+  "description": "Migraciones, semillas, roles y pruebas de la base de ¡YAKéDO! (Neon)",
+  "scripts": {
+    "roles": "node roles.mjs",
+    "aplicar": "node aplicar.mjs",
+    "pruebas": "node pruebas.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

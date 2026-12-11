@@ -21,7 +21,7 @@ for t in node npm npx git; do command -v $t >/dev/null && ok "$t" || bad "falta 
 command -v neonctl >/dev/null && ok "neonctl" || warn "neonctl no instalado (npm i -g neonctl)"
 
 echo "-- Secretos fuera de git"
-if [ -d .git ]; then
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if git ls-files | grep -E '(^|/)\.dev\.vars$|(^|/)\.env($|\.)' | grep -v '\.example$' >/dev/null; then
     bad "hay .env/.dev.vars versionados"; else ok "sin secretos versionados"; fi
 fi

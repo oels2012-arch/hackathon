@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Cuenta: Deskathon clientes. Nunca otra cuenta. Base: Neon deskathon-clientes (usuario app_clientes).
+  // Secretos (wrangler secret put, nunca aquí): DATABASE_URL, SESSION_SECRET. Ver .dev.vars.example.
+  // Esta API JAMÁS tiene la llave de la base interna.
+  "name": "deskathon-api-clientes",
+  "account_id": "b6eb66af2e1bdaddd253ba9609509403",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true }
+}

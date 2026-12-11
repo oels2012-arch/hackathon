@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Cuenta: Deskathon Interno. Nunca otra cuenta (ni TYPEGREEN ni Ariasmichelle).
+  "name": "deskathon-interno",
+  "account_id": "528eeef1d7ebe501acc0b5c2617cfbf6",
+  "compatibility_date": "2026-12-01",
+  // Pantalla estática (Vite + React lo instala su dueño). Vite deja el build en ./dist.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": true }
+}

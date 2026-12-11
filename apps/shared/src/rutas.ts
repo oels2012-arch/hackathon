@@ -1,0 +1,96 @@
+/**
+ * Mapa de rutas de api-clientes por producto (R4). Es declarativo: dice qué existe, quién lo construye
+ * y con qué esquemas entra/sale. Cada cajón vive en `apps/api-clientes/src/<cajon>/`.
+ * Donde el esquema aún no existe (cita, alta, oferta…) dice PENDIENTE: lo define su dueño, sin inventar campos.
+ */
+import { z } from 'zod';
+import { NegocioPublicoEsquema, NegocioEsquema, SlugEsquema } from './entidades';
+import { PreguntaPanelEsquema, RespuestaPanelEsquema, VistaPorRutaEsquema } from './vistas';
+
+export const PENDIENTE = 'pendiente del dueño' as const;
+type Pendiente = typeof PENDIENTE;
+
+export type Metodo = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+export type Dueno = 'infra' | 'Eddy' | 'Diego';
+export type Cajon = 'base' | 'reservas' | 'alta' | 'lector' | 'panel' | 'llenahuecos';
+/** publico = sin sesión; dueno = requiere sesión del dueño; demo = solo con DEMO=1; pendiente = lo decide el dueño de la ruta. */
+export type Acceso = 'publico' | 'dueno' | 'demo' | Pendiente;
+
+export interface DefinicionRuta {
+  metodo: Metodo;
+  ruta: string;
+  cajon: Cajon;
+  dueno: Dueno;
+  acceso: Acceso;
+  descripcion: string;
+  /** Parámetros de la ruta (":slug", ":id", ":vista"). */
+  parametros?: z.ZodType;
+  entrada?: z.ZodType | Pendiente;
+  salida: z.ZodType | Pendiente;
+}
+
+const IdParam = z.object({ id: z.guid() });
+const SlugParam = z.object({ slug: SlugEsquema });
+
+export const SaludEsquema = z.object({
+  ok: z.boolean(),
+  puerta: z.literal('ok'),
+  base: z.enum(['ok', 'falla']),
+  rastreo: z.string(),
+});
+export type Salud = z.infer<typeof SaludEsquema>;
+
+export const YoEsquema = z.object({
+  negocio: NegocioEsquema,
+});
+export type Yo = z.infer<typeof YoEsquema>;
+
+export const SesionDemoEsquema = z.object({
+  negocio: NegocioEsquema.pick({ id: true, slug: true, nombre: true }),
+});
+
+export const RUTAS = {
+  // ── Base (infraestructura, T-010) ──────────────────────────────────────────
+  salud: { metodo: 'GET', ruta: '/salud', cajon: 'base', dueno: 'infra', acceso: 'publico', descripcion: 'La puerta y la base funcionan.', salida: SaludEsquema },
+  negocioPublico: { metodo: 'GET', ruta: '/negocios/:slug', cajon: 'base', dueno: 'infra', acceso: 'publico', descripcion: 'Lo público de un negocio: nombre, servicios, equipo, horarios y vocabulario.', parametros: SlugParam, salida: NegocioPublicoEsquema },
+  yo: { metodo: 'GET', ruta: '/yo', cajon: 'base', dueno: 'infra', acceso: 'dueno', descripcion: 'De qué negocio es la sesión actual.', salida: YoEsquema },
+  sesionDemo: { metodo: 'POST', ruta: '/sesion/demo', cajon: 'base', dueno: 'infra', acceso: 'demo', descripcion: 'Entrar como dueño del negocio de ejemplo (solo con modo demo).', salida: SesionDemoEsquema },
+
+  // ── Reservas (Diego, T-020) ────────────────────────────────────────────────
+  disponibilidad: { metodo: 'GET', ruta: '/negocios/:slug/disponibilidad', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Huecos libres por servicio, persona y día.', parametros: SlugParam, entrada: PENDIENTE, salida: PENDIENTE },
+  crearCita: { metodo: 'POST', ruta: '/negocios/:slug/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente final aparta una cita (sin traslapes).', parametros: SlugParam, entrada: PENDIENTE, salida: PENDIENTE },
+  cancelarCita: { metodo: 'POST', ruta: '/citas/:id/cancelar', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Cancelar una cita; avisa al llenahuecos sin esperar a la IA.', parametros: IdParam, entrada: PENDIENTE, salida: PENDIENTE },
+  listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: PENDIENTE, salida: PENDIENTE },
+
+  // ── Alta platicada (Diego, T-021) ──────────────────────────────────────────
+  iniciarAlta: { metodo: 'POST', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Empieza el alta de un negocio nuevo.', entrada: PENDIENTE, salida: PENDIENTE },
+  verAlta: { metodo: 'GET', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Avance del alta.', salida: PENDIENTE },
+  editarAlta: { metodo: 'PATCH', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Guardar respuestas del alta.', entrada: PENDIENTE, salida: PENDIENTE },
+  subirArchivoAlta: { metodo: 'POST', ruta: '/alta/archivos', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Subir foto, PDF o Excel (va a R2).', entrada: PENDIENTE, salida: PENDIENTE },
+  leerAlta: { metodo: 'POST', ruta: '/alta/leer', cajon: 'lector', dueno: 'Diego', acceso: 'dueno', descripcion: 'El lector saca servicios, precios, horarios y clientes de los archivos.', entrada: PENDIENTE, salida: PENDIENTE },
+  faltantesAlta: { metodo: 'GET', ruta: '/alta/faltantes', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Qué falta por preguntar al dueño.', salida: PENDIENTE },
+
+  // ── Panel del cliente (Eddy, T-030) ────────────────────────────────────────
+  vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'Datos de una vista del panel (agenda, clientes, lista_espera, ventas).', parametros: z.object({ vista: VistaPorRutaEsquema }), salida: PENDIENTE },
+  preguntarPanel: { metodo: 'POST', ruta: '/panel/preguntar', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'El orbe convierte una pregunta en una pantalla de respuesta.', entrada: PreguntaPanelEsquema, salida: RespuestaPanelEsquema },
+
+  // ── Llenahuecos (Diego) ────────────────────────────────────────────────────
+  verListaEspera: { metodo: 'GET', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes en lista de espera.', salida: PENDIENTE },
+  agregarListaEspera: { metodo: 'POST', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Anotar a alguien en la lista de espera.', entrada: PENDIENTE, salida: PENDIENTE },
+  verOfertas: { metodo: 'GET', ruta: '/ofertas', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Propuestas del llenahuecos para huecos que se liberaron.', salida: PENDIENTE },
+  aprobarOferta: { metodo: 'POST', ruta: '/ofertas/:id/aprobar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño aprueba una propuesta.', parametros: IdParam, salida: PENDIENTE },
+  rechazarOferta: { metodo: 'POST', ruta: '/ofertas/:id/rechazar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño rechaza una propuesta.', parametros: IdParam, salida: PENDIENTE },
+} as const satisfies Record<string, DefinicionRuta>;
+
+export type NombreRuta = keyof typeof RUTAS;
+
+/** Lista plana de rutas (útil para documentar o probar que no hay duplicados). */
+export const LISTA_RUTAS: (DefinicionRuta & { nombre: NombreRuta })[] = (Object.keys(RUTAS) as NombreRuta[]).map((nombre) => ({
+  nombre,
+  ...(RUTAS[nombre] as DefinicionRuta),
+}));
+
+/** ¿Esta parte de la ruta ya tiene esquema o sigue pendiente de su dueño? */
+export function esPendiente(valor: unknown): valor is Pendiente {
+  return valor === PENDIENTE;
+}
