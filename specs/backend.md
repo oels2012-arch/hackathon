@@ -10,7 +10,7 @@ Regla del 11 dic: **nada de APIs externas** (IA, voz, WhatsApp, Neon, Cloudflare
 | P1 | Alta platicada | El dueño cuenta su negocio y sube archivos → Lector extrae → pregunta solo lo que falta → confirma → negocio publicado | T-021 | fase 2 |
 | P2 | Reservar | Cliente ve horas libres → aparta → recibe liga para cancelar | T-020 | **portado (fase 1)** |
 | P3 | Cancelar y llenar | Cancela → hueco → candidatos → el dueño decide → el candidato acepta → cita nueva | T-020 + T-040 | cancelar portado; llenar en fase 2 |
-| P4 | Panel del dueño | Vistas, pregunta → vista, atendida/no vino | T-030-api | fase 2 (solo datos) |
+| P4 | Panel del dueño | Vistas, números para el asistente, atendida/no vino, notas | T-030-api | **hecho (fase 2c, solo datos)** |
 | P5 | Operación interna | api-clientes avisa firmado → api-interna guarda eventos | T-060 | fase 2 |
 | P6 | Demo completa | Un test recorre P1 → P5 con "El Güero" | T-090 | después |
 
@@ -82,7 +82,7 @@ Al cancelar: `reservas/eventos.ts → alCancelar` (log + `avisoInterno`). **Fase
 |---|---|---|
 | 2a | T-021 Alta + Lector | `0301` de `t-102-sql` (reemplaza `negocio_publico` para ocultar no publicados y agrega `negocio_id_por_slug`, `crear_negocio_alta`). Lector con `puertosDe(c).ia` dentro de `llamarIA`; archivos con `puertosDe(c).archivos`. Subir archivos: `contraCsrf({ tipos: ['multipart/form-data'] })`. Rutas en `RUTAS` (están `PENDIENTE`). |
 | 2b | T-040 Llenahuecos | `0401` + semilla `0401`. Enganchar en `reservas/eventos.ts` (en un `finally`, para que corra aunque falle el aviso). Sin IA (adr/0006): textos con plantillas. |
-| 2c | T-030 panel (solo datos) | `0501`. Vistas de `shared/vistas.ts` son de Eddy: llenar formas de datos con su sí. |
+| 2c | T-030 panel (solo datos) | **Hecho.** `0501` sin cambios. Formas en `shared/panel.ts` (Eddy debe dar su sí a las formas de las 4 vistas). Sin `interprete`/`pregunta` (adr/0006). Ver §7. |
 | 2d | T-060 api-interna | `EmisorAviso` (rama vieja `base/aviso.ts`) implementa `AvisoInterno`; se inyecta en `crearApp`/en el Worker con transporte `fetch` firmado. `firma.ts`/`avisos.ts` van a `apps/shared` (solo agregar). |
 Reglas para cada paso: transacciones como **lotes** (sin leer-decidir-escribir en TS; eso va en SQL); toda prueba nueva con `crearBaseLocal` (sin `.dev.vars`, sin red); los tests de Neon de main se quedan saltándose sin `.dev.vars`.
 
@@ -98,3 +98,14 @@ Reglas para cada paso: transacciones como **lotes** (sin leer-decidir-escribir e
 
 ## 6. Fuera del back por ahora
 Voz (ElevenLabs), WhatsApp real, despliegue, cobros, Neon. Se conectan al final cambiando el puerto por defecto por el real.
+
+## 7. Panel solo datos (fase 2c, hecha)
+Todas con sesión del dueño; cada ruta es UN lote por `porNegocio`. "Hoy", semana (lunes–domingo) y mes se calculan **en SQL con `negocio.zona_horaria`** (`panel/sql.ts → RANGO`), con el reloj inyectable (`puertosDe(c).reloj`).
+| Ruta | Para qué |
+|---|---|
+| `GET /panel/vistas/:vista?periodo&persona_id&q` | Respalda `mostrar_vista` (agenda, clientes, lista_espera, ventas). Sin periodo = hoy |
+| `GET /panel/datos?consulta&periodo&agrupar_por` | Respalda `responder_en_pantalla`: ventas, citas, clientes_nuevos, cancelaciones, ocupacion × hoy, semana, mes × día, persona, servicio |
+| `GET /panel/inicio`, `/panel/agenda`, `/panel/ventas` (periodo o desde+hasta), `/panel/clientes`, `/panel/clientes/:id`, `/panel/lista-espera` | Las vistas con su forma completa |
+| `POST /panel/citas/:id/atendida` · `/no-vino` | UPDATE condicional + bitácora en una sentencia; repetir es seguro (`cambio:false`) |
+| `POST /panel/clientes/:id/notas` | Nota con fecha del reloj |
+Definiciones de `/panel/datos`: ventas = suma del precio copiado en citas `atendida`; citas = no canceladas; ocupación = minutos agendados (no canceladas) / minutos de horario de personas activas (por servicio se mide contra la capacidad total). `serie` con `dia` trae todos los días del periodo (con 0). Errores: id ajeno o inexistente → 404 `NO_ENCONTRADO`; cita futura o cancelada al marcar → 409 `CONFLICTO`; rango inválido → 400. `POST /panel/preguntar` (de `RUTAS`) queda **sin implementar** a propósito.

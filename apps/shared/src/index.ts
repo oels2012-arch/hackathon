@@ -3,6 +3,7 @@ export * from './entidades';
 export * from './errores';
 export * from './rutas';
 export * from './vistas';
+export * from './panel';
 export * from './herramientas';
 export * from './reservas';
 export * from './avisos';
