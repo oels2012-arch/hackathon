@@ -15,15 +15,18 @@ Resumen para presentar: `docs/arranque-equipo.md` · Producto: `PRODUCT.md` · D
 | 6 | **Panel interno** | `apps/interno` | `apps/api-interna` (+ aviso firmado desde clientes) | negocio_registrado, evento (base interna) | — | Diego | 🟢 si alcanza |
 | 7 | **Video** | `video/` | — | — | — | Eddy | 🔴 |
 
-**Agentes (decisión de Eddy, 11 dic): Diego construye los agentes backstage.**
-| Agente | Tipo | Qué hace | Quién | Sábado |
-|---|---|---|---|---|
-| Configurador | Frontstage (con el dueño) | Guía el alta con preguntas por voz o texto; solo pregunta lo que falta | Diego | ✅ |
-| Agente del panel (orbe) | Frontstage (con el dueño) | Convierte la pregunta en la pantalla de respuesta | Eddy | ✅ |
-| Lector | **Backstage** | Lee fotos, PDF o Excel y saca servicios, precios, horarios y clientes | **Diego** | ✅ |
-| Llenahuecos | **Backstage** | Al cancelar, ordena candidatos de la lista de espera y propone; el dueño decide | **Diego** | ✅ |
-| Recepcionista WhatsApp | Frontstage (con el cliente final) | Contesta y agenda por WhatsApp | — | ❌ después (Meta) |
-| Recordatorios | Backstage | Recordatorio un día antes, confirma o cambia | — | ❌ después (Meta) |
+**Agentes mínimos (`adr/0006`, 11 dic): IA solo donde hay que entender algo.**
+| Pieza | ¿IA? | Tipo | Qué hace | Quién | Sábado |
+|---|---|---|---|---|---|
+| **Asistente del dueño** — núcleo (voz/texto + ElevenLabs + enrutador de herramientas) | Sí | Externo (habla con el dueño) | Un solo agente; entiende y llama herramientas | **Eddy** | ✅ |
+| Asistente — modo **panel** (herramientas: mostrar vista, responder cifra/gráfica/lista) | Sí (misma llamada) | Externo | La pregunta se vuelve pantalla | **Eddy** | ✅ |
+| Asistente — modo **alta** (herramientas: guardar dato, pedir archivo, siguiente pregunta, aplicar plantilla de giro) | Sí (misma llamada) | Externo | Guía el alta; solo pregunta lo que falta | **Diego** | ✅ |
+| **Lector** | Sí (foto/PDF); Excel sin IA | Interno | Saca servicios, precios, horarios y clientes de un archivo | **Diego** | ✅ |
+| Lista "qué falta" del alta + plantillas por giro | No | Interno | Regla: compara la ficha con lo obligatorio; plantilla da palabras y ejemplos | **Diego** | ✅ |
+| **Llenahuecos** | No | Interno (automatización) | Cancelación → candidatos de la lista de espera por servicio/horario/orden → el dueño aprueba | **Diego** (aviso lo pinta Eddy) | ✅ |
+| Recordatorios | No | Interno | Mensaje un día antes | — | ❌ después (Meta) |
+| Recepcionista WhatsApp | Sí | Externo (cliente final) | Contesta y agenda | — | ❌ después (Meta) |
+**Orden para construirlos sin cruzarse:** 1) contrato de herramientas en `apps/shared/src/herramientas.ts` (infraestructura, ya) → 2) Eddy: núcleo del asistente + modo panel en `apps/panel/src/asistente/` → 3) Diego: modo alta (sus herramientas en `apps/panel/src/alta/`) + Lector + reglas, enchufándose al núcleo. Un solo agente en ElevenLabs, dos modos.
 Regla: los agentes proponen, el dueño decide lo importante.
 
 Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subidos: R2 `deskathon-archivos` (cuenta clientes).
@@ -79,7 +82,10 @@ Crear una copia de carpeta: `git worktree add ../deskathon-wt/<sesión> -b <rama
 
 **Si nos atrasamos se recorta:** 1) panel interno, 2) web sencilla. Nunca: reservas, alta, panel, llenahuecos.
 
-## 6. Costo del MVP (menos de ~$25 USD)
+## 6. Fase 2 del negocio (no hackathon)
+Servidor propio con modelo local cuantizado con *tool calling*; cobro por créditos propios; baja el costo por uso (`adr/0006`).
+
+## 6b. Costo del MVP (menos de ~$25 USD)
 Cloudflare y Neon: $0 (gratis). ElevenLabs Agents: ~$0.08 USD/min (Creator $22/mes; confirmar). Claude para leer documentos: centavos. WhatsApp de prueba: $0.
 
 ## 7. Modelo de negocio (hipótesis, `investigacion/08-benchmark-precios-citas.md`)

@@ -4,8 +4,8 @@
   "deadline": "2026-12-12T12:00-06:00",
   "freeze": "2026-12-12T09:00-06:00",
   "owners": {
-    "eddy": "design system, panel del cliente (pinta el aviso del llenahuecos), web, video",
-    "diego": "reservas, alta platicada, agentes backstage (lector, llenahuecos), panel interno, entrega",
+    "eddy": "design system, panel del cliente + núcleo del asistente (modo panel), web, video",
+    "diego": "reservas, alta (modo alta + lector + plantillas), llenahuecos (regla), panel interno, entrega",
     "claude": "cimientos, contrato, dirección y revisión"
   },
   "status_flow": [
@@ -51,6 +51,22 @@
       "spec": "specs/T-001/"
     },
     {
+      "id": "T-011",
+      "owner": "claude",
+      "module": "contrato",
+      "title": "Contrato de herramientas del asistente (apps/shared/src/herramientas.ts), neutral al proveedor",
+      "status": "in_progress",
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "lane": [
+        "apps/shared/src/herramientas.ts"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "adr/0006-agentes-minimos.md"
+    },
+    {
       "id": "T-010",
       "owner": "claude",
       "module": "cimientos",
@@ -88,7 +104,7 @@
       "id": "T-021",
       "owner": "diego",
       "module": "alta",
-      "title": "Alta platicada: pantalla con voz/texto + agentes Lector y Configurador + avance en BD + archivos en R2",
+      "title": "Alta platicada: modo alta del asistente + regla 'qué falta' + plantillas por giro + Lector (foto/PDF con IA, Excel sin IA)",
       "status": "pending",
       "risk_level": "HIGH",
       "priority": "P0",
@@ -106,7 +122,7 @@
       "id": "T-030",
       "owner": "eddy",
       "module": "panel",
-      "title": "Panel del cliente: orbe + 4 esquinas + vistas + agente del panel (pregunta → pantalla)",
+      "title": "Panel del cliente: orbe + 4 esquinas + núcleo del asistente (voz/texto, ElevenLabs, herramientas) + modo panel",
       "status": "pending",
       "risk_level": "MEDIUM",
       "priority": "P0",
@@ -124,7 +140,7 @@
       "id": "T-040",
       "owner": "diego",
       "module": "llenahuecos",
-      "title": "Llenahuecos: máquina de estados cancelación → candidatos → aprobación → aviso + lista de espera (agente backstage; el aviso lo pinta Eddy en el panel)",
+      "title": "Llenahuecos (regla sin IA): cancelación → candidatos → aprobación → aviso; el aviso lo pinta Eddy",
       "status": "pending",
       "risk_level": "HIGH",
       "priority": "P0",

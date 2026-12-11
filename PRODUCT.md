@@ -41,5 +41,8 @@ Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con l
 - **Recepcionista:** +$399 MXN/mes. Bot de WhatsApp (requiere aprobación de Meta).
 - Comparativa: `investigacion/08-benchmark-precios-citas.md`.
 
+## Fase 2 del negocio
+Servidor propio con modelo local cuantizado con *tool calling*: baja el costo por uso y permite cobrar con créditos propios (`adr/0006`).
+
 ## Fuera del hackathon
 WhatsApp real, cobros y anticipos reales, datos de salud (falta abogado).
