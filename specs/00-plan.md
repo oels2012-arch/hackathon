@@ -23,6 +23,8 @@ Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subid
 | web, reservas, panel, api-clientes | Deskathon clientes | `deskathon-clientes` |
 | interno, api-interna | Deskathon Interno | `deskathon-interno` |
 
+**Datos generales:** sirve a cualquier negocio con citas (persona del equipo, lugar, servicio, cliente, cita) y cada negocio guarda su vocabulario. La barbería es solo el ejemplo.
+
 ## 3. Reglas de construcción (Claude las exige a cada subagente; fuente `docs/buenas-practicas-ia.md`)
 | Regla | En ¡YAKéDO! |
 |---|---|
