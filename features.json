@@ -55,7 +55,7 @@
       "owner": "claude",
       "module": "cimientos",
       "title": "Esqueleto apps/*, contrato apps/shared, BD base clientes (usuarios separados + prueba de aislamiento), API base (router, errores, correlation ID, sesión), datos demo barbería",
-      "status": "in_progress",
+      "status": "done",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -64,7 +64,8 @@
         "db/"
       ],
       "depends_on": [],
-      "spec": "specs/T-010/"
+      "spec": "specs/T-010/",
+      "evidencia": "init.sh verde; tests shared 15/15, api-clientes 43/43, db 15/15; revisor independiente sin bloqueantes; https://deskathon-api-clientes.deskathon-clientes.workers.dev"
     },
     {
       "id": "T-020",
