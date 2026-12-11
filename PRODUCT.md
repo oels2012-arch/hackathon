@@ -3,8 +3,8 @@
 > Se dice "¡ya quedó!". Así se escribe: **¡YAKéDO!** (é minúscula con acento). En texto corrido: Yakédo.
 
 ## Qué es
-Un sistema de citas que se maneja hablando, para negocios con sillas.
-**La silla siempre llena:** si alguien cancela, un agente llena el hueco desde la lista de espera.
+**La forma más fácil de llevar tu negocio.**
+Un sistema de citas que se maneja hablando, para negocios con sillas. Si alguien cancela, un agente llena el hueco desde la lista de espera.
 
 ## Para quién
 Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con las manos ocupadas.
