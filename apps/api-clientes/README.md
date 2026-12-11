@@ -23,3 +23,25 @@ Toda consulta pasa por `porNegocio(c)` (filtra por el negocio de la sesión; RLS
 
 **Reglas:** todo valor visual sale de los tokens de `design-system/`; los datos se validan con `@deskathon/shared`.
 Antes de `npx wrangler deploy`: `npx wrangler whoami` y listar Workers de la cuenta para confirmar que el nombre no pisa nada.
+
+## Cómo usar la base desde tu cajón
+```ts
+import { Hono } from 'hono';
+import { porNegocio, requiereSesion, validarCuerpo, FalloApi, llamarIA, type Entorno } from '../base';
+export const reservas = new Hono<Entorno>();
+reservas.get('/citas', requiereSesion, async (c) => {
+  const [citas] = await porNegocio(c, (sql) => [sql`select … from cita order by inicio`]); // RLS ya filtra
+  return c.json(citas);
+});
+```
+- Errores: `throw new FalloApi('CONFLICTO')` → forma única con rastreo. Entradas: `validar`/`validarCuerpo` con esquemas de shared.
+- IA: `llamarIA((signal) => …, { timeoutMs })` (2 reintentos + corte). Nunca en el camino de reservar/cancelar.
+- Pruebas: `npm test` (la de aislamiento usa la rama dev vía `.dev.vars`; si no hay, se salta).
+
+## Publicar
+```sh
+npx wrangler whoami                                  # debe listar "Deskathon clientes"
+npx wrangler deploy                                  # primero existe el Worker…
+grep '^DATABASE_URL=' ~/.deskathon-secretos/clientes-main.env | cut -d= -f2- | npx wrangler secret put DATABASE_URL
+openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET   # …luego sus secretos
+```
