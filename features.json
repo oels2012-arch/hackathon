@@ -1,9 +1,12 @@
 {
   "project": "¡YAKéDO! (citas por voz) — recursos deskathon-*",
-  "sprint": "hackathon-dia-1",
+  "sprint": "hackathon",
+  "deadline": "2026-12-12T12:00-06:00",
+  "freeze": "2026-12-12T09:00-06:00",
   "owners": {
-    "eddy": "diseño, referencias, web, video",
-    "diego": "backends, datos, integraciones"
+    "eddy": "design system, panel del cliente, llenahuecos, web, video",
+    "diego": "reservas, alta platicada, panel interno, entrega",
+    "claude": "cimientos, contrato, dirección y revisión"
   },
   "status_flow": [
     "pending",
@@ -12,62 +15,192 @@
     "review",
     "done"
   ],
+  "priority_legend": {
+    "P0": "sale en el video, no se recorta",
+    "P1": "se simplifica si falta tiempo",
+    "P2": "solo si alcanza"
+  },
   "tasks": [
     {
       "id": "T-000",
       "owner": "eddy",
       "module": "planeacion",
-      "title": "Input del reto + plan breve + modelo de negocio",
-      "status": "pending",
-      "risk_level": "LOW"
+      "title": "Plan por productos + arranque del equipo",
+      "status": "review",
+      "risk_level": "LOW",
+      "priority": "P0",
+      "lane": [
+        "specs/00-plan.md",
+        "docs/arranque-equipo.md"
+      ],
+      "depends_on": [],
+      "spec": "specs/00-plan.md"
     },
     {
       "id": "T-001",
       "owner": "eddy",
       "module": "diseno",
-      "title": "Referencias + preguntas + design system",
+      "title": "Referencias + 5 preguntas por tema + design system + loader",
       "status": "pending",
-      "risk_level": "MEDIUM"
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "lane": [
+        "design-system/"
+      ],
+      "depends_on": [],
+      "spec": "specs/T-001/"
     },
     {
-      "id": "T-002",
+      "id": "T-010",
+      "owner": "claude",
+      "module": "cimientos",
+      "title": "Esqueleto apps/*, contrato apps/shared, BD base clientes (usuarios separados + prueba de aislamiento), API base (router, errores, correlation ID, sesión), datos demo barbería",
+      "status": "pending",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/shared/",
+        "apps/api-clientes/src/base/",
+        "db/"
+      ],
+      "depends_on": [],
+      "spec": "specs/T-010/"
+    },
+    {
+      "id": "T-020",
       "owner": "diego",
-      "module": "api-interna",
-      "title": "Esqueleto api-interna (Worker + Neon interno)",
+      "module": "reservas",
+      "title": "Reservas: página apps/reservas + cajón reservas/ (disponibilidad, crear, cancelar) + tabla cita sin traslapes (test)",
       "status": "pending",
-      "risk_level": "MEDIUM"
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/reservas/",
+        "apps/api-clientes/src/reservas/"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "specs/T-020/"
     },
     {
-      "id": "T-003",
+      "id": "T-021",
       "owner": "diego",
-      "module": "api-clientes",
-      "title": "Esqueleto api-clientes (Worker + Neon clientes)",
+      "module": "alta",
+      "title": "Alta platicada: pantalla con voz/texto + agentes Lector y Configurador + avance en BD + archivos en R2",
       "status": "pending",
-      "risk_level": "MEDIUM"
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/panel/src/alta/",
+        "apps/api-clientes/src/alta/",
+        "apps/api-clientes/src/lector/"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "specs/T-021/"
     },
     {
-      "id": "T-004",
-      "owner": "eddy",
-      "module": "web",
-      "title": "Web scrollytelling + loader",
-      "status": "pending",
-      "risk_level": "MEDIUM"
-    },
-    {
-      "id": "T-005",
+      "id": "T-030",
       "owner": "eddy",
       "module": "panel",
-      "title": "Panel (navegación general → particular)",
+      "title": "Panel del cliente: orbe + 4 esquinas + vistas + agente del panel (pregunta → pantalla)",
       "status": "pending",
-      "risk_level": "MEDIUM"
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "lane": [
+        "apps/panel/",
+        "apps/api-clientes/src/panel/"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-001"
+      ],
+      "spec": "specs/T-030/"
     },
     {
-      "id": "T-006",
+      "id": "T-040",
+      "owner": "eddy",
+      "module": "llenahuecos",
+      "title": "Llenahuecos: máquina de estados cancelación → candidatos → aprobación → aviso + lista de espera",
+      "status": "pending",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/api-clientes/src/llenahuecos/",
+        "apps/panel/"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "spec": "specs/T-040/"
+    },
+    {
+      "id": "T-050",
+      "owner": "eddy",
+      "module": "web",
+      "title": "Web de presentación: scrollytelling + loader",
+      "status": "pending",
+      "risk_level": "MEDIUM",
+      "priority": "P1",
+      "lane": [
+        "apps/web/"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "spec": "specs/T-050/"
+    },
+    {
+      "id": "T-060",
+      "owner": "diego",
+      "module": "interno",
+      "title": "Panel interno + api-interna + base interna + aviso firmado",
+      "status": "pending",
+      "risk_level": "MEDIUM",
+      "priority": "P2",
+      "lane": [
+        "apps/interno/",
+        "apps/api-interna/"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "spec": "specs/T-060/"
+    },
+    {
+      "id": "T-070",
       "owner": "eddy",
       "module": "video",
-      "title": "Video del producto",
+      "title": "Video ~2 min: guion aprobado, voz IQUORA, grabación del panel",
       "status": "pending",
-      "risk_level": "LOW"
+      "risk_level": "LOW",
+      "priority": "P0",
+      "lane": [
+        "video/"
+      ],
+      "depends_on": [
+        "T-030",
+        "T-040"
+      ],
+      "spec": "specs/T-070/"
+    },
+    {
+      "id": "T-080",
+      "owner": "diego",
+      "module": "entrega",
+      "title": "Repo público limpio + README + descripción",
+      "status": "pending",
+      "risk_level": "LOW",
+      "priority": "P0",
+      "lane": [
+        "README.md"
+      ],
+      "depends_on": [
+        "T-070"
+      ],
+      "spec": "specs/00-plan.md"
     }
   ]
 }

@@ -1,85 +1,86 @@
-# Plan breve — ¡YAKéDO! (citas por voz) · Deskathon
+# Plan de trabajo — ¡YAKéDO! · Deskathon
 
-Estado: **borrador, falta aprobación de Eddy y Diego.** Entrega: sábado 12 dic, 12:00 p.m.
+Estado: **acomodo por productos aprobado por Eddy (11 dic). Falta el sí de Diego.** Entrega: sábado 12 dic, 12:00 p.m.
+Resumen para presentar: `docs/arranque-equipo.md` · Producto: `PRODUCT.md` · Decisiones: `adr/` · Tareas: `features.json`.
 
-## Qué es (una frase)
-**"La forma más fácil de llevar tu negocio."** (elegida por Eddy, 11 dic)
-Qué hace: lo das de alta hablando, tu panel te responde cuando le hablas y un agente cuida tu agenda (llena cancelaciones, manda recordatorios).
+## 1. Productos (quien hace un producto lo hace completo: pantalla + API + tablas + agentes)
+| # | Producto | Pantalla | API (cajón en `apps/api-clientes/src/`) | Tablas | Agentes | Quién | Prioridad |
+|---|---|---|---|---|---|---|---|
+| 0 | **Cimientos** | — | `base/` (router, BD, errores, correlation ID, sesión del dueño) | negocio, persona, servicio, horario, cliente | — | Claude (sesión infraestructura) | 🔴 primero |
+| 1 | **Reservas** | `apps/reservas` | `reservas/` (disponibilidad, crear y cancelar cita) | cita (sin traslapes) | — | Diego | 🔴 |
+| 2 | **Alta platicada** | `apps/panel/src/alta/` | `alta/`, `lector/` | alta (avance), archivo | Lector + Configurador | Diego | 🔴 |
+| 3 | **Panel del cliente** | `apps/panel` (orbe + 4 esquinas) | `panel/` (vistas + pregunta → pantalla) | solo lee | Agente del panel | Eddy | 🔴 |
+| 4 | **Llenahuecos** | aviso dentro de `apps/panel` | `llenahuecos/` | lista_espera, oferta | Llenahuecos | Eddy | 🔴 |
+| 5 | **Web de presentación** | `apps/web` | — | — | — | Eddy | 🟡 |
+| 6 | **Panel interno** | `apps/interno` | `apps/api-interna` (+ aviso firmado desde clientes) | negocio_registrado, evento (base interna) | — | Diego | 🟢 si alcanza |
+| 7 | **Video** | `video/` | — | — | — | Eddy | 🔴 |
 
-## Para quién
-Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínicas. **Demo: barbería.**
+Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subidos: R2 `deskathon-archivos` (cuenta clientes).
 
-## Lo "wow" (lo que se ve en el video)
-1. **Alta hablada o escrita**: el dueño sube su lista de precios, foto o Excel; el agente lee y solo pregunta lo que falta.
-2. **Llenahuecos**: alguien cancela → el agente avisa a la lista de espera → la silla se vuelve a llenar sola.
-3. **Panel que cambia por voz**: "¿cuánto vendí esta semana?" y la pantalla se arma.
+## 2. Dónde vive cada cosa
+| Pieza | Cuenta Cloudflare | Base Neon |
+|---|---|---|
+| web, reservas, panel, api-clientes | Deskathon clientes | `deskathon-clientes` |
+| interno, api-interna | Deskathon Interno | `deskathon-interno` |
 
-## Fuera del alcance (sábado)
-- WhatsApp que contesta (servicio "Recepcionista"): requiere aprobación de Meta. Se muestra como "próximamente".
-- Cobros reales y anticipos. Datos de salud reales (falta abogado).
+## 3. Reglas de construcción (Claude las exige a cada subagente; fuente `docs/buenas-practicas-ia.md`)
+| Regla | En ¡YAKéDO! |
+|---|---|
+| Spec antes de código | requirements EARS + design + tasks, aprobados por un humano |
+| Contrato primero | `apps/shared`: tipos y validaciones (zod) de datos, vistas y rutas. Cambia solo con el sí de los dos |
+| Monolito modular | Un Worker por API, un cajón por producto. Nada de microservicios |
+| Citas sin traslapes | Restricción de exclusión en Postgres (`btree_gist`), no solo código. Test |
+| Cada negocio ve lo suyo | Todo lleva `negocio_id`; toda consulta filtra. Test |
+| IA aislada de lo crítico | Reservar/cancelar nunca espera a un modelo. IA con tiempo límite, 2 reintentos con espera creciente + jitter, circuit breaker |
+| Agentes por pasos | Alta y llenahuecos = máquinas de estados con transiciones validadas |
+| Correlation ID | En cada petición, logs y llamadas entre APIs |
+| BD normalizada | 3NF, índices B-Tree en lo que se consulta (`negocio_id`, `inicio`) |
+| Sin RAG por ahora | El lector manda el archivo directo a Claude. Si hay FAQ después: pgvector en el mismo Postgres |
+| Secretos | `wrangler secret put` / `.dev.vars`. api-clientes nunca tiene la conexión interna |
+| Demostración forzada | `init.sh` verde + tests críticos + screenshots 390 px y 1440 px |
 
-## Modelo de negocio (hipótesis, `investigacion/08-benchmark-precios-citas.md`)
+## 4. Sesiones (una por frente, cada una en su copia de carpeta)
+| Sesión | Persona | Productos | Carpeta de trabajo | Rama |
+|---|---|---|---|---|
+| infraestructura | Eddy (Claude dirige) | 0 Cimientos + contrato + revisión | `~/deskathon` | `main` (solo docs) / `t-010-cimientos` |
+| panel | Eddy | 3 Panel + 4 Llenahuecos | `~/deskathon-wt/panel` | `t-030-panel` |
+| web | Eddy | Design system + 5 Web | `~/deskathon-wt/web` | `t-050-web` |
+| video | Eddy | 7 Video | `~/deskathon-wt/video` | `t-070-video` |
+| reservas | Diego | 1 Reservas + 2 Alta | su clon, worktree `reservas` | `t-020-reservas` |
+| interno | Diego | 6 Panel interno | su clon, worktree `interno` | `t-060-interno` |
+
+Crear una copia de carpeta: `git worktree add ../deskathon-wt/<sesión> -b <rama>`. Nunca dos sesiones en la misma carpeta.
+
+## 5. Horario
+| Bloque | Diego | Eddy | Claude (infra) |
+|---|---|---|---|
+| Vie, comida | Sesiones escriben specs | Sesiones escriben specs | Cimientos (spec) + contrato borrador |
+| Vie, tarde | Reservas | Design system + loader | Cimientos construidos + datos demo |
+| Vie, noche | Alta (lector + configurador) | Panel orbe + llenahuecos | Revisión de cada entrega |
+| Sáb 07–09 | Integración y despliegue | Web + pruebas en celular | Despliegue y revisión |
+| **Sáb 09:00** | 🧊 Se congelan funciones | 🧊 | 🧊 |
+| Sáb 09–11:30 | Panel interno (si sobra) | Video | Repo público limpio |
+| Sáb 11:30 | Entrega | Entrega | Entrega |
+
+**Si nos atrasamos se recorta:** 1) panel interno, 2) web sencilla. Nunca: reservas, alta, panel, llenahuecos.
+
+## 6. Costo del MVP (menos de ~$25 USD)
+Cloudflare y Neon: $0 (gratis). ElevenLabs Agents: ~$0.08 USD/min (Creator $22/mes; confirmar). Claude para leer documentos: centavos. WhatsApp de prueba: $0.
+
+## 7. Modelo de negocio (hipótesis, `investigacion/08-benchmark-precios-citas.md`)
 | Plan | Precio | Qué trae |
 |---|---|---|
-| Gratis | $0 | Página de citas, agenda, alta hablada, panel básico |
+| Gratis | $0 | Página de reservas, agenda, alta platicada, panel básico |
 | Pro | $299 MXN/mes hasta 3 personas (+$79 c/u) | Recordatorios, llenahuecos, panel por voz libre |
-| Recepcionista | +$399 MXN/mes | Bot de WhatsApp (después) |
+| Recepcionista | +$399 MXN/mes | Bot de WhatsApp (después, requiere Meta) |
 
-## Piezas y dónde vive cada una
-**Regla:** lo de los clientes y lo nuestro nunca comparten base, claves ni cuenta.
+## 8. Después del hackathon
+1. Dominio y marca ¡YAKéDO!; logo final. 2. Cloudflare de pago ($5 USD/mes) y Neon por uso con respaldos.
+3. Trámite con Meta (Tech Provider, verificación, App Review). 4. Cobros reales (Mercado Pago o Stripe).
+5. Aviso de privacidad, términos, contrato de encargado: abogado. 6. Piloto con 5 barberías reales.
 
-| Pieza | Quién la usa | Cloudflare | Neon |
-|---|---|---|---|
-| `deskathon-web` (web + página de citas) | Público y clientes del negocio | Cuenta **Deskathon Clientes** | — |
-| `deskathon-panel` (panel del dueño) | El dueño de la barbería | Cuenta **Deskathon Clientes** | — |
-| `deskathon-api-clientes` | Web y panel | Cuenta **Deskathon Clientes** | `deskathon-clientes` |
-| `deskathon-api-interna` (+ admin nuestro) | Eddy y Diego | Cuenta **Deskathon Interno** | `deskathon-interno` |
-
-- Si clientes necesita un dato interno: api-interna expone un endpoint mínimo con token firmado. Nunca acceso directo.
-- Voz: ElevenLabs Agents con client tools (propuesta). Agente: Claude desde el Worker que corresponda.
-- Frontend: Vite + React; animación GSAP + ScrollTrigger + Lenis.
-
-## Orden de construcción
-1. Referencias → preguntas → design system (Eddy).
-2. Esqueletos de las dos APIs + usuarios de BD separados + prueba de aislamiento (Diego).
-3. Alta hablada → agenda → llenahuecos → panel por voz.
-4. Web con scrollytelling + loader.
-5. Video (~2 min, voz IQUORA).
-
-## Falta decidir
-- [x] Nombre del producto: ¡YAKéDO! (`adr/0004-nombre.md`).
-- [ ] Aprobar este plan (Eddy y Diego).
-- [x] Cuentas Cloudflare **Deskathon clientes** y **Deskathon Interno** creadas (vacías).
-- [x] Frase: "La forma más fácil de llevar tu negocio."
-- [x] Neon: Diego es Collaborator en la org Typegreen + Editor solo en deskathon-interno y deskathon-clientes (verificado: sin acceso a typegreen-interno).
-- [x] Cloudflare: Diego invitado como Administrator solo en Deskathon clientes y Deskathon Interno (pendiente que acepte el correo).
-
-## Productos y reparto (propuesta, 11 dic)
-| Producto | Carpeta | Dueño propuesto |
-|---|---|---|
-| Web de presentación + página de reservas | `apps/web` | Eddy |
-| Panel del cliente: pantallas (agenda, lista, gráfica, ficha, sillas, cifra) | `apps/panel` | Eddy |
-| Panel del cliente: voz y agentes (alta, panel, llenahuecos, lector) | `apps/panel` (voz) + `apps/api-clientes` | Diego o Claude |
-| api-clientes + base clientes | `apps/api-clientes` | Diego o Claude |
-| Panel interno + api-interna | `apps/interno`, `apps/api-interna` | Al final, si alcanza |
-| Design system + loader | `design-system/` | Eddy (o Diego) |
-| Infra Cloudflare y Neon | — | Eddy |
-| Video (~2 min, voz IQUORA) | `video/` | Eddy |
-| Repo público, README, descripción | — | Diego |
-
-Diego decide en qué ayuda cuando llegue. **Primero:** un acuerdo en `apps/shared` (qué pantallas existen, qué datos recibe cada una, rutas de la API) para que pantallas y voz se hagan en paralelo.
-
-## Sesiones de trabajo (Warp / Claude Code)
-Una sesión por producto, cada una en su carpeta y su rama. Al abrir: "Lee AGENTS.md, progress/current.md, PRODUCT.md y specs/<sesión>. Trabaja sólo en apps/<carpeta>."
-0 Acuerdo (`apps/shared`) · 1 Infra · 2 Web y reservas · 3 Pantallas del panel · 4 api-clientes · 5 Voz y agentes · 6 Interno · 7 Video.
-
-## Costo del MVP (menos de ~$25 USD)
-Cloudflare y Neon: $0 (planes gratis). ElevenLabs Agents: ~$0.08 USD/min (Creator $22/mes; confirmar en su página). Claude para leer documentos: centavos. WhatsApp de prueba: $0.
-
-## Después del hackathon (producción)
-1. Revisar dominio y marca ¡YAKéDO!; logo final.
-2. Cloudflare de pago ($5 USD/mes) y Neon por uso, con respaldos.
-3. Trámite con Meta (Tech Provider, verificación, App Review): empezar la semana siguiente.
-4. Cobros reales (Mercado Pago o Stripe).
-5. Aviso de privacidad, términos, contrato de encargado: abogado.
-6. Piloto con 5 barberías reales.
+## 9. Decidido y pendiente
+- [x] Nombre **¡YAKéDO!** · frase "La forma más fácil de llevar tu negocio." · acomodo por productos (Eddy).
+- [x] Neon y Cloudflare separados clientes/interno. Diego: Editor en Neon (deskathon-*); Cloudflare Administrator (aceptar correos).
+- [ ] Diego: sí al acomodo, a `adr/0003-voz-elevenlabs.md` y al contrato `apps/shared`.
+- [ ] Anticipos: fuera del MVP (en `docs/producto/funciones-y-conexiones.md` aparecen dentro; manda este plan).

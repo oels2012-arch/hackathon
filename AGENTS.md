@@ -6,7 +6,10 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 ## Inicio obligatorio
 1. `bash init.sh` — si falla, DETENTE y arréglalo antes de cualquier otra cosa.
 2. Lee `progress/current.md` (dónde nos quedamos) y `features.json` (qué toca).
-3. Si te piden algo que no está en `features.json` ni en `specs/`, avisa:
+3. Pregunta "¿Eres Eddy o Diego?" y presenta `docs/arranque-equipo.md`: el resumen del producto (qué es, qué hace,
+   para quién, secciones, valor agregado, ejemplo de la barbería de punta a punta), sus productos, con cuál empezar
+   y qué sesiones crear.
+4. Si te piden algo que no está en `features.json` ni en `specs/`, avisa:
    "Esta tarea no existe en features.json ni tiene spec aprobada. ¿Alineamos antes de seguir?"
 
 ## Flujo del día (no saltarse pasos — detalle en docs/flujo-hackathon.md)
@@ -49,6 +52,17 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
    → 5. Demuestra: build/tests + screenshot móvil y escritorio (Playwright) → 6. Registra en `progress/`.
 - No hay terminado sin evidencia. Reporta lo que NO pudiste verificar.
 - En hackathon: tests solo para lógica crítica (dinero, permisos, datos de clientes). UI se verifica visualmente.
+
+## Sesiones y carriles (que no se cruce el trabajo)
+- **Una sola sesión principal por carpeta.** Nunca dos sesiones de Claude escribiendo a la vez en el mismo clon.
+  Si ves cambios que no hiciste (`git status`), DETENTE y pregunta.
+- Paralelo SOLO con subagentes de roles distintos (Spec Author, Implementer, Reviewer), cada uno en su carril
+  de archivos. Si dos implementan a la vez: cada uno en su git worktree y su rama.
+- Carriles por producto (quien hace un producto hace pantalla + API + tablas + agentes; tabla en `specs/00-plan.md`):
+  Diego = Reservas (`apps/reservas`, `reservas/`), Alta (`apps/panel/src/alta/`, `alta/`, `lector/`), Interno (`apps/interno`, `apps/api-interna`).
+  Eddy = design system, Panel (`apps/panel`, `panel/`), Llenahuecos (`llenahuecos/`), Web (`apps/web`), Video (`video/`).
+  Cimientos (`apps/api-clientes/src/base/`, `db/`) = sesión infraestructura. `apps/shared/` solo con el sí de los dos.
+- Diego trabaja en su propio clon. Cada tarea en rama `t-0xx-nombre` → PR a `main`. Nadie empuja directo a `main` código.
 
 ## Memoria y contexto
 - No leas todo el repo de golpe. Lee solo el doc que la tarea necesita.
