@@ -1,0 +1,88 @@
+/*
+ * TOKENS PROVISIONALES del panel (T-030, R31).
+ * Este es el ÚNICO lugar con valores visuales. Se reemplaza por design-system/tokens.css cuando la sesión web lo entregue:
+ * mismo nombre de variable → nada más cambia. Ningún componente usa colores o tamaños sueltos.
+ */
+:root {
+  /* Color (OKLCH). Neutros con tinte cálido; acento de confianza. */
+  --color-fondo: oklch(98.4% 0.006 85);
+  --color-superficie: oklch(96% 0.009 85);
+  --color-linea: oklch(89% 0.012 85);
+  --color-texto: oklch(22% 0.02 265);
+  --color-texto-suave: oklch(46% 0.02 265);
+  --color-acento: oklch(55% 0.17 262);
+  --color-acento-suave: oklch(92% 0.04 262);
+  --color-acento-texto: oklch(99% 0 0);
+  --color-calido: oklch(74% 0.15 62);
+  --color-calido-suave: oklch(94% 0.045 70);
+  --color-bien: oklch(56% 0.13 155);
+  --color-mal: oklch(56% 0.17 25);
+  --color-hueco: oklch(93% 0.03 155);
+  --color-foco: oklch(55% 0.17 262);
+
+  /* Orbe */
+  --orbe-a: oklch(68% 0.16 262);
+  --orbe-b: oklch(78% 0.13 205);
+  --orbe-c: oklch(80% 0.14 65);
+  --orbe-brillo: oklch(100% 0 0 / 0.65);
+
+  /* Tipografía */
+  --letra-titulo: 'Bricolage Grotesque', 'Iowan Old Style', serif;
+  --letra-texto: 'Figtree', 'Avenir Next', sans-serif;
+  --texto-xs: 0.75rem;
+  --texto-s: 0.875rem;
+  --texto-m: 1rem;
+  --texto-l: 1.25rem;
+  --texto-xl: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  --texto-cifra: clamp(3.5rem, 2rem + 7vw, 7.5rem);
+  --peso-normal: 400;
+  --peso-medio: 500;
+  --peso-fuerte: 700;
+
+  /* Espacio */
+  --esp-1: 0.25rem;
+  --esp-2: 0.5rem;
+  --esp-3: 0.75rem;
+  --esp-4: 1rem;
+  --esp-5: 1.5rem;
+  --esp-6: 2rem;
+  --esp-7: 3rem;
+  --esp-8: 4.5rem;
+  --margen-lado: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+
+  /* Forma */
+  --radio-s: 0.375rem;
+  --radio-m: 0.75rem;
+  --radio-l: 1.25rem;
+  --radio-total: 999px;
+  --sombra-flota: 0 12px 40px -12px oklch(22% 0.02 265 / 0.25);
+
+  /* Movimiento (ritmo medio) */
+  --dur-rapida: 160ms;
+  --dur-media: 380ms;
+  --dur-lenta: 720ms;
+  --curva-entra: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --curva-sale: cubic-bezier(0.4, 0, 1, 1);
+
+  --orbe-grande: min(42vw, 15rem);
+  --orbe-chico: 2.75rem;
+  --barra-movil: 4.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: oklch(18% 0.015 265);
+    --color-superficie: oklch(22% 0.017 265);
+    --color-linea: oklch(32% 0.02 265);
+    --color-texto: oklch(95% 0.008 85);
+    --color-texto-suave: oklch(74% 0.015 265);
+    --color-acento: oklch(72% 0.14 262);
+    --color-acento-suave: oklch(32% 0.07 262);
+    --color-acento-texto: oklch(18% 0.015 265);
+    --color-calido-suave: oklch(32% 0.06 62);
+    --color-hueco: oklch(30% 0.05 155);
+    --color-bien: oklch(74% 0.14 155);
+    --color-mal: oklch(72% 0.15 25);
+    --color-foco: oklch(80% 0.12 262);
+  }
+}
