@@ -8,8 +8,9 @@ export interface OpcionesMigrar {
   forzarSemillas?: boolean;
   log?: (linea: string) => void;
   raiz?: string;
+  base?: 'clientes' | 'interno';
 }
 export const RAIZ_DB: string;
-export function archivos(carpeta: 'migraciones' | 'semilla', raiz?: string): { nombre: string; sql: string }[];
+export function archivos(carpeta: 'migraciones' | 'semilla', raiz?: string, base?: 'clientes' | 'interno'): { nombre: string; sql: string }[];
 export function sqlRoles(rol: string, raiz?: string): string;
 export function aplicarMigraciones(db: EjecutorSql, op?: OpcionesMigrar): Promise<string[]>;

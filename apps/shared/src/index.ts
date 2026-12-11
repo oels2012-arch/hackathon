@@ -5,3 +5,6 @@ export * from './rutas';
 export * from './vistas';
 export * from './herramientas';
 export * from './reservas';
+export * from './avisos';
+export * from './firma';
+export * from './vistas-internas';

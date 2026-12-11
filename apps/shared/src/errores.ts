@@ -11,6 +11,7 @@ export const CATALOGO_ERRORES = {
   PROHIBIDO: { estado: 403, mensaje: 'No tienes permiso para hacer esto.' },
   NO_ENCONTRADO: { estado: 404, mensaje: 'No encontramos lo que buscas.' },
   DATOS_INVALIDOS: { estado: 400, mensaje: 'Algunos datos no son válidos. Revísalos e intenta de nuevo.' },
+  AVISO_INVALIDO: { estado: 422, mensaje: 'El aviso no cumple el contrato.' },
   CONFLICTO: { estado: 409, mensaje: 'Esto choca con algo que ya existe (por ejemplo, un horario ocupado).' },
   DEMASIADAS_PETICIONES: { estado: 429, mensaje: 'Vas muy rápido. Espera un momento e intenta de nuevo.' },
   IA_NO_DISPONIBLE: { estado: 503, mensaje: 'El asistente no está disponible por ahora. Intenta en un momento.' },

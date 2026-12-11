@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 export const RAIZ_DB = dirname(fileURLToPath(import.meta.url));
 
-/** Archivos .sql de db/clientes/<carpeta>, en orden por nombre (0001_, 0201_, …). */
-export function archivos(carpeta, raiz = RAIZ_DB) {
-  const ruta = join(raiz, 'clientes', carpeta);
+/** Archivos .sql de db/<base>/<carpeta> (clientes o interno), en orden por nombre (0001_, 0201_, …). */
+export function archivos(carpeta, raiz = RAIZ_DB, base = 'clientes') {
+  const ruta = join(raiz, base, carpeta);
   return readdirSync(ruta)
     .filter((f) => f.endsWith('.sql'))
     .sort()
@@ -28,13 +28,13 @@ export function sqlRoles(rol, raiz = RAIZ_DB) {
 /**
  * Aplica migraciones y semillas que falten.
  * @param {{ query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> }} db
- * @param {{ incluirPrueba?: boolean, forzarSemillas?: boolean, log?: (linea: string) => void, raiz?: string }} [op]
+ * @param {{ incluirPrueba?: boolean, forzarSemillas?: boolean, log?: (linea: string) => void, raiz?: string, base?: 'clientes' | 'interno' }} [op]
  * @returns {Promise<string[]>} nombres aplicados en esta corrida
  */
 export async function aplicarMigraciones(db, op = {}) {
-  const { incluirPrueba = false, forzarSemillas = false, log = () => {}, raiz = RAIZ_DB } = op;
-  const migraciones = archivos('migraciones', raiz);
-  const semillas = archivos('semilla', raiz).filter((s) => incluirPrueba || !/\/9\d{3}_/.test(s.nombre));
+  const { incluirPrueba = false, forzarSemillas = false, log = () => {}, raiz = RAIZ_DB, base = 'clientes' } = op;
+  const migraciones = archivos('migraciones', raiz, base);
+  const semillas = archivos('semilla', raiz, base).filter((s) => incluirPrueba || !/\/9\d{3}_/.test(s.nombre));
 
   await db.query(`CREATE TABLE IF NOT EXISTS _migraciones (
     nombre    text PRIMARY KEY,
