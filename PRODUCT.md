@@ -6,6 +6,10 @@
 **La forma más fácil de llevar tu negocio.**
 Un sistema de citas que se maneja hablando, para negocios con sillas. Si alguien cancela, un agente llena el hueco desde la lista de espera.
 
+## Un solo sistema, se adapta a cada giro
+Se construye igual para todos. Solo cambian el **onboarding** y los **placeholders**: palabras (cliente/paciente, barbero/manicurista/terapeuta, silla/cabina/camilla), ejemplos de servicios y textos de ayuda.
+Ejemplos de giros: barberías, uñas, pestañas y cejas, estéticas, spas, masajes, tatuajes, dentistas, consultorios. El alta elige o deduce el giro y aplica su plantilla; el dueño puede corregir cualquier palabra.
+
 ## Para quién
 Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con las manos ocupadas.
 **Demo:** una barbería ficticia con 3 barberos.
