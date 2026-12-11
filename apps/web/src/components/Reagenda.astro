@@ -1,0 +1,125 @@
+---
+// Momento grande: alguien cancela, la lista de espera llena el hueco. Fondo tinta, el verde brilla.
+import Icono from "./Icono.astro";
+import { reagenda } from "../contenido";
+---
+<section class="momento reagenda sobre-tinta" style="--fondo-momento: var(--fondo-tinta)" data-fondo="--fondo-tinta" data-pin-reagenda aria-labelledby="t-reagenda">
+  <div class="contenedor reagenda__caja">
+    <div class="reagenda__texto">
+      <h2 class="titulo reagenda__titulo" id="t-reagenda">
+        {reagenda.titulo.split(" ").map((p, i, a) => (<><span class="palabra-caja"><span class="palabra" data-gran>{p}</span></span>{i < a.length - 1 ? " " : ""}</>))}
+      </h2>
+      <p class="insight reagenda__sub" data-re-sub>{reagenda.sub}</p>
+      <svg class="anillo" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+        <circle cx="100" cy="100" r="78" fill="none" stroke="var(--blanco-10)" stroke-width="22" />
+        <path d="M100 22 A78 78 0 0 1 172.6 71.5" fill="none" stroke="var(--azul)" stroke-width="22" />
+        <path d="M176.6 90 A78 78 0 0 1 160.5 149.3" fill="none" stroke="var(--uva)" stroke-width="22" />
+        <path class="anillo__hueco" d="M149 160.6 A78 78 0 0 1 88 177.1" fill="none" stroke="var(--blanco)" stroke-opacity="0.5" stroke-width="20" stroke-dasharray="4 5" />
+        <path class="anillo__lleno" data-anillo d="M149 160.6 A78 78 0 0 1 88 177.1" pathLength="1" fill="none" stroke="var(--verde)" stroke-width="22" stroke-dasharray="1 1" />
+        <path d="M70 172 A78 78 0 0 1 25 120" fill="none" stroke="var(--miel)" stroke-width="22" />
+        <g data-anillo-aguja style="transform-origin:100px 100px"><line x1="100" y1="100" x2="100" y2="48" stroke="var(--blanco)" stroke-width="9" stroke-linecap="round" /></g>
+        <line x1="100" y1="100" x2="138" y2="100" stroke="var(--verde)" stroke-width="9" stroke-linecap="round" />
+        <circle cx="100" cy="100" r="8" fill="var(--blanco)" />
+      </svg>
+    </div>
+    <div class="reagenda__escena">
+      <ol class="agenda" aria-label="Agenda de mañana (ejemplo)">
+        {reagenda.agenda.map((c) => (
+          <li class:list={["agenda__fila", c.cancela && "agenda__fila--hueco"]} data-fila={c.cancela ? "hueco" : undefined}>
+            <span class="agenda__hora">{c.hora}</span>
+            {c.cancela ? (
+              <span class="agenda__slot">
+                <span class="agenda__quien agenda__quien--sale" data-sale>{c.quien}<span class="sr-only"> (canceló)</span><span class="agenda__raya" aria-hidden="true" /></span>
+                <span class="agenda__quien agenda__quien--entra" data-entra-luis><Icono nombre="check" /> {c.entra}</span>
+              </span>
+            ) : (
+              <span class="agenda__slot"><span class="agenda__quien">{c.quien}</span></span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <ol class="chat" aria-label="Lo que pasa solo">
+        {reagenda.mensajes.map((m, i) => (
+          <li class:list={["chat__msg", `chat__msg--${m.tipo}`]} data-msg={i}>
+            {m.tipo === "app" && <Icono nombre="bell" />}
+            <span>{m.texto}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .reagenda {
+    color: var(--blanco);
+    background: var(--tinta) !important;
+  }
+  .reagenda__caja { display: grid; gap: var(--e-6); }
+  .reagenda__titulo { color: var(--blanco); max-width: 11ch; }
+  .reagenda__titulo .palabra:last-child { color: var(--verde); }
+  .reagenda__sub { color: color-mix(in oklch, var(--blanco) 85%, var(--tinta)); }
+  .reagenda__escena { display: grid; gap: var(--e-5); }
+  .reagenda__texto { position: relative; }
+  .anillo { position: absolute; right: -2rem; top: -1rem; width: 9rem; height: auto; opacity: 0.9; }
+  .anillo__lleno { stroke-dashoffset: 0; filter: drop-shadow(0 0 6px rgb(1 166 110 / 0.7)); }
+  @media (min-width: 60rem) { .anillo { position: static; width: 16rem; margin-top: var(--e-6); } }
+  .agenda { display: grid; gap: var(--e-2); }
+  .agenda__fila {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    align-items: center;
+    gap: var(--e-3);
+  }
+  .agenda__hora { font-family: var(--letra-titulo); color: color-mix(in oklch, var(--blanco) 75%, var(--tinta)); }
+  .agenda__slot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--e-3);
+    min-height: 3rem;
+    padding: 0 var(--e-4);
+    border-radius: var(--r-medio);
+    background: var(--blanco-10);
+    font-weight: 600;
+  }
+  .agenda__fila--hueco .agenda__slot {
+    background: var(--verde);
+    color: var(--tinta);
+  }
+  .agenda__quien--sale {
+    position: relative;
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .agenda__raya { display: none; }
+  :global(html.mov) .agenda__quien--sale { text-decoration: none; }
+  :global(html.mov) .agenda__raya {
+    display: block; position: absolute; left: -0.2em; right: -0.2em; top: 50%; height: 3px;
+    background: var(--rosa); border-radius: 2px; transform-origin: left center;
+  }
+  :global(html.mov) .agenda__fila--hueco .agenda__slot { border: 2px dashed transparent; }
+  .agenda__quien--entra { display: inline-flex; align-items: center; gap: var(--e-1); font-family: var(--letra-titulo); }
+  .agenda__quien--entra :global(.ico) { width: 1.1rem; height: 1.1rem; }
+  .chat { display: grid; gap: var(--e-2); }
+  .chat__msg {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--e-2);
+    width: fit-content;
+    max-width: 92%;
+    padding: var(--e-3) var(--e-4);
+    border-radius: var(--r-medio);
+    font-weight: 500;
+  }
+  .chat__msg :global(.ico) { width: 1.1rem; height: 1.1rem; color: var(--verde); margin-top: 0.15em; }
+  .chat__msg--sistema { background: transparent; border: 1px dashed color-mix(in oklch, var(--blanco) 35%, transparent); color: color-mix(in oklch, var(--blanco) 85%, var(--tinta)); }
+  .chat__msg--app { background: color-mix(in oklch, var(--blanco) 12%, var(--tinta)); }
+  .chat__msg--tu { justify-self: end; background: var(--verde); color: var(--tinta); font-family: var(--letra-titulo); padding-inline: var(--e-5); }
+
+  :global(html.mov) .reagenda { min-height: 100svh; display: grid; align-items: center; padding-block: 4.5rem var(--e-5); }
+  @media (min-width: 60rem) {
+    .reagenda__caja { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--e-8); }
+    .reagenda__titulo { font-size: clamp(3.5rem, 6.5vw, 6.5rem); }
+  }
+</style>

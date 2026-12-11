@@ -1,0 +1,102 @@
+---
+import Icono from "./Icono.astro";
+import Boton from "./Boton.astro";
+import Estela from "./Estela.astro";
+import RelojCartel from "./RelojCartel.astro";
+import { portada, giros } from "../contenido";
+const primero = giros[0]!;
+---
+<section class="momento portada reticula" id="inicio" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" aria-labelledby="titulo-portada">
+  <Estela cuantos={10} />
+  <RelojCartel class="portada__reloj" variante="c" />
+  <div class="contenedor portada__caja" data-salida>
+    <h1 class="titulo portada__titulo" id="titulo-portada">
+      <span class="sr-only">{portada.srTitulo}</span>
+      <span aria-hidden="true" class="portada__linea" data-portada-palabra>{portada.antes}</span>
+      <span aria-hidden="true" class="portada__giro" data-giro>
+        <span class="portada__giro-ico" data-giro-ico>
+          {giros.map((g, i) => (
+            <Icono vinil nombre={g.icono} color={g.color} data-giro-icono={i} class={i === 0 ? "activo" : ""} />
+          ))}
+        </span>
+        <span class:list={["portada__giro-texto", `c-${primero.color}`]} data-giro-texto>{primero.nombre}</span>
+      </span>
+      <span aria-hidden="true" class="portada__linea" data-portada-palabra>{portada.despues}</span>
+    </h1>
+    <p class="insight portada__sub" data-portada-sub>{portada.sub}</p>
+    <div data-portada-boton data-boton-crece><Boton /></div>
+  </div>
+  <script type="application/json" data-giros set:html={JSON.stringify(giros)} />
+</section>
+
+<style>
+  .portada {
+    min-height: calc(100svh - 4.25rem);
+    display: grid;
+    align-items: center;
+    padding-block: var(--e-7) var(--e-8);
+  }
+  :global(html.mov) .portada.reticula { background-color: transparent; }
+  .portada :global(.portada__reloj) {
+    position: absolute;
+    left: -14vw;
+    bottom: -18vw;
+    width: clamp(12rem, 46vw, 30rem);
+    z-index: 0;
+  }
+  .portada__caja {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: var(--e-5);
+  }
+  .portada__titulo {
+    display: grid;
+    justify-items: center;
+    font-size: clamp(2.6rem, 11vw, 7.5rem);
+    line-height: 1;
+  }
+  .portada__giro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2em;
+    min-height: 2.1em; /* reserva dos líneas para que no brinque */
+    font-size: 0.82em;
+    max-width: 100%;
+  }
+  .portada__giro-ico {
+    position: relative;
+    width: 0.9em;
+    height: 0.9em;
+    flex: none;
+  }
+  .portada__giro-ico :global(.ico) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .portada__giro-ico :global(.ico.activo) {
+    opacity: 1;
+  }
+  .portada__giro-texto {
+    display: inline-block;
+    text-wrap: balance;
+  }
+  /* Texto de color en tamaño grande: pasa 3:1 (AA texto grande) */
+  .portada__sub {
+    margin-top: var(--e-2);
+  }
+  .portada :global(.estela .ico) {
+    opacity: 0.9;
+  }
+  @media (max-width: 40rem) {
+    .portada :global(.estela .ico:nth-child(n + 7)) {
+      display: none;
+    }
+  }
+</style>

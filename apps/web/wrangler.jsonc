@@ -1,13 +1,15 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  // Cuenta: Deskathon clientes. Nunca otra cuenta (ni TYPEGREEN ni Ariasmichelle).
+  // Cuenta: Deskathon Clientes. Nunca otra cuenta (ni TYPEGREEN ni Ariasmichelle).
+  // Antes de desplegar: `npx wrangler whoami` y listar Workers para confirmar que el nombre no existe.
   "name": "deskathon-web",
   "account_id": "b6eb66af2e1bdaddd253ba9609509403",
   "compatibility_date": "2026-12-01",
-  // Pantalla estática (Vite + React lo instala su dueño). Vite deja el build en ./dist.
+  // Solo archivos estáticos: Astro deja el build en ./dist (sin código de Worker).
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
   },
   "observability": { "enabled": true }
 }

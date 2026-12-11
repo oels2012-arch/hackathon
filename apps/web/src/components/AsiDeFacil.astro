@@ -1,0 +1,202 @@
+---
+// "Video dentro del scroll": la app se arma por pasos mientras la sección queda fija.
+import Icono from "./Icono.astro";
+import { facil } from "../contenido";
+const [p1, p2, p3] = facil.pasos;
+---
+<section class="momento facil" style="--fondo-momento: var(--fondo-verde)" data-fondo="--fondo-verde" data-pin-facil aria-label="Cómo empiezas">
+  <div class="contenedor facil__pasos">
+    <article class="paso" data-paso="0">
+      <h2 class="titulo paso__titulo">{p1!.titulo}</h2>
+      <div class="cel" aria-hidden="true">
+        <div class="cel__pantalla pantalla-voz">
+          <span class="etiqueta-ejemplo">{facil.ejemplo}</span>
+          <div class="voz__orbe" data-orbe><Icono nombre="mic" /></div>
+          <div class="voz__onda" data-onda>{Array.from({ length: 14 }, (_, i) => <i style={`--h:${30 + ((i * 37) % 70)}%`} />)}</div>
+          <p class="voz__globo" data-globo>“{p1!.voz}”</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="paso" data-paso="1">
+      <h2 class="titulo paso__titulo">{p2!.titulo}</h2>
+      <div class="cel" aria-hidden="true">
+        <div class="cel__pantalla pantalla-lista">
+          <span class="etiqueta-ejemplo">{facil.ejemplo}</span>
+          <div class="lista__foto" data-foto>
+            <Icono nombre="camera" color="azul" />
+            {p2!.lista!.map((l) => <p>{l}</p>)}
+          </div>
+          <ul class="lista__servicios">
+            {p2!.servicios!.map((s) => (
+              <li data-servicio><Icono nombre="scissors" color="verde" /><span>{s.nombre}</span><b>{s.precio}</b></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="paso" data-paso="2">
+      <h2 class="titulo paso__titulo">{p3!.titulo}</h2>
+      <div class="cel" aria-hidden="true">
+        <div class="cel__pantalla pantalla-pagina">
+          <div class="pagina__portada" data-arma><span class="pagina__avatar"><Icono nombre="scissors" /></span></div>
+          <p class="pagina__nombre" data-arma>El Güero Barbería</p>
+          <p class="pagina__datos" data-arma><Icono nombre="star" color="miel" /> 4.9 · <Icono nombre="map-pin" color="uva" /> Centro</p>
+          <ul class="pagina__lista">
+            {p2!.servicios!.map((s) => <li data-arma><span>{s.nombre}</span><b>{s.precio}</b></li>)}
+          </ul>
+          <span class="pagina__cta" data-arma>Apartar cita</span>
+          <span class="etiqueta-ejemplo pagina__ej">Ejemplo</span>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<style>
+  .facil__pasos {
+    display: grid;
+    gap: var(--e-8);
+  }
+  .paso {
+    display: grid;
+    justify-items: center;
+    gap: var(--e-5);
+    text-align: center;
+  }
+  .paso__titulo {
+    font-size: var(--t-subtitulo);
+    max-width: 14ch;
+  }
+  :global(html.mov) .facil {
+    min-height: 100svh;
+    display: grid;
+    align-items: center;
+    padding-block: 4.5rem var(--e-5);
+  }
+  :global(html.mov) .facil__pasos {
+    width: 100%;
+    gap: 0;
+  }
+  :global(html.mov) .paso {
+    grid-area: 1 / 1;
+  }
+  :global(html.mov) .facil .cel {
+    --cel-ancho: min(17rem, 72vw, 31svh);
+  }
+  @media (min-width: 60rem) {
+    .paso {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      text-align: left;
+      justify-items: start;
+      gap: var(--e-8);
+    }
+    .paso__titulo { font-size: clamp(3rem, 5.5vw, 5.5rem); }
+    :global(html.mov) .facil .cel { --cel-ancho: min(19rem, 36svh); }
+  }
+
+  /* Pantalla 1: voz */
+  .pantalla-voz {
+    align-items: center;
+    justify-content: center;
+    gap: var(--e-5);
+    background: var(--fondo-verde);
+  }
+  .voz__orbe {
+    display: grid;
+    place-items: center;
+    width: 5.5rem;
+    height: 5.5rem;
+    border-radius: 50%;
+    background: var(--verde);
+    color: var(--tinta);
+    box-shadow: 0 0 0 0.6rem color-mix(in oklch, var(--verde) 25%, transparent), 0 0 0 1.3rem color-mix(in oklch, var(--verde) 12%, transparent);
+  }
+  .voz__orbe :global(.ico) { width: 2.2rem; height: 2.2rem; }
+  .voz__onda {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 2rem;
+  }
+  .voz__onda i {
+    width: 4px;
+    height: var(--h);
+    border-radius: 2px;
+    background: var(--verde-texto);
+  }
+  .voz__globo {
+    background: var(--blanco);
+    border-radius: var(--r-medio) var(--r-medio) var(--r-medio) var(--r-chico);
+    padding: var(--e-3);
+    text-align: left;
+    font-weight: 500;
+    box-shadow: var(--sombra);
+  }
+
+  /* Pantalla 2: lista → servicios */
+  .lista__foto {
+    position: relative;
+    padding: var(--e-4) var(--e-4) var(--e-3);
+    background: var(--menta);
+    border: 1px dashed var(--menta-2);
+    border-radius: var(--r-chico);
+    font-style: italic;
+    font-size: var(--t-mini);
+    rotate: -3deg;
+  }
+  .lista__foto :global(.ico) { position: absolute; right: 0.4rem; top: 0.4rem; width: 1rem; height: 1rem; }
+  .lista__servicios { display: grid; gap: var(--e-2); }
+  .lista__servicios li,
+  .pagina__lista li {
+    display: flex;
+    align-items: center;
+    gap: var(--e-2);
+    padding: var(--e-2) var(--e-3);
+    border-radius: var(--r-chico);
+    background: var(--menta);
+    font-weight: 500;
+  }
+  .lista__servicios li :global(.ico) { width: 1rem; height: 1rem; }
+  .lista__servicios b,
+  .pagina__lista b { margin-left: auto; color: var(--verde-texto); }
+
+  /* Pantalla 3: página de reservas */
+  .pantalla-pagina { padding-top: 0; gap: var(--e-2); }
+  .pagina__portada {
+    margin-inline: calc(var(--e-4) * -1);
+    height: 5.5rem;
+    background: linear-gradient(135deg, var(--verde), var(--azul));
+    display: grid;
+    place-items: end start;
+    padding: 0 var(--e-4);
+  }
+  .pagina__avatar {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--blanco);
+    border: 3px solid var(--blanco);
+    translate: 0 50%;
+    color: var(--tinta);
+  }
+  .pagina__avatar :global(.ico) { width: 1.4rem; height: 1.4rem; }
+  .pagina__nombre { margin-top: var(--e-5); font-family: var(--letra-titulo); font-size: 1rem; }
+  .pagina__datos { display: flex; align-items: center; gap: var(--e-1); font-size: var(--t-mini); }
+  .pagina__datos :global(.ico) { width: 0.9rem; height: 0.9rem; }
+  .pagina__lista { display: grid; gap: var(--e-2); margin-top: var(--e-2); }
+  .pagina__cta {
+    margin-top: auto;
+    text-align: center;
+    padding: var(--e-3);
+    border-radius: var(--r-pastilla);
+    background: var(--tinta);
+    color: var(--blanco);
+    font-weight: 700;
+  }
+  .pagina__ej { text-align: center; }
+</style>

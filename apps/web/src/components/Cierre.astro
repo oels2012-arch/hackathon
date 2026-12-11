@@ -1,0 +1,31 @@
+---
+import Logo from "./Logo.astro";
+import Boton from "./Boton.astro";
+import Estela from "./Estela.astro";
+import { marca } from "../contenido";
+---
+<section class="momento cierre reticula" style="--fondo-momento: var(--fondo-verde)" data-fondo="--fondo-verde" aria-labelledby="t-cierre">
+  <Estela cuantos={8} />
+  <div class="contenedor cierre__caja">
+    <h2 class="cierre__lema" id="t-cierre" data-entra="sube">{marca.lema}</h2>
+    <div class="cierre__logo" data-logo-gigante><Logo /></div>
+    <div data-boton-crece><Boton /></div>
+  </div>
+</section>
+<footer class="pie">
+  <span>© 2026 {marca.nombre}</span>
+  <span>Citas que se manejan hablando.</span>
+</footer>
+
+<style>
+  .cierre { padding-block: var(--e-9); }
+  .cierre__caja { position: relative; z-index: 1; display: grid; justify-items: center; gap: var(--e-6); text-align: center; }
+  .cierre__lema { font-family: var(--letra-titulo); font-weight: 400; font-size: var(--t-subtitulo); line-height: 1.05; }
+  .cierre__logo { font-size: clamp(4rem, 19vw, 22rem); white-space: nowrap; justify-self: center; }
+  .cierre__caja { overflow: visible; }
+  .pie {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e-2);
+    padding: var(--e-5) var(--orilla);
+    background: var(--tinta); color: var(--blanco); font-size: var(--t-chico);
+  }
+</style>

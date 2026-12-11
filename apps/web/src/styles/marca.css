@@ -1,0 +1,98 @@
+/* Marca ¡YAKéDO! — todo sale del logo (design-system/decisiones.md).
+   Ningún color o tamaño suelto fuera de estas variables. */
+
+:root {
+  /* Colores medidos del logo */
+  --tinta: #092727;
+  --verde: #01a66e;
+  --azul: #0e82b5;
+  --uva: #6558b2;
+  --rosa: #d45b90;
+  --miel: #ab731d;
+  --blanco: #fcfefd;
+  --menta: #eef4f2;
+  --menta-2: #dae5e1;
+
+  /* Verde para texto/botones sobre claro (AA 4.6:1 con blanco). El verde del logo solo pasa AA sobre tinta. */
+  --verde-texto: #008556;
+  --blanco-10: rgb(252 254 253 / 0.1); /* superficie sobre tinta */
+  --tinta-suave: color-mix(in oklch, var(--tinta) 72%, var(--blanco));
+
+  /* Fondos suaves por momento (el fondo cambia de color al bajar) */
+  --fondo-base: var(--blanco);
+  --fondo-menta: var(--menta);
+  --fondo-verde: color-mix(in oklch, var(--verde) 11%, var(--blanco));
+  --fondo-azul: color-mix(in oklch, var(--azul) 10%, var(--blanco));
+  --fondo-uva: color-mix(in oklch, var(--uva) 10%, var(--blanco));
+  --fondo-rosa: color-mix(in oklch, var(--rosa) 10%, var(--blanco));
+  --fondo-miel: color-mix(in oklch, var(--miel) 12%, var(--blanco));
+  --fondo-tinta: var(--tinta);
+
+  /* Tintes para pantallas falsas de la app */
+  --linea: color-mix(in oklch, var(--tinta) 14%, var(--blanco));
+  --sombra: 0 1px 0 color-mix(in oklch, var(--tinta) 8%, transparent),
+    0 18px 40px -18px color-mix(in oklch, var(--tinta) 35%, transparent);
+
+  /* Retícula brutalista */
+  --reticula: color-mix(in oklch, var(--tinta) 7%, transparent);
+  --reticula-paso: 3rem;
+
+  /* Bloques planos de color sólido (palabras enormes) */
+  --bloque-verde: var(--verde);
+  --bloque-uva: var(--uva);
+  --bloque-miel: var(--miel);
+  --bloque-rosa: var(--rosa);
+  --bloque-azul: var(--azul);
+
+  /* Letras */
+  --letra-titulo: "Archivo Black", "Archivo", sans-serif;
+  --letra-texto: "Archivo", sans-serif;
+
+  /* Tamaños (móvil primero, crecen con la pantalla) */
+  --t-gigante: clamp(3.4rem, 15vw, 13rem);
+  --t-titulo: clamp(2.25rem, 8.5vw, 6rem);
+  --t-subtitulo: clamp(1.5rem, 5vw, 3rem);
+  --t-insight: clamp(1.125rem, 3.4vw, 1.625rem);
+  --t-texto: 1rem;
+  --t-chico: 0.875rem;
+  --t-mini: 0.75rem;
+
+  /* Espacios */
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --e-7: 3rem;
+  --e-8: 5rem;
+  --e-9: 8rem;
+  --orilla: 1rem; /* margen lateral móvil */
+  --ancho: 72rem;
+
+  /* Formas */
+  --r-chico: 0.5rem;
+  --r-medio: 1rem;
+  --r-grande: 1.75rem;
+  --r-pastilla: 999px;
+  --trazo-icono: 2;
+
+  /* Movimiento */
+  --dur-rapida: 0.25s;
+  --dur-media: 0.6s;
+  --curva: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Foco */
+  --foco: 3px solid var(--uva);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --orilla: 2rem;
+  }
+}
+@media (min-width: 80rem) {
+  :root {
+    --orilla: 3rem;
+  }
+}

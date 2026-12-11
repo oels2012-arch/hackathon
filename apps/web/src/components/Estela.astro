@@ -1,0 +1,21 @@
+---
+// Estela de íconos del logo, a los lados. Posiciones en % del contenedor.
+import Icono from "./Icono.astro";
+import { estela } from "../contenido";
+interface Props { lado?: "ambos" | "izq" | "der"; cuantos?: number; class?: string }
+const { lado = "ambos", cuantos = 8, class: clase = "" } = Astro.props;
+// arco suave como la estela que deja la mano en el logo
+const puntos = Array.from({ length: cuantos }, (_, i) => {
+  const t = i / Math.max(1, cuantos - 1);
+  const izq = lado === "izq" || (lado === "ambos" && i % 2 === 0);
+  const x = izq ? 3 + Math.sin(t * Math.PI) * 9 : 97 - Math.sin(t * Math.PI) * 9;
+  const y = 8 + t * 80;
+  const r = Math.round((t - 0.5) * 30) * (izq ? 1 : -1);
+  return { x, y, r, ...estela[i % estela.length]! };
+});
+---
+<div class:list={["estela", clase]} aria-hidden="true">
+  {puntos.map((p) => (
+    <Icono vinil nombre={p.icono} color={p.color} data-vuela style={`left:${p.x}%;top:${p.y}%;rotate:${p.r}deg;translate:-50% -50%`} />
+  ))}
+</div>

@@ -1,0 +1,35 @@
+---
+import Icono from "./Icono.astro";
+import { preguntas } from "../contenido";
+---
+<section class="momento preguntas" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" aria-label="Preguntas frecuentes">
+  <div class="contenedor preguntas__caja" data-salida>
+    {preguntas.map((q) => (
+      <details class="pregunta" data-entra="sube">
+        <summary>
+          <span>{q.p}</span>
+          <Icono nombre="chevron-down" class="pregunta__flecha" />
+        </summary>
+        <p class="pregunta__r">{q.r}</p>
+      </details>
+    ))}
+  </div>
+</section>
+
+<style>
+  .preguntas__caja { max-width: 46rem; display: grid; }
+  .pregunta { border-bottom: 2px solid var(--menta-2); }
+  .pregunta summary {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--e-4);
+    padding: var(--e-5) 0;
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--letra-titulo);
+    font-size: clamp(1.15rem, 3.6vw, 1.6rem);
+    line-height: 1.15;
+  }
+  .pregunta summary::-webkit-details-marker { display: none; }
+  .pregunta :global(.pregunta__flecha) { width: 1.5rem; height: 1.5rem; color: var(--verde-texto); transition: rotate var(--dur-rapida) var(--curva); }
+  .pregunta[open] :global(.pregunta__flecha) { rotate: 180deg; }
+  .pregunta__r { padding-bottom: var(--e-5); font-size: var(--t-insight); max-width: 34ch; }
+</style>

@@ -1,0 +1,16 @@
+---
+// Mano en pistolita (línea simple, como la del logo). Apunta a la derecha; "espejo" la voltea.
+interface Props { espejo?: boolean; class?: string }
+const { espejo = false, class: clase = "" } = Astro.props;
+---
+<svg class:list={["mano", espejo && "mano--espejo", clase]} viewBox="0 0 124 84" aria-hidden="true" focusable="false">
+  <g fill="var(--blanco)" stroke="var(--tinta)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M8 48 C8 30 20 20 38 19 L66 10 C74 8 80 15 74 21 L58 31 L110 31 C119 31 119 44 110 44 L64 44 C70 47 68 55 61 55 C67 58 65 66 58 66 C63 70 59 77 52 76 L30 76 C16 76 8 64 8 48 Z" />
+  </g>
+  <g fill="none" stroke="var(--tinta)" stroke-width="4" stroke-linecap="round">
+    <path d="M44 44 L56 44" /><path d="M46 55 L56 55" /><path d="M44 66 L52 66" />
+  </g>
+</svg>
+<style>
+  .mano--espejo { scale: -1 1; }
+</style>

@@ -1,0 +1,47 @@
+---
+// Wordmark ¡YAKéDO!: YAK + é-reloj + DO, con manos que señalan al centro.
+import ERelo from "./ERelo.astro";
+import Mano from "./Mano.astro";
+interface Props { manos?: boolean; class?: string; etiqueta?: boolean }
+const { manos = false, class: clase = "", etiqueta = true } = Astro.props;
+---
+<span class:list={["logo", clase]} role={etiqueta ? "img" : undefined} aria-label={etiqueta ? "¡YAKéDO!" : undefined} aria-hidden={etiqueta ? undefined : "true"}>
+  {manos && <Mano class="logo__mano logo__mano--izq" />}
+  <span class="logo__palabra" aria-hidden="true">
+    <span class="logo__letra">Y</span><span class="logo__letra">A</span><span class="logo__letra">K</span><span class="logo__letra logo__letra--e"><ERelo /></span><span class="logo__letra">D</span><span class="logo__letra">O</span>
+  </span>
+  {manos && <Mano espejo class="logo__mano logo__mano--der" />}
+</span>
+
+<style>
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    color: var(--tinta);
+    font-family: var(--letra-titulo);
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .logo__palabra {
+    display: inline-flex;
+    align-items: baseline;
+  }
+  .logo__letra {
+    display: inline-block;
+  }
+  .logo__letra--e {
+    width: 0.8em;
+    margin-inline: 0.02em;
+    translate: 0 0.08em;
+  }
+  .logo__letra--e :global(svg) {
+    width: 100%;
+    height: auto;
+  }
+  .logo :global(.logo__mano) {
+    width: 1.35em;
+    height: auto;
+    flex: none;
+  }
+</style>

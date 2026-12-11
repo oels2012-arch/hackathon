@@ -1,0 +1,42 @@
+---
+// Una palabra enorme por pantalla, cortada por el borde, sobre bloque plano de color (brutalista, Genie).
+import RelojCartel from "./RelojCartel.astro";
+interface Props { palabra: string; bloque: "verde" | "uva" | "miel" | "rosa" | "azul"; sentido?: 1 | -1 }
+const { palabra, bloque, sentido = 1 } = Astro.props;
+const claro = bloque === "uva" || bloque === "azul";
+---
+<div class:list={["momento", "enorme", "reticula", claro && "enorme--claro"]} style={`--fondo-momento: var(--bloque-${bloque})`} data-fondo={`--bloque-${bloque}`}>
+  <RelojCartel class="enorme__reloj" variante={sentido > 0 ? "a" : "b"} />
+  <p class="enorme__palabra" data-enorme={sentido}>{palabra}</p>
+</div>
+
+<style>
+  .enorme {
+    --reticula: color-mix(in oklch, var(--tinta) 12%, transparent);
+    min-height: 88svh;
+    display: grid;
+    align-items: center;
+    padding-inline: 0;
+    color: var(--tinta);
+  }
+  :global(html.mov) .enorme { background-color: transparent; }
+  .enorme--claro { color: var(--blanco); --reticula: color-mix(in oklch, var(--blanco) 14%, transparent); }
+  .enorme__palabra {
+    position: relative;
+    z-index: 1;
+    font-family: var(--letra-titulo);
+    font-size: clamp(6rem, 34vw, 30rem);
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    padding-left: 6vw;
+  }
+  .enorme :global(.enorme__reloj) {
+    position: absolute;
+    right: -12vw;
+    top: 50%;
+    translate: 0 -50%;
+    width: min(70vw, 34rem);
+    opacity: 0.95;
+  }
+</style>

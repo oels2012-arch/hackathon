@@ -1,0 +1,47 @@
+---
+import Icono from "./Icono.astro";
+import { plan } from "../contenido";
+---
+<section class="momento plan" style="--fondo-momento: var(--fondo-menta)" data-fondo="--fondo-menta" aria-label="Precios">
+  <div class="contenedor plan__caja" data-salida>
+    <ul class="plan__columnas">
+      {plan.planes.map((p) => (
+        <li class:list={["plan__col", p.destacado && "plan__col--destacado"]} data-entra="sube">
+          <h2 class="plan__nombre">{p.nombre}</h2>
+          <p class="plan__precio"><span class="plan__monto">{p.precio}</span> <span class="plan__moneda">{plan.moneda}</span></p>
+          <ul class="plan__incluye">
+            {p.incluye.map((x) => <li><Icono nombre="check" /> {x}</li>)}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    <p class="plan__linea" data-entra="sube">{plan.linea}</p>
+  </div>
+</section>
+
+<style>
+  .plan__caja { display: grid; gap: var(--e-6); }
+  .plan__columnas { display: grid; gap: var(--e-4); }
+  .plan__col {
+    display: grid; align-content: start; gap: var(--e-3);
+    padding: var(--e-6) var(--e-5);
+    border-radius: var(--r-grande);
+    border: 2px solid var(--menta-2);
+    background: var(--blanco);
+  }
+  .plan__col--destacado { background: var(--tinta); color: var(--blanco); border-color: var(--tinta); }
+  .plan__nombre { font-family: var(--letra-titulo); font-size: var(--t-insight); font-weight: 400; }
+  .plan__col--destacado .plan__nombre { color: var(--verde); }
+  .plan__precio { display: flex; align-items: baseline; gap: var(--e-2); flex-wrap: wrap; }
+  .plan__monto { font-family: var(--letra-titulo); font-size: clamp(2.75rem, 9vw, 4rem); line-height: 1; }
+  .plan__moneda { font-size: var(--t-chico); font-weight: 600; }
+  .plan__incluye { display: grid; gap: var(--e-2); margin-top: var(--e-2); }
+  .plan__incluye li { display: flex; align-items: center; gap: var(--e-2); }
+  .plan__incluye :global(.ico) { width: 1.1rem; height: 1.1rem; color: var(--verde-texto); }
+  .plan__col--destacado .plan__incluye :global(.ico) { color: var(--verde); }
+  .plan__linea { font-weight: 600; text-align: center; }
+  @media (min-width: 60rem) {
+    .plan__columnas { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+    .plan__col--destacado { transform: translateY(-1rem); }
+  }
+</style>

@@ -1,0 +1,115 @@
+---
+// Pantallas apiladas en diagonal que se deslizan a distinto ritmo (Savor).
+import Titulo from "./Titulo.astro";
+import Icono from "./Icono.astro";
+import RelojCartel from "./RelojCartel.astro";
+import { reservan, facil } from "../contenido";
+const servicios = facil.pasos[1]!.servicios!;
+---
+<section class="momento reservan" style="--fondo-momento: var(--fondo-azul)" data-fondo="--fondo-azul" aria-labelledby="t-reservan">
+  <div class="contenedor reservan__caja" data-salida>
+    <Titulo id="t-reservan" texto={reservan.titulo} class="reservan__titulo" />
+    <div class="reservan__pila" aria-hidden="true">
+      <div class="reservan__capa reservan__capa--0" data-vel="0.3">
+        <div class="cartel"><RelojCartel variante="b" /></div>
+      </div>
+      <div class="reservan__capa reservan__capa--1" data-vel="0.18">
+        <div class="cel"><div class="cel__pantalla">
+          <span class="paso-num"><b>1</b> {reservan.pasos[0]}</span>
+          <ul class="r-lista">
+            {servicios.map((s, i) => <li class:list={[i === 0 && "elegido"]}><span>{s.nombre}</span><b>{s.precio}</b></li>)}
+          </ul>
+        </div></div>
+      </div>
+      <div class="reservan__capa reservan__capa--2" data-vel="0.08">
+        <div class="cel"><div class="cel__pantalla">
+          <span class="paso-num"><b>2</b> {reservan.pasos[1]}</span>
+          <p class="r-dia"><Icono nombre="calendar" color="azul" /> Mañana</p>
+          <ul class="r-horas">
+            {reservan.horas.map((h) => <li class:list={[h === "4:00" && "elegido"]}>{h}</li>)}
+          </ul>
+        </div></div>
+      </div>
+      <div class="reservan__capa reservan__capa--3" data-vel="-0.04">
+        <div class="cel"><div class="cel__pantalla r-listo">
+          <span class="paso-num"><b>3</b> {reservan.pasos[2]}</span>
+          <span class="r-check"><Icono nombre="calendar-check" /></span>
+          <p class="r-resumen">Corte con Toño<br />Mañana · 4:00 p. m.</p>
+          {reservan.calendarios.map((c) => <span class="r-cal"><Icono nombre="calendar" /> {c}</span>)}
+        </div></div>
+      </div>
+      <p class="aviso" data-entra="aviso"><Icono nombre="bell" color="miel" /><span>{reservan.aviso}</span></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .reservan__caja { display: grid; gap: var(--e-7); }
+  .reservan__titulo { max-width: 12ch; }
+  .reservan__pila {
+    position: relative;
+    height: calc(min(15rem, 56vw) * 2.06 + 7rem);
+    --cel-w: min(15rem, 56vw);
+  }
+  .reservan__pila .cel { --cel-ancho: var(--cel-w); }
+  .reservan__capa { position: absolute; top: 0; }
+  .reservan__capa--0 { left: 50%; top: -2rem; rotate: -10deg; }
+  .cartel {
+    width: calc(var(--cel-w) * 0.95);
+    aspect-ratio: 3 / 4;
+    border-radius: var(--r-grande);
+    background: var(--miel);
+    display: grid;
+    place-items: center;
+    padding: var(--e-4);
+    box-shadow: var(--sombra);
+  }
+  .cartel :global(svg) { width: 100%; }
+  .reservan__capa--1 { left: 0; top: 0; rotate: -6deg; }
+  .reservan__capa--2 { left: 50%; translate: -50% 0; top: 2.5rem; rotate: 2deg; }
+  .reservan__capa--3 { right: 0; top: 5rem; rotate: 6deg; }
+  .paso-num { display: flex; align-items: center; gap: var(--e-2); font-weight: 700; }
+  .paso-num b {
+    display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+    background: var(--tinta); color: var(--blanco); font-size: var(--t-mini);
+  }
+  .r-lista, .r-horas { display: grid; gap: var(--e-2); }
+  .r-lista li { display: flex; justify-content: space-between; padding: var(--e-3); border-radius: var(--r-chico); background: var(--menta); }
+  .r-horas { grid-template-columns: 1fr 1fr; }
+  .r-horas li { text-align: center; padding: var(--e-3) 0; border-radius: var(--r-chico); background: var(--menta); font-weight: 600; }
+  .elegido { background: var(--tinta) !important; color: var(--blanco); }
+  .r-dia { display: flex; align-items: center; gap: var(--e-2); font-weight: 600; }
+  .r-dia :global(.ico) { width: 1.1rem; height: 1.1rem; }
+  .r-listo { align-items: center; text-align: center; }
+  .r-check {
+    display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%;
+    background: var(--verde); color: var(--tinta); margin-top: var(--e-3);
+  }
+  .r-check :global(.ico) { width: 2rem; height: 2rem; }
+  .r-resumen { font-weight: 700; }
+  .r-cal {
+    display: flex; align-items: center; justify-content: center; gap: var(--e-2); width: 100%;
+    padding: var(--e-2); border-radius: var(--r-pastilla); border: 1.5px solid var(--linea); font-size: var(--t-mini); font-weight: 600;
+  }
+  .r-cal :global(.ico) { width: 0.95rem; height: 0.95rem; }
+  .aviso {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    translate: -50% 0;
+    z-index: 2;
+    display: flex; align-items: center; gap: var(--e-3);
+    width: max-content; max-width: 100%;
+    padding: var(--e-3) var(--e-4);
+    border-radius: var(--r-medio);
+    background: var(--blanco);
+    box-shadow: var(--sombra);
+    font-weight: 600;
+  }
+  @media (min-width: 60rem) {
+    .reservan__caja { grid-template-columns: 0.8fr 1.2fr; align-items: center; }
+    .reservan__pila { --cel-w: 15.5rem; height: 40rem; }
+    .reservan__capa--1 { left: 2%; }
+    .reservan__capa--3 { right: 2%; top: 6rem; }
+  }
+</style>

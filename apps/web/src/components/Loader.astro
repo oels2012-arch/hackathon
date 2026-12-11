@@ -1,0 +1,60 @@
+---
+// Loader: los íconos llegan volando y forman la estela, la é-reloj gira, las manos señalan y aparece el logo.
+// Solo existe con movimiento (html.mov). Si el JS falla, se quita solo por CSS (~3.2 s).
+import Logo from "./Logo.astro";
+import Icono from "./Icono.astro";
+import { estela } from "../contenido";
+const iconos = estela.slice(0, 10);
+---
+<div class="loader" data-loader aria-hidden="true">
+  <div class="loader__estela">
+    {iconos.map((ic, i) => {
+      const lado = i % 2 === 0 ? -1 : 1;
+      const paso = Math.floor(i / 2);
+      const x = lado * (16 + paso * 7);
+      const y = (paso % 2 === 0 ? -1 : 1) * (14 + paso * 3);
+      return <Icono vinil nombre={ic.icono} color={ic.color} data-loader-ico style={`--x:${x}vw;--y:${y}vh`} />;
+    })}
+  </div>
+  <div class="loader__logo" data-loader-logo><Logo manos etiqueta={false} /></div>
+</div>
+
+<style>
+  .loader {
+    display: none;
+  }
+  :global(html.mov) .loader {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    background: var(--blanco);
+    animation: loader-sale 0.4s 3.2s var(--curva) forwards;
+  }
+  :global(html.mov.cargado) .loader {
+    display: none;
+  }
+  .loader__estela {
+    position: absolute;
+    inset: 0;
+  }
+  .loader__estela :global(.ico) {
+    position: absolute;
+    left: calc(50% + var(--x));
+    top: calc(50% + var(--y));
+    width: clamp(1.4rem, 3.6vw, 2.4rem);
+    height: auto;
+    margin: -0.7rem 0 0 -0.7rem;
+  }
+  .loader__logo {
+    position: relative;
+    font-size: clamp(2.4rem, 11vw, 6.5rem);
+  }
+  @keyframes loader-sale {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+</style>

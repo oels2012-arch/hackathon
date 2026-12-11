@@ -3,5 +3,22 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Web de presentación de ¡YAKéDO! (Eddy)"
+  "description": "Web de presentación de ¡YAKéDO! (Eddy)",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "shots": "node scripts/shots.mjs"
+  },
+  "dependencies": {
+    "@fontsource/archivo": "5.3.0",
+    "@fontsource/archivo-black": "5.3.0",
+    "astro": "7.4.13",
+    "gsap": "3.15.1",
+    "lenis": "1.3.28"
+  },
+  "devDependencies": {
+    "lucide-static": "1.86.0"
+  }
 }

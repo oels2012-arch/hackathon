@@ -1,0 +1,31 @@
+---
+// Ícono de línea (Lucide, MIT) inline. Con `vinil`: trazo grueso con volumen suave (objeto 3D tipo vinil).
+import { iconos } from "../iconos";
+interface Props {
+  nombre: string;
+  color?: string;
+  class?: string;
+  titulo?: string;
+  vinil?: boolean;
+  [k: string]: unknown;
+}
+const { nombre, color, class: clase = "", titulo, vinil = false, ...resto } = Astro.props;
+const cuerpo = iconos[nombre] ?? "";
+const html = vinil ? `<g filter="url(#vinil)">${cuerpo}</g>` : cuerpo;
+---
+<svg
+  class:list={["ico", vinil && "ico--vinil", color && `c-${color}`, clase]}
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width={vinil ? "3" : "2"}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden={titulo ? undefined : "true"}
+  role={titulo ? "img" : undefined}
+  aria-label={titulo}
+  focusable="false"
+  {...resto}
+  set:html={html}
+/>

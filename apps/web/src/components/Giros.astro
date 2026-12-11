@@ -1,0 +1,65 @@
+---
+// Todos los giros vuelan y se acomodan en arco (como la biblioteca de Genie).
+import Titulo from "./Titulo.astro";
+import Icono from "./Icono.astro";
+import { todos, giros } from "../contenido";
+const n = giros.length;
+const porFila = Math.ceil(n / 3);
+const filas = [0, 1, 2].map((f) => giros.slice(f * porFila, (f + 1) * porFila));
+---
+<section class="momento giros" style="--fondo-momento: var(--fondo-miel)" data-fondo="--fondo-miel" aria-labelledby="t-giros">
+  <div class="contenedor giros__caja" data-salida>
+    <ul class="arco" aria-label="Negocios que agendan citas">
+      {filas.map((fila, f) =>
+        fila.map((g, i) => {
+          const t = fila.length === 1 ? 0.5 : i / (fila.length - 1);
+          const a = -78 + t * 156; // grados sobre el arco
+          return (
+            <li class="arco__giro" style={`--a:${a.toFixed(1)}deg;--rad:var(--rad-${f})`}>
+              <span class="arco__vuela" data-giro-arco>
+                <Icono vinil nombre={g.icono} color={g.color} />
+                <span>{g.nombre}</span>
+              </span>
+            </li>
+          );
+        }),
+      )}
+    </ul>
+    <Titulo id="t-giros" texto={todos.titulo} class="giros__titulo" />
+  </div>
+</section>
+
+<style>
+  .giros__caja { display: grid; gap: var(--e-7); justify-items: center; text-align: center; }
+  .giros__titulo { max-width: 12ch; }
+  .arco {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-3) var(--e-4);
+    max-width: 40rem;
+  }
+  .arco__giro { font-weight: 600; white-space: nowrap; }
+  .arco__vuela { display: inline-flex; align-items: center; gap: var(--e-2); }
+  .arco__giro :global(.ico) { width: 2.25rem; height: 2.25rem; }
+  @media (min-width: 60rem) {
+    .giros__caja { grid-template-rows: auto; }
+    .arco {
+      --rad-0: 38rem;
+      --rad-1: 28.5rem;
+      --rad-2: 19rem;
+      position: relative;
+      display: block;
+      width: 100%;
+      max-width: none;
+      height: 40rem;
+    }
+    .arco__giro {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 0rem);
+      transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(var(--rad) * -1)) rotate(calc(var(--a) * -1));
+      font-size: var(--t-chico);
+    }
+    .arco__vuela { flex-direction: column; gap: var(--e-1); white-space: normal; max-width: 7.5rem; text-align: center; line-height: 1.15; }
+    .arco__giro :global(.ico) { width: 3.25rem; height: 3.25rem; }
+    .giros__titulo { margin-top: -12rem; position: relative; }
+  }
+</style>

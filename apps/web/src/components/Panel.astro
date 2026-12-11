@@ -1,0 +1,79 @@
+---
+// Le preguntas y la pantalla se vuelve la respuesta (barras por barbero).
+import Titulo from "./Titulo.astro";
+import Icono from "./Icono.astro";
+import { panel } from "../contenido";
+const max = Math.max(...panel.barras.map((b) => b.valor));
+const fmt = (n: number) => "$" + n.toLocaleString("es-MX");
+---
+<section class="momento panel" style="--fondo-momento: var(--fondo-uva)" data-fondo="--fondo-uva" aria-labelledby="t-panel">
+  <div class="contenedor panel__caja" data-salida>
+    <Titulo id="t-panel" texto={panel.titulo} class="panel__titulo" />
+    <div class="panel__escena">
+      <div class="panel__pregunta" data-entra="izq">
+        <span class="orbe" data-orbe-panel aria-hidden="true"><Icono nombre="mic" /></span>
+        <p class="panel__globo">“{panel.pregunta}”</p>
+      </div>
+      <figure class="grafica" data-entra="sube">
+        <figcaption class="grafica__cap"><Icono nombre="chart-column" color="uva" /> Ventas de la semana · ejemplo</figcaption>
+        <ul class="grafica__barras">
+          {panel.barras.map((b) => (
+            <li class="grafica__fila">
+              <span class="grafica__quien">{b.quien}</span>
+              <span class="grafica__pista"><span class:list={["grafica__barra", `b-${b.color}`]} data-barra style={`--v:${(b.valor / max).toFixed(3)}`} /></span>
+              <span class="grafica__valor">{fmt(b.valor)}</span>
+            </li>
+          ))}
+        </ul>
+      </figure>
+      <p class="insight panel__sub" data-entra="sube">{panel.sub}</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .panel__caja { display: grid; gap: var(--e-7); }
+  .panel__titulo { max-width: 13ch; }
+  .panel__escena { display: grid; gap: var(--e-6); }
+  .panel__pregunta { display: flex; align-items: center; gap: var(--e-4); }
+  .orbe {
+    display: grid; place-items: center; flex: none;
+    width: 4.5rem; height: 4.5rem; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--blanco) 0 8%, var(--verde) 45%, var(--verde-texto) 100%);
+    color: var(--tinta);
+    box-shadow: 0 0 0 0.5rem color-mix(in oklch, var(--verde) 20%, transparent);
+  }
+  .orbe :global(.ico) { width: 1.8rem; height: 1.8rem; }
+  .panel__globo {
+    font-size: var(--t-insight); font-weight: 600;
+    padding: var(--e-3) var(--e-4);
+    background: var(--blanco); border-radius: var(--r-grande) var(--r-grande) var(--r-grande) var(--r-chico);
+    box-shadow: var(--sombra);
+  }
+  .grafica {
+    padding: var(--e-5);
+    border-radius: var(--r-grande);
+    background: var(--blanco);
+    box-shadow: var(--sombra);
+    display: grid; gap: var(--e-4);
+  }
+  .grafica__cap { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-chico); font-weight: 600; color: var(--tinta-suave); }
+  .grafica__cap :global(.ico) { width: 1.1rem; height: 1.1rem; }
+  .grafica__barras { display: grid; gap: var(--e-4); }
+  .grafica__fila { display: grid; grid-template-columns: 3.5rem 1fr auto; align-items: center; gap: var(--e-3); }
+  .grafica__quien { font-weight: 700; }
+  .grafica__valor { font-family: var(--letra-titulo); font-size: var(--t-chico); }
+  .grafica__pista { height: 2.25rem; border-radius: var(--r-chico); background: var(--menta); overflow: hidden; }
+  .grafica__barra {
+    display: block; height: 100%; width: calc(var(--v) * 100%);
+    border-radius: var(--r-chico);
+    transform-origin: left center;
+  }
+  .b-verde { background: var(--verde); }
+  .b-azul { background: var(--azul); }
+  .b-uva { background: var(--uva); }
+  .panel__sub { font-family: var(--letra-titulo); font-weight: 400; font-size: var(--t-subtitulo); line-height: 1.05; }
+  @media (min-width: 60rem) {
+    .panel__caja { grid-template-columns: 0.9fr 1.1fr; align-items: center; }
+  }
+</style>
