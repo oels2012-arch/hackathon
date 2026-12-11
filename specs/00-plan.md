@@ -52,4 +52,4 @@ Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínica
 - [x] Cuentas Cloudflare **Deskathon clientes** y **Deskathon Interno** creadas (vacías).
 - [x] Frase: "La forma más fácil de llevar tu negocio."
 - [x] Neon: Diego es Collaborator en la org Typegreen + Editor solo en deskathon-interno y deskathon-clientes (verificado: sin acceso a typegreen-interno).
-- [ ] Cloudflare: invitar a Diego como Administrator en Deskathon clientes y Deskathon Interno (Eddy, en consola).
+- [x] Cloudflare: Diego invitado como Administrator solo en Deskathon clientes y Deskathon Interno (pendiente que acepte el correo).
