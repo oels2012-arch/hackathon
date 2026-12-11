@@ -4,3 +4,4 @@ export * from './errores';
 export * from './rutas';
 export * from './vistas';
 export * from './herramientas';
+export * from './reservas';

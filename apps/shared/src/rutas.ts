@@ -6,6 +6,10 @@
 import { z } from 'zod';
 import { NegocioPublicoEsquema, NegocioEsquema, SlugEsquema } from './entidades';
 import { PreguntaPanelEsquema, RespuestaPanelEsquema, VistaPorRutaEsquema } from './vistas';
+import {
+  AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
+  DisponibilidadEntradaEsquema, DisponibilidadEsquema,
+} from './reservas';
 
 export const PENDIENTE = 'pendiente del dueño' as const;
 type Pendiente = typeof PENDIENTE;
@@ -57,10 +61,12 @@ export const RUTAS = {
   sesionDemo: { metodo: 'POST', ruta: '/sesion/demo', cajon: 'base', dueno: 'infra', acceso: 'demo', descripcion: 'Entrar como dueño del negocio de ejemplo (solo con modo demo).', salida: SesionDemoEsquema },
 
   // ── Reservas (Diego, T-020) ────────────────────────────────────────────────
-  disponibilidad: { metodo: 'GET', ruta: '/negocios/:slug/disponibilidad', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Huecos libres por servicio, persona y día.', parametros: SlugParam, entrada: PENDIENTE, salida: PENDIENTE },
-  crearCita: { metodo: 'POST', ruta: '/negocios/:slug/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente final aparta una cita (sin traslapes).', parametros: SlugParam, entrada: PENDIENTE, salida: PENDIENTE },
-  cancelarCita: { metodo: 'POST', ruta: '/citas/:id/cancelar', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Cancelar una cita; avisa al llenahuecos sin esperar a la IA.', parametros: IdParam, entrada: PENDIENTE, salida: PENDIENTE },
-  listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: PENDIENTE, salida: PENDIENTE },
+  disponibilidad: { metodo: 'GET', ruta: '/negocios/:slug/disponibilidad', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Huecos libres por servicio, persona y día.', parametros: SlugParam, entrada: DisponibilidadEntradaEsquema, salida: DisponibilidadEsquema },
+  crearCita: { metodo: 'POST', ruta: '/negocios/:slug/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente final aparta una cita (sin traslapes).', parametros: SlugParam, entrada: CrearCitaEntradaEsquema, salida: CitaCreadaEsquema },
+  cancelarCitaConLiga: { metodo: 'POST', ruta: '/citas/cancelar/:token', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente cancela con su liga privada; avisa al llenahuecos sin esperar.', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), salida: CitaCanceladaEsquema },
+  cancelarCita: { metodo: 'POST', ruta: '/citas/:id/cancelar', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño cancela una cita de su negocio; avisa al llenahuecos sin esperar a la IA.', parametros: IdParam, salida: CitaCanceladaEsquema },
+  listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: AgendaEntradaEsquema, salida: AgendaEsquema },
+  crearCitaDueno: { metodo: 'POST', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño aparta a mano (mismas reglas que la liga, sin el margen de 30 min).', entrada: CrearCitaEntradaEsquema, salida: CitaCreadaEsquema },
 
   // ── Alta platicada (Diego, T-021) ──────────────────────────────────────────
   iniciarAlta: { metodo: 'POST', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Empieza el alta de un negocio nuevo.', entrada: PENDIENTE, salida: PENDIENTE },
