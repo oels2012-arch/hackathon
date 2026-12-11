@@ -9,15 +9,11 @@
 //   --prueba            incluye semillas 9xxx (solo para dev: segundo negocio para probar aislamiento)
 //   --forzar-semillas   vuelve a correr semillas ya aplicadas (son idempotentes)
 //
-// Cada archivo corre en su propia transacción y queda registrado en _migraciones.
-// Una migración ya aplicada cuyo contenido cambió detiene todo (se hace una nueva, no se edita).
-import { readFileSync, readdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Cada archivo corre en su propia transacción y queda registrado en _migraciones (núcleo en migrar.mjs,
+// el mismo que usa la base local PGlite de las pruebas). Una migración aplicada que cambió detiene todo.
 import { leerUrl, conectar, describir } from './lib.mjs';
+import { aplicarMigraciones } from './migrar.mjs';
 
-const aqui = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opcion = (n) => args.includes(n);
 const rama = args.includes('--rama') ? args[args.indexOf('--rama') + 1] : 'dev';
@@ -31,55 +27,10 @@ if (incluirPrueba && rama === 'main' && !process.env.DATABASE_URL) {
 
 const url = process.env.DATABASE_URL || leerUrl(`clientes-owner-${rama}`);
 
-function archivos(carpeta) {
-  const ruta = join(aqui, 'clientes', carpeta);
-  return readdirSync(ruta)
-    .filter((f) => f.endsWith('.sql'))
-    .sort()
-    .map((f) => ({ nombre: `${carpeta}/${f}`, sql: readFileSync(join(ruta, f), 'utf8') }));
-}
-
-const migraciones = archivos('migraciones');
-const semillas = archivos('semilla').filter((s) => incluirPrueba || !/\/9\d{3}_/.test(s.nombre));
-
 const db = await conectar(url);
 console.log(`Base: ${describir(url)}${process.env.DATABASE_URL ? '' : ` (rama ${rama})`}`);
 try {
-  await db.query(`CREATE TABLE IF NOT EXISTS _migraciones (
-    nombre    text PRIMARY KEY,
-    checksum  text NOT NULL,
-    aplicada  timestamptz NOT NULL DEFAULT now(),
-    veces     integer NOT NULL DEFAULT 1
-  )`);
-  await db.query('REVOKE ALL ON _migraciones FROM PUBLIC');
-  const hechas = new Map((await db.query('SELECT nombre, checksum FROM _migraciones')).rows.map((r) => [r.nombre, r.checksum]));
-
-  for (const { nombre, sql } of [...migraciones, ...semillas]) {
-    const esSemilla = nombre.startsWith('semilla/');
-    const checksum = createHash('sha256').update(sql).digest('hex');
-    const previa = hechas.get(nombre);
-    if (previa && !esSemilla && previa !== checksum) {
-      throw new Error(`${nombre} ya se aplicó y su contenido cambió. Crea una migración nueva.`);
-    }
-    if (previa && !(esSemilla && forzarSemillas)) {
-      console.log(`  = ${nombre} (ya aplicada)`);
-      continue;
-    }
-    await db.query('BEGIN');
-    try {
-      await db.query(sql);
-      await db.query(
-        `INSERT INTO _migraciones (nombre, checksum) VALUES ($1, $2)
-         ON CONFLICT (nombre) DO UPDATE SET checksum = EXCLUDED.checksum, aplicada = now(), veces = _migraciones.veces + 1`,
-        [nombre, checksum],
-      );
-      await db.query('COMMIT');
-      console.log(`  + ${nombre}`);
-    } catch (e) {
-      await db.query('ROLLBACK');
-      throw new Error(`${nombre}: ${e.message}`);
-    }
-  }
+  await aplicarMigraciones(db, { incluirPrueba, forzarSemillas, log: (l) => console.log(l) });
   console.log('Listo.');
 } catch (e) {
   console.error(`ERROR ${e.message}`);

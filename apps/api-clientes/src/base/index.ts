@@ -7,3 +7,7 @@ export { requiereSesion, abrirSesion, cerrarSesion } from './sesion';
 export { llamarIA, interruptor, Interruptor } from './ia';
 export { cors } from './cors';
 export { csrf, contraCsrf } from './csrf';
+export { sinSesion, fuenteDe, type SqlNeon } from './db';
+export { puertosDe, PUERTOS_POR_DEFECTO, type Puertos, type PuertosInyectables, type Reloj, type IA, type Archivos, type Mensajes, type AvisoInterno, type EventoInterno, type MensajeSaliente } from './puertos';
+export { enSegundoPlano } from './segundo-plano';
+export { inyectarPuertos } from './inyectar';
