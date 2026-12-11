@@ -1,9 +1,12 @@
 // Plantillas por giro (adr/0006): palabras del negocio, servicios de ejemplo y textos de ejemplo.
 // Datos fijos, sin IA y sin BD. `aplicarPlantilla` solo PROPONE: el dueño confirma o corrige.
-import type { Giro, Vocabulario } from '@deskathon/shared';
+import type { z } from 'zod';
+import type { GiroEsquema, Vocabulario } from '@deskathon/shared';
 import { VOCABULARIO_GENERICO, voc } from './vocabulario';
 
 /** Servicio de ejemplo. Precio en centavos de MXN (sugerido; el dueño pone el suyo). */
+type Giro = z.infer<typeof GiroEsquema>;
+
 export interface ServicioEjemplo { nombre: string; duracion_min: number; precio_centavos: number }
 /** Placeholders para mostrar en los campos vacíos. Siempre empiezan con "Ej. ". */
 export interface TextosEjemplo { nombre_negocio: string; persona: string; lugar: string; aviso_hueco: string }

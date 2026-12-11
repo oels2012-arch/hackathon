@@ -55,7 +55,7 @@ describe('aplicarPlantilla', () => {
     const tipos = r.propuestas.map((x) => x.tipo);
     expect(tipos.filter((t) => t === 'vocabulario')).toHaveLength(1);
     expect(tipos.filter((t) => t === 'servicio')).toHaveLength(PLANTILLAS.barberia.servicios.length);
-    expect(tipos.filter((t) => t === 'negocio')).toHaveLength(0); // el nombre lo dice el dueño
+    expect(tipos.filter((t) => (t as string) === 'negocio')).toHaveLength(0); // el nombre lo dice el dueño
     for (const x of r.propuestas) {
       expect(x.estado).toBe('propuesto');
       expect(x.origen).toBe('sistema');
@@ -70,7 +70,7 @@ describe('aplicarPlantilla', () => {
   it('otro: palabras generales, sin giro propuesto', () => {
     const r = aplicarPlantilla('otro');
     expect(r.propuestas.find((x) => x.tipo === 'vocabulario')!.datos.cliente).toBe('cliente');
-    expect(r.propuestas.some((x) => x.tipo === 'negocio')).toBe(false);
+    expect(r.propuestas.some((x) => (x.tipo as string) === 'negocio')).toBe(false);
   });
   it('no comparte referencias: cambiar el resultado no daña la plantilla', () => {
     const r = aplicarPlantilla('spa');

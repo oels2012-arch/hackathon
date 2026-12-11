@@ -3,8 +3,8 @@
 import { z } from 'zod';
 import { IdEsquema } from '@deskathon/shared';
 
-const Texto = z.string().trim().min(1).max(200);
-const HoraHHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'La hora debe tener formato HH:MM (24 horas).');
+const Texto = z.string({ error: (i) => (i.input === undefined ? 'Es obligatorio.' : 'Debe ser texto.') }).trim().min(1, 'No puede estar vacío.').max(200, 'No puede pasar de 200 caracteres.');
+const HoraHHMM = z.string({ error: (i) => (i.input === undefined ? 'La hora es obligatoria (HH:MM).' : 'La hora debe ser texto con formato HH:MM.') }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'La hora debe tener formato HH:MM (24 horas).');
 
 export const PASOS_ALTA = ['negocio', 'equipo', 'servicios', 'horarios', 'clientes', 'revision', 'publicado'] as const;
 export const PasoAltaEsquema = z.enum(PASOS_ALTA);
@@ -40,8 +40,8 @@ export type DatoLugar = z.infer<typeof DatoLugar>;
  */
 export const DatoServicio = z.object({
   nombre: Texto,
-  precio_centavos: z.number().int().min(0).max(100_000_000).optional(),
-  duracion_min: z.number().int().min(15).max(480).multipleOf(5, 'La duración va en múltiplos de 5 minutos.').optional(),
+  precio_centavos: z.number({ error: 'El precio debe ser un número (en centavos).' }).int('El precio va en centavos enteros: $150 = 15000.').min(0, 'El precio no puede ser negativo.').max(100_000_000, 'El precio es demasiado alto.').optional(),
+  duracion_min: z.number({ error: 'La duración debe ser un número de minutos.' }).int('La duración va en minutos enteros.').min(15, 'La duración mínima es de 15 minutos.').max(480, 'La duración máxima es de 8 horas (480 minutos).').multipleOf(5, 'La duración va en múltiplos de 5 minutos.').optional(),
   personas: z.array(Texto).max(50).optional(),
 });
 export type DatoServicio = z.infer<typeof DatoServicio>;
@@ -50,7 +50,7 @@ export type DatoServicio = z.infer<typeof DatoServicio>;
 export const DatoHorario = z
   .object({
     persona: Texto.nullable(),
-    dias: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    dias: z.array(z.number({ error: 'Los días son números del 0 (domingo) al 6 (sábado).' }).int().min(0, 'Los días van de 0 (domingo) a 6 (sábado).').max(6, 'Los días van de 0 (domingo) a 6 (sábado).'), { error: 'Los días deben ser una lista, p. ej. [1,2,3].' }).min(1, 'Indica al menos un día.').max(7),
     abre: HoraHHMM,
     cierra: HoraHHMM,
   })
