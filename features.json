@@ -140,7 +140,7 @@
       "owner": "eddy",
       "module": "panel",
       "title": "Panel del cliente: orbe + 4 esquinas + núcleo del asistente (voz/texto, ElevenLabs, herramientas) + modo panel",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P0",
       "lane": [
