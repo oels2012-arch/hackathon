@@ -4,8 +4,8 @@
   "deadline": "2026-12-12T12:00-06:00",
   "freeze": "2026-12-12T09:00-06:00",
   "owners": {
-    "eddy": "design system, panel del cliente, llenahuecos, web, video",
-    "diego": "reservas, alta platicada, panel interno, entrega",
+    "eddy": "design system, panel del cliente (pinta el aviso del llenahuecos), web, video",
+    "diego": "reservas, alta platicada, agentes backstage (lector, llenahuecos), panel interno, entrega",
     "claude": "cimientos, contrato, dirección y revisión"
   },
   "status_flow": [
@@ -121,15 +121,14 @@
     },
     {
       "id": "T-040",
-      "owner": "eddy",
+      "owner": "diego",
       "module": "llenahuecos",
-      "title": "Llenahuecos: máquina de estados cancelación → candidatos → aprobación → aviso + lista de espera",
+      "title": "Llenahuecos: máquina de estados cancelación → candidatos → aprobación → aviso + lista de espera (agente backstage; el aviso lo pinta Eddy en el panel)",
       "status": "pending",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
-        "apps/api-clientes/src/llenahuecos/",
-        "apps/panel/"
+        "apps/api-clientes/src/llenahuecos/"
       ],
       "depends_on": [
         "T-020"

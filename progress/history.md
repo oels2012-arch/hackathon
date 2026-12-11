@@ -17,3 +17,4 @@
 - 2026-12-11: Neon: Diego Collaborator + Editor en deskathon-* (verificado por API, sin acceso a typegreen-interno).
 - 2026-12-11: Cloudflare: Diego invitado (Administrator) en Deskathon clientes e Interno; no está en TYPEGREEN.
 - 2026-12-11: Acomodo por productos (quien hace un producto hace pantalla+API+tablas+agentes). Regla: una sesión por carpeta. Arranque del equipo en docs/arranque-equipo.md.
+- 2026-12-11: Diego construye los agentes backstage (Lector y Llenahuecos). Eddy pinta el aviso del llenahuecos en el panel.

@@ -42,8 +42,7 @@
 | Producto | Qué incluye (pantalla + lo de atrás) | Prioridad |
 |---|---|---|
 | Design system + loader | Tokens, componentes, loader (5 preguntas antes) | 🔴 primero |
-| 3 Panel del cliente | Orbe + 4 esquinas, vistas, agente del panel (pregunta → pantalla), cajón `panel/` de la API | 🔴 |
-| 4 Llenahuecos | Aviso en el panel, máquina de estados (cancelación → candidatos → aprobación → aviso), cajón `llenahuecos/`, tablas lista_espera y oferta | 🔴 |
+| 3 Panel del cliente | Orbe + 4 esquinas, vistas, agente del panel (pregunta → pantalla), cajón `panel/` de la API. Pinta el aviso del llenahuecos que manda Diego | 🔴 |
 | 5 Web de presentación | Scrollytelling + loader, `apps/web` | 🟡 |
 | 7 Video | Guion aprobado, voz IQUORA, grabación del panel | 🔴 sábado |
 
@@ -53,15 +52,18 @@
 | Pestaña | Comando | Primer prompt |
 |---|---|---|
 | infraestructura | `cd ~/deskathon` | "Dirige los cimientos (T-010) y revisa entregas." |
-| panel | `git worktree add ../deskathon-wt/panel -b t-030-panel` | "Eres la sesión panel. Solo `apps/panel` (menos `src/alta/`) y los cajones `panel/` y `llenahuecos/`. Escribe specs/T-030 y T-040 y espera aprobación." |
+| panel | `git worktree add ../deskathon-wt/panel -b t-030-panel` | "Eres la sesión panel. Solo `apps/panel` (menos `src/alta/`) y el cajón `panel/`. Escribe specs/T-030 y espera aprobación." |
 | web | `git worktree add ../deskathon-wt/web -b t-050-web` | "Eres la sesión web. Design system y `apps/web`. Empieza por las 5 preguntas por tema." |
 | video | `git worktree add ../deskathon-wt/video -b t-070-video` | "Eres la sesión video. Guion primero (`docs/guion-pitch.md`); nada de créditos sin aprobación." |
 
 ## 3. Diego
+Diego construye los **agentes backstage** (Lector y Llenahuecos) y el Configurador del alta.
+
 | Producto | Qué incluye (pantalla + lo de atrás) | Prioridad |
 |---|---|---|
 | 1 Reservas | Página `apps/reservas`, cajón `reservas/` (disponibilidad, crear y cancelar), tabla cita sin traslapes (restricción en Postgres + test) | 🔴 primero |
 | 2 Alta platicada | Pantalla `apps/panel/src/alta/` con voz (ElevenLabs, `adr/0003`) o texto, cajones `alta/` y `lector/`, agentes Lector (Claude lee foto/PDF/Excel) y Configurador (pregunta lo que falta), avance guardado en BD | 🔴 |
+| 4 Llenahuecos (agente backstage) | Máquina de estados (cancelación → candidatos → aprobación → aviso), cajón `llenahuecos/`, tablas lista_espera y oferta; el aviso lo pinta Eddy en el panel | 🔴 |
 | 6 Panel interno | `apps/interno` (menú izquierdo), `apps/api-interna`, base `deskathon-interno`, aviso firmado desde api-clientes | 🟢 si alcanza |
 
 **Recomendación para empezar:** Reservas. Es el corazón de los datos (citas) y lo usan el panel y el llenahuecos. Antes: aprobar el contrato `apps/shared` y aceptar los 2 correos de Cloudflare.
@@ -70,7 +72,7 @@
 | Pestaña | Carpeta | Comando | Primer prompt |
 |---|---|---|---|
 | principal | `~/deskathon` (main) | — | "Eres la sesión principal de Diego. Solo `git pull`, revisar PRs y coordinar; no programas aquí." |
-| reservas | `~/deskathon-wt/reservas` | `git worktree add ../deskathon-wt/reservas -b t-020-reservas` | "Eres la sesión reservas (T-020). Solo `apps/reservas` y `apps/api-clientes/src/reservas/`. Escribe specs/T-020 y espera aprobación." |
+| reservas | `~/deskathon-wt/reservas` | `git worktree add ../deskathon-wt/reservas -b t-020-reservas` | "Eres la sesión reservas (T-020). Solo `apps/reservas` y los cajones `reservas/` y `llenahuecos/`. Escribe specs/T-020 y T-040 y espera aprobación." |
 | alta | `~/deskathon-wt/alta` | `git worktree add ../deskathon-wt/alta -b t-021-alta` | "Eres la sesión alta (T-021). Solo `apps/panel/src/alta/`, `apps/api-clientes/src/alta/` y `lector/`. Escribe specs/T-021 y espera aprobación." |
 | interno | `~/deskathon-wt/interno` | `git worktree add ../deskathon-wt/interno -b t-060-interno` | "Eres la sesión interno (T-060). Solo `apps/interno` y `apps/api-interna`. Arranca cuando Reservas funcione." |
 

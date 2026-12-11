@@ -59,8 +59,9 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 - Paralelo SOLO con subagentes de roles distintos (Spec Author, Implementer, Reviewer), cada uno en su carril
   de archivos. Si dos implementan a la vez: cada uno en su git worktree y su rama.
 - Carriles por producto (quien hace un producto hace pantalla + API + tablas + agentes; tabla en `specs/00-plan.md`):
-  Diego = Reservas (`apps/reservas`, `reservas/`), Alta (`apps/panel/src/alta/`, `alta/`, `lector/`), Interno (`apps/interno`, `apps/api-interna`).
-  Eddy = design system, Panel (`apps/panel`, `panel/`), Llenahuecos (`llenahuecos/`), Web (`apps/web`), Video (`video/`).
+  Diego = Reservas (`apps/reservas`, `reservas/`), Alta (`apps/panel/src/alta/`, `alta/`, `lector/`), Llenahuecos (`llenahuecos/`),
+  Interno (`apps/interno`, `apps/api-interna`). Diego construye los agentes backstage (Lector, Llenahuecos).
+  Eddy = design system, Panel (`apps/panel`, `panel/`; pinta el aviso del llenahuecos), Web (`apps/web`), Video (`video/`).
   Cimientos (`apps/api-clientes/src/base/`, `db/`) = sesión infraestructura. `apps/shared/` solo con el sí de los dos.
 - Diego trabaja en su propio clon. Cada tarea en rama `t-0xx-nombre` → PR a `main`. Nadie empuja directo a `main` código.
 

@@ -10,10 +10,21 @@ Resumen para presentar: `docs/arranque-equipo.md` · Producto: `PRODUCT.md` · D
 | 1 | **Reservas** | `apps/reservas` | `reservas/` (disponibilidad, crear y cancelar cita) | cita (sin traslapes) | — | Diego | 🔴 |
 | 2 | **Alta platicada** | `apps/panel/src/alta/` | `alta/`, `lector/` | alta (avance), archivo | Lector + Configurador | Diego | 🔴 |
 | 3 | **Panel del cliente** | `apps/panel` (orbe + 4 esquinas) | `panel/` (vistas + pregunta → pantalla) | solo lee | Agente del panel | Eddy | 🔴 |
-| 4 | **Llenahuecos** | aviso dentro de `apps/panel` | `llenahuecos/` | lista_espera, oferta | Llenahuecos | Eddy | 🔴 |
+| 4 | **Llenahuecos** | el aviso se ve en `apps/panel` (lo pinta Eddy) | `llenahuecos/` | lista_espera, oferta | Llenahuecos | Diego | 🔴 |
 | 5 | **Web de presentación** | `apps/web` | — | — | — | Eddy | 🟡 |
 | 6 | **Panel interno** | `apps/interno` | `apps/api-interna` (+ aviso firmado desde clientes) | negocio_registrado, evento (base interna) | — | Diego | 🟢 si alcanza |
 | 7 | **Video** | `video/` | — | — | — | Eddy | 🔴 |
+
+**Agentes (decisión de Eddy, 11 dic): Diego construye los agentes backstage.**
+| Agente | Tipo | Qué hace | Quién | Sábado |
+|---|---|---|---|---|
+| Configurador | Frontstage (con el dueño) | Guía el alta con preguntas por voz o texto; solo pregunta lo que falta | Diego | ✅ |
+| Agente del panel (orbe) | Frontstage (con el dueño) | Convierte la pregunta en la pantalla de respuesta | Eddy | ✅ |
+| Lector | **Backstage** | Lee fotos, PDF o Excel y saca servicios, precios, horarios y clientes | **Diego** | ✅ |
+| Llenahuecos | **Backstage** | Al cancelar, ordena candidatos de la lista de espera y propone; el dueño decide | **Diego** | ✅ |
+| Recepcionista WhatsApp | Frontstage (con el cliente final) | Contesta y agenda por WhatsApp | — | ❌ después (Meta) |
+| Recordatorios | Backstage | Recordatorio un día antes, confirma o cambia | — | ❌ después (Meta) |
+Regla: los agentes proponen, el dueño decide lo importante.
 
 Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subidos: R2 `deskathon-archivos` (cuenta clientes).
 
@@ -45,11 +56,11 @@ Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subid
 | Sesión | Persona | Productos | Carpeta de trabajo | Rama |
 |---|---|---|---|---|
 | infraestructura | Eddy (Claude dirige) | 0 Cimientos + contrato + revisión | `~/deskathon` | `main` (solo docs) / `t-010-cimientos` |
-| panel | Eddy | 3 Panel + 4 Llenahuecos | `~/deskathon-wt/panel` | `t-030-panel` |
+| panel | Eddy | 3 Panel (incluye pintar el aviso del llenahuecos) | `~/deskathon-wt/panel` | `t-030-panel` |
 | web | Eddy | Design system + 5 Web | `~/deskathon-wt/web` | `t-050-web` |
 | video | Eddy | 7 Video | `~/deskathon-wt/video` | `t-070-video` |
 | principal | Diego | Coordinar, PRs | su clon `~/deskathon` | `main` |
-| reservas | Diego | 1 Reservas | `~/deskathon-wt/reservas` | `t-020-reservas` |
+| reservas | Diego | 1 Reservas + 4 Llenahuecos | `~/deskathon-wt/reservas` | `t-020-reservas` |
 | alta | Diego | 2 Alta platicada | `~/deskathon-wt/alta` | `t-021-alta` |
 | interno | Diego | 6 Panel interno | `~/deskathon-wt/interno` | `t-060-interno` |
 
@@ -60,7 +71,7 @@ Crear una copia de carpeta: `git worktree add ../deskathon-wt/<sesión> -b <rama
 |---|---|---|---|
 | Vie, comida | Sesiones escriben specs | Sesiones escriben specs | Cimientos (spec) + contrato borrador |
 | Vie, tarde | Reservas | Design system + loader | Cimientos construidos + datos demo |
-| Vie, noche | Alta (lector + configurador) | Panel orbe + llenahuecos | Revisión de cada entrega |
+| Vie, noche | Alta (lector + configurador) + llenahuecos | Panel orbe + aviso del llenahuecos | Revisión de cada entrega |
 | Sáb 07–09 | Integración y despliegue | Web + pruebas en celular | Despliegue y revisión |
 | **Sáb 09:00** | 🧊 Se congelan funciones | 🧊 | 🧊 |
 | Sáb 09–11:30 | Panel interno (si sobra) | Video | Repo público limpio |
