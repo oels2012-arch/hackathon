@@ -2,6 +2,7 @@
 
 Qué es, en simple: lo que todos los productos comparten. El acuerdo de nombres y datos, las carpetas listas,
 la base de datos común, las dos llaves separadas, la puerta de entrada (API base) publicada y un negocio de ejemplo.
+Aprobado por Eddy (11 dic): acuerdo + segundo candado (RLS). Diego lo revisa al llegar; cambios con el sí de los dos.
 Dueño: sesión infraestructura (Claude dirige subagentes). Riesgo: ALTO (datos de clientes y permisos).
 
 **Principio:** el sistema sirve a cualquier negocio que trabaja con citas (alguien del equipo atiende a un cliente,
@@ -22,6 +23,7 @@ en un horario, durante un tiempo, por un precio). Nada lleva nombres de un giro.
 - R8. El sistema debe guardar negocios, personas del equipo, lugares, servicios (duración y precio), qué persona hace qué servicio, horarios por persona y clientes.
 - R9. Todo dato de un negocio debe llevar a qué negocio pertenece.
 - R10. Cuando se pidan datos, el sistema debe entregar solo los del negocio de la sesión. **Prueba obligatoria:** el negocio A no ve nada del negocio B.
+- R10b. Además del código, la propia base debe negarse a entregar filas de otro negocio (seguridad por fila, RLS), aunque el código se equivoque. **Prueba obligatoria.**
 - R11. El sistema debe permitir que cada producto agregue sus propias tablas (citas, alta, lista de espera) sin tocar las de otro.
 - R12. Para desarrollo y pruebas, el sistema debe usar una rama de la base (`dev`), no la principal.
 
@@ -42,7 +44,7 @@ en un horario, durante un tiempo, por un precio). Nada lleva nombres de un giro.
 
 ## Publicación y ejemplo
 - R24. La API de clientes debe quedar publicada como `deskathon-api-clientes` en la cuenta Deskathon clientes, verificando antes que el nombre no exista.
-- R25. El sistema debe cargar un negocio de ejemplo: barbería "El Güero" (dueño Don Beto, 3 personas, sus servicios con precio y duración, horarios y 10 clientes). Cada producto agrega después sus datos de ejemplo (citas, lista de espera).
+- R25. El sistema debe cargar un negocio de ejemplo: "El Güero Barbería" (dueño Don Beto, 3 personas, sus servicios con precio y duración, horarios y 10 clientes). Cada producto agrega después sus datos de ejemplo (citas, lista de espera).
 - R26. Cuando se cargue el ejemplo dos veces, el sistema no debe duplicar datos.
 
 ## Criterio de término

@@ -43,6 +43,11 @@ db/aplicar.mjs                  aplica migraciones y semillas en orden contra DA
 | persona_servicio | persona_id, servicio_id (quién hace qué) |
 | horario | id, negocio_id, persona_id, dia_semana 0–6, abre, cierra |
 | cliente | id, negocio_id, nombre, telefono, email, notas |
+**Segundo candado (RLS):** todas las tablas con `negocio_id` tienen RLS activado y forzado; política `negocio_id = current_setting('app.negocio_id')::uuid`.
+El usuario `app_clientes` no es dueño de las tablas. `porNegocio(c)` abre una transacción que primero hace `set_config('app.negocio_id', …, true)`.
+Lo público sin sesión (negocio por slug) pasa por una función `negocio_publico(slug)` SECURITY DEFINER que solo devuelve campos públicos.
+Crear un negocio nuevo (T-021) también irá por función SECURITY DEFINER.
+
 Índices B-Tree: `(negocio_id)` en todas; `negocio.slug`. Extensión `btree_gist` habilitada aquí para que T-020 ponga la restricción "citas sin traslapes".
 Cada producto crea sus tablas en `db/clientes/migraciones/` con prefijo propio (`02xx_reservas`, `03xx_alta`, `04xx_llenahuecos`).
 

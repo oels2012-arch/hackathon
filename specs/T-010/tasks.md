@@ -13,7 +13,7 @@ Rama: `t-010-cimientos` (worktree `~/deskathon-wt/cimientos`). Subagentes con co
 - [ ] 5. Crear rama `dev` en `deskathon-clientes`.
 - [ ] 6. `0001_base.sql` (tablas, índices, `btree_gist`) y `roles.sql` (app_clientes, app_interno).
 - [ ] 7. `aplicar.mjs`; aplicar en `dev`, luego en `main`.
-- [ ] 8. Semilla idempotente "El Güero" (Don Beto, 3 personas, servicios, horarios, 10 clientes). Correr dos veces: sin duplicados.
+- [ ] 8. Semilla idempotente "El Güero Barbería" (Don Beto, 3 personas, servicios, horarios, 10 clientes). Correr dos veces: sin duplicados.
 - [ ] 9. Prueba R14: la llave de clientes no entra a interno.
 
 ## Subagente C — API base (carril: `apps/api-clientes`)

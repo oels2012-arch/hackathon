@@ -26,7 +26,7 @@
 
 **Valor agregado (lo que nadie más tiene junto):** se configura platicando, lee lo que ya tienes (no llenas formularios), el panel responde a tu voz, y las cancelaciones se llenan solas.
 
-**Ejemplo de punta a punta — Barbería "El Güero":**
+**Ejemplo de punta a punta — "El Güero Barbería":**
 | Paso | Qué pasa |
 |---|---|
 | 1 | Don Beto, el dueño, entra y elige "hablar". Cuenta: "Tengo una barbería con 3 barberos, abro de 10 a 8". |

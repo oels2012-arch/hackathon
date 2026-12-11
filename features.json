@@ -55,7 +55,7 @@
       "owner": "claude",
       "module": "cimientos",
       "title": "Esqueleto apps/*, contrato apps/shared, BD base clientes (usuarios separados + prueba de aislamiento), API base (router, errores, correlation ID, sesión), datos demo barbería",
-      "status": "spec_ready",
+      "status": "in_progress",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
