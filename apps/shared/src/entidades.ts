@@ -21,10 +21,10 @@ export const SlugEsquema = z
   .max(60, 'El nombre corto no puede pasar de 60 caracteres.')
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Usa solo minúsculas, números y guiones (sin espacios ni acentos).');
 
-/** Hora del día en formato 24 h "HH:MM". */
+/** Hora del día en formato 24 h "HH:MM" o "HH:MM:SS" (así la devuelve Postgres `time`). */
 export const HoraEsquema = z
   .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'La hora debe tener formato HH:MM (24 horas).');
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'La hora debe tener formato HH:MM o HH:MM:SS (24 horas).');
 
 /** Zona horaria IANA, p. ej. "America/Mexico_City". */
 export const ZonaHorariaEsquema = z
@@ -67,6 +67,8 @@ export const NegocioEsquema = z.object({
   giro: texto('El giro', 80),
   zona_horaria: ZonaHorariaEsquema,
   vocabulario: VocabularioEsquema,
+  /** Nombre visible del dueño. PRIVADO: nunca va en NegocioPublico. */
+  dueno_nombre: z.string().trim().max(120).nullable().optional(),
   creado: z.iso.datetime({ offset: true }).optional(),
 });
 export type Negocio = z.infer<typeof NegocioEsquema>;
@@ -85,6 +87,7 @@ export const LugarEsquema = z.object({
   id: IdEsquema,
   negocio_id: IdEsquema,
   nombre: texto('El nombre del lugar'),
+  activo: z.boolean(),
 });
 export type Lugar = z.infer<typeof LugarEsquema>;
 
@@ -99,6 +102,7 @@ export const ServicioEsquema = z.object({
     .max(24 * 60, 'La duración no puede pasar de un día.'),
   precio_centavos: z.number().int('El precio va en centavos (entero).').nonnegative('El precio no puede ser negativo.'),
   moneda: MonedaEsquema,
+  activo: z.boolean(),
 });
 export type Servicio = z.infer<typeof ServicioEsquema>;
 
@@ -145,7 +149,7 @@ export const NegocioPublicoEsquema = z.object({
   negocio: NegocioEsquema.pick({ id: true, slug: true, nombre: true, giro: true, zona_horaria: true, vocabulario: true }),
   personas: z.array(PersonaEsquema.pick({ id: true, nombre: true })),
   lugares: z.array(LugarEsquema.pick({ id: true, nombre: true })),
-  servicios: z.array(ServicioEsquema.omit({ negocio_id: true })),
+  servicios: z.array(ServicioEsquema.omit({ negocio_id: true, activo: true })),
   persona_servicio: z.array(PersonaServicioEsquema.omit({ negocio_id: true })),
   horarios: z.array(z.object({ persona_id: IdEsquema, dia_semana: z.number().int().min(0).max(6), abre: HoraEsquema, cierra: HoraEsquema })),
 });

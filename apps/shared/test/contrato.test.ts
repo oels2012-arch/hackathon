@@ -3,9 +3,12 @@ import {
   CATALOGO_ERRORES,
   ClienteEsquema,
   ErrorApiEsquema,
+  HoraEsquema,
   HorarioEsquema,
+  LugarEsquema,
   LISTA_RUTAS,
   NegocioEsquema,
+  NegocioPublicoEsquema,
   RespuestaPanelEsquema,
   ServicioEsquema,
   VocabularioEsquema,
@@ -75,9 +78,9 @@ describe('Servicio, horario y cliente', () => {
   const base = { id: '00000000-0000-0000-0000-000000000010', negocio_id: NEGOCIO_ID };
 
   it('el precio va en centavos enteros y la duración es positiva', () => {
-    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 30, precio_centavos: 15000, moneda: 'MXN' }).success).toBe(true);
-    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 30, precio_centavos: 150.5, moneda: 'MXN' }).success).toBe(false);
-    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 0, precio_centavos: 15000, moneda: 'MXN' }).success).toBe(false);
+    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 30, precio_centavos: 15000, moneda: 'MXN', activo: true }).success).toBe(true);
+    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 30, precio_centavos: 150.5, moneda: 'MXN', activo: true }).success).toBe(false);
+    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 0, precio_centavos: 15000, moneda: 'MXN', activo: true }).success).toBe(false);
   });
 
   it('el horario exige HH:MM, día 0–6 y cierre después de apertura', () => {
@@ -86,6 +89,25 @@ describe('Servicio, horario y cliente', () => {
     expect(HorarioEsquema.safeParse({ ...h, dia_semana: 7 }).success).toBe(false);
     expect(HorarioEsquema.safeParse({ ...h, abre: '9:00' }).success).toBe(false);
     expect(HorarioEsquema.safeParse({ ...h, abre: '18:00', cierra: '09:00' }).success).toBe(false);
+  });
+
+  it('la hora acepta HH:MM y HH:MM:SS (como la da Postgres)', () => {
+    expect(HoraEsquema.safeParse('09:30').success).toBe(true);
+    expect(HoraEsquema.safeParse('09:30:00').success).toBe(true);
+    expect(HoraEsquema.safeParse('09:30:60').success).toBe(false);
+    expect(HoraEsquema.safeParse('24:00').success).toBe(false);
+  });
+
+  it('lugar y servicio llevan activo, como persona', () => {
+    expect(LugarEsquema.safeParse({ ...base, nombre: 'Silla 1' }).success).toBe(false);
+    expect(LugarEsquema.safeParse({ ...base, nombre: 'Silla 1', activo: true }).success).toBe(true);
+    expect(ServicioEsquema.safeParse({ ...base, nombre: 'Corte', duracion_min: 30, precio_centavos: 15000, moneda: 'MXN' }).success).toBe(false);
+  });
+
+  it('dueno_nombre es opcional en Negocio y nunca sale en NegocioPublico', () => {
+    expect(Object.keys(NegocioEsquema.shape)).toContain('dueno_nombre');
+    expect(Object.keys(NegocioPublicoEsquema.shape.negocio.shape)).not.toContain('dueno_nombre');
+    expect(Object.keys(NegocioPublicoEsquema.shape.servicios.element.shape)).not.toContain('activo');
   });
 
   it('un cliente sin teléfono ni correo es válido; con correo malo no', () => {

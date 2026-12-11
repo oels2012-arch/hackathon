@@ -87,7 +87,7 @@ describe.skipIf(!URL_DEV)('aislamiento entre negocios por la API (R10) · Neon d
     const no = await app.request('/negocios/no-existe-nunca', {}, env());
     expect(no.status).toBe(404);
 
-    const demo = await app.request('/sesion/demo', { method: 'POST' }, env());
+    const demo = await app.request('/sesion/demo', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' } }, env());
     expect(demo.status).toBe(200);
     const yo = await app.request('/yo', { headers: { Cookie: cookieDe(demo) } }, env());
     expect(yo.status).toBe(200);
@@ -96,6 +96,11 @@ describe.skipIf(!URL_DEV)('aislamiento entre negocios por la API (R10) · Neon d
 });
 
 if (!URL_DEV) {
+  // Directo a stderr: vitest calla console.* en archivos con todo saltado.
+  (globalThis as { process?: { stderr?: { write(t: string): void } } }).process?.stderr?.write(
+    '\n⚠️  AISLAMIENTO ENTRE NEGOCIOS (R10) NO PROBADO: falta DATABASE_URL en apps/api-clientes/.dev.vars.\n' +
+      '   Copia .dev.vars.example a .dev.vars con la cadena de app_clientes (rama dev) y corre npm test otra vez.\n',
+  );
   describe('aislamiento (R10)', () => {
     it.skip('SALTADA: no hay DATABASE_URL en apps/api-clientes/.dev.vars', () => {});
   });

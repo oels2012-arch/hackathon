@@ -33,6 +33,16 @@ export function validar<T extends z.ZodType>(esquema: T, datos: unknown): z.infe
   return r.data;
 }
 
+/**
+ * Valida lo que la API va a RESPONDER. Si no cuadra es culpa nuestra (datos o código), no del cliente:
+ * lanza INTERNO (500) sin listar campos; el detalle va solo al log.
+ */
+export function validarSalida<T extends z.ZodType>(esquema: T, datos: unknown): z.infer<T> {
+  const r = esquema.safeParse(datos);
+  if (!r.success) throw new FalloApi('INTERNO', { causa: new Error(`salida inválida: ` + JSON.stringify(camposDesdeZod(r.error))) });
+  return r.data;
+}
+
 /** Lee el cuerpo JSON y lo valida. JSON roto = DATOS_INVALIDOS. */
 export async function validarCuerpo<T extends z.ZodType>(c: Context<Entorno>, esquema: T): Promise<z.infer<T>> {
   let datos: unknown;
@@ -73,10 +83,10 @@ export const alFallar: ErrorHandler<Entorno> = (err, c) => {
   let opciones: { mensaje?: string; campos?: Campo[] } = {};
   if (err instanceof FalloApi) {
     codigo = err.codigo;
-    opciones = { mensaje: err.mensajeCliente, campos: err.campos };
+    opciones = codigo === 'INTERNO' ? {} : { mensaje: err.mensajeCliente, campos: err.campos };
   } else if (err instanceof z.ZodError) {
-    codigo = 'DATOS_INVALIDOS';
-    opciones = { campos: camposDesdeZod(err) };
+    // Un ZodError suelto es un .parse() sin envolver (casi siempre de salida). Entradas: usa validar().
+    codigo = 'INTERNO';
   } else if (err instanceof HTTPException) {
     codigo = codigoPorEstado(err.status);
   } else {

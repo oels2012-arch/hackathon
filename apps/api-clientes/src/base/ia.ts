@@ -58,6 +58,11 @@ export class Interruptor {
     this.estadoActual = 'cerrado';
   }
 
+  /** Terminó sin contar como fallo de la IA (p. ej. error no reintentable del que llama). */
+  liberar(): void {
+    this.pruebaEnCurso = false;
+  }
+
   fallo(): void {
     this.pruebaEnCurso = false;
     if (this.estadoActual === 'medio_abierto') return this.abrir();
@@ -158,8 +163,13 @@ export async function llamarIA<T>(fn: (signal: AbortSignal) => Promise<T>, opcio
       return r;
     } catch (e) {
       ultimo = e;
+      // Un error no reintentable (p. ej. petición mal armada) no dice que la IA esté caída: no abre el corte.
+      if (!reintentable(e)) {
+        corte.liberar();
+        break;
+      }
       corte.fallo();
-      if (!reintentable(e) || intento === reintentos) break;
+      if (intento === reintentos) break;
       await dormir(esperaBackoff(intento, baseMs, maxEsperaMs, azar));
     }
   }

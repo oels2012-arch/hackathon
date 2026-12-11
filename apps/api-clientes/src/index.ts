@@ -1,10 +1,10 @@
 /**
  * deskathon-api-clientes — la única API cara al cliente de ¡YAKéDO!.
- * Orden: rastreo → CORS → rutas. Errores y 404 con la forma única del contrato.
+ * Orden: rastreo → CORS → candado CSRF → rutas. Errores y 404 con la forma única del contrato.
  * Cada producto vive en su cajón; la base (infra) en `base/`.
  */
 import { Hono } from 'hono';
-import { alFallar, cors, noEncontrado, rastreo, type Entorno } from './base';
+import { alFallar, cors, csrf, noEncontrado, rastreo, type Entorno } from './base';
 import { base } from './base/rutas';
 import { reservas } from './reservas';
 import { alta } from './alta';
@@ -16,6 +16,7 @@ export function crearApp(): Hono<Entorno> {
   const app = new Hono<Entorno>();
   app.use('*', rastreo);
   app.use('*', cors);
+  app.use('*', csrf); // POST/PUT/PATCH/DELETE: Origin de la lista + JSON, o 403
   app.onError(alFallar);
   app.notFound(noEncontrado);
 

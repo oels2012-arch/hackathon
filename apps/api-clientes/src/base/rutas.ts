@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { NegocioPublicoEsquema, SlugEsquema, YoEsquema, SesionDemoEsquema, type Salud } from '@deskathon/shared';
 import { pingBase, porNegocio, publico } from './db';
-import { FalloApi, validar } from './errores';
+import { FalloApi, validar, validarSalida } from './errores';
 import { abrirSesion, requiereSesion } from './sesion';
 import type { Entorno } from './tipos';
 
@@ -21,7 +21,7 @@ base.get('/negocios/:slug', async (c) => {
   const slug = validar(SlugEsquema, c.req.param('slug'));
   const datos = await publico(c, slug);
   if (!datos) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'No encontramos ese negocio.' });
-  return c.json(NegocioPublicoEsquema.parse(datos));
+  return c.json(validarSalida(NegocioPublicoEsquema, datos));
 });
 
 base.get('/yo', requiereSesion, async (c) => {
@@ -32,13 +32,13 @@ base.get('/yo', requiereSesion, async (c) => {
   const n = filas[0];
   if (!n) throw new FalloApi('NO_AUTORIZADO');
   const creado = n.creado instanceof Date ? n.creado.toISOString() : n.creado;
-  return c.json(YoEsquema.parse({ negocio: { ...n, creado } }));
+  return c.json(validarSalida(YoEsquema, { negocio: { ...n, creado } }));
 });
 
 base.post('/sesion/demo', async (c) => {
   if (c.env.DEMO !== '1') throw new FalloApi('NO_ENCONTRADO');
-  const datos = NegocioPublicoEsquema.parse(await publico(c, SLUG_DEMO));
+  const datos = validarSalida(NegocioPublicoEsquema, await publico(c, SLUG_DEMO));
   await abrirSesion(c, datos.negocio.id);
   const { id, slug, nombre } = datos.negocio;
-  return c.json(SesionDemoEsquema.parse({ negocio: { id, slug, nombre } }));
+  return c.json(validarSalida(SesionDemoEsquema, { negocio: { id, slug, nombre } }));
 });

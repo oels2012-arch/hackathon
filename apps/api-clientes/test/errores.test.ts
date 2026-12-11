@@ -1,8 +1,8 @@
 // R16–R17: rastreo en cada respuesta y errores con forma única, sin detalles internos.
 import { describe, expect, it, vi, beforeAll } from 'vitest';
 import { Hono } from 'hono';
-import { ErrorApiEsquema, IdEsquema } from '@deskathon/shared';
-import { alFallar, noEncontrado, rastreo, validar, validarCuerpo, FalloApi, cors, type Entorno } from '../src/base';
+import { ErrorApiEsquema, IdEsquema, NegocioPublicoEsquema } from '@deskathon/shared';
+import { alFallar, noEncontrado, rastreo, validar, validarCuerpo, validarSalida, FalloApi, cors, type Entorno } from '../src/base';
 import { app, entorno } from './apoyo';
 
 beforeAll(() => {
@@ -24,6 +24,15 @@ function appPrueba() {
     throw new FalloApi('PROHIBIDO');
   });
   a.get('/id/:id', (c) => c.json({ id: validar(IdEsquema, c.req.param('id')) }));
+  a.get('/salida-mala', (c) =>
+    c.json(
+      validarSalida(NegocioPublicoEsquema, {
+        negocio: { id: '10000000-0000-4000-8000-000000000001', slug: 'x-y', nombre: 'X', giro: 'g', zona_horaria: 'America/Mexico_City', vocabulario: {} },
+        personas: [], lugares: [], servicios: [], persona_servicio: [], horarios: [],
+      }),
+    ),
+  );
+  a.get('/parse-crudo', (c) => c.json(IdEsquema.parse('no-es-id')));
   a.post('/eco', async (c) => c.json(await validarCuerpo(c, IdEsquema)));
   return a;
 }
@@ -74,6 +83,20 @@ describe('errores con forma única (R17)', () => {
     expect(ErrorApiEsquema.parse(await res.json()).error.codigo).toBe('NO_ENCONTRADO');
   });
 
+  it('salida que no cuadra con el contrato (vocabulario {}) → 500 INTERNO sin campos', async () => {
+    const res = await appPrueba().request('/salida-mala', {}, entorno());
+    expect(res.status).toBe(500);
+    const cuerpo = ErrorApiEsquema.parse(await res.json());
+    expect(cuerpo.error.codigo).toBe('INTERNO');
+    expect(cuerpo.error.campos).toBeUndefined();
+  });
+
+  it('un .parse() sin envolver también es INTERNO, no culpa del cliente', async () => {
+    const res = await appPrueba().request('/parse-crudo', {}, entorno());
+    expect(res.status).toBe(500);
+    expect(ErrorApiEsquema.parse(await res.json()).error.campos).toBeUndefined();
+  });
+
   it('FalloApi usa el estado del catálogo', async () => {
     const res = await appPrueba().request('/prohibido', {}, entorno());
     expect(res.status).toBe(403);
@@ -101,7 +124,7 @@ describe('errores con forma única (R17)', () => {
   });
 
   it('POST /sesion/demo con DEMO apagado → 404', async () => {
-    const res = await app.request('/sesion/demo', { method: 'POST' }, entorno({ DEMO: '0' }));
+    const res = await app.request('/sesion/demo', { method: 'POST', headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' } }, entorno({ DEMO: '0' }));
     expect(res.status).toBe(404);
     expect(ErrorApiEsquema.parse(await res.json()).error.codigo).toBe('NO_ENCONTRADO');
   });
@@ -127,5 +150,37 @@ describe('CORS (R23)', () => {
     expect(no.headers.get('access-control-allow-origin')).toBeNull();
     const si = await pedir('http://localhost:5173', entorno({ DEMO: '1' }));
     expect(si.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+  });
+});
+
+describe('candado CSRF (cookie SameSite=None)', () => {
+  const API = 'https://api.ejemplo.dev/sesion/demo';
+  const env = () => entorno({ ORIGENES: 'https://panel.ejemplo.dev', DEMO: '0' });
+  const post = (headers: Record<string, string>) => app.request(API, { method: 'POST', headers, body: '{}' }, env());
+
+  it('Origin permitido + JSON pasa el candado (llega a la ruta)', async () => {
+    const res = await post({ Origin: 'https://panel.ejemplo.dev', 'Content-Type': 'application/json; charset=utf-8' });
+    expect(res.status).toBe(404); // DEMO apagado: la ruta responde, el candado no la frenó
+  });
+
+  it('Content-Type text/plain → 403 PROHIBIDO', async () => {
+    const res = await post({ Origin: 'https://panel.ejemplo.dev', 'Content-Type': 'text/plain' });
+    expect(res.status).toBe(403);
+    expect(ErrorApiEsquema.parse(await res.json()).error.codigo).toBe('PROHIBIDO');
+  });
+
+  it('Origin ajeno → 403', async () => {
+    const res = await post({ Origin: 'https://malo.com', 'Content-Type': 'application/json' });
+    expect(res.status).toBe(403);
+  });
+
+  it('sin Origin → 403', async () => {
+    const res = await post({ 'Content-Type': 'application/json' });
+    expect(res.status).toBe(403);
+  });
+
+  it('GET no se revisa', async () => {
+    const res = await app.request('https://api.ejemplo.dev/negocios/Mal_Slug', {}, env());
+    expect(res.status).toBe(400);
   });
 });

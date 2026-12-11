@@ -18,3 +18,4 @@
 - 2026-12-11: Cloudflare: Diego invitado (Administrator) en Deskathon clientes e Interno; no está en TYPEGREEN.
 - 2026-12-11: Acomodo por productos (quien hace un producto hace pantalla+API+tablas+agentes). Regla: una sesión por carpeta. Arranque del equipo en docs/arranque-equipo.md.
 - 2026-12-11: Diego construye los agentes backstage (Lector y Llenahuecos). Eddy pinta el aviso del llenahuecos en el panel.
+- 2026-12-11: T-010 Cimientos DONE. Contrato apps/shared, esqueleto apps/*, BD clientes (RLS forzado, roles separados, semilla El Güero Barbería), API base publicada (rastreo, errores, porNegocio, sesión, CSRF, IA con breaker). Revisor independiente sin bloqueantes. Pendiente post-hackathon: apagar DEMO y localhost en ORIGENES.

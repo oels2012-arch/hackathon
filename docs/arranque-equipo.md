@@ -38,6 +38,15 @@
 | 7 | El llenahuecos le avisa a Don Beto: "Luis está en lista de espera y puede a las 4. ¿Le aviso?" Don Beto dice "sí". La silla se vuelve a llenar. |
 | 8 | En la noche Don Beto pregunta: "¿Cómo nos fue esta semana?" El panel se transforma en la gráfica de ventas por barbero. |
 
+## Estado de los cimientos (T-010) — ✅ listos, ya se puede programar
+| Qué | Dónde |
+|---|---|
+| API de clientes publicada | https://deskathon-api-clientes.deskathon-clientes.workers.dev (`/salud`, `/negocios/el-guero-barberia`, `/yo`, `/sesion/demo`) |
+| Contrato | `apps/shared` (entidades, errores, rutas, vistas) |
+| Cómo consultar datos en tu cajón | `apps/api-clientes/README.md` (`porNegocio`, `publico`, `validarCuerpo`, `llamarIA`) |
+| Base | `db/` (migraciones con prefijo por producto: 02xx reservas, 03xx alta, 04xx llenahuecos) · rama Neon `dev` para desarrollar |
+| Llaves | Fuera del repo. Pídele a Eddy tu `.dev.vars` (nunca por chat público) |
+
 ## 2. Eddy
 | Producto | Qué incluye (pantalla + lo de atrás) | Prioridad |
 |---|---|---|

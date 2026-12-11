@@ -53,6 +53,14 @@ describe('llamarIA (R22)', () => {
     expect(intentos).toBe(3);
   });
 
+  it('los errores no reintentables NO abren el corte', async () => {
+    const corte = new Interruptor({ umbral: 1 });
+    for (let i = 0; i < 3; i++) {
+      await llamarIA(async () => { throw new Error('400'); }, { timeoutMs: 50, corte, reintentable: () => false, ...sinEspera }).catch(() => {});
+    }
+    expect(corte.estado).toBe('cerrado');
+  });
+
   it('no reintenta errores marcados como no reintentables', async () => {
     let intentos = 0;
     await llamarIA(
