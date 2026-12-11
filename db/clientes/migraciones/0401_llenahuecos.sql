@@ -339,3 +339,70 @@ REVOKE ALL ON FUNCTION responder_oferta(text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION anotar_lista_espera(text, uuid, uuid, int[], time, time, date, text, text) TO app_clientes;
 GRANT EXECUTE ON FUNCTION oferta_publica(text) TO app_clientes;
 GRANT EXECUTE ON FUNCTION responder_oferta(text, boolean) TO app_clientes;
+
+-- ---------------------------------------------------------------------------
+-- Función del dueño (SECURITY INVOKER: corre con el RLS del negocio fijado en app.negocio_id)
+-- ---------------------------------------------------------------------------
+
+-- R4–R11, R14, R18: la ÚNICA escritura del llenahuecos al proponer. La API lee (cita + lista), ordena a los
+-- candidatos en TS (candidatos.ts, sin IA) y manda la lista ya ordenada con sus textos de plantilla; aquí, en
+-- una sola sentencia atómica:
+--   1. abre el hueco de esa cita si no existe (UNIQUE cita_cancelada_id → idempotente; solo citas canceladas);
+--   2. si el hueco sigue abierto y no tiene oferta viva, crea la oferta del PRIMER candidato que siga activo y
+--      que no haya tenido oferta para este hueco (orden = siguiente);
+--   3. sin candidatos → hueco 'sin_candidatos'; con oferta → 'con_candidatos'.
+-- Dos avisos de la misma cancelación (o dos clics en "otro") no crean dos huecos ni dos ofertas vivas:
+-- el UNIQUE del hueco, el candado FOR UPDATE y el índice oferta_viva_por_hueco_uk lo impiden.
+-- No se le escribe a nadie aquí: el mensaje al cliente solo sale cuando el dueño dice "avisar".
+DROP FUNCTION IF EXISTS proponer_hueco(uuid, uuid[], text[], text[], text[]);
+CREATE FUNCTION proponer_hueco(p_cita uuid, p_listas uuid[], p_razones text[], p_textos_dueno text[], p_textos_cliente text[])
+RETURNS TABLE (r_hueco uuid, r_oferta uuid, r_nuevo boolean)
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_cita  cita%ROWTYPE;
+  v_h     hueco%ROWTYPE;
+  v_nuevo uuid;
+  v_o     uuid;
+  i       int;
+BEGIN
+  SELECT * INTO v_cita FROM cita c WHERE c.id = p_cita;     -- RLS: solo del negocio fijado
+  IF NOT FOUND OR v_cita.estado <> 'cancelada' THEN
+    RETURN;
+  END IF;
+
+  INSERT INTO hueco (negocio_id, cita_cancelada_id, persona_id, inicio, fin)
+  VALUES (v_cita.negocio_id, v_cita.id, v_cita.persona_id, v_cita.inicio, v_cita.fin)
+  ON CONFLICT (cita_cancelada_id) DO NOTHING
+  RETURNING id INTO v_nuevo;
+
+  SELECT * INTO v_h FROM hueco h WHERE h.cita_cancelada_id = p_cita FOR UPDATE;
+  IF v_h.estado NOT IN ('buscando', 'con_candidatos')
+     OR EXISTS (SELECT 1 FROM oferta o WHERE o.hueco_id = v_h.id AND o.estado IN ('propuesta', 'enviada')) THEN
+    RETURN QUERY SELECT v_h.id, NULL::uuid, v_nuevo IS NOT NULL;
+    RETURN;
+  END IF;
+
+  FOR i IN 1 .. coalesce(cardinality(p_listas), 0) LOOP
+    INSERT INTO oferta (negocio_id, hueco_id, lista_espera_id, orden, razon, texto_dueno, texto_cliente)
+    SELECT v_h.negocio_id, v_h.id, l.id,
+           (SELECT coalesce(max(o.orden), 0) + 1 FROM oferta o WHERE o.hueco_id = v_h.id),
+           coalesce(p_razones[i], ''), coalesce(p_textos_dueno[i], ''), coalesce(p_textos_cliente[i], '')
+      FROM lista_espera l
+     WHERE l.id = p_listas[i] AND l.estado = 'activa'
+    ON CONFLICT DO NOTHING
+    RETURNING id INTO v_o;
+    EXIT WHEN v_o IS NOT NULL;
+  END LOOP;
+
+  IF v_o IS NOT NULL THEN
+    UPDATE hueco h SET estado = 'con_candidatos', cambiado = now() WHERE h.id = v_h.id AND h.estado = 'buscando';
+  ELSE
+    UPDATE hueco h SET estado = 'sin_candidatos', cambiado = now() WHERE h.id = v_h.id AND h.estado IN ('buscando', 'con_candidatos');
+  END IF;
+  RETURN QUERY SELECT v_h.id, v_o, v_nuevo IS NOT NULL;
+END $$;
+
+REVOKE ALL ON FUNCTION proponer_hueco(uuid, uuid[], text[], text[], text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION proponer_hueco(uuid, uuid[], text[], text[], text[]) TO app_clientes;

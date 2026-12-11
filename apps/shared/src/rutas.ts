@@ -10,6 +10,11 @@ import {
   AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
   DisponibilidadEntradaEsquema, DisponibilidadEsquema,
 } from './reservas';
+import {
+  AnotadoEsquema, AnotarListaEsperaEntradaEsquema, AvisosHuecosEsquema, ListaEsperaEsquema, OfertaPublicaEsquema,
+  OfertaRespondidaEsquema, QuitadoEsquema, QuitarListaEsperaEntradaEsquema, ResponderOfertaEntradaEsquema,
+  RespuestaAccionAvisoEsquema,
+} from './llenahuecos';
 
 export const PENDIENTE = 'pendiente del dueño' as const;
 type Pendiente = typeof PENDIENTE;
@@ -81,11 +86,16 @@ export const RUTAS = {
   preguntarPanel: { metodo: 'POST', ruta: '/panel/preguntar', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'El orbe convierte una pregunta en una pantalla de respuesta.', entrada: PreguntaPanelEsquema, salida: RespuestaPanelEsquema },
 
   // ── Llenahuecos (Diego) ────────────────────────────────────────────────────
-  verListaEspera: { metodo: 'GET', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes en lista de espera.', salida: PENDIENTE },
-  agregarListaEspera: { metodo: 'POST', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Anotar a alguien en la lista de espera.', entrada: PENDIENTE, salida: PENDIENTE },
-  verOfertas: { metodo: 'GET', ruta: '/ofertas', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Propuestas del llenahuecos para huecos que se liberaron.', salida: PENDIENTE },
-  aprobarOferta: { metodo: 'POST', ruta: '/ofertas/:id/aprobar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño aprueba una propuesta.', parametros: IdParam, salida: PENDIENTE },
-  rechazarOferta: { metodo: 'POST', ruta: '/ofertas/:id/rechazar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño rechaza una propuesta.', parametros: IdParam, salida: PENDIENTE },
+  anotarListaEspera: { metodo: 'POST', ruta: '/negocios/:slug/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente se anota en la lista de espera desde la página de reservas.', parametros: SlugParam, entrada: AnotarListaEsperaEntradaEsquema, salida: AnotadoEsquema },
+  verListaEspera: { metodo: 'GET', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes activos en lista de espera (las vencidas por fecha se marcan al leer).', salida: ListaEsperaEsquema },
+  agregarListaEspera: { metodo: 'POST', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño anota a alguien en la lista de espera.', entrada: AnotarListaEsperaEntradaEsquema, salida: AnotadoEsquema },
+  quitarListaEspera: { metodo: 'DELETE', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Quitar a alguien de la lista de espera (?id=).', entrada: QuitarListaEsperaEntradaEsquema, salida: QuitadoEsquema },
+  verAvisosHuecos: { metodo: 'GET', ruta: '/llenahuecos/avisos', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Huecos que se liberaron y a quién proponer ("Luis puede a las 4 pm, ¿le aviso?"). Vence al leer.', salida: AvisosHuecosEsquema },
+  avisarOferta: { metodo: 'POST', ruta: '/llenahuecos/ofertas/:id/avisar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño dice "sí, avísale": sale el mensaje con su liga. Es lo único que le escribe al cliente.', parametros: IdParam, salida: RespuestaAccionAvisoEsquema },
+  otroOferta: { metodo: 'POST', ruta: '/llenahuecos/ofertas/:id/otro', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Saltar a este candidato y proponer al siguiente.', parametros: IdParam, salida: RespuestaAccionAvisoEsquema },
+  dejarLibreOferta: { metodo: 'POST', ruta: '/llenahuecos/ofertas/:id/dejar-libre', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Dejar el hueco libre (no avisar a nadie).', parametros: IdParam, salida: RespuestaAccionAvisoEsquema },
+  verOfertaPublica: { metodo: 'GET', ruta: '/ofertas/:token', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'publico', descripcion: 'El candidato ve solo su oferta con su liga privada.', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), salida: OfertaPublicaEsquema },
+  responderOferta: { metodo: 'POST', ruta: '/ofertas/:token', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'publico', descripcion: 'El candidato acepta (se crea su cita) o rechaza (se propone al siguiente).', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), entrada: ResponderOfertaEntradaEsquema, salida: OfertaRespondidaEsquema },
 } as const satisfies Record<string, DefinicionRuta>;
 
 export type NombreRuta = keyof typeof RUTAS;
