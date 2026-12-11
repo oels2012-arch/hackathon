@@ -1,0 +1,7 @@
+{
+  "name": "@deskathon/api-interna",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API de la operación interna (Diego, T-060). Base deskathon-interno."
+}

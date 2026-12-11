@@ -1,0 +1,9 @@
+# Copia este archivo a .dev.vars (ya está en .gitignore) y llena los valores. NUNCA subas .dev.vars.
+# Cadena de Neon deskathon-clientes, rama dev, usuario app_clientes. NUNCA la de interno.
+DATABASE_URL=
+# Llave larga y aleatoria para firmar la sesión (p. ej. `openssl rand -hex 32`).
+SESSION_SECRET=
+# 1 = modo demo encendido (solo local y la demo del hackathon).
+DEMO=1
+# Orígenes permitidos, separados por coma (localhost se permite en desarrollo).
+ORIGENES=http://localhost:5173

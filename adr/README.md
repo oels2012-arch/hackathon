@@ -8,3 +8,4 @@ Una decisión por archivo: `NNNN-tema.md` con Estado, Contexto, Decisión y Cons
 | 0003 | Voz con ElevenLabs Agents | Propuesta |
 | 0004 | Nombre ¡YAKéDO! | Aceptada |
 | 0005 | Panel con orbe y esquinas | Aceptada |
+- [0006 · Agentes mínimos](0006-agentes-minimos.md)

@@ -1,0 +1,6 @@
+/** Contrato común de ¡YAKéDO! — todo lo que comparten APIs y pantallas. */
+export * from './entidades';
+export * from './errores';
+export * from './rutas';
+export * from './vistas';
+export * from './herramientas';

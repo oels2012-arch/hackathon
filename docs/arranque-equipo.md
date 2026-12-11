@@ -14,7 +14,7 @@
 | Alta platicada | Das de alta tu negocio hablando (o escribiendo); subes tu lista de precios y el agente la lee |
 | Página de reservas | Tus clientes apartan su lugar sin descargar app ni crear cuenta |
 | Panel que se transforma | Le preguntas "¿cómo vamos?" y la pantalla se vuelve la respuesta |
-| Llenahuecos | Si alguien cancela, propone quién de la lista de espera ocupa el lugar |
+| Llenahuecos | Si alguien cancela, propone quién de la lista de espera ocupa el lugar (regla automática, sin IA) |
 
 **Secciones:**
 | Sección | Quién la usa |
@@ -38,11 +38,29 @@
 | 7 | El llenahuecos le avisa a Don Beto: "Luis está en lista de espera y puede a las 4. ¿Le aviso?" Don Beto dice "sí". La silla se vuelve a llenar. |
 | 8 | En la noche Don Beto pregunta: "¿Cómo nos fue esta semana?" El panel se transforma en la gráfica de ventas por barbero. |
 
+## Estado de los cimientos (T-010) — ✅ listos, ya se puede programar
+| Qué | Dónde |
+|---|---|
+| API de clientes publicada | https://deskathon-api-clientes.deskathon-clientes.workers.dev (`/salud`, `/negocios/el-guero-barberia`, `/yo`, `/sesion/demo`) |
+| Contrato | `apps/shared` (entidades, errores, rutas, vistas) |
+| Cómo consultar datos en tu cajón | `apps/api-clientes/README.md` (`porNegocio`, `publico`, `validarCuerpo`, `llamarIA`) |
+| Base | `db/` (migraciones con prefijo por producto: 02xx reservas, 03xx alta, 04xx llenahuecos) · rama Neon `dev` para desarrollar |
+| Llaves | Fuera del repo. Pídele a Eddy tu `.dev.vars` (nunca por chat público) |
+
+## Agentes: solo 2 (decisión `adr/0006`)
+| Pieza | ¿IA? | Quién |
+|---|---|---|
+| Asistente del dueño: núcleo + modo panel | Sí | Eddy |
+| Asistente del dueño: modo alta | Sí (mismo agente) | Diego |
+| Lector (foto/PDF) | Sí | Diego |
+| Llenahuecos, "qué falta", plantillas por giro | No (reglas) | Diego |
+Un solo agente en ElevenLabs con dos modos. Herramientas definidas en `apps/shared/src/herramientas.ts`.
+
 ## 2. Eddy
 | Producto | Qué incluye (pantalla + lo de atrás) | Prioridad |
 |---|---|---|
 | Design system + loader | Tokens, componentes, loader (5 preguntas antes) | 🔴 primero |
-| 3 Panel del cliente | Orbe + 4 esquinas, vistas, agente del panel (pregunta → pantalla), cajón `panel/` de la API. Pinta el aviso del llenahuecos que manda Diego | 🔴 |
+| 3 Panel del cliente | Orbe + 4 esquinas, vistas, **núcleo del asistente** (voz/texto, ElevenLabs, enrutador de herramientas en `apps/panel/src/asistente/`) + modo panel, cajón `panel/` (solo datos, sin IA). Pinta el aviso del llenahuecos que manda Diego | 🔴 |
 | 5 Web de presentación | Scrollytelling + loader, `apps/web` | 🟡 |
 | 7 Video | Guion aprobado, voz IQUORA, grabación del panel | 🔴 sábado |
 
@@ -57,13 +75,13 @@
 | video | `git worktree add ../deskathon-wt/video -b t-070-video` | "Eres la sesión video. Guion primero (`docs/guion-pitch.md`); nada de créditos sin aprobación." |
 
 ## 3. Diego
-Diego construye los **agentes backstage** (Lector y Llenahuecos) y el Configurador del alta.
+Diego construye el **Lector**, el **modo alta** del asistente (se enchufa al núcleo de Eddy) y las **reglas sin IA**: llenahuecos, "qué falta" y plantillas por giro.
 
 | Producto | Qué incluye (pantalla + lo de atrás) | Prioridad |
 |---|---|---|
 | 1 Reservas | Página `apps/reservas`, cajón `reservas/` (disponibilidad, crear y cancelar), tabla cita sin traslapes (restricción en Postgres + test) | 🔴 primero |
-| 2 Alta platicada | Pantalla `apps/panel/src/alta/` con voz (ElevenLabs, `adr/0003`) o texto, cajones `alta/` y `lector/`, agentes Lector (Claude lee foto/PDF/Excel) y Configurador (pregunta lo que falta), avance guardado en BD | 🔴 |
-| 4 Llenahuecos (agente backstage) | Máquina de estados (cancelación → candidatos → aprobación → aviso), cajón `llenahuecos/`, tablas lista_espera y oferta; el aviso lo pinta Eddy en el panel | 🔴 |
+| 2 Alta platicada | Pantalla `apps/panel/src/alta/`, modo alta del asistente (herramientas: guardar dato, pedir archivo, siguiente pregunta, aplicar plantilla), regla "qué falta", plantillas por giro (barbería, uñas, pestañas, estética, spa, masajes, tatuajes, dentista, consultorio), Lector (Claude lee foto/PDF; Excel sin IA), cajones `alta/` y `lector/` | 🔴 |
+| 4 Llenahuecos (regla, sin IA) | Cancelación → candidatos de la lista de espera (servicio, horario, orden de llegada) → el dueño aprueba → aviso. Cajón `llenahuecos/`, tablas lista_espera y oferta; el aviso lo pinta Eddy | 🔴 |
 | 6 Panel interno | `apps/interno` (menú izquierdo), `apps/api-interna`, base `deskathon-interno`, aviso firmado desde api-clientes | 🟢 si alcanza |
 
 **Recomendación para empezar:** Reservas. Es el corazón de los datos (citas) y lo usan el panel y el llenahuecos. Antes: aprobar el contrato `apps/shared` y aceptar los 2 correos de Cloudflare.

@@ -6,6 +6,10 @@
 **La forma más fácil de llevar tu negocio.**
 Un sistema de citas que se maneja hablando, para negocios con sillas. Si alguien cancela, un agente llena el hueco desde la lista de espera.
 
+## Un solo sistema, se adapta a cada giro
+Se construye igual para todos. Solo cambian el **onboarding** y los **placeholders**: palabras (cliente/paciente, barbero/manicurista/terapeuta, silla/cabina/camilla), ejemplos de servicios y textos de ayuda.
+Ejemplos de giros: barberías, uñas, pestañas y cejas, estéticas, spas, masajes, tatuajes, dentistas, consultorios. El alta elige o deduce el giro y aplica su plantilla; el dueño puede corregir cualquier palabra.
+
 ## Para quién
 Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con las manos ocupadas.
 **Demo:** una barbería ficticia con 3 barberos.
@@ -36,6 +40,9 @@ Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con l
 - **Pro:** $299 MXN/mes hasta 3 personas, $79 c/u extra. Recordatorios, llenahuecos, panel por voz libre.
 - **Recepcionista:** +$399 MXN/mes. Bot de WhatsApp (requiere aprobación de Meta).
 - Comparativa: `investigacion/08-benchmark-precios-citas.md`.
+
+## Fase 2 del negocio
+Servidor propio con modelo local cuantizado con *tool calling*: baja el costo por uso y permite cobrar con créditos propios (`adr/0006`).
 
 ## Fuera del hackathon
 WhatsApp real, cobros y anticipos reales, datos de salud (falta abogado).

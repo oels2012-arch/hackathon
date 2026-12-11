@@ -1,0 +1,7 @@
+{
+  "name": "@deskathon/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web de presentación de ¡YAKéDO! (Eddy)"
+}

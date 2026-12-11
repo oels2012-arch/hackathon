@@ -1,0 +1,7 @@
+{
+  "name": "@deskathon/panel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Panel del dueño: orbe + 4 esquinas, y el alta en src/alta (Eddy; alta = Diego)"
+}
