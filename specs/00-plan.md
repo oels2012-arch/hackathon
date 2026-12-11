@@ -3,7 +3,8 @@
 Estado: **borrador, falta aprobación de Eddy y Diego.** Entrega: sábado 12 dic, 12:00 p.m.
 
 ## Qué es (una frase)
-La silla siempre llena: un agente llena las cancelaciones desde la lista de espera, y el dueño maneja su negocio hablando.
+Frase de Eddy: **"La forma más fácil de trabajar"** (variante a confirmar abajo).
+Qué hace: lo das de alta hablando, tu panel te responde cuando le hablas y un agente cuida tu agenda (llena cancelaciones, manda recordatorios).
 
 ## Para quién
 Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínicas. **Demo: barbería.**
@@ -48,5 +49,6 @@ Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínica
 ## Falta decidir
 - [ ] Nombre del producto.
 - [ ] Aprobar este plan (Eddy y Diego).
-- [ ] Crear la cuenta Cloudflare **Deskathon Interno** y renombrar la actual a **Deskathon Clientes**.
+- [x] Cuentas Cloudflare **Deskathon clientes** y **Deskathon Interno** creadas (vacías).
+- [ ] Frase final (variante de "La forma más fácil de trabajar").
 - [ ] Dar acceso a Diego en Neon y Cloudflare.

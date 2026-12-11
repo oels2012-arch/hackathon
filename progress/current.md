@@ -12,4 +12,4 @@
 - Pendientes de Eddy: confirmar registro del equipo, sesión de Cloudflare OELS (`npx wrangler auth create deskathon`), referencias de panel.
 - Entrega en repo público NUEVO y limpio; este sigue privado (propuesta, falta aprobación).
 - Repo: https://github.com/oels2012-arch/hackathon (privado). Diego = `gorra2451-ai`.
-- **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); falta que Eddy cree **Deskathon Interno** y renombre la actual. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).
+- **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); Deskathon clientes y Deskathon Interno ya creadas. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).

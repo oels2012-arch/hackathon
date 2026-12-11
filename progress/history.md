@@ -12,3 +12,4 @@
 - 2026-12-11: Neon en org Typegreen (aprobado por Eddy): creados deskathon-interno y deskathon-clientes.
 - 2026-12-11: Cloudflare en cuenta nueva Deskathon (b6eb66af…), aprobado por Eddy. Ya no OELS.
 - 2026-12-11: Cloudflare también se separa en dos cuentas (Clientes / Interno). Plan breve en specs/00-plan.md.
+- 2026-12-11: Cuenta Cloudflare Deskathon Interno creada (528eeef1…). Frase de Eddy: "La forma más fácil de trabajar".
