@@ -1,0 +1,8 @@
+# Copia a .dev.vars (en .gitignore). Nunca pongas valores reales aquí.
+DATABASE_URL_INTERNA=
+# Mismo valor que en api-clientes (wrangler secret put AVISO_SECRETO en las dos cuentas). Mínimo 32 caracteres.
+AVISO_SECRETO=
+# DISTINTO al SESSION_SECRET de api-clientes. Mínimo 32 caracteres.
+SESSION_SECRET_INTERNO=
+# 1 = entrar como equipo interno sin contraseña (solo hackathon).
+DEMO=
