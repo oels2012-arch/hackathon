@@ -8,6 +8,7 @@
 - Ronda 9 (11 dic): **Citas por voz** vs **Explicador en vivo**. Claude recomienda Explicador para el hackathon y Citas como negocio después. **Falta el sí de Eddy y Diego**, y permiso para leer el artifact de Diego.
 - **DECISIÓN (11 dic): Eddy eligió CITAS** (negocios con sillas: uñas, barbería, tatuajes, estética, dentistas, clínicas). Corazón: un agente llena cancelaciones desde la lista de espera; panel que cambia por voz; onboarding hablado. WhatsApp que contesta = servicio aparte, después (trámite con Meta). Falta: giro para la demo, nombre y aprobar `specs/00-plan.md`.
 - Demo: **barbería**. Benchmark de precios en `investigacion/08-benchmark-precios-citas.md`. Voz: ElevenLabs Agents con client tools (propuesta). Pendiente: nombre, login de Eddy en Neon y Cloudflare personales, aprobar plan.
+- **Nombre: ¡YAKéDO!** (é minúscula). Logo: dos manos en pistolita. Creados PRODUCT.md, DESIGN.md, adr/ (0001–0005), docs/producto/.
 - Siguiente paso: idea elegida → `specs/00-plan.md` → referencias.
 - Pendientes de Eddy: confirmar registro del equipo, sesión de Cloudflare OELS (`npx wrangler auth create deskathon`), referencias de panel.
 - Entrega en repo público NUEVO y limpio; este sigue privado (propuesta, falta aprobación).

@@ -1,0 +1,41 @@
+# ¡YAKéDO!
+
+> Se dice "¡ya quedó!". Así se escribe: **¡YAKéDO!** (é minúscula con acento). En texto corrido: Yakédo.
+
+## Qué es
+Un sistema de citas que se maneja hablando, para negocios con sillas.
+**La silla siempre llena:** si alguien cancela, un agente llena el hueco desde la lista de espera.
+
+## Para quién
+Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con las manos ocupadas.
+**Demo:** una barbería ficticia con 3 barberos.
+
+## El problema
+- Una cancelación es una silla vacía: dinero perdido ese mismo día.
+- Las agendas actuales se configuran con menús y formularios largos.
+- Ver "¿cómo vamos?" exige saber moverse por el sistema.
+
+## Lo que nadie más tiene
+1. **Alta platicada:** un agente de voz guía con preguntas. Se cambia a escritura en cualquier momento.
+2. **Lee lo que ya tienes:** lista de precios, Excel, fotos. Sólo pregunta lo que falta.
+3. **Panel que se transforma:** preguntas y la pantalla se vuelve la respuesta. Orbe al centro, atajos en las esquinas.
+4. **Llenahuecos:** cancelan → propone quién de la lista de espera ocupa el lugar.
+
+## Productos
+| Producto | Quién lo usa |
+|---|---|
+| Web de presentación | Dueños que llegan |
+| Página de reservas | El cliente del negocio |
+| Panel del cliente (el producto) | El dueño y su equipo |
+| Agentes (configurador, panel, llenahuecos, lector) | Trabajan detrás |
+| Panel interno | Nosotros: monitorear todo |
+| Video explicativo | Jurado y ventas |
+
+## Cómo gana dinero (hipótesis)
+- **Gratis:** página, agenda, alta platicada, panel básico.
+- **Pro:** $299 MXN/mes hasta 3 personas, $79 c/u extra. Recordatorios, llenahuecos, panel por voz libre.
+- **Recepcionista:** +$399 MXN/mes. Bot de WhatsApp (requiere aprobación de Meta).
+- Comparativa: `investigacion/08-benchmark-precios-citas.md`.
+
+## Fuera del hackathon
+WhatsApp real, cobros y anticipos reales, datos de salud (falta abogado).

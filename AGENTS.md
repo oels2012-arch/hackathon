@@ -57,6 +57,7 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 - Automejora: si detectas un error repetido, PREGUNTA antes de agregar una regla aquí.
 
 ## Mapa
+- `PRODUCT.md` (qué es y para quién), `DESIGN.md` (marca y panel), `adr/` (decisiones), `docs/producto/` (lógica del producto).
 - `seguridad/` — modo hackathon para el wifi del evento (leer su README). Claude no lo enciende ni lo apaga: lo hace cada quien en su Mac.
 - `docs/` — buenas prácticas IA, harness, flujo, principios de diseño, stack, video, auditoría de skills.
 - `investigacion/` — tipografía, color, animación, animación de texto, loaders (+ `00-preguntas-clave.md`).

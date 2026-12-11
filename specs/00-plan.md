@@ -1,4 +1,4 @@
-# Plan breve — Citas (nombre por definir) · Deskathon
+# Plan breve — ¡YAKéDO! (citas por voz) · Deskathon
 
 Estado: **borrador, falta aprobación de Eddy y Diego.** Entrega: sábado 12 dic, 12:00 p.m.
 
@@ -47,7 +47,7 @@ Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínica
 5. Video (~2 min, voz IQUORA).
 
 ## Falta decidir
-- [ ] Nombre del producto.
+- [x] Nombre del producto: ¡YAKéDO! (`adr/0004-nombre.md`).
 - [ ] Aprobar este plan (Eddy y Diego).
 - [x] Cuentas Cloudflare **Deskathon clientes** y **Deskathon Interno** creadas (vacías).
 - [x] Frase: "La forma más fácil de llevar tu negocio."

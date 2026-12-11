@@ -1,15 +1,73 @@
 {
-  "project": "POR-DEFINIR (se llena con el input del hackathon)",
+  "project": "¡YAKéDO! (citas por voz) — recursos deskathon-*",
   "sprint": "hackathon-dia-1",
-  "owners": { "eddy": "diseño, referencias, web, video", "diego": "backends, datos, integraciones" },
-  "status_flow": ["pending", "spec_ready", "in_progress", "review", "done"],
+  "owners": {
+    "eddy": "diseño, referencias, web, video",
+    "diego": "backends, datos, integraciones"
+  },
+  "status_flow": [
+    "pending",
+    "spec_ready",
+    "in_progress",
+    "review",
+    "done"
+  ],
   "tasks": [
-    { "id": "T-000", "owner": "eddy", "module": "planeacion", "title": "Input del reto + plan breve + modelo de negocio", "status": "pending", "risk_level": "LOW" },
-    { "id": "T-001", "owner": "eddy", "module": "diseno", "title": "Referencias + preguntas + design system", "status": "pending", "risk_level": "MEDIUM" },
-    { "id": "T-002", "owner": "diego", "module": "api-interna", "title": "Esqueleto api-interna (Worker + Neon interno)", "status": "pending", "risk_level": "MEDIUM" },
-    { "id": "T-003", "owner": "diego", "module": "api-clientes", "title": "Esqueleto api-clientes (Worker + Neon clientes)", "status": "pending", "risk_level": "MEDIUM" },
-    { "id": "T-004", "owner": "eddy", "module": "web", "title": "Web scrollytelling + loader", "status": "pending", "risk_level": "MEDIUM" },
-    { "id": "T-005", "owner": "eddy", "module": "panel", "title": "Panel (navegación general → particular)", "status": "pending", "risk_level": "MEDIUM" },
-    { "id": "T-006", "owner": "eddy", "module": "video", "title": "Video del producto", "status": "pending", "risk_level": "LOW" }
+    {
+      "id": "T-000",
+      "owner": "eddy",
+      "module": "planeacion",
+      "title": "Input del reto + plan breve + modelo de negocio",
+      "status": "pending",
+      "risk_level": "LOW"
+    },
+    {
+      "id": "T-001",
+      "owner": "eddy",
+      "module": "diseno",
+      "title": "Referencias + preguntas + design system",
+      "status": "pending",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "T-002",
+      "owner": "diego",
+      "module": "api-interna",
+      "title": "Esqueleto api-interna (Worker + Neon interno)",
+      "status": "pending",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "T-003",
+      "owner": "diego",
+      "module": "api-clientes",
+      "title": "Esqueleto api-clientes (Worker + Neon clientes)",
+      "status": "pending",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "T-004",
+      "owner": "eddy",
+      "module": "web",
+      "title": "Web scrollytelling + loader",
+      "status": "pending",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "T-005",
+      "owner": "eddy",
+      "module": "panel",
+      "title": "Panel (navegación general → particular)",
+      "status": "pending",
+      "risk_level": "MEDIUM"
+    },
+    {
+      "id": "T-006",
+      "owner": "eddy",
+      "module": "video",
+      "title": "Video del producto",
+      "status": "pending",
+      "risk_level": "LOW"
+    }
   ]
 }
