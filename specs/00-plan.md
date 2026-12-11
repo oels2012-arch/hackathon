@@ -53,3 +53,33 @@ Negocios con sillas: barberías, uñas, tatuajes, estética, dentistas, clínica
 - [x] Frase: "La forma más fácil de llevar tu negocio."
 - [x] Neon: Diego es Collaborator en la org Typegreen + Editor solo en deskathon-interno y deskathon-clientes (verificado: sin acceso a typegreen-interno).
 - [x] Cloudflare: Diego invitado como Administrator solo en Deskathon clientes y Deskathon Interno (pendiente que acepte el correo).
+
+## Productos y reparto (propuesta, 11 dic)
+| Producto | Carpeta | Dueño propuesto |
+|---|---|---|
+| Web de presentación + página de reservas | `apps/web` | Eddy |
+| Panel del cliente: pantallas (agenda, lista, gráfica, ficha, sillas, cifra) | `apps/panel` | Eddy |
+| Panel del cliente: voz y agentes (alta, panel, llenahuecos, lector) | `apps/panel` (voz) + `apps/api-clientes` | Diego o Claude |
+| api-clientes + base clientes | `apps/api-clientes` | Diego o Claude |
+| Panel interno + api-interna | `apps/interno`, `apps/api-interna` | Al final, si alcanza |
+| Design system + loader | `design-system/` | Eddy (o Diego) |
+| Infra Cloudflare y Neon | — | Eddy |
+| Video (~2 min, voz IQUORA) | `video/` | Eddy |
+| Repo público, README, descripción | — | Diego |
+
+Diego decide en qué ayuda cuando llegue. **Primero:** un acuerdo en `apps/shared` (qué pantallas existen, qué datos recibe cada una, rutas de la API) para que pantallas y voz se hagan en paralelo.
+
+## Sesiones de trabajo (Warp / Claude Code)
+Una sesión por producto, cada una en su carpeta y su rama. Al abrir: "Lee AGENTS.md, progress/current.md, PRODUCT.md y specs/<sesión>. Trabaja sólo en apps/<carpeta>."
+0 Acuerdo (`apps/shared`) · 1 Infra · 2 Web y reservas · 3 Pantallas del panel · 4 api-clientes · 5 Voz y agentes · 6 Interno · 7 Video.
+
+## Costo del MVP (menos de ~$25 USD)
+Cloudflare y Neon: $0 (planes gratis). ElevenLabs Agents: ~$0.08 USD/min (Creator $22/mes; confirmar en su página). Claude para leer documentos: centavos. WhatsApp de prueba: $0.
+
+## Después del hackathon (producción)
+1. Revisar dominio y marca ¡YAKéDO!; logo final.
+2. Cloudflare de pago ($5 USD/mes) y Neon por uso, con respaldos.
+3. Trámite con Meta (Tech Provider, verificación, App Review): empezar la semana siguiente.
+4. Cobros reales (Mercado Pago o Stripe).
+5. Aviso de privacidad, términos, contrato de encargado: abogado.
+6. Piloto con 5 barberías reales.

@@ -17,4 +17,6 @@ Negocio · Servicio (precio, duración) · Persona del equipo (horario) · Clien
 | Panel | Una pregunta | Vista + datos |
 | Llenahuecos | Una cancelación | Candidatos en orden |
 
+Funciones, conexiones y datos de salud: `funciones-y-conexiones.md`. Reparto y sesiones: `specs/00-plan.md`.
+
 El detalle técnico de cada flujo se escribe aquí conforme se construye.
