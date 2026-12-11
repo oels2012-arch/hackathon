@@ -17,6 +17,6 @@ n=$(git rev-list --count HEAD..origin/main)
 
 contexto="Hay $n cambio(s) nuevos en main que esta carpeta no tiene:
 $nuevos
-Antes de seguir: si no hay cambios sin guardar, trae main (git pull --rebase origin main; en una pestaña con rama: git rebase origin/main). Si hay choque, avisa al usuario en palabras simples. Díselo al usuario en una línea."
+Antes de seguir: si no hay cambios sin guardar, trae main (git pull --rebase origin main; en una pestaña con rama: git rebase origin/main). Después de traer, corre npm install si cambió algún package.json. Si hay choque, avisa al usuario en palabras simples. Díselo al usuario en una línea."
 jq -n --arg e "$evento" --arg c "$contexto" --arg m "↓ $n cambio(s) nuevos en main" \
   '{systemMessage: $m, hookSpecificOutput: {hookEventName: $e, additionalContext: $c}}'
