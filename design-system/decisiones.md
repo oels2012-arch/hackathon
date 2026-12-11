@@ -27,3 +27,17 @@
 - Letra del logo: **Archivo Black**. La é es un **reloj verde**. Manos en pistolita a los lados; la mano deja una estela de íconos atrás.
 - Colores exactos (medidos del PDF): tinta `#092727` · verde reloj `#01A66E` · azul petróleo `#0E82B5` · uva `#6558B2` · rosa `#D45B90` · miel `#AB731D` · fondos menta `#FCFEFD` / `#EEF4F2` / `#DAE5E1`.
 - Muestrario v2 (sale del logo): https://claude.ai/artifact/TebWoFsd16iDnK55xPt871
+
+## Loader (aprobado por Eddy, 11 dic)
+- Partículas que se arman: los íconos llegan volando y forman la estela. Ritmo medio (~2 s).
+- La é-reloj gira sus manecillas según lo cargado. Al terminar: las manos señalan, aparece ¡YAKéDO! y se convierte en el titular.
+
+## Negocio (en propuesta, 11 dic)
+- Créditos por uso. 3 planes. Gratis = SIN IA (reglas + cambios en pantalla en tiempo real con sus datos). Planes con IA más grandes. Base: adr/0006 (IA solo en 3 momentos: platicar, leer archivo, responder en el panel).
+
+## Negocio v2 (11 dic, correcciones de Eddy)
+- Precios YA incluyen IVA y comisión de tarjeta (los absorbe el precio).
+- Gastos fijos reales: Neon gratis + Cloudflare ~$5 USD/mes (~$90 MXN). (El "$1,500" anterior estaba mal: suponía Neon de pago.)
+- Cada tarea con IA SIEMPRE se cobra con margen (≥3× su costo), aunque sea Haiku. 1 crédito ≈ $1 MXN.
+  - 10 preguntas escritas (Haiku) = 1 crédito · leer foto/PDF = 1 crédito · 1 min de voz = 5 créditos.
+- Planes: Gratis $0 (sin IA) · Con voz $349 (300 créditos, 3 personas) · Negocio $899 (900 créditos, 10 personas) · Recarga 200 créditos $199.
