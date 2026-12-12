@@ -47,10 +47,19 @@ export interface ActivacionPrueba {
   hasta: Date;
 }
 
+/**
+ * Resultado de activar un plan pagado (stripe_activar_plan, 0804). Si el negocio ya tenía OTRA suscripción vigente:
+ *   'sobrante'               → queda la de antes; hay que cancelar en Stripe LA NUEVA.
+ *   'reemplazado:<sub_vieja>' → queda la nueva; hay que cancelar en Stripe LA VIEJA.
+ * Regla: lo pagado gana a la prueba; entre dos de paga queda el plan más alto (Negocio > Pro); mismo plan, la primera.
+ * 'cancelada' = esa suscripción ya se dio de baja o ya sobró (un aviso tardío no revive el plan).
+ */
+export type ResultadoActivar = 'activado' | 'repetido' | 'cancelada' | 'sobrante' | `reemplazado:${string}`;
+const RANGO: Record<PlanPaga, number> = { pro: 1, negocio: 2 };
+
 export interface AlmacenPlan {
   leer(negocioId: string): Promise<EstadoPlan>;
-  /** 'cancelada' = esa suscripción ya se dio de baja (un aviso tardío no revive el plan). */
-  activar(a: Activacion): Promise<'activado' | 'repetido' | 'cancelada'>;
+  activar(a: Activacion): Promise<ResultadoActivar>;
   /** Prueba de Pro (estado 'prueba'). 'prueba_usada' = ese negocio ya tuvo su prueba (una por negocio). */
   activarPrueba(a: ActivacionPrueba): Promise<'activado' | 'repetido' | 'cancelada' | 'prueba_usada' | 'ya_paga'>;
   bajarAGratis(p: { eventoId: string; suscripcion: string }): Promise<'bajado' | 'repetido' | 'sin_cambio'>;
@@ -106,26 +115,37 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
   const filas = new Map<string, Fila>();
   const procesado = new Set<string>();
   const bajas = new Set<string>();
+  const reemplazos = new Map<string, string>();
   const porSuscripcion = (s: string) => [...filas.entries()].find(([, f]) => f.suscripcion === s);
   const memoria = {
     activaciones: 0,
     filas,
     async leer(negocioId: string) { return estadoDe(filas.get(negocioId), ahora()); },
-    async activar(a: Activacion): Promise<'activado' | 'repetido' | 'cancelada'> {
+    async activar(a: Activacion): Promise<ResultadoActivar> {
+      // Mismo orden y regla que stripe_activar_plan (0804).
       const claveSesion = `sesion:${a.sesionPago}`;
-      const repetido = procesado.has(claveSesion);
-      procesado.add(claveSesion);
       if (a.eventoId) procesado.add(`evento:${a.eventoId}`);
-      if (repetido) return 'repetido';
+      if (procesado.has(claveSesion)) { const v = reemplazos.get(a.sesionPago); return v ? `reemplazado:${v}` : 'repetido'; }
       if (a.suscripcion && bajas.has(a.suscripcion)) return 'cancelada';
       const antes = filas.get(a.negocioId);
+      let previa: string | null = null;
+      if (antes && antes.plan !== 'gratis' && antes.suscripcion && antes.suscripcion !== a.suscripcion) {
+        if (antes.estado === 'activa' && RANGO[a.plan] <= RANGO[antes.plan]) {
+          if (a.suscripcion) bajas.add(a.suscripcion);
+          return 'sobrante';
+        }
+        previa = antes.suscripcion;
+        bajas.add(previa);
+        reemplazos.set(a.sesionPago, previa);
+      }
+      procesado.add(claveSesion);
       filas.set(a.negocioId, {
         plan: a.plan, estado: 'activa', desde: ahora().toISOString(), cliente: a.cliente, suscripcion: a.suscripcion,
         pruebaHasta: null, pruebaUsada: antes?.pruebaUsada ?? false,
         creditosUsados: antes?.creditosUsados ?? 0, creditosExtra: antes?.creditosExtra ?? 0, mensajesUsados: antes?.mensajesUsados ?? 0,
       });
       memoria.activaciones++;
-      return 'activado';
+      return previa ? `reemplazado:${previa}` : 'activado';
     },
     async activarPrueba(a: ActivacionPrueba): Promise<'activado' | 'repetido' | 'cancelada' | 'prueba_usada' | 'ya_paga'> {
       // Mismo orden que stripe_activar_prueba (0803): una sesión rechazada NO queda marcada como procesada.

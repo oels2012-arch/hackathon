@@ -74,6 +74,17 @@ export async function activarSiPagado(almacen: AlmacenPlan, pasarela: Pasarela, 
   const r = await almacen.activar({
     negocioId, plan, sesionPago: s.id, eventoId, cliente: s.customer, suscripcion: s.subscription,
   });
-  if (r === 'cancelada') return { activado: false, motivo: 'la suscripción ya se canceló' };
+  // Dos pagos en dos pestañas (o de Pro a Negocio): la base decide cuál queda y aquí se cancela en Stripe la que
+  // sobra, para que no queden dos cobrando. Idempotente: un reintento del aviso vuelve a pedirlo sin tronar.
+  if (r === 'cancelada' || r === 'sobrante') {
+    const c = s.subscription ? await pasarela.cancelarSuscripcion(s.subscription) : 'ya_estaba';
+    const motivo = r === 'sobrante' ? 'ya tenía un plan igual o más alto' : 'la suscripción ya se canceló';
+    return { activado: false, motivo: `${motivo}; esta suscripción ${c === 'cancelada' ? 'se canceló' : 'ya estaba cancelada'} en Stripe` };
+  }
+  if (r.startsWith('reemplazado:')) {
+    const vieja = r.slice('reemplazado:'.length);
+    if (/^sub_[A-Za-z0-9_]+$/.test(vieja)) await pasarela.cancelarSuscripcion(vieja);
+    return { activado: true, repetido: false, negocioId, prueba: false };
+  }
   return { activado: true, repetido: r === 'repetido', negocioId, prueba: false };
 }

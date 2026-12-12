@@ -7,6 +7,9 @@
 -- lee como Gratis). No se reescribe la fila: si llega la factura pagada (stripe_reiniciar_mes) pasa a 'activa'; si
 -- Stripe avisa past_due/unpaid/cancelada (customer.subscription.updated/deleted), stripe_bajar_plan la pasa a Gratis.
 --
+-- Hueco 2 (dos pagos de Pro/Negocio en dos pestañas): stripe_activar_plan pisaba la primera suscripción sin avisar y
+-- dejaba dos cobrando. Ahora decide cuál QUEDA y le dice a la API cuál cancelar en Stripe (ver la regla abajo).
+--
 -- Se hace en migración nueva (no se edita 0803): 0803 pudo correr ya en ramas de desarrollo y bases locales, y
 -- migrar.mjs se detiene si una migración aplicada cambia. Firmas, SECURITY DEFINER, search_path y permisos: iguales.
 
@@ -77,6 +80,85 @@ BEGIN
   UPDATE public.voz_consumo vc SET segundos = vc.segundos + p_segundos WHERE vc.negocio_id = v_sesion AND vc.dia = v_dia;
   RETURN QUERY SELECT true, 'ok'::text, v_mio + p_segundos, v_tope;
 END $$;
+
+-- Hueco 2 · Activar un plan PAGADO sin dejar dos suscripciones cobrando. Misma firma y tipo que 0801/0803.
+-- REGLA (cuál queda) cuando el negocio ya tiene OTRA suscripción vigente (de paga 'activa' o en 'prueba'):
+--   1. Lo pagado gana a la prueba: si la que había es una prueba, queda la nueva pagada y se cancela la de la prueba.
+--   2. Entre dos de paga, queda el plan MÁS ALTO (Negocio > Pro): de Pro a Negocio queda Negocio y sobra la de Pro.
+--   3. Mismo plan (o el nuevo es más bajo): queda la PRIMERA (la que ya estaba); sobra la nueva.
+--   (Bajar de Negocio a Pro no se hace pagando otro Checkout: se cancela y se contrata de nuevo.)
+-- Resultado: 'activado' | 'repetido' | 'cancelada' (esa suscripción ya se dio de baja o ya sobró: la API la cancela
+--   en Stripe por si acaso, es idempotente) | 'sobrante' (queda la de antes; la API cancela LA NUEVA) |
+--   'reemplazado:<sub_vieja>' (queda la nueva; la API cancela LA VIEJA). Un aviso repetido de una sesión que reemplazó
+--   vuelve a decir 'reemplazado:<sub_vieja>' (si el primer intento no alcanzó a cancelar, el reintento termina).
+-- La sobrante queda marcada 'baja:<sub>': nunca revive aunque llegue tarde otro aviso suyo.
+-- Candado de fila del negocio primero: dos avisos a la vez del mismo negocio se forman y deciden uno tras otro.
+ALTER TABLE stripe_procesado DROP CONSTRAINT IF EXISTS stripe_procesado_clave_ck;
+ALTER TABLE stripe_procesado ADD CONSTRAINT stripe_procesado_clave_ck
+  CHECK (clave ~ '^(evento|sesion|paquete|baja|reemplazo):.{1,250}$');
+
+CREATE OR REPLACE FUNCTION stripe_activar_plan(p_evento text, p_sesion text, p_negocio uuid, p_plan text, p_cliente text, p_suscripcion text)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER VOLATILE
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v public.plan_negocio%ROWTYPE;
+  v_previa text;
+  v_rango_nuevo int := CASE p_plan WHEN 'negocio' THEN 2 ELSE 1 END;
+  v_rango_viejo int;
+BEGIN
+  IF p_negocio IS NULL OR p_plan IS NULL OR p_plan NOT IN ('pro', 'negocio')
+     OR p_sesion IS NULL OR p_sesion !~ '^cs_[A-Za-z0-9_]{1,200}$'
+     OR (p_evento IS NOT NULL AND p_evento !~ '^evt_[A-Za-z0-9_]{1,200}$')
+     OR (p_cliente IS NOT NULL AND p_cliente !~ '^cus_[A-Za-z0-9_]{1,200}$')
+     OR (p_suscripcion IS NOT NULL AND p_suscripcion !~ '^sub_[A-Za-z0-9_]{1,200}$') THEN
+    RAISE EXCEPTION 'Aviso de Stripe con datos inválidos.' USING ERRCODE = 'PL422';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.negocio WHERE id = p_negocio) THEN
+    RAISE EXCEPTION 'El negocio del pago no existe.' USING ERRCODE = 'PL404';
+  END IF;
+
+  INSERT INTO public.plan_negocio (negocio_id) VALUES (p_negocio) ON CONFLICT DO NOTHING;   -- nace en gratis
+  SELECT * INTO v FROM public.plan_negocio WHERE negocio_id = p_negocio FOR UPDATE;
+
+  IF p_evento IS NOT NULL THEN
+    INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('evento:' || p_evento, p_negocio) ON CONFLICT DO NOTHING;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.stripe_procesado WHERE clave = 'sesion:' || p_sesion) THEN
+    SELECT substr(clave, length('reemplazo:' || p_sesion || '>') + 1) INTO v_previa
+      FROM public.stripe_procesado WHERE clave LIKE 'reemplazo:' || p_sesion || '>%' LIMIT 1;
+    RETURN CASE WHEN v_previa IS NULL THEN 'repetido' ELSE 'reemplazado:' || v_previa END;
+  END IF;
+  IF p_suscripcion IS NOT NULL AND EXISTS (SELECT 1 FROM public.stripe_procesado WHERE clave = 'baja:' || p_suscripcion) THEN
+    RETURN 'cancelada';
+  END IF;
+
+  -- ¿Hay OTRA suscripción vigente? (de paga 'activa', o una prueba: aunque esté vencida, su suscripción puede cobrar)
+  IF v.plan <> 'gratis' AND v.stripe_suscripcion IS NOT NULL AND v.stripe_suscripcion IS DISTINCT FROM p_suscripcion THEN
+    v_rango_viejo := CASE v.plan WHEN 'negocio' THEN 2 ELSE 1 END;
+    IF v.estado = 'activa' AND v_rango_nuevo <= v_rango_viejo THEN
+      -- Regla 3: queda la primera. La nueva sobra (la sesión no se marca: un reintento vuelve a decir 'cancelada').
+      IF p_suscripcion IS NOT NULL THEN
+        INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('baja:' || p_suscripcion, p_negocio) ON CONFLICT DO NOTHING;
+      END IF;
+      RETURN 'sobrante';
+    END IF;
+    -- Reglas 1 y 2: queda la nueva; la vieja sobra.
+    v_previa := v.stripe_suscripcion;
+    INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('baja:' || v_previa, p_negocio) ON CONFLICT DO NOTHING;
+    INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('reemplazo:' || p_sesion || '>' || v_previa, p_negocio) ON CONFLICT DO NOTHING;
+  END IF;
+
+  INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('sesion:' || p_sesion, p_negocio) ON CONFLICT DO NOTHING;
+  UPDATE public.plan_negocio SET plan = p_plan, estado = 'activa', prueba_hasta = NULL,
+         stripe_cliente = p_cliente, stripe_suscripcion = p_suscripcion, desde = now()
+   WHERE negocio_id = p_negocio;
+  RETURN CASE WHEN v_previa IS NULL THEN 'activado' ELSE 'reemplazado:' || v_previa END;
+END $$;
+
+REVOKE ALL ON FUNCTION stripe_activar_plan(text, text, uuid, text, text, text) FROM PUBLIC, app_clientes;
+GRANT EXECUTE ON FUNCTION stripe_activar_plan(text, text, uuid, text, text, text) TO app_stripe;
 
 -- Permisos (CREATE OR REPLACE no los cambia; se repiten por si acaso): solo app_clientes, con su sesión.
 REVOKE ALL ON FUNCTION plan_gastar_creditos(uuid, int) FROM PUBLIC, app_stripe;

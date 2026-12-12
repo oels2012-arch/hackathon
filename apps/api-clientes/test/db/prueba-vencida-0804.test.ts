@@ -98,3 +98,59 @@ describe('prueba vencida = Gratis en la base', () => {
     expect(await gastar(1)).toBe(false);
   });
 });
+
+describe('stripe_activar_plan: dos suscripciones de paga → una sola queda (0804)', () => {
+  const pagar = (plan: string, sub: string) =>
+    stripe(`SELECT stripe_activar_plan($1, $2, $3::uuid, $4, 'cus_A', $5) AS r`, ['evt_' + sub, 'cs_' + sub, GUERO, plan, sub]).then((f) => f[0]!.r as string);
+  const subDe = async () => (await b.pg.query<Fila>('SELECT plan, estado, stripe_suscripcion FROM plan_negocio WHERE negocio_id = $1', [GUERO])).rows[0];
+
+  it('Pro + Pro: queda la primera, la nueva sobra y no revive', async () => {
+    expect(await pagar('pro', 'sub_A')).toBe('activado');
+    expect(await pagar('pro', 'sub_B')).toBe('sobrante');
+    expect(await subDe()).toMatchObject({ plan: 'pro', stripe_suscripcion: 'sub_A' });
+    expect(await pagar('pro', 'sub_B')).toBe('cancelada');
+  });
+
+  it('Negocio + Negocio: queda la primera', async () => {
+    await pagar('negocio', 'sub_A');
+    expect(await pagar('negocio', 'sub_B')).toBe('sobrante');
+    expect(await subDe()).toMatchObject({ plan: 'negocio', stripe_suscripcion: 'sub_A' });
+  });
+
+  it('Pro → Negocio: queda Negocio y se avisa cuál cancelar (la de Pro); repetido lo vuelve a decir', async () => {
+    await pagar('pro', 'sub_A');
+    expect(await pagar('negocio', 'sub_B')).toBe('reemplazado:sub_A');
+    expect(await subDe()).toMatchObject({ plan: 'negocio', stripe_suscripcion: 'sub_B' });
+    expect(await pagar('negocio', 'sub_B')).toBe('reemplazado:sub_A');
+    expect(await pagar('pro', 'sub_A')).toBe('repetido');           // la sesión vieja ya se procesó
+    expect(await subDe()).toMatchObject({ plan: 'negocio', stripe_suscripcion: 'sub_B' });
+    // Cuando Stripe avise que sub_A se canceló, no toca el plan nuevo.
+    expect((await stripe(`SELECT stripe_bajar_plan('evt_del_A', 'sub_A') AS r`))[0]!.r).toBe('sin_cambio');
+  });
+
+  it('Negocio → Pro: queda Negocio, sobra la nueva de Pro', async () => {
+    await pagar('negocio', 'sub_A');
+    expect(await pagar('pro', 'sub_B')).toBe('sobrante');
+    expect(await subDe()).toMatchObject({ plan: 'negocio', stripe_suscripcion: 'sub_A' });
+  });
+
+  it('pago sobre una prueba: lo pagado gana y avisa cancelar la de la prueba', async () => {
+    await prueba(GUERO, 'sub_P1');
+    expect(await pagar('pro', 'sub_B')).toBe('reemplazado:sub_P1');
+    expect(await subDe()).toMatchObject({ plan: 'pro', estado: 'activa', stripe_suscripcion: 'sub_B' });
+  });
+
+  it('a la vez (dos conexiones): una activa y la otra sobra', async () => {
+    const r = await Promise.all([pagar('pro', 'sub_A'), pagar('pro', 'sub_B')]);
+    expect(r.sort()).toEqual(['activado', 'sobrante']);
+  });
+
+  it('permisos de stripe_activar_plan intactos: solo app_stripe', async () => {
+    const acl = (await b.pg.query<Fila>(`SELECT proacl::text AS acl, prosecdef, proconfig FROM pg_proc WHERE proname = 'stripe_activar_plan'`)).rows[0]!;
+    expect(acl.prosecdef).toBe(true);
+    expect(acl.proconfig).toEqual(['search_path=pg_catalog, public']);
+    expect(acl.acl).toMatch(/app_stripe=X/);
+    expect(acl.acl).not.toMatch(/app_clientes=X|(^|[{,])=X/);
+    expect(await error(() => como(GUERO, `SELECT stripe_activar_plan('evt_z', 'cs_z', $1::uuid, 'pro', 'cus_z', 'sub_z')`, [GUERO]))).toMatch(/permission denied/i);
+  });
+});

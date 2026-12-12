@@ -417,3 +417,68 @@ describe('pasarelaStripe.cancelarSuscripcion (idempotente)', () => {
     await expect(p.cancelarSuscripcion('sub_x')).rejects.toThrow();
   });
 });
+
+describe('dos pagos normales en dos pestañas (Pro / Negocio): nunca dos suscripciones cobrando', () => {
+  // Regla: lo pagado gana a la prueba; entre dos de paga queda el plan más alto (Negocio > Pro); mismo plan, la primera.
+  const sesionPaga = (n: string, total: number) => sesionPrueba({ id: `cs_test_${n}`, subscription: `sub_${n}`, amount_total: total, metadata: { negocio_id: GUERO } });
+  const viva = (id: string) => subs.get(id)?.status === 'active';
+  beforeEach(() => {
+    for (const n of ['a', 'b']) subs.set(`sub_${n}`, suscripcion({ id: `sub_${n}`, status: 'active' }));
+  });
+
+  it.each([
+    ['Pro + Pro', 34_900, 34_900, 'pro', 'sub_a', 'sub_b'],
+    ['Negocio + Negocio', 89_900, 89_900, 'negocio', 'sub_a', 'sub_b'],
+    ['Pro → Negocio (queda Negocio, sobra la de Pro)', 34_900, 89_900, 'negocio', 'sub_b', 'sub_a'],
+    ['Negocio → Pro (queda Negocio, sobra la nueva de Pro)', 89_900, 34_900, 'negocio', 'sub_a', 'sub_b'],
+  ])('%s', async (_n, totalA, totalB, plan, queda, sobra) => {
+    await avisar(evento('evt_a', sesionPaga('a', totalA)));
+    await avisar(evento('evt_b', sesionPaga('b', totalB)));
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan, estado: 'activa' });
+    expect(almacen.filas.get(GUERO)!.suscripcion).toBe(queda);
+    expect(canceladas).toEqual([sobra]);
+    expect(viva(queda)).toBe(true);
+    // Stripe reintenta los dos avisos: no truena, no cambia de dueño ni cancela de más.
+    expect((await avisar(evento('evt_a', sesionPaga('a', totalA)))).status).toBe(200);
+    expect((await avisar(evento('evt_b', sesionPaga('b', totalB)))).status).toBe(200);
+    expect(almacen.filas.get(GUERO)!.suscripcion).toBe(queda);
+    expect(canceladas).toEqual([sobra]);
+    // La que sobró no revive aunque llegue tarde otro aviso suyo.
+    expect(await almacen.activar({ negocioId: GUERO, plan: 'negocio', sesionPago: 'cs_tarde', eventoId: null, cliente: 'cus_p1', suscripcion: sobra })).toBe('cancelada');
+  });
+
+  it('las dos llegan a la vez: queda una sola viva y es la que guarda la base', async () => {
+    await Promise.all([avisar(evento('evt_a', sesionPaga('a', 34_900))), avisar(evento('evt_b', sesionPaga('b', 34_900)))]);
+    const vivas = ['sub_a', 'sub_b'].filter(viva);
+    expect(vivas).toHaveLength(1);
+    expect(almacen.filas.get(GUERO)!.suscripcion).toBe(vivas[0]);
+  });
+
+  it('por la confirmación en pantalla también se cancela la que sobra', async () => {
+    sesiones.set('cs_test_a', sesionPaga('a', 34_900));
+    sesiones.set('cs_test_b', sesionPaga('b', 34_900));
+    const cookie = await entrar(GUERO);
+    expect(await (await app.request('/plan/pago/cs_test_a', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: true });
+    expect(await (await app.request('/plan/pago/cs_test_b', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: false, plan: 'pro' });
+    expect(canceladas).toEqual(['sub_b']);
+  });
+
+  it('pago sobre una prueba: lo pagado gana y se cancela la suscripción de la prueba (no cobra otra vez al día 15)', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    await avisar(evento('evt_b', sesionPaga('b', 34_900)));
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'pro', estado: 'activa' });
+    expect(almacen.filas.get(GUERO)!.suscripcion).toBe('sub_b');
+    expect(canceladas).toEqual(['sub_p1']);
+  });
+
+  it('si cancelar la vieja falla, Stripe reintenta el aviso y el reintento la cancela', async () => {
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    const real = subs.get('sub_a')!;
+    subs.delete('sub_a');                                    // el Stripe falso truena al cancelar
+    expect((await avisar(evento('evt_b', sesionPaga('b', 89_900)))).status).toBe(500);
+    subs.set('sub_a', real);
+    expect((await avisar(evento('evt_b', sesionPaga('b', 89_900)))).status).toBe(200);
+    expect(canceladas).toEqual(['sub_a']);
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'negocio' });
+  });
+});
