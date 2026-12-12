@@ -283,6 +283,16 @@ alta.post('/alta/publicar', requiereSesion, async (c) => {
 
 /** Lleva el paso a donde va la plática: solo hacia adelante, nunca a publicado. Saltar clientes sin lista = clientes_saltado. */
 async function acomodar(c: Ctx, a: AvanceAlta): Promise<AvanceAlta> {
+  try {
+    return await acomodarYa(c, a);
+  } catch (e) {
+    // Otro canal escribió en medio: lo guardado ya quedó; el paso se acomoda en la siguiente vuelta (sin 409 ni doble cobro).
+    if (e instanceof FalloApi && e.codigo === 'CONFLICTO') return leerAvance(c);
+    throw e;
+  }
+}
+
+async function acomodarYa(c: Ctx, a: AvanceAlta): Promise<AvanceAlta> {
   const destino = moverHacia(a.paso, pasoObjetivo(a.datos));
   if (!destino) return a;
   const pasaClientes = PASOS_ALTA.indexOf(destino) > PASOS_ALTA.indexOf('clientes');
@@ -344,7 +354,7 @@ alta.post('/alta/platica', requiereSesion, async (c) => {
     registrarEn(c, 'aviso', 'alta_platica_sin_ia', { tema: g.tema });
     return sinIA();
   }
-  const plan = planDeLlamadas(llamadas, a);
+  const plan = planDeLlamadas(llamadas, a, g.tema);
   const temaPerfil = g.tema && (TEMAS_PERFIL as readonly string[]).includes(g.tema) ? (g.tema as TemaPerfil) : undefined;
   const negocio = negocioDelPlan(plan, a, temaPerfil);
   const yaHayVocabulario = a.datos.some((d) => d.tipo === 'vocabulario' && d.estado === 'confirmado');

@@ -104,6 +104,25 @@ describe('plan de la IA: solo pasa lo que cumple las reglas (datos del cliente)'
     expect(plan.perfil).toEqual({});
   });
 
+  it('no pisa lo ya dicho: precio confirmado, giro elegido, horario ya puesto, propuesto del Lector', () => {
+    const d = (tipo: DatoAlta['tipo'], datos: Record<string, unknown>, estado: DatoAlta['estado'] = 'confirmado'): DatoAlta =>
+      ({ id: crypto.randomUUID(), tipo, datos, estado, origen: 'respuesta', confianza: null, archivo_id: null, reemplaza_id: null } as DatoAlta);
+    const datos = [
+      d('negocio', { nombre: 'X', giro: 'Barbería' }),
+      d('servicio', { nombre: 'Corte', precio_centavos: 15000 }),
+      d('servicio', { nombre: 'Barba', precio_centavos: 9000 }, 'propuesto'),
+      d('horario', { persona: null, dias: [1], abre: '10:00', cierra: '20:00' }),
+    ];
+    const plan = planDeLlamadas([
+      ll('guardar_giro', { giro: 'spa' }),
+      ll('agregar_servicios', { servicios: [{ nombre: 'corte', precio_pesos: 1, duracion_min: 30 }, { nombre: 'Barba', precio_pesos: 1 }] }),
+      ll('guardar_horarios', { horarios: [{ persona: null, dias: [2], abre: '09:00', cierra: '10:00' }] }),
+    ], { datos }, 'cobro');
+    expect(plan.giro).toBeNull();
+    expect(plan.escrituras).toEqual([{ tipo: 'servicio', datos: { nombre: 'corte', duracion_min: 30 } }]); // solo lo que faltaba
+    expect(plan.omitidos).toBe(3); // giro, barba del Lector, horario repetido
+  });
+
   it('la pregunta de la IA solo se usa si es del tema que dice el guion', () => {
     const g = { accion: 'preguntar', tema: 'servicios', detalle: false, pregunta: '¿Qué servicios das y en cuánto?' } as never;
     const ok = planDeLlamadas([ll('preguntar', { tema: 'servicios', reaccion: '¡Tres barberos!', pregunta: '¿Y qué cortes hacen?' })], { datos: [] });

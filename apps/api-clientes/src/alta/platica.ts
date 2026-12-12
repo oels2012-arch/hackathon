@@ -10,7 +10,7 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import {
   DolorAltaEsquema, FormaCobroEsquema, FuncionProEsquema, GIROS, TEMAS_ALTA, type AvanceAlta, type DatoAlta, type GuionAlta,
-  type TipoDatoAlta, type Vocabulario,
+  type TemaAlta, type TipoDatoAlta, type Vocabulario,
 } from '@deskathon/shared';
 import { iaOpenRouterDe, type Entorno } from '../base';
 import { leerEscalera } from '../base/ia-escalera';
@@ -18,11 +18,13 @@ import { clienteSql, fuenteDe } from '../base/db';
 import { validarGuardarDato } from './guardar-dato';
 import { GIRO_TEXTO } from './guion';
 import { datoDeGuardar, resolverPersonas } from './herramientas';
+import { normalizarTexto } from './slug';
 import { combinarPerfil, perfilDe, type CambioPerfil } from './perfil';
 import { PLANTILLAS } from './plantillas';
 import { vocabularioPorGiro } from './vocabulario';
 
 type Ctx = Context<Entorno>;
+type D = Record<string, unknown>;
 
 export const TAREA_PLATICA = 'alta_platica';
 /** Tiempo máximo de la IA por respuesta. Al pasarse: sin IA (la pregunta sale del guion). */
@@ -133,16 +135,33 @@ const equipoConfirmado = (datos: DatoAlta[]) =>
 const a5 = (m: number) => Math.min(480, Math.max(15, Math.round(m / 5) * 5));
 
 /** Convierte las llamadas de la IA en escrituras YA VALIDADAS. Puro (sin BD). Lo que no pasa, se omite y se cuenta. */
-export function planDeLlamadas(llamadas: LlamadaHerramienta[], a: Pick<AvanceAlta, 'datos'>): PlanPlatica {
+export function planDeLlamadas(llamadas: LlamadaHerramienta[], a: Pick<AvanceAlta, 'datos'>, temaActual: TemaAlta | null = null): PlanPlatica {
   const plan: PlanPlatica = { escrituras: [], giro: null, perfil: {}, pregunta: null, omitidos: 0 };
   const equipo = equipoConfirmado(a.datos);
+  // Lo que ya existe NO se pisa: confirmado = solo se llenan campos vacíos; propuesto del Lector = se deja para confirmar.
+  const vivos = (t: TipoDatoAlta) => a.datos.filter((d) => d.tipo === t && d.estado !== 'descartado');
+  const mismoNombre = (t: TipoDatoAlta, nombre: unknown) => vivos(t).find((d) => normalizarTexto(String((d.datos as D).nombre ?? '')) === normalizarTexto(String(nombre ?? '')));
+  const personaDe = (x: unknown) => (x === null || x === undefined ? null : normalizarTexto(String(x)));
+  const giroConfirmado = String((vivos('negocio').filter((d) => d.estado === 'confirmado').at(-1)?.datos as D | undefined)?.giro ?? '').trim();
   // Primero las personas (los servicios y horarios pueden nombrarlas en el mismo turno).
   const orden = ['guardar_giro', 'agregar_personas', 'agregar_servicios', 'guardar_horarios', 'guardar_perfil', 'preguntar'];
   const ordenadas = [...llamadas].sort((x, y) => orden.indexOf(x.nombre) - orden.indexOf(y.nombre));
   const guardar = (campo: string, valor: Record<string, unknown>) => {
     const r = validarGuardarDato(campo, valor);
     if (!r.ok) { plan.omitidos++; return; }
-    const { tipo, datos } = datoDeGuardar(r.campo, r.valor);
+    let { tipo, datos } = datoDeGuardar(r.campo, r.valor);
+    if (tipo === 'persona' || tipo === 'servicio') {
+      const ya = mismoNombre(tipo, datos.nombre) ?? plan.escrituras.find((w) => w.tipo === tipo && normalizarTexto(String(w.datos.nombre)) === normalizarTexto(String(datos.nombre)));
+      if (ya && 'estado' in ya && ya.estado === 'propuesto') { plan.omitidos++; return; }
+      if (ya) {
+        // Solo lo que falta (nunca cambiar un precio o una duración ya dichos).
+        const previo = ya.datos as D;
+        const nuevo = Object.fromEntries(Object.entries(datos).filter(([k, v]) => k === 'nombre' || previo[k] === undefined || previo[k] === null || (Array.isArray(previo[k]) && !(previo[k] as unknown[]).length && Array.isArray(v))));
+        if (Object.keys(nuevo).length <= 1) return; // nada nuevo: no se escribe
+        datos = nuevo;
+      }
+    }
+    if (tipo === 'horario' && vivos('horario').some((h) => personaDe((h.datos as D).persona) === personaDe(datos.persona))) { plan.omitidos++; return; }
     const listos = resolverPersonas(tipo, datos, equipo);
     if ('falta' in listos) { plan.omitidos++; return; }
     plan.escrituras.push({ tipo, datos: listos.datos });
@@ -154,8 +173,10 @@ export function planDeLlamadas(llamadas: LlamadaHerramienta[], a: Pick<AvanceAlt
       case 'guardar_giro': {
         const r = ArgsGiro.safeParse(crudo);
         if (!r.success) { plan.omitidos++; break; }
+        // Un giro ya elegido solo cambia si se está platicando del giro.
+        if (giroConfirmado && temaActual !== 'giro') { plan.omitidos++; break; }
         const p = PLANTILLAS[r.data.giro];
-        const texto = (p.giro_texto || r.data.texto || GIRO_TEXTO.otro).slice(0, 80);
+        const texto = (p.giro_texto || r.data.texto?.replace(/\s+/g, ' ').trim() || GIRO_TEXTO.otro).slice(0, 80);
         plan.giro = { texto, vocabulario: r.data.giro === 'otro' ? vocabularioPorGiro(texto) : { ...p.vocabulario } };
         break;
       }
@@ -220,7 +241,9 @@ export function planDeLlamadas(llamadas: LlamadaHerramienta[], a: Pick<AvanceAlt
 
 /** El negocio a guardar (giro y/o perfil ya combinado) o null si no cambia. */
 export function negocioDelPlan(plan: PlanPlatica, a: Pick<AvanceAlta, 'datos'>, temaPlaticado: CambioPerfil['tema']): Record<string, unknown> | null {
-  const cambioPerfil: CambioPerfil = { ...plan.perfil, ...(temaPlaticado ? { tema: temaPlaticado } : {}) };
+  // El tema se da por platicado solo si la IA contestó algo útil (si se cortó sin nada, se vuelve a preguntar).
+  const util = plan.pregunta !== null || plan.escrituras.length > 0 || Object.keys(plan.perfil).length > 0 || plan.giro !== null;
+  const cambioPerfil: CambioPerfil = { ...plan.perfil, ...(temaPlaticado && util ? { tema: temaPlaticado } : {}) };
   const hayPerfil = Object.keys(cambioPerfil).length > 0;
   const out: Record<string, unknown> = {};
   if (plan.giro) out.giro = plan.giro.texto;
@@ -270,13 +293,13 @@ export function mensajesPlatica(a: AvanceAlta, g: GuionAlta, pendientes: string[
     `Temas que siguen, en orden: ${pendientes.join(', ') || 'ninguno'}.`,
     '',
     'Con su respuesta:',
-    '1. Guarda TODO lo que diga, aunque sea de otro tema. Nunca inventes: solo lo que dijo. Precios en pesos. Duración en minutos.',
+    '1. Guarda TODO lo NUEVO que diga, aunque sea de otro tema. Nunca inventes: solo lo que dijo. Precios en pesos. Duración en minutos.',
     '   Días: 0 domingo … 6 sábado. Horas HH:MM en 24 h ("de 10 a 8" = 10:00 a 20:00). "Todos" = todo el equipo.',
     '2. Detecta de forma INDIRECTA lo que le cuesta trabajo (dolores) y lo que le gustaría (deseos) y guárdalo con guardar_perfil.',
     '   Nunca preguntes "¿qué te duele?" ni "¿qué problemas tienes?".',
     '   dolores: faltas (no llegan), cancelaciones (cancelan tarde y queda vacío), cobro (le quedan a deber o cobrar le cuesta),',
     '   clientes_perdidos (dejan de venir), resenas (no lo encuentran o no tiene reseñas), mensajes (pierde tiempo contestando para agendar).',
-    '   Si cuenta algo útil que no cabe en otro campo, ponlo en `nota` (tercera persona, corto).',
+    '   Si cuenta algo útil que no cabe en otro campo, ponlo en `nota` (tercera persona, máx. 200 caracteres).',
     '3. Al final llama SIEMPRE `preguntar` una vez. tema = el primero de "Temas que siguen" que su respuesta NO contestó ya',
     '   ("listo" si no queda ninguno). pregunta: UNA sola, máx. 18 palabras, con las palabras del negocio.',
     '   reaccion: 2 a 6 palabras sobre lo que dijo, sin repetir cifras.',
