@@ -45,10 +45,10 @@ Cada cambio real tiene 4 tiempos:
 | Agenda del día | Línea de tiempo por barbero (columnas = sillas) | ¿Qué tiene Luis hoy? · ¿Cuántas citas tuve hoy? |
 | Agendar | El bloque nuevo aparece en el calendario con la animación de cambio | Agenda a Juan mañana a las 5 con Luis · Apártame un corte para Pedro el sábado |
 | Reagendar | El bloque se levanta, viaja a la nueva hora y se asienta | Mueve la cita de Juan a las 6 · Pásala al jueves |
-| Cancelaciones | Lista de canceladas y no-vinieron; al cancelar, la silla se pone verde y aparece "**¿Le aviso a alguien de la lista de espera?**" con la persona propuesta | ¿Cuántas citas me cancelaron? · Cancela la de las 4 · ¿Quién no vino esta semana? |
+| Cancelaciones | Lista de canceladas y no-vinieron; al cancelar, la silla se pone verde y aparece "**¿Le aviso a alguien de la lista de espera?**" con la persona propuesta. La función se llama **"Actualizar lista de espera"** | ¿Cuántas citas me cancelaron? · Cancela la de las 4 · ¿Quién no vino esta semana? |
 | Lista de espera | Fila de personas esperando lugar, con el servicio y barbero que quieren | ¿Quién está esperando lugar? · Anota a Mario para un corte con Ana |
 
-> "Huecos" ya no se dice en pantalla. Se dice: **"se liberó un lugar a las 4 con Luis"** y **"lista de espera"**.
+> "Huecos" y "llenahuecos" ya no se dicen. La función se llama **"Actualizar lista de espera"**: "Se liberó un lugar a las 4 con Luis · ¿Actualizo la lista de espera?"
 
 ### 3. Clientes — ámbar
 | Subsección | Qué se ve | Preguntas de ejemplo |
