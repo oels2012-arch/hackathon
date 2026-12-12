@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CrearCitaEntradaEsquema, type CitaCreada, type Disponibilidad, type NegocioPublico } from '@deskathon/shared';
 import { api, FalloReserva } from '../datos/api';
+import { llaveDelIntento, type Intento, type LlavesIntento } from '../datos/llave';
 import { cuando, diaSemana, dinero, hora, mesCorto, nombreDiaCorto, numeroDia, proximosDias, fechaLarga } from '../datos/tiempo';
 import { Aviso, Cargador, Marco, Problema } from './comunes';
 
@@ -66,6 +67,9 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
   const [hecha, setHecha] = useState<CitaCreada | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const pasoAnterior = useRef<Paso>('servicio');
+  // Llaves de intento: viven aquí (no en Datos) para sobrevivir si el cliente va "Atrás" y regresa.
+  const llaves = useRef<LlavesIntento>(new Map());
+  const llaveDe = useCallback((i: Intento) => llaveDelIntento(llaves.current, i), []);
 
   const servicio = n.servicios.find((s) => s.id === servicioId) ?? null;
   const personasDelServicio = n.personas.filter((p) => n.persona_servicio.some((ps) => ps.persona_id === p.id && ps.servicio_id === servicioId));
@@ -174,13 +178,14 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
             <Datos
               slug={slug}
               entrada={{ servicio_id: servicio.id, persona_id: personaId === CUALQUIERA ? null : personaId, inicio }}
+              llaveDe={llaveDe}
               onAviso={setAviso}
               onChoque={(texto) => {
                 setInicio(null);
                 setAviso({ texto });
                 ir('hora');
               }}
-              onLista={(c) => { setHecha(c); setAviso(null); ir('listo'); }}
+              onLista={(c) => { llaves.current.clear(); setHecha(c); setAviso(null); ir('listo'); }}
             />
           </>
         )}
@@ -282,12 +287,14 @@ function hora24(instante: string, zona: string): string {
 
 function Datos(props: {
   slug: string;
-  entrada: { servicio_id: string; persona_id: string | null; inicio: string };
+  entrada: Intento;
+  /** Misma llave mientras no cambien servicio, persona u hora; nueva si cambian. */
+  llaveDe: (i: Intento) => string;
   onAviso: (a: { texto: string; accion?: { texto: string; hacer: () => void } } | null) => void;
   onChoque: (texto: string) => void;
   onLista: (c: CitaCreada) => void;
 }) {
-  const { slug, entrada, onAviso, onChoque, onLista } = props;
+  const { slug, entrada, llaveDe, onAviso, onChoque, onLista } = props;
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
   const [errores, setErrores] = useState<{ nombre?: string; telefono?: string }>({});
@@ -298,7 +305,7 @@ function Datos(props: {
   const enviar = async (ev?: FormEvent) => {
     ev?.preventDefault();
     if (enviando) return;
-    const r = CrearCitaEntradaEsquema.safeParse({ ...entrada, nombre, telefono });
+    const r = CrearCitaEntradaEsquema.safeParse({ ...entrada, nombre, telefono, llave_intento: llaveDe(entrada) });
     if (!r.success) {
       const e: { nombre?: string; telefono?: string } = {};
       for (const i of r.error.issues) {

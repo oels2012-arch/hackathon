@@ -2,7 +2,8 @@
  * Datos de EJEMPLO, solo para `npm run dev` (no hay .dev.vars para levantar api-clientes en local).
  * Imita las rutas reales con la semilla de db/clientes/semilla/0001_ejemplo.sql (El Güero Barbería) y responde
  * con las mismas formas, que api.ts valida con los esquemas de @deskathon/shared igual que en producción.
- * Para las capturas: `?simular=409` (la primera reserva choca) y `?simular=sin-red` (todo falla por red).
+ * Para las capturas: `?simular=409` (la primera reserva choca), `?simular=sin-red` (todo falla por red) y
+ * `?simular=se-cae` (la primera reserva SÍ queda pero la respuesta se pierde: "Intentar de nuevo" recibe la misma).
  */
 import type { Transporte } from './api';
 
@@ -32,6 +33,9 @@ const NEGOCIO = {
 
 const citas: { persona_id: string; inicio: number; fin: number; token: string; estado: string }[] = [];
 let chocoUnaVez = false;
+let cayoUnaVez = false;
+/** Como 0202: misma llave_intento = misma respuesta (marcada repetida), sin apartar otra. */
+const porLlave = new Map<string, { cita: unknown; token_cancelar: string }>();
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const simular = () => new URLSearchParams(location.search).get('simular');
 const error = (estado: number, codigo: string, mensaje: string) => ({ estado, json: { error: { codigo, mensaje, rastreo: 'ejemplo-0000' } } });
@@ -80,7 +84,9 @@ export const transporteEjemplo: Transporte = async (metodo, ruta, cuerpo) => {
       };
     }
     if (metodo === 'POST' && partes[2] === 'citas') {
-      const e = cuerpo as { servicio_id: string; persona_id: string | null; inicio: string; nombre: string; telefono: string };
+      const e = cuerpo as { servicio_id: string; persona_id: string | null; inicio: string; nombre: string; telefono: string; llave_intento?: string };
+      const ya = e.llave_intento ? porLlave.get(e.llave_intento) : undefined;
+      if (ya) return { estado: 201, json: { ...ya, repetida: true } };
       if (simular() === '409' && !chocoUnaVez) { chocoUnaVez = true; return error(409, 'CONFLICTO', 'Esa hora ya se ocupó. Elige otra.'); }
       const s = NEGOCIO.servicios.find((x) => x.id === e.servicio_id)!;
       const fecha = new Date(Date.parse(e.inicio) - 6 * 3600_000).toISOString().slice(0, 10);
@@ -91,17 +97,17 @@ export const transporteEjemplo: Transporte = async (metodo, ruta, cuerpo) => {
       const fin = inicio + s.duracion_min * 60_000;
       const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
       citas.push({ persona_id, inicio, fin, token, estado: 'confirmada' });
-      return {
-        estado: 201,
-        json: {
-          cita: {
-            id: crypto.randomUUID(), inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(),
-            persona: { id: persona_id, nombre: NEGOCIO.personas.find((p) => p.id === persona_id)!.nombre },
-            servicio: { id: s.id, nombre: s.nombre }, precio_centavos: s.precio_centavos,
-          },
-          token_cancelar: token,
+      const json = {
+        cita: {
+          id: crypto.randomUUID(), inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(),
+          persona: { id: persona_id, nombre: NEGOCIO.personas.find((p) => p.id === persona_id)!.nombre },
+          servicio: { id: s.id, nombre: s.nombre }, precio_centavos: s.precio_centavos,
         },
+        token_cancelar: token,
       };
+      if (e.llave_intento) porLlave.set(e.llave_intento, json);
+      if (simular() === 'se-cae' && !cayoUnaVez) { cayoUnaVez = true; throw new TypeError('Failed to fetch'); }
+      return { estado: 201, json };
     }
   }
   if (metodo === 'POST' && partes[0] === 'citas' && partes[1] === 'cancelar' && partes[2]) {
