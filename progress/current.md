@@ -15,6 +15,13 @@
 - Repo: https://github.com/oels2012-arch/hackathon (privado). Diego = `gorra2451-ai`.
 - **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); Deskathon clientes y Deskathon Interno ya creadas. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).
 
+## 📣 Arreglos del panel (T-037, 11 dic noche) → INFRAESTRUCTURA
+- Hecho y en main: estados de cita = shared (`confirmada/atendida/cancelada/no_vino`); `apps/panel/.env.example`; una sola puerta a la API (`src/config.ts`: `/api` en la nube, `localhost:8787` en la Mac, `VITE_API` opcional; `npm run build` ya no pone variables a mano y `VITE_STRIPE_PK` se toma de `.env`).
+- **api-clientes cambió (NO publicado; publícalo tú):** conexiones guardan en la tabla `conexion` (0801) cuando hay base; webhook de Meta montado (`GET/POST /meta/webhook`, dentro de `conexiones/`); nuevo `GET /demo/gasto` (sin sesión, solo `DEMO=1`, en `plan/demo-gasto.ts`).
+- **Variables nuevas de api-clientes** (declararlas en `env.d.ts` / `.dev.vars.example`, que no son de mi carril): `DEMO_TOPE_USD` (def. 20), `DEMO_DESDE` (ISO o epoch; desde cuándo cuenta la demo), `VOZ_USD_MINUTO` (def. 0.10), `ELEVENLABS_AGENTE` (no secreto), y secreto `ELEVENLABS_API_KEY` (solo leer conversaciones). Sin la llave, la voz la estima el navegador.
+- Demo /pro: abre `/sesion/demo`, pide `/ia/pase` y lo manda en `customLlmExtraBody`; contador discreto de gasto (IA, voz) junto al distintivo; al tope cuelga la voz y contesta con el panel. El tope es "de puerta" en el navegador: el candado de servidor sigue siendo `ia_tope` + límite de la llave de OpenRouter. Para que IA cuente de verdad, el agente de ElevenLabs debe usar la pasarela (Custom LLM, T-012).
+- Punto visual (calendario 1440, sillas y respuesta en 390) pasó al agente de diseño. Capturas: `progress/capturas/t037-pro-{gasto,tope}-{390,1440}.png`.
+
 ## HANDOFF infraestructura (11 dic, noche) — retomar desde aquí
 - ✅ T-010 Cimientos (PR #1) y T-011 Herramientas del asistente (PR #2) en main. API: https://deskathon-api-clientes.deskathon-clientes.workers.dev
 - ✅ adr/0006: solo 2 agentes con IA (asistente del dueño con modos panel=Eddy / alta=Diego; lector=Diego). Llenahuecos y "qué falta" = reglas sin IA. Fase 2: modelo local.
@@ -142,3 +149,17 @@ Safari ya mantiene la sesión (el proxy /api funciona). Lo que Eddy pide cambiar
 - **Listo lo que pidió el panel** (migración `0502_panel_acciones.sql`, formas en `apps/shared/src/panel.ts`, 7 rutas en `rutas.ts`, 42 tests):
   `POST /panel/citas/:id/mover` · `POST /panel/ventas` · `POST /panel/clientes` · `GET/POST /panel/lugares` · `PATCH /panel/lugares/:id` · `POST /panel/citas/:id/lugar`.
   Para el panel: reagendar crea una cita NUEVA (id viejo en `antes`; la vieja queda cancelada→avisa al llenahuecos). Ventas ahora salen de la tabla `venta` (centavos enteros; una cita `atendida` crea su venta sola). El estado es `atendida`, no `hecha`. Teléfono guardado como 10 dígitos (igual que reservas), no E.164. Si el negocio no tiene sillas, `GET /panel/lugares` da `[]`.
+
+## 📣 PLANES FINALES (Eddy, 11 dic noche) — para TODAS las sesiones y Diego
+Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido.
+- **Gratis $0:** agenda, reservas, panel programado (sin IA ni voz), recordatorios por correo. Whisper 3 min/día por negocio + tope global diario = cuota gratis de Cloudflare (~214 min). 1 sucursal, 3 personas.
+- **Prueba Pro 14 días con tarjeta** (trial de Stripe); tope de gasto IA + voz $40 MXN durante la prueba.
+- **Pro $349/mes:** voz IQUORA, IA (180 créditos), cobrar en línea, recordatorios WhatsApp, lista de espera automática, reseñas, Google Calendar, alma y memoria. Hasta 3 personas.
+- **Negocio $899/mes:** todo Pro + chatbot WhatsApp/Instagram (1,500 mensajes) + hasta 3 sucursales + hasta 10 personas + 350 créditos.
+- **Créditos:** 1 crédito = costo máximo $0.10 MXN; paquete extra 100 créditos $119 a la siguiente factura; no se acumulan.
+**Quién cambia qué:**
+- **Infraestructura:** precios del plan y del webhook (299/698 → 349/899), quitar "Recepcionista" como extra, trial de Stripe con tope $40, contador de Whisper por negocio y global.
+- **Panel (paywall):** pantallas de planes con Gratis / Pro $349 / Negocio $899, prueba de 14 días.
+- **Web:** "Con voz $349" → "Pro $349"; "Negocio $899" con lo de arriba.
+- **Diego:** límites de personas y sucursales por plan donde aplique (alta, equipo); el chatbot es del plan Negocio.
+- **Video:** el guion menciona $299; cambiar a Pro $349.

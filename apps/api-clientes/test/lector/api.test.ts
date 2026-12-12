@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { ArchivoSubidoEsquema } from '@deskathon/shared';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
+import { MENSAJE_SIN_IA } from '../../src/lector';
 import { MARCA_FALLA } from '../../src/lector/simulado';
 import { LIMITE_BYTES } from '../../src/lector/tipos';
 import { crearMundo, Dueno, error, fotoJpg, type Mundo } from '../alta/mundo';
@@ -69,7 +70,7 @@ describe('foto de la lista de precios (IA por el puerto)', () => {
   });
   it('si la IA falla: archivo "no se pudo leer" (200) y el alta sigue (R21)', async () => {
     const r = await subido(await d.subir('borrosa.jpg', fotoJpg(MARCA_FALLA)), 200);
-    expect(r.archivo).toMatchObject({ estado: 'fallo', mensaje: 'No pude leer este archivo. Seguimos con preguntas.' });
+    expect(r.archivo).toMatchObject({ estado: 'fallo', mensaje: MENSAJE_SIN_IA });
     expect(r.nuevas).toEqual([]);
     expect((await d.get('/alta/siguiente')).status).toBe(200);
   });

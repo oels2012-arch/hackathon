@@ -423,6 +423,30 @@
       "spec": "investigacion/09-modelo-de-negocio.md"
     },
     {
+      "id": "T-037",
+      "owner": "claude",
+      "module": "cobro",
+      "title": "Planes finales: Pro $349 / Negocio $899 (sin Recepcionista extra), prueba Pro 14 días con tarjeta y tope $40, contador de Whisper por negocio (3 min/día) y global (~214 min/día)",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/api-clientes/src/plan/",
+        "apps/api-clientes/src/voz/",
+        "apps/api-clientes/src/index.ts",
+        "apps/api-clientes/test/",
+        "db/clientes/migraciones/0803_planes_finales.sql",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md",
+        "apps/panel/worker/",
+        "apps/panel/wrangler.jsonc"
+      ],
+      "depends_on": [
+        "T-033"
+      ],
+      "spec": "PRODUCT.md"
+    },
+    {
       "id": "T-101",
       "owner": "diego",
       "module": "reservas",

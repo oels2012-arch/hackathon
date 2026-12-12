@@ -43,7 +43,19 @@ function variables(d: Datos) {
   };
 }
 
-export function useAsistente(datos: Datos, manos: Manos) {
+/** Demo Pro (T-037): pase para la pasarela, tope de gasto y medición de la voz. Todo opcional. */
+export interface OpcionesAsistente {
+  /** Pase del negocio (/ia/pase) que se manda a ElevenLabs en `customLlmExtraBody`. null = sin pase. */
+  pase?: () => Promise<string | null>;
+  /** true = se llegó al tope: no se abre ElevenLabs; las preguntas las contesta el catálogo local. */
+  bloqueado?: boolean;
+  /** Cada 5 s de voz abierta se avisa (para el contador de gasto). */
+  alGastarVoz?: (segundos: number) => void;
+}
+
+const PASO_VOZ_S = 5;
+
+export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsistente = {}) {
   const [estado, setEstado] = useState<EstadoAsistente>('reposo');
   const [dicho, setDicho] = useState(''); // lo último que dijo el asistente
   const [oido, setOido] = useState(''); // lo último que entendió del dueño
@@ -55,6 +67,8 @@ export function useAsistente(datos: Datos, manos: Manos) {
   const esperando = useRef<((ok: boolean) => void) | null>(null);
   const manosRef = useRef(manos);
   manosRef.current = manos;
+  const opcionesRef = useRef(opciones);
+  opcionesRef.current = opciones;
 
   const herramientas = useCallback(() => ({
     responder_en_pantalla: async (p: ParamsResponder) => {
@@ -91,8 +105,11 @@ export function useAsistente(datos: Datos, manos: Manos) {
   }), []);
 
   const iniciar = useCallback(async (cual: 'voz' | 'texto') => {
+    if (opcionesRef.current.bloqueado) throw new Error('tope');
+    const pase = opcionesRef.current.pase ? await opcionesRef.current.pase() : null;
     return Conversation.startSession({
       agentId: AGENTE_ID,
+      ...(pase ? { customLlmExtraBody: { pase } } : {}),
       connectionType: cual === 'voz' ? 'webrtc' : 'websocket',
       textOnly: cual === 'texto',
       dynamicVariables: variables(datos),
@@ -113,6 +130,7 @@ export function useAsistente(datos: Datos, manos: Manos) {
     ultimaPregunta.current = pregunta;
     setOido(pregunta);
     setEstado('pensando');
+    if (opcionesRef.current.bloqueado) { local(pregunta); return; }
     if (voz.current) { voz.current.sendUserMessage(pregunta); return; }
     try {
       if (!texto.current) texto.current = await Promise.race([iniciar('texto'), new Promise<never>((_, no) => setTimeout(() => no(new Error('tiempo')), LIMITE_MS))]);
@@ -128,6 +146,7 @@ export function useAsistente(datos: Datos, manos: Manos) {
 
   const alternarVoz = useCallback(async () => {
     if (voz.current) { await voz.current.endSession(); voz.current = null; setModoVoz(false); setEstado('reposo'); return; }
+    if (opcionesRef.current.bloqueado) return;
     setEstado('conectando');
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -150,6 +169,20 @@ export function useAsistente(datos: Datos, manos: Manos) {
   }, []);
 
   useEffect(() => () => { void voz.current?.endSession(); void texto.current?.endSession(); }, []);
+
+  // Mientras la voz está abierta, cuenta los segundos (el tope de la demo los suma).
+  useEffect(() => {
+    if (!modoVoz) return;
+    const t = setInterval(() => opcionesRef.current.alGastarVoz?.(PASO_VOZ_S), PASO_VOZ_S * 1000);
+    return () => clearInterval(t);
+  }, [modoVoz]);
+
+  // Al llegar al tope se cuelga lo que esté abierto.
+  useEffect(() => {
+    if (!opciones.bloqueado) return;
+    if (voz.current) { void voz.current.endSession(); voz.current = null; setModoVoz(false); setEstado('reposo'); }
+    if (texto.current) { void texto.current.endSession(); texto.current = null; }
+  }, [opciones.bloqueado]);
 
   return { estado, dicho, oido, modoVoz, sinRed, preguntarTexto, alternarVoz, volumen };
 }
