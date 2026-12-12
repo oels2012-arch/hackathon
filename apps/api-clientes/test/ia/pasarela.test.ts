@@ -9,7 +9,7 @@ import { crearBaseLocal, SegundoPlanoSimulado, type BaseLocal } from '../../src/
 import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
 import { FRASES_SIN_IA } from '../../src/base/ia-gasto';
 import { URL_OPENROUTER } from '../../src/base/openrouter';
-import { bearerValido, crearPasarela, LectorSse } from '../../src/ia/pasarela';
+import { bearerValido, crearPasarela, cuerpoParaOpenRouter, exentoDeCsrf, LectorSse, MAX_TOKENS_TURNO } from '../../src/ia/pasarela';
 import { DURACION_PASE_S, firmarPase, verificarPase } from '../../src/ia/pase';
 import { GUERO, LUPITA, SECRETO_PRUEBA } from '../apoyo';
 import { bitacora } from './apoyo-ia';
@@ -32,7 +32,7 @@ const MENSAJES = [
 
 // ── OpenRouter simulado en streaming ────────────────────────────────────────────────────────────────
 
-type PlanSse = { estado?: number; texto?: string; trozos?: string[]; cortarTrasTrozos?: boolean; lanzar?: Error; colgar?: boolean };
+type PlanSse = { estado?: number; texto?: string; trozos?: string[]; cortarTrasTrozos?: boolean; sinFin?: boolean; lanzar?: Error; colgar?: boolean };
 
 const trozo = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`;
 const ID = 'gen-1765400000-abcDEF123';
@@ -72,6 +72,7 @@ class OpenRouterSse {
       pull(ctrl) {
         const t = trozos.shift();
         if (t !== undefined) return ctrl.enqueue(cod.encode(t));
+        if (p.sinFin) return new Promise<void>(() => {});
         if (p.cortarTrasTrozos) return ctrl.error(new TypeError('Network connection lost'));
         ctrl.close();
       },
@@ -88,7 +89,7 @@ class OpenRouterSse {
 let b: BaseLocal;
 let logs: string[] = [];
 
-function appCon(or: OpenRouterSse, op: { esperaMaxMs?: number } = {}) {
+function appCon(or: OpenRouterSse, op: { esperaMaxMs?: number; tiempoMaxStreamMs?: number } = {}) {
   const a = new Hono<Entorno>();
   a.use('*', rastreo);
   a.use('*', inyectarPuertos({ sql: b.sql }));
@@ -459,5 +460,85 @@ describe('R21: pase del negocio', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     const { pase } = (await res.json()) as { pase: string };
     expect(await verificarPase(pase, SECRETO_PASE)).toBe(GUERO);
+  });
+});
+
+// ── Ajustes de la revisión ──────────────────────────────────────────────────────────────────────────
+
+describe('revisión 1: lista blanca de campos y tope de max_tokens', () => {
+  it('solo pasan messages, tools, tool_choice, temperature y max_tokens; se tira plugins, provider, reasoning…', async () => {
+    const or = new OpenRouterSse({});
+    const cuerpo = {
+      ...(await conPase()), tool_choice: 'auto', temperature: 0.3, max_tokens: 5000, user_id: 'conv_1',
+      plugins: [{ id: 'web' }], provider: { order: ['caro'] }, reasoning: { effort: 'high' }, top_p: 0.1,
+      models: ['openai/o9-carisimo'], model: 'openai/o9-carisimo', usage: { include: true }, transforms: ['x'],
+    };
+    const { res } = await pedir(appCon(or), { cuerpo });
+    await res.text();
+    const enviado = or.pedidos[0]!.cuerpo;
+    expect(Object.keys(enviado).sort()).toEqual(['max_tokens', 'messages', 'model', 'models', 'stream', 'temperature', 'tool_choice', 'tools']);
+    expect(enviado).toMatchObject({ tool_choice: 'auto', temperature: 0.3, max_tokens: MAX_TOKENS_TURNO, stream: true, model: 'anthropic/claude-haiku-5.5' });
+    expect(enviado.messages).toEqual(MENSAJES);
+    expect(enviado.tools).toEqual(TOOLS);
+  });
+
+  it('max_tokens: respeta uno menor, topa uno mayor y pone el tope si falta o viene raro', () => {
+    const m = ['a/b'];
+    expect(cuerpoParaOpenRouter({ messages: [], max_tokens: 300 }, m).max_tokens).toBe(300);
+    expect(cuerpoParaOpenRouter({ messages: [], max_tokens: 99_999 }, m).max_tokens).toBe(MAX_TOKENS_TURNO);
+    expect(cuerpoParaOpenRouter({ messages: [] }, m).max_tokens).toBe(MAX_TOKENS_TURNO);
+    expect(cuerpoParaOpenRouter({ messages: [], max_tokens: -5 }, m).max_tokens).toBe(MAX_TOKENS_TURNO);
+    expect(cuerpoParaOpenRouter({ messages: [], max_tokens: '5000' }, m).max_tokens).toBe(MAX_TOKENS_TURNO);
+    expect(MAX_TOKENS_TURNO).toBe(1024);
+  });
+});
+
+describe('revisión 2: PASARELA_IA_SECRETO de al menos 32 caracteres', () => {
+  it('un secreto corto no deja entrar a nadie, ni con la llave exacta', async () => {
+    const corto = 'c'.repeat(31);
+    const or = new OpenRouterSse({});
+    const env = { ...ENV, PASARELA_IA_SECRETO: corto } as unknown as Env;
+    expect((await pedir(appCon(or), { env, auth: `Bearer ${corto}` })).res.status).toBe(401);
+    expect(or.pedidos).toHaveLength(0);
+    expect(await bearerValido(`Bearer ${corto}`, corto)).toBe(false);
+    expect(await bearerValido(`Bearer ${'c'.repeat(32)}`, 'c'.repeat(32))).toBe(true);
+  });
+});
+
+describe('revisión 3: tiempo máximo del stream', () => {
+  it('un stream que no termina se corta: `tiempo`, costo NULL, OpenRouter cancelado, una llamada', async () => {
+    const or = new OpenRouterSse({ trozos: trozosNormales().slice(0, 2), sinFin: true });
+    const { res, ec } = await pedir(appCon(or, { tiempoMaxStreamMs: 50 }));
+    expect(res.status).toBe(200);
+    await expect(res.text()).rejects.toThrow(/tiempo/);
+    await ec.esperar();
+    expect(or.cancelado).toBe(true);
+    expect(or.pedidos).toHaveLength(1);
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ resultado: 'tiempo', costo_usd: null })]);
+  });
+
+  it('un stream que termina a tiempo no se ve afectado (una sola fila, `ok`)', async () => {
+    const or = new OpenRouterSse({});
+    const { res, ec } = await pedir(appCon(or, { tiempoMaxStreamMs: 5_000 }));
+    expect(await res.text()).toBe(trozosNormales().join(''));
+    await ec.esperar();
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ resultado: 'ok', costo_usd: '0.00042000' })]);
+  });
+});
+
+describe('revisión 4: regla exacta de excepción CSRF', () => {
+  it.each([
+    ['/ia/v1', true],
+    ['/ia/v1/', true],
+    ['/ia/v1/chat/completions', true],
+    ['/ia/pase', false],
+    ['/ia/v10', false],
+    ['/ia/v1x/chat/completions', false],
+    ['/ia', false],
+    ['/IA/v1', false],
+    ['/otra/ia/v1', false],
+    ['/reservas', false],
+  ])('%s → %s', (ruta, exento) => {
+    expect(exentoDeCsrf(ruta)).toBe(exento);
   });
 });

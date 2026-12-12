@@ -8,8 +8,9 @@
  *     3. Escalera de la tarea `asistente` (ia_escalera, caché 60 s): `model` = principal, `models` = respaldo.
  *     4. Tope ANTES de llamar (R13–R14). Si topa, no hay saldo, no hay base o no hay llave: NO llama y contesta
  *        un stream normal con la frase fija (R17), que ElevenLabs dice en voz y la llamada sigue.
- *     5. Reenvía a OpenRouter en streaming sin tocar `messages` ni `tools` (R18); solo cambia `model`/`models`,
- *        fuerza `stream: true` y quita `elevenlabs_extra_body` y `user_id` (no son de OpenRouter).
+ *     5. Reenvía a OpenRouter en streaming sin tocar `messages` ni `tools` (R18). Solo pasan los campos de la
+ *        lista blanca (CAMPOS_REENVIADOS); se tira todo lo demás (plugins, provider, reasoning, extra_body…).
+ *        Pone `model`/`models` de la escalera, `stream: true` y `max_tokens` ≤ 1024. Stream de más de 60 s: se corta.
  *     6. Devuelve los trozos SSE tal cual, byte por byte, mientras lee por un lado `usage` del último trozo (R20).
  *     7. Al terminar anota UNA fila en la bitácora en segundo plano (waitUntil, R12). Sin texto (R10).
  *        Stream cortado (por OpenRouter o porque ElevenLabs colgó) o sin `usage` → costo NULL (desconocido,
@@ -58,6 +59,38 @@ export interface OpcionesPasarela {
   cronometro?: () => number;
   /** Tiempo máximo hasta recibir los encabezados de OpenRouter. */
   esperaMaxMs?: number;
+  /** Tiempo máximo del stream completo (desde que sale el pedido). Al pasarse: corta, `tiempo`, costo NULL. */
+  tiempoMaxStreamMs?: number;
+}
+
+/** Ruta que ElevenLabs llama servidor a servidor (sin Origin). Se protege con Bearer, no con CSRF. */
+export const RUTA_PASARELA = '/ia/v1';
+
+/**
+ * Regla EXACTA de excepción CSRF para el orquestador (base/csrf.ts): solo `/ia/v1` y lo que cuelga de `/ia/v1/`.
+ * NO cubre `/ia/pase` (lo pide el panel con cookie: debe seguir con CSRF) ni rutas parecidas (`/ia/v10`, `/ia/v1x`).
+ * @example if (exentoDeCsrf(c.req.path)) return next();
+ */
+export function exentoDeCsrf(ruta: string): boolean {
+  return ruta === RUTA_PASARELA || ruta.startsWith(`${RUTA_PASARELA}/`);
+}
+
+/** Tope de tokens de salida por turno (dinero): aunque ElevenLabs pida más, no pasa de aquí. */
+export const MAX_TOKENS_TURNO = 1024;
+export const TIEMPO_MAX_STREAM_MS = 60_000;
+/** Largo mínimo de PASARELA_IA_SECRETO (mismo criterio que el pase y SESSION_SECRET). */
+export const LARGO_MINIMO_SECRETO_PASARELA = 32;
+
+/** Lo único que se reenvía de lo que manda ElevenLabs. Todo lo demás (plugins, provider, reasoning…) se tira. */
+export const CAMPOS_REENVIADOS = ['messages', 'tools', 'tool_choice', 'temperature', 'max_tokens'] as const;
+
+/** Cuerpo para OpenRouter: lista blanca + escalera + stream + tope de max_tokens. */
+export function cuerpoParaOpenRouter(pedido: Record<string, unknown>, modelos: string[]): Record<string, unknown> {
+  const cuerpo: Record<string, unknown> = {};
+  for (const k of CAMPOS_REENVIADOS) if (pedido[k] !== undefined) cuerpo[k] = pedido[k];
+  const pedidos = pedido.max_tokens;
+  cuerpo.max_tokens = typeof pedidos === 'number' && Number.isInteger(pedidos) && pedidos > 0 ? Math.min(pedidos, MAX_TOKENS_TURNO) : MAX_TOKENS_TURNO;
+  return { ...cuerpo, model: modelos[0], models: modelos, stream: true };
 }
 
 const cod = new TextEncoder();
@@ -70,7 +103,7 @@ async function huella(s: string): Promise<Uint8Array> {
 
 /** ¿El header trae exactamente `Bearer <secreto>`? Tiempo constante (se comparan huellas del mismo largo). */
 export async function bearerValido(header: string | undefined, secreto: string | undefined): Promise<boolean> {
-  if (!secreto || !header) return false;
+  if (!secreto || secreto.length < LARGO_MINIMO_SECRETO_PASARELA || !header) return false;
   const m = /^Bearer\s+(\S+)\s*$/i.exec(header);
   if (!m) return false;
   const [a, b] = await Promise.all([huella(m[1]!), huella(secreto)]);
@@ -162,7 +195,7 @@ export function streamFraseSinIA(rastreo: string): Response {
 
 // ── El puerto: uno por petición ─────────────────────────────────────────────────────────────────────
 
-type Motivo = 'fin' | 'corte_origen' | 'corte_cliente';
+type Motivo = 'fin' | 'corte_origen' | 'corte_cliente' | 'tiempo';
 
 export class PuertoVoz {
   /** Candado contra doble cobro: este puerto llama a OpenRouter una sola vez, pase lo que pase. */
@@ -171,6 +204,7 @@ export class PuertoVoz {
   private readonly url: string;
   private readonly cronometro: () => number;
   private readonly esperaMaxMs: number;
+  private readonly tiempoMaxStreamMs: number;
 
   constructor(
     private readonly c: Context<Entorno>,
@@ -183,6 +217,7 @@ export class PuertoVoz {
     this.url = op.url ?? URL_OPENROUTER;
     this.cronometro = op.cronometro ?? (() => Date.now());
     this.esperaMaxMs = op.esperaMaxMs ?? 20_000;
+    this.tiempoMaxStreamMs = op.tiempoMaxStreamMs ?? TIEMPO_MAX_STREAM_MS;
   }
 
   /** Reenvía el pedido de ElevenLabs. Devuelve el stream de OpenRouter, la frase fija o lanza FalloApi. */
@@ -202,8 +237,7 @@ export class PuertoVoz {
     }
 
     // Igual que lo manda ElevenLabs (messages, tools, temperature, max_tokens…); solo cambia lo nuestro.
-    const { elevenlabs_extra_body: _extra, user_id: _usuario, ...resto } = pedido;
-    const cuerpo = { ...resto, model: peldano.modelos[0], models: peldano.modelos, stream: true };
+    const cuerpo = cuerpoParaOpenRouter(pedido, peldano.modelos);
 
     const t0 = this.cronometro();
     const control = new AbortController();
@@ -256,7 +290,7 @@ export class PuertoVoz {
       const costoUsd = sse.uso?.costoUsd ?? null;
       const latenciaMs = this.cronometro() - t0;
       this.anotar(peldano, {
-        resultado: completo ? 'ok' : 'error',
+        resultado: completo ? 'ok' : motivo === 'tiempo' ? 'tiempo' : 'error',
         latenciaMs,
         modeloRespondio: sse.modelo,
         generacionId: sse.generacionId,
@@ -275,26 +309,49 @@ export class PuertoVoz {
       return new ReadableStream({ start: (ctrl) => ctrl.close() });
     }
     const lector = origen.getReader();
+    let limite: ReturnType<typeof setTimeout> | undefined;
+    const soltarLimite = () => {
+      if (limite !== undefined) clearTimeout(limite);
+    };
     return new ReadableStream<Uint8Array>({
+      start: (ctrl) => {
+        // Límite total del stream: corta a OpenRouter y a ElevenLabs; costo desconocido (NULL).
+        limite = setTimeout(() => {
+          cerrar('tiempo');
+          void lector.cancel('tiempo').catch(() => {});
+          try {
+            ctrl.error(new Error('pasarela: tiempo máximo del stream'));
+          } catch {
+            /* ya cerrado */
+          }
+        }, this.tiempoMaxStreamMs);
+      },
       pull: async (ctrl) => {
+        if (anotado) return; // ya se cortó por tiempo
         let r: ReadableStreamReadResult<Uint8Array>;
         try {
           r = await lector.read();
         } catch (e) {
+          soltarLimite();
+          if (anotado) return;
           cerrar('corte_origen');
           ctrl.error(e);
           return;
         }
         if (r.done) {
+          soltarLimite();
+          if (anotado) return;
           cerrar('fin');
           ctrl.close();
           return;
         }
+        if (anotado) return; // se cortó por tiempo mientras esperaba
         if (primerTrozoMs === null) primerTrozoMs = this.cronometro() - t0;
         sse.procesar(dec.decode(r.value, { stream: true }));
         ctrl.enqueue(r.value);
       },
       cancel: async (razon) => {
+        soltarLimite();
         // ElevenLabs colgó o interrumpió (el usuario habló encima): OpenRouter pudo cobrar lo generado.
         cerrar('corte_cliente');
         await lector.cancel(razon).catch(() => {});
