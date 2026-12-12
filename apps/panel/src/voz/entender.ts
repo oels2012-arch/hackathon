@@ -1,0 +1,427 @@
+/**
+ * Voz gratis · entender(texto, contexto): frase → intenciones + datos. Pura, sin red, sin IA.
+ * 1. normaliza (números y horas habladas a cifras)  2. cambia las palabras del giro por genéricas
+ * 3. etiqueta servicios, horas, montos y nombres  4. parte la frase si trae dos órdenes ("cancela… y anota…")
+ * 5. cada parte se compara con el catálogo (reglas con peso)  6. si nada pasa el umbral → "no_entendi" + 3 sugerencias.
+ */
+import type { Vocabulario } from '@deskathon/shared';
+import { EJEMPLOS, INTENCIONES, PRIORIDAD, REGLAS, SUGERENCIAS_POR_SECCION, UMBRAL, type IdIntencion } from './catalogo';
+import { distancia, normalizar } from './normalizar';
+
+export type { IdIntencion } from './catalogo';
+
+export interface Contexto {
+  /** Nombres del equipo (las personas que atienden). */
+  personas?: string[];
+  /** Nombres de los clientes del negocio. */
+  clientes?: string[];
+  /** Nombres de los servicios. */
+  servicios?: string[];
+  vocabulario?: Partial<Vocabulario>;
+  /** "Ahora" para calcular hoy/mañana/el viernes. Por defecto, new Date(). */
+  ahora?: Date;
+  /** Sección donde está el dueño (hoy, citas, clientes, ventas, equipo, config): cambia las sugerencias. */
+  seccion?: string;
+}
+
+export interface Hora { h: number; m: number; texto: string }
+export interface Dia { fecha: string; dicho: string }
+export type Periodo = 'hoy' | 'ayer' | 'semana' | 'semana_pasada' | 'semana_proxima' | 'fin_de_semana' | 'quincena' | 'mes' | 'mes_pasado';
+export type OpcionConfig = 'negocio' | 'servicios' | 'equipo' | 'reservas' | 'alma' | 'conexiones' | 'plan';
+
+export interface DatosIntencion {
+  persona?: string;
+  cliente?: string;
+  servicio?: string;
+  dia?: Dia;
+  periodo?: Periodo;
+  hora?: Hora;
+  /** Al reagendar con dos horas ("la de las 3 a las 5"): la hora de antes; `hora` es la nueva. */
+  horaAntes?: Hora;
+  /** En pesos. */
+  monto?: number;
+  nota?: string;
+  accion?: 'consultar' | 'cancelar' | 'anotar' | 'avisar' | 'actualizar' | 'ausencia';
+  opcion?: OpcionConfig;
+  /** true si el nombre no estaba en el negocio (cliente nuevo o mal oído). */
+  nombreNuevo?: boolean;
+}
+
+export interface Intencion {
+  id: IdIntencion | 'no_entendi';
+  datos: DatosIntencion;
+  /** El pedazo de frase que dio esta intención. */
+  frase: string;
+  puntos: number;
+}
+
+export interface Entendido {
+  ok: boolean;
+  intenciones: Intencion[];
+  /** 3 preguntas de ejemplo (siempre vienen; se muestran si ok = false). */
+  sugerencias: string[];
+  /** Frase normalizada y etiquetada (para depurar). */
+  normal: string;
+}
+
+// ── Entidades ──────────────────────────────────────────────────────────────────────────────────────────────
+type TipoEnt = 'c' | 'p' | 's' | 'h' | 'm';
+interface Entidad { tipo: TipoEnt; valor: string; hora?: Hora; monto?: number; nuevo?: boolean }
+
+const STOP = new Set(`a al la las el los lo le les un una uno unos unas de del en con para por que quien quienes cual como cuando cuanto cuanta cuantos cuantas
+mi mis tu su sus me te se nos y e o u ya no si mas muy tambien luego despues ademas hoy manana ayer pasado antier semana mes dia dias hora horas
+lunes martes miercoles jueves viernes sabado domingo cita citas lista espera venta ventas pago cobro favor porfa porfavor otra otro nueva nuevo
+todos todas cliente clientes persona personas lugar lugares servicio servicios agenda tarde noche temprano ahorita ahora rato este esta esto eso esa ese
+pm am punto media cuarto pesos nada algo alguien nadie gente vez veces ultima primera tiene tengo tuvo hay va vamos sigue siguiente proxima proximo
+calendario configuracion plan negocio equipo frecuentes mejor peor sea quiere quiero necesita puede pueda ir venir viene vino ver dime dame pon ponle
+anota anotale apunta apuntale agenda agendale aparta apartale busca buscame cobra cobrale avisa avisale registra registrale cancela cancelale mueve muevele
+pasa pasale pasala llama llamale marca marcale ofrece ofrecele tambien solo nomas gusto todo toda nosotros ustedes ellos ella el ellos quien
+bien mal hola oye bueno pues entonces sabes`.split(/\s+/));
+
+const GENERICOS: [RegExp, string][] = [
+  [/\b(?:empleados|trabajadores|chalanes|colaboradores|muchachos|chavos|chicos|chicas|muchachas)\b/g, 'personas'],
+  [/\b(?:empleado|trabajador|chalan|colaborador)\b/g, 'persona'],
+  [/\b(?:estaciones)\b/g, 'lugares'],
+  [/\b(?:estacion)\b/g, 'lugar'],
+  [/\bclientas\b/g, 'clientes'],
+  [/\bclienta\b/g, 'cliente'],
+];
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const tokens = (s: string) => normalizar(s).split(' ').filter((w) => w && w !== ',' && w !== 'de' && w !== 'del' && w !== 'la' && w !== 'los');
+
+function variantesVocab(v: Partial<Vocabulario> | undefined): [string, string][] {
+  if (!v) return [];
+  const out: [string, string][] = [];
+  const add = (dicho: string | undefined, generico: string) => {
+    const d = dicho ? normalizar(dicho) : '';
+    if (!d || d === generico) return;
+    out.push([d, generico]);
+    if (/o$/.test(d)) out.push([d.replace(/o$/, 'a'), generico]);
+    if (/os$/.test(d)) out.push([d.replace(/os$/, 'as'), generico]);
+  };
+  add(v.personas, 'personas'); add(v.persona, 'persona');
+  add(v.lugares, 'lugares'); add(v.lugar, 'lugar');
+  add(v.clientes, 'clientes'); add(v.cliente, 'cliente');
+  add(v.servicios, 'servicios'); add(v.servicio, 'servicio');
+  return out.sort((a, b) => b[0].length - a[0].length);
+}
+
+interface Clave { toks: string[]; nombre: string; tipo: 'c' | 'p'; fuerza: number }
+
+function indiceNombres(ctx: Contexto): Clave[] {
+  const claves: Clave[] = [];
+  const meter = (nombre: string, tipo: 'c' | 'p') => {
+    const t = tokens(nombre).filter((w) => !['don', 'dona', 'sr', 'sra', 'senor', 'senora'].includes(w));
+    if (!t.length) return;
+    claves.push({ toks: t, nombre, tipo, fuerza: 4 });
+    if (t.length >= 2) claves.push({ toks: t.slice(0, 2), nombre, tipo, fuerza: 3 });
+    if (t.length >= 3) claves.push({ toks: [t[0]!, t[t.length - 1]!], nombre, tipo, fuerza: 3 }, { toks: [t[0]!, t[2]!], nombre, tipo, fuerza: 3 });
+    claves.push({ toks: [t[0]!], nombre, tipo, fuerza: 2 });
+    for (const w of t.slice(1)) if (w.length >= 4 && !STOP.has(w)) claves.push({ toks: [w], nombre, tipo, fuerza: 1 });
+  };
+  for (const n of ctx.personas ?? []) meter(n, 'p');
+  for (const n of ctx.clientes ?? []) meter(n, 'c');
+  return claves.sort((a, b) => b.toks.length - a.toks.length || b.fuerza - a.fuerza);
+}
+
+const titulo = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+function horaDesde(h: number, m: number, mod?: string): Hora {
+  let hh = h;
+  if (mod === 'pm' || mod === 'tarde' || mod === 'noche') { if (hh < 12) hh += 12; }
+  else if (mod === 'am' || mod === 'manana') { if (hh === 12) hh = 0; }
+  else if (hh >= 1 && hh <= 7) hh += 12;
+  return { h: hh, m, texto: `${hh}:${String(m).padStart(2, '0')}` };
+}
+
+const RE_DINERO_PISTA = /\b(?:registra|cobr|pag[oa]|pagaron|venta|dejo|propina)/;
+
+function etiquetar(texto: string, ctx: Contexto) {
+  const ents: Entidad[] = [];
+  const poner = (e: Entidad) => { ents.push(e); return `@${e.tipo}${ents.length - 1}`; };
+  let t = normalizar(texto);
+
+  for (const [re, g] of GENERICOS) t = t.replace(re, g);
+  for (const [d, g] of variantesVocab(ctx.vocabulario)) t = t.replace(new RegExp(`\\b${esc(d)}\\b`, 'g'), g);
+
+  // Servicios (el más largo primero, admite plural).
+  const servicios = (ctx.servicios ?? []).map((s) => ({ s, n: normalizar(s) })).filter((x) => x.n).sort((a, b) => b.n.length - a.n.length);
+  for (const { s, n } of servicios) {
+    const re = new RegExp(`\\b${n.split(' ').map((w) => `${esc(w)}(?:e?s)?`).join(' ')}\\b`, 'g');
+    t = t.replace(re, () => poner({ tipo: 's', valor: s }));
+  }
+
+  // Horas.
+  t = t.replace(/\b(a las|a la|las|la|para las|para la|tipo|como a las|despues de las|antes de las|entre las) (\d{1,2})(?::(\d{2}))?(?: en punto)?(?: ?(am|pm)| de la (manana|tarde|noche))?\b/g,
+    (todo, pre: string, h: string, m: string | undefined, ap?: string, dlm?: string) => {
+      const hn = Number(h);
+      if (hn > 23 || (m && Number(m) > 59)) return todo;
+      return `${pre} ${poner({ tipo: 'h', valor: '', hora: horaDesde(hn, Number(m ?? 0), ap ?? dlm) })}`;
+    });
+  t = t.replace(/\b(\d{1,2}):(\d{2})(?: ?(am|pm)| de la (manana|tarde|noche))?\b/g, (todo, h: string, m: string, ap?: string, dlm?: string) =>
+    Number(h) > 23 || Number(m) > 59 ? todo : poner({ tipo: 'h', valor: '', hora: horaDesde(Number(h), Number(m), ap ?? dlm) }));
+  t = t.replace(/\b(\d{1,2}) (am|pm)\b/g, (_, h: string, ap: string) => poner({ tipo: 'h', valor: '', hora: horaDesde(Number(h), 0, ap) }));
+
+  // Montos.
+  t = t.replace(/\$(\d+)(?: pesos)?/g, (_, n: string) => poner({ tipo: 'm', valor: n, monto: Number(n) }));
+  t = t.replace(/\b(\d+) (?:pesos|varos|baros|morlacos)\b/g, (_, n: string) => poner({ tipo: 'm', valor: n, monto: Number(n) }));
+  if (RE_DINERO_PISTA.test(t)) {
+    t = t.replace(/\b(de|por|son|fueron|en|con) (\d{2,6})\b(?!:)/g, (todo, pre: string, n: string) =>
+      Number(n) >= 20 ? `${pre} ${poner({ tipo: 'm', valor: n, monto: Number(n) })}` : todo);
+    t = t.replace(/(?<![@\w])(\d{2,6})\b(?!:)/g, (todo, n: string) => (Number(n) >= 20 ? poner({ tipo: 'm', valor: n, monto: Number(n) }) : todo));
+  }
+
+  // Nombres conocidos (el más largo primero).
+  const claves = indiceNombres(ctx);
+  const palabras = t.split(' ');
+  const out: string[] = [];
+  for (let i = 0; i < palabras.length;) {
+    const w = palabras[i]!;
+    if (w.startsWith('@') || STOP.has(w) || /^\d/.test(w)) { out.push(w); i++; continue; }
+    const previa = out[out.length - 1] ?? '';
+    let mejor: Clave | undefined;
+    let largo = 0;
+    for (const k of claves) {
+      if (largo > k.toks.length) break;
+      if (k.toks.every((tk, j) => palabras[i + j] === tk)) {
+        if (!mejor) { mejor = k; largo = k.toks.length; continue; }
+        // Empate de largo: "con X" → persona; si no, gana la clave más fuerte; a igual fuerza, cliente.
+        // "con X" → persona; "a X", "de X", "para X" → cliente; si no, gana la clave más fuerte (a igual fuerza, persona).
+        const pesa = (c: Clave) => c.fuerza * 10
+          + (previa === 'con' && c.tipo === 'p' ? 50 : 0)
+          + (['a', 'de', 'para'].includes(previa) && c.tipo === 'c' ? 50 : 0)
+          + (c.tipo === 'p' ? 1 : 0);
+        if (pesa(k) > pesa(mejor)) mejor = k;
+      }
+    }
+    if (!mejor && w.length >= 5) {
+      const cerca = claves.find((k) => k.toks.length === 1 && k.fuerza >= 2 && k.toks[0]!.length >= 4 && distancia(k.toks[0]!, w) <= 1);
+      if (cerca) { mejor = cerca; largo = 1; }
+    }
+    if (mejor) { out.push(poner({ tipo: mejor.tipo, valor: mejor.nombre })); i += largo; continue; }
+    out.push(w); i++;
+  }
+  t = out.join(' ');
+
+  // Nombres que no están en el negocio, solo en lugares donde va un nombre ("anota a Mario", "con Ana").
+  const nuevo = (w: string) => w.length >= 3 && !STOP.has(w) && /^[a-z]+$/.test(w) && !/(?:ar|er|ir|ando|iendo|ado|ido|mente)$/.test(w);
+  t = t.replace(/\bcon ([a-z]+)\b/g, (todo, w: string) => (nuevo(w) ? `con ${poner({ tipo: 'p', valor: titulo(w), nuevo: true })}` : todo));
+  t = t.replace(/\b(agenda(?:le|me)?|anota(?:le)?|apunta(?:le)?|aparta(?:le)?|reserva(?:le)?|busca(?:me|le)?|cobra(?:le)?|avisa(?:le)?|avisale|llamale|marcale|ofrecele|registra(?:le)?|cancela(?:le)?|mueve(?:le)?|la de|el de|la cita de|ficha de|se hizo|vino|viene|para) (a )?([a-z]+)\b/g,
+    (todo, pre: string, a: string | undefined, w: string) => (nuevo(w) ? `${pre} ${a ?? ''}${poner({ tipo: 'c', valor: titulo(w), nuevo: true })}` : todo));
+  t = t.replace(/^([a-z]+) (?=ya (?:pago|llego|se fue)|prefiere|no vino|pago)/, (todo, w: string) => (nuevo(w) ? `${poner({ tipo: 'c', valor: titulo(w), nuevo: true })} ` : todo));
+  return { t: t.replace(/\s+/g, ' ').trim(), ents };
+}
+
+/** Verbos en pasado: "¿cuánto vendí el lunes?" habla del lunes que ya pasó. */
+const RE_PASADO = /\b(?:vendi|vendimos|vendio|se vendio|hice|hicimos|hizo|gane|ganamos|gano|saque|sacamos|cobre|cobramos|vino|vinieron|tuve|tuvimos|tuvo|cancelaron|cancelo|fue|estuvo|atendi|atendimos|atendio|entro|llego|llegaron|faltaron|falto|pago|pagaron)\b/;
+
+// ── Días y periodos ────────────────────────────────────────────────────────────────────────────────────────
+const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const DIAS_BONITOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+function iso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function masDias(base: Date, n: number): Date {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+function extraerTiempo(seg: string, ahora: Date): { dia?: Dia; periodo?: Periodo } {
+  const out: { dia?: Dia; periodo?: Periodo } = {};
+  if (/\bsemana pasada\b|\bla otra semana\b/.test(seg)) out.periodo = 'semana_pasada';
+  else if (/\b(?:proxima|siguiente) semana\b|\bsemana (?:que entra|que viene|proxima)\b/.test(seg)) out.periodo = 'semana_proxima';
+  else if (/\bfin de semana\b|\bfinde\b/.test(seg)) out.periodo = 'fin_de_semana';
+  else if (/\bsemana\b|\bsemanal\b/.test(seg)) out.periodo = 'semana';
+  else if (/\bmes pasado\b/.test(seg)) out.periodo = 'mes_pasado';
+  else if (/\bmes\b|\bmensual\b/.test(seg)) out.periodo = 'mes';
+  else if (/\bquincena\b/.test(seg)) out.periodo = 'quincena';
+
+  if (/\bpasado manana\b/.test(seg)) out.dia = { fecha: iso(masDias(ahora, 2)), dicho: 'pasado mañana' };
+  else if (/(?<!\b(?:la|en la|por la|de la|esta|en las|las) )\bmanana\b/.test(seg)) out.dia = { fecha: iso(masDias(ahora, 1)), dicho: 'mañana' };
+  else if (/\b(?:antier|anteayer|antes de ayer)\b/.test(seg)) out.dia = { fecha: iso(masDias(ahora, -2)), dicho: 'antier' };
+  else if (/\bayer\b/.test(seg)) { out.dia = { fecha: iso(masDias(ahora, -1)), dicho: 'ayer' }; out.periodo ??= 'ayer'; }
+  else if (/\b(?:hoy|ahorita|ahora|este dia)\b/.test(seg)) { out.dia = { fecha: iso(ahora), dicho: 'hoy' }; out.periodo ??= 'hoy'; }
+  else {
+    const m = seg.match(/\b(?:(proximo|este|el otro) )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?: (que viene|que entra|pasado))?\b/);
+    if (m) {
+      const objetivo = DIAS.indexOf(m[2]!);
+      let n = (objetivo - ahora.getDay() + 7) % 7;
+      if (m[3] === 'pasado' || (RE_PASADO.test(seg) && !m[1] && !m[3])) n = n === 0 ? -7 : n - 7;
+      else if ((m[1] === 'proximo' || m[1] === 'el otro' || m[3]) && n === 0) n = 7;
+      out.dia = { fecha: iso(masDias(ahora, n)), dicho: `el ${DIAS_BONITOS[objetivo]}` };
+    }
+  }
+  return out;
+}
+
+// ── Puntuación ─────────────────────────────────────────────────────────────────────────────────────────────
+interface Puntaje { id: IdIntencion; puntos: number }
+
+function puntuar(seg: string): Puntaje[] {
+  return INTENCIONES.map((id) => ({ id, puntos: REGLAS[id].reduce((s, [re, w]) => s + (re.test(seg) ? w : 0), 0) }))
+    .sort((a, b) => b.puntos - a.puntos || PRIORIDAD.indexOf(a.id) - PRIORIDAD.indexOf(b.id));
+}
+
+const RELLENO = /\b(?:a|al|la|las|el|los|de|del|y|e|con|para|que|tambien|igual|lo mismo|otra|otro|cita|la cita|ahora|mejor|porfa|por favor|nomas|solo)\b/g;
+function soloEntidades(seg: string): boolean {
+  return /@[cpshm]\d/.test(seg) && seg.replace(/@[cpshm]\d+/g, ' ').replace(RELLENO, ' ').replace(/[ ,]/g, '') === '';
+}
+function tieneEntidad(seg: string): boolean {
+  return /@[cpshm]\d/.test(seg);
+}
+function vale(seg: string): boolean {
+  if (soloEntidades(seg)) return false;
+  return puntuar(seg)[0]!.puntos >= UMBRAL;
+}
+
+const CONECTOR = /\s(?:,\s)?(?:y luego|y despues|y tambien|y ademas|y de paso|y|e|luego|despues|ademas|tambien|,)\s/g;
+
+function partir(t: string): string[] {
+  for (const p of t.matchAll(CONECTOR)) {
+    const izq = t.slice(0, p.index).trim().replace(/[ ,]+$/, '');
+    const der = t.slice(p.index! + p[0].length).trim().replace(/^[ ,]+/, '');
+    if (!izq || !der) continue;
+    const a = vale(izq);
+    const b = vale(der);
+    if ((a || b) && (a || tieneEntidad(izq)) && (b || tieneEntidad(der))) return [izq, ...partir(der)];
+  }
+  return [t];
+}
+
+// ── Datos de una parte ─────────────────────────────────────────────────────────────────────────────────────
+function datosDe(seg: string, ents: Entidad[], ahora: Date): DatosIntencion {
+  const d: DatosIntencion = {};
+  for (const m of seg.matchAll(/@([cpshm])(\d+)/g)) {
+    const e = ents[Number(m[2])]!;
+    if (e.tipo === 'c' && !d.cliente) { d.cliente = e.valor; if (e.nuevo) d.nombreNuevo = true; }
+    if (e.tipo === 'p' && !d.persona) { d.persona = e.valor; if (e.nuevo) d.nombreNuevo = true; }
+    if (e.tipo === 's' && !d.servicio) d.servicio = e.valor;
+    if (e.tipo === 'h' && !d.hora) d.hora = e.hora;
+    if (e.tipo === 'm' && d.monto === undefined) d.monto = e.monto;
+  }
+  Object.assign(d, extraerTiempo(seg, ahora));
+  return d;
+}
+
+function devolverNombres(seg: string, ents: Entidad[]): string {
+  return seg.replace(/@([cpshm])(\d+)/g, (_, _t, i: string) => {
+    const e = ents[Number(i)]!;
+    if (e.tipo === 'h') return e.hora!.texto;
+    if (e.tipo === 'm') return `$${e.valor}`;
+    return e.valor;
+  }).replace(/\s+,/g, ',').trim();
+}
+
+function completarAccion(id: IdIntencion, seg: string, d: DatosIntencion, ents: Entidad[]) {
+  if (id === 'citas.reagendar') {
+    const horas = [...seg.matchAll(/@h(\d+)/g)].map((m) => ents[Number(m[1])]!.hora!);
+    if (horas.length >= 2) { d.horaAntes = horas[0]; d.hora = horas[horas.length - 1]; }
+  }
+  if (id === 'citas.cancelaciones') d.accion = /\b(?:cancela(?:le|la|r|las)?|quita|quitale|borra|borrale|elimina|tumba|anula)\b|\bya no (?:va a venir|viene|puede venir)\b/.test(seg) && !/\bcuant|\bquien/.test(seg) ? 'cancelar' : 'consultar';
+  if (id === 'citas.espera') d.accion = /\bactualiza/.test(seg) ? 'actualizar' : /\b(?:anota|apunta|agrega)/.test(seg) ? 'anotar' : /\b(?:pasale|dale|daselo|pasaselo) (?:el|ese) lugar/.test(seg) ? 'avisar' : /\b(?:avisa|llama|marca|ofrece|escribe)/.test(seg) ? 'avisar' : 'consultar';
+  if (id === 'equipo.horarios' && /\bno (?:viene|va a venir|trabaja|va a trabajar|puede|va a estar|esta|llega)\b|descans|vacacion|dia libre|permiso|incapacidad/.test(seg)) d.accion = 'ausencia';
+  if (id === 'clientes.ficha') {
+    const nota = seg.match(/\b(?:anota|apunta)(?:le|me)? que (.+)$/) ?? seg.match(/(@c\d+ (?:prefiere|le gusta|es alergic).+)$/);
+    if (nota) { d.nota = devolverNombres(nota[1]!, ents); d.accion = 'anotar'; }
+  }
+  if (id === 'config.inicio') {
+    if (/\bplan\b|suscripcion|mensualidad|\bpro\b/.test(seg)) d.opcion = 'plan';
+    else if (/conexion|conecta|whatsapp|instagram|google/.test(seg)) d.opcion = 'conexiones';
+    else if (/pagina de reservas|liga|link|enlace|\bqr\b/.test(seg)) d.opcion = 'reservas';
+    else if (/\balma\b/.test(seg)) d.opcion = 'alma';
+    else if (/precio|tarifa|costo|servicio/.test(seg)) d.opcion = 'servicios';
+    else if (/\bpersonas?\b|equipo/.test(seg)) d.opcion = 'equipo';
+    else if (/negocio|direccion|lugares|horario/.test(seg)) d.opcion = 'negocio';
+  }
+}
+
+// ── Sugerencias ────────────────────────────────────────────────────────────────────────────────────────────
+function primerNombre(n?: string): string | undefined {
+  return n?.trim().split(/\s+/)[0];
+}
+
+export function sugerencias(ctx: Contexto = {}, primero?: IdIntencion): string[] {
+  const base = SUGERENCIAS_POR_SECCION[ctx.seccion ?? ''] ?? ['hoy.resumen', 'hoy.siguiente', 'ventas.dia'];
+  const ids = [...new Set([...(primero ? [primero] : []), ...base])].slice(0, 3);
+  const persona = primerNombre(ctx.personas?.[0]) ?? 'Ana';
+  const cliente = primerNombre(ctx.clientes?.[0]) ?? 'Juan';
+  return ids.map((id) => EJEMPLOS[id].replace('{persona}', persona).replace('{cliente}', cliente));
+}
+
+// ── Entrada principal ──────────────────────────────────────────────────────────────────────────────────────
+export function entender(texto: string, ctx: Contexto = {}): Entendido {
+  const ahora = ctx.ahora ?? new Date();
+  const { t, ents } = etiquetar(texto ?? '', ctx);
+  const partes = t ? partir(t) : [];
+
+  type Paso = { seg: string; id?: IdIntencion; puntos: number };
+  const pasos: Paso[] = partes.map((seg) => {
+    const [mejor] = puntuar(seg);
+    return !soloEntidades(seg) && mejor && mejor.puntos >= UMBRAL ? { seg, id: mejor.id, puntos: mejor.puntos } : { seg, puntos: 0 };
+  });
+
+  const intenciones: Intencion[] = [];
+  const pendientes: Paso[] = [];
+  for (const p of pasos) {
+    if (p.id) {
+      const datos = datosDe(p.seg, ents, ahora);
+      completarAccion(p.id, p.seg, datos, ents);
+      const nueva: Intencion = { id: p.id, datos, frase: devolverNombres(p.seg, ents), puntos: p.puntos };
+      // "Borra la de Miguel y agéndalo el jueves": el "lo/la" es el cliente de la orden anterior.
+      const antes = intenciones[intenciones.length - 1];
+      if (!datos.cliente && antes?.datos.cliente && /\b[a-z]+(?:lo|la|le)\b/.test(p.seg.split(' ')[0] ?? '')) datos.cliente = antes.datos.cliente;
+      // Lo que se dijo antes sin verbo ("Juan y Pedro ya pagaron") hereda esta intención.
+      for (const q of pendientes.splice(0)) intenciones.push(heredar(nueva, q.seg));
+      intenciones.push(nueva);
+    } else if (tieneEntidad(p.seg)) {
+      const prev = intenciones[intenciones.length - 1];
+      if (prev) {
+        const extra = datosDe(p.seg, ents, ahora);
+        if (choca(prev.datos, extra)) intenciones.push(heredar(prev, p.seg));
+        else { Object.assign(prev.datos, { ...extra, ...prev.datos }); prev.frase = `${prev.frase} y ${devolverNombres(p.seg, ents)}`; }
+      } else pendientes.push(p);
+    }
+  }
+
+  function heredar(de: Intencion, seg: string): Intencion {
+    const propios = datosDe(seg, ents, ahora);
+    const datos: DatosIntencion = { ...de.datos, ...propios };
+    if (propios.cliente && !propios.nombreNuevo) delete datos.nombreNuevo;
+    delete datos.nota;
+    return { id: de.id, datos, frase: devolverNombres(seg, ents), puntos: de.puntos };
+  }
+
+  // Solo un nombre ("¿Juan Carlos?") → su ficha.
+  if (!intenciones.length && /^(?:y )?(?:a |de )?@c\d+$/.test(t)) {
+    intenciones.push({ id: 'clientes.ficha', datos: datosDe(t, ents, ahora), frase: devolverNombres(t, ents), puntos: UMBRAL });
+  }
+
+  // Quita repetidas (misma intención y mismos datos).
+  const vistas = new Set<string>();
+  const unicas = intenciones.filter((i) => {
+    const k = i.id + JSON.stringify(i.datos);
+    if (vistas.has(k)) return false;
+    vistas.add(k);
+    return true;
+  });
+
+  if (!unicas.length) {
+    const cerca = t ? puntuar(t)[0] : undefined;
+    return {
+      ok: false,
+      intenciones: [{ id: 'no_entendi', datos: {}, frase: texto.trim(), puntos: 0 }],
+      sugerencias: sugerencias(ctx, cerca && cerca.puntos > 0 ? cerca.id : undefined),
+      normal: t,
+    };
+  }
+  return { ok: true, intenciones: unicas, sugerencias: sugerencias(ctx, unicas[0]!.id as IdIntencion), normal: t };
+}
+
+function choca(a: DatosIntencion, b: DatosIntencion): boolean {
+  return (!!a.cliente && !!b.cliente && a.cliente !== b.cliente) || (!!a.persona && !!b.persona && a.persona !== b.persona)
+    || (!!a.hora && !!b.hora && a.hora.texto !== b.hora.texto) || (!!a.servicio && !!b.servicio && a.servicio !== b.servicio)
+    || (a.monto !== undefined && b.monto !== undefined && a.monto !== b.monto);
+}
