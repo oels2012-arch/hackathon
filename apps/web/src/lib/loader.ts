@@ -155,8 +155,9 @@ export function correrLoader(onFin: () => void, alEntrarPortada: () => gsap.core
     .to(manos[0]!, { x: 10, duration: 0.11, yoyo: true, repeat: 1, ease: "power1.inOut" }, 1.3)
     .to(manos[1]!, { x: -10, duration: 0.11, yoyo: true, repeat: 1, ease: "power1.inOut" }, 1.3)
     // 4) la manecilla da su vuelta
-    .to($(".erelo__minutos", logo), { rotation: 360, svgOrigin: "50 55", duration: 0.6, ease: "power2.inOut" }, 0.95)
-    .to($(".erelo__horas", logo), { rotation: 90, svgOrigin: "50 55", duration: 0.6, ease: "power2.inOut" }, 0.95)
+    // la barra de la e empieza apuntando a la izquierda y barre por arriba hasta la derecha: así se lee reloj y luego "e"
+    .fromTo($(".erelo__horas", logo), { rotation: 180, svgOrigin: "50 55" }, { rotation: 360, svgOrigin: "50 55", duration: 0.75, ease: "power2.inOut" }, 0.8)
+    .fromTo($(".erelo__minutos", logo), { rotation: -90, svgOrigin: "50 55" }, { rotation: 0, svgOrigin: "50 55", duration: 0.75, ease: "power2.inOut" }, 0.8)
     // 5) ¡listo!: rebote y asentado
     .to(logo, { scale: 1.12, duration: 0.14, ease: "power2.out" }, 1.52)
     .to(logo, { scale: 1, duration: 0.3, ease: "back.out(3)" }, 1.66)

@@ -1,11 +1,11 @@
 ---
-// La é-reloj del logo: anillo verde tipo "e" + manecillas en tinta.
+// La é-reloj del logo: anillo verde tipo "e" + manecillas del mismo verde (la horizontal es la barra de la e).
 interface Props { class?: string }
 const { class: clase = "" } = Astro.props;
 ---
 <svg class:list={["erelo", clase]} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
   <path class="erelo__anillo" d="M84 55 A34 34 0 1 0 76 76.9" fill="none" stroke="var(--verde)" stroke-width="15" stroke-linecap="butt" />
-  <g class="erelo__horas"><line x1="50" y1="55" x2="78" y2="55" stroke="var(--tinta)" stroke-width="7" stroke-linecap="round" /></g>
-  <g class="erelo__minutos"><line x1="50" y1="55" x2="50" y2="31" stroke="var(--tinta)" stroke-width="7" stroke-linecap="round" /></g>
-  <circle cx="50" cy="55" r="5.5" fill="var(--tinta)" />
+  <g class="erelo__horas"><line x1="50" y1="55" x2="78" y2="55" stroke="var(--verde)" stroke-width="8" stroke-linecap="round" /></g>
+  <g class="erelo__minutos"><line x1="50" y1="55" x2="50" y2="31" stroke="var(--verde)" stroke-width="8" stroke-linecap="round" /></g>
+  <circle cx="50" cy="55" r="5.5" fill="var(--verde)" />
 </svg>

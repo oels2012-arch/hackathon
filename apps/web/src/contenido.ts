@@ -37,6 +37,10 @@ export const giros: { nombre: string; icono: string; color: ColorIcono }[] = [
   { nombre: "peluquería canina", icono: "dog", color: "miel" },
 ];
 
+export const cintaGiros = {
+  titulo: "Manejar tus citas nunca había sido tan fácil.",
+};
+
 export const portada = {
   titulo: "El panel que se adapta a ti.",
   sub: "Le hablas a tu negocio y la pantalla te responde.",

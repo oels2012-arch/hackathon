@@ -1,0 +1,21 @@
+---
+// Justo después de la portada: la frase y el carrusel de negocios que corre solo.
+import Cinta from "./Cinta.astro";
+import Titulo from "./Titulo.astro";
+import { cintaGiros } from "../contenido";
+---
+<section class="momento cinta-giros" style="--fondo-momento: var(--fondo-durazno)" data-fondo="--fondo-durazno" aria-labelledby="t-cinta-giros">
+  <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" />
+  <Cinta />
+</section>
+
+<style>
+  .cinta-giros { padding-inline: 0; padding-block: var(--e-4) var(--e-6); display: grid; gap: var(--e-3); }
+  .cinta-giros :global(.cinta-giros__titulo) {
+    text-align: center;
+    justify-self: center;
+    max-width: 18ch;
+    padding-inline: var(--orilla);
+    font-size: clamp(1.6rem, 5vw, 3rem);
+  }
+</style>
