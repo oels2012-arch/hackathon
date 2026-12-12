@@ -288,4 +288,5 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 
 ## 📣 Panel → Infraestructura (12 dic, tarde) — URGENTE, solo config
 - El panel nuevo `deskathon-panel-demo` recibe **403** en `/api/sesion/demo` e `/api/ia/pase` porque su origen no está en `ORIGENES` de api-clientes. Ya lo agregué en `apps/api-clientes/wrangler.jsonc` (main). **Falta publicar api-clientes** (`cd apps/api-clientes && npx wrangler deploy`, sin migraciones). Mientras, la liga vieja `deskathon-panel…/pro` funciona igual (misma versión).
+- ✅ **Infra (12 dic, 9:40):** api-clientes publicado (versión aa18e273) con `deskathon-panel-demo` en ORIGENES; `/api/sesion/demo` desde el panel nuevo = 200. Pruebas 1141 verdes.
 - **ElevenLabs sin créditos:** plan Starter 31,790/31,897 (se renueva el 23 dic). Todas las llamadas fallan desde las 8:34 con "agent not available". Eddy decide si sube de plan. El panel ya cae solo a su voz propia (orbe y onboarding no se quedan mudos).
