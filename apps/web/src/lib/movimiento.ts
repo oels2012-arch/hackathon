@@ -563,6 +563,8 @@ function focoVisible() {
   document.addEventListener("focusin", (e) => {
     const el = e.target as HTMLElement;
     if (!el || el === document.body || el.closest("[data-barra], dialog")) return;
+    // Solo con teclado (Tab): con mouse o dedo, mover la página al apretar hace que el clic caiga fuera del botón.
+    if (!el.matches(":focus-visible")) return;
     const r = el.getBoundingClientRect();
     if (r.top < innerHeight * 0.2 || r.bottom > innerHeight * 0.6) {
       lenis?.scrollTo(scrollY + r.top - innerHeight * 0.35, { immediate: true, force: true });
