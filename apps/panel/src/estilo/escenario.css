@@ -274,7 +274,9 @@
 }
 
 /* Histórico: en el celular, al centro de la barra de abajo; en escritorio, en su esquina */
-.historico { position: fixed; z-index: 22; left: 50%; translate: -50% 0; bottom: env(safe-area-inset-bottom); height: var(--barra-movil); display: flex; align-items: center; }
+.historico { position: fixed; z-index: 22; left: 0; right: 0; margin-inline: auto; width: max-content; bottom: env(safe-area-inset-bottom); height: var(--barra-movil); display: flex; align-items: center; }
+/* En el celular, mientras corren tareas, el aviso espera su turno (regresa al terminar): nada se apila de más */
+@media (max-width: 767px) { .pie:has(.carril__lista) > .aviso-zona { display: none; } }
 .historico__boton {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--esp-1);
   border: 0; background: none; padding: var(--esp-1) var(--esp-2); border-radius: var(--radio-m);
@@ -336,7 +338,7 @@
   .panel { padding-bottom: calc(var(--alto-pie, 0px) + var(--esp-5)); }
   .pie { bottom: 0; padding-bottom: var(--esp-4); }
   .pie > .aviso-zona, .carril, .orbe--dock { width: min(var(--ancho-dock), 100% - 2 * (var(--ancho-historico) + var(--esp-4))); }
-  .historico { position: fixed; height: auto; left: auto; translate: none; right: var(--margen-lado); bottom: var(--esp-5); }
+  .historico { position: fixed; height: auto; left: auto; margin: 0; right: var(--margen-lado); bottom: var(--esp-5); }
   .historico__boton {
     flex-direction: row; gap: var(--esp-2); padding: var(--esp-2) var(--esp-4);
     border: 1px solid var(--color-linea); border-radius: var(--radio-total);

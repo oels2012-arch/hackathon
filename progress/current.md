@@ -101,3 +101,12 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - Tablas `conexion` (upsert por negocio+app, sin DELETE) e `historial` (`historial_deshacer` una vez; la ruta que restaura debe validar con lista permitida).
 - Deuda conocida: dos suscripciones abiertas a la vez; `past_due` no baja el plan hasta que Stripe borra la suscripción; paquete con la misma clave después de 24 h.
 - Para producción: crear rol `app_stripe` en Neon main + secreto `DATABASE_URL_STRIPE` antes de migrar.
+
+## T-031 · Panel integrado (agente de integración, 11 dic noche)
+- Hablar o escribir → `entender()` → `app/acciones.ts` (pasos) → `app/useCerebro.ts`: cambia la escena, el orbe vuela a lo que importa y se muestra la frase. Varias órdenes = tareas en paralelo en el carril → histórico (con deshacer).
+- Órdenes que cambian datos de EJEMPLO en memoria: agendar, reagendar, cancelar (silla a verde + aviso "¿Le aviso a…?"), registrar venta, anotar en lista de espera. Tests: `apps/panel/test/acciones.test.ts`.
+- Configuración abre de verdad: Conexiones (Pro) / paywall con candados y Mi plan; "¿por qué…?" (análisis libre) abre el paywall.
+- Jerarquía limpia: "/" = reposo (orbe grande); con escena el orbe baja al dock; subsecciones como chips; pie fijo (aviso + tareas + dock) con su alto reservado.
+- Sin voz del navegador: solo mp3 IQUORA de `public/voz/` (si falta una pieza, solo texto).
+- Publicado: https://deskathon-panel.deskathon-clientes.workers.dev (Whisper /oir ~0.9 s en caliente, ~3 s en frío).
+- Capturas: `progress/capturas/t031-integrado-*-{390,1440}.png`.
