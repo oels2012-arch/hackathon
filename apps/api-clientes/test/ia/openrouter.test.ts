@@ -192,14 +192,14 @@ describe('tope y saldo (R13, R15)', () => {
 
   it('corte de red sin respuesta o 200 ilegible: costo NULL, sin reintento', async () => {
     const or = new OpenRouterSimulado().programar({ lanzar: new TypeError('network') }, { texto: '{"id":"gen-1","choices":[' });
-    const { ia, sp } = puerto(or);
     for (let i = 0; i < 2; i++) {
+      const { ia, sp } = puerto(or); // un puerto por petición, como en el Worker
       await llamarIA((s) => ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, s), {
         timeoutMs: 1_000, reintentos: 2, corte: new Interruptor(), reintentable: reintentableOpenRouter, dormir: async () => {},
       }).catch(() => {});
+      await sp.esperar();
     }
     expect(or.pedidos).toHaveLength(2); // uno por llamada, ninguno repetido
-    await sp.esperar();
     expect((await bitacora(b.pg)).map((f) => [f.resultado, f.costo_usd])).toEqual([['error', null], ['error', null]]);
   });
 
@@ -232,6 +232,53 @@ describe('tope y saldo (R13, R15)', () => {
   });
 });
 
+describe('candado contra doble cobro con las opciones que usa HOY el Lector (reintentos: 1, sin reintentable)', () => {
+  // Igual que lector/index.ts: { timeoutMs, reintentos: 1, baseMs: 200, corte } — solo el tiempo límite es más corto.
+  const comoLector = (ia: IAOpenRouter, timeoutMs = 1_000) =>
+    llamarIA((s) => ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, s), { timeoutMs, reintentos: 1, baseMs: 200, corte: new Interruptor() });
+  const filas = async () => (await bitacora(b.pg)).map((f) => [f.resultado, f.costo_usd]).sort((x, y) => String(x[0]).localeCompare(String(y[0])));
+
+  it('tiempo agotado: 1 solo pedido; el reintento se rechaza y se anota "sin_reintento"', async () => {
+    const or = new OpenRouterSimulado();
+    let pedidos = 0;
+    const lento = (_u: string, init: RequestInit) => {
+      pedidos++;
+      return new Promise<Response>((_, mal) => init.signal?.addEventListener('abort', () => mal(new Error('abortado'))));
+    };
+    const { ia, sp } = puerto(or, { fetch: lento });
+    const e = await comoLector(ia, 20).catch((x) => x);
+    expect((e as FalloApi).codigo).toBe('IA_NO_DISPONIBLE');
+    expect(pedidos).toBe(1);
+    await sp.esperar();
+    expect(await filas()).toEqual([['sin_reintento', '0.00000000'], ['tiempo', null]]);
+  });
+
+  it('200 ilegible: 1 solo pedido', async () => {
+    const or = new OpenRouterSimulado().programar({ texto: '{"id":"gen-1","choices":[' });
+    const { ia, sp } = puerto(or);
+    await comoLector(ia).catch(() => {});
+    expect(or.pedidos).toHaveLength(1);
+    await sp.esperar();
+    expect(await filas()).toEqual([['error', null], ['sin_reintento', '0.00000000']]);
+  });
+
+  it('contenido que no es JSON (ya cobrado): 1 solo pedido', async () => {
+    const or = new OpenRouterSimulado().programar({ json: respuestaOk('no sé leer esto') });
+    const { ia, sp } = puerto(or);
+    await comoLector(ia).catch(() => {});
+    expect(or.pedidos).toHaveLength(1);
+    await sp.esperar();
+    expect(await filas()).toEqual([['ok', '0.00016000'], ['sin_reintento', '0.00000000']]);
+  });
+
+  it('un 5xx (OpenRouter no cobra) sí se reintenta y sale bien', async () => {
+    const or = new OpenRouterSimulado().programar({ estado: 503, texto: 'x' }, { json: respuestaOk('{}') });
+    const { ia } = puerto(or);
+    await comoLector(ia);
+    expect(or.pedidos).toHaveLength(2);
+  });
+});
+
 describe('si la bitácora no se puede escribir', () => {
   it('el gasto queda en el log estructurado (costo, generación, producto, negocio), sin texto', async () => {
     const lineas: string[] = [];
@@ -245,6 +292,7 @@ describe('si la bitácora no se puede escribir', () => {
     // Sin negocio: revisarTope va por sql directo; con negocio, transaction (también caída → sin_base). Usamos sin negocio.
     const { ia, sp } = puerto(or, { sql, negocioId: null });
     await ia.redactar({ tarea: 'asistente', prompt: 'PROMPT_O_RESPUESTA_SECRETA' }, senal());
+    // (en el Worker, iaOpenRouterDe manda este log por registrarEn: lleva el rastreo de la petición)
     await sp.esperar();
     espia.mockRestore();
     const falla = lineas.map((l) => JSON.parse(l)).find((l) => l.evento === 'ia_bitacora_falla');

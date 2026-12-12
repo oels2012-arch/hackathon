@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS ia_ejecucion (
   CONSTRAINT ia_ejecucion_tokens_ck    CHECK (tokens_entrada >= 0 AND tokens_salida >= 0),
   CONSTRAINT ia_ejecucion_costo_ck     CHECK (costo_usd IS NULL OR costo_usd >= 0),
   CONSTRAINT ia_ejecucion_latencia_ck  CHECK (latencia_ms >= 0),
-  CONSTRAINT ia_ejecucion_resultado_ck CHECK (resultado IN ('ok', 'error', 'tope', 'sin_saldo', 'tiempo', 'sin_base'))
+  CONSTRAINT ia_ejecucion_resultado_ck CHECK (resultado IN ('ok', 'error', 'tope', 'sin_saldo', 'tiempo', 'sin_base', 'sin_reintento'))
 );
 
 -- ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ CREATE POLICY ia_ejecucion_anotar ON ia_ejecucion FOR INSERT
 -- (app.negocio_id): un negocio no puede pedir el gasto de otro. Sin sesión, el gasto del día sale 0.
 -- Costo NULL = desconocido (la llamada se cortó): no suma; el respaldo es el límite de la llave.
 -- ---------------------------------------------------------------------------
-DROP FUNCTION IF EXISTS ia_gasto(text, uuid, timestamptz);  -- firma de una versión previa de este archivo
+DROP FUNCTION IF EXISTS ia_gasto(text, uuid, timestamptz);  -- solo por seguridad (esa firma nunca se aplicó en ninguna base)
 CREATE OR REPLACE FUNCTION ia_gasto(p_producto text)
 RETURNS TABLE (limite_usd_mes numeric, gasto_mes numeric, limite_usd_dia_negocio numeric, gasto_dia_negocio numeric)
 LANGUAGE sql STABLE SECURITY DEFINER

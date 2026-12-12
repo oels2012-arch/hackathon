@@ -15,10 +15,11 @@ import type { SqlNeon } from './puertos';
 import type { Escalon } from './ia-escalera';
 
 export type ProductoIA = 'asistente' | 'lector';
-export type ResultadoIA = 'ok' | 'error' | 'tope' | 'sin_saldo' | 'tiempo' | 'sin_base';
+/** `sin_reintento`: no se llamó porque un intento anterior del mismo puerto pudo haber cobrado. */
+export type ResultadoIA = 'ok' | 'error' | 'tope' | 'sin_saldo' | 'tiempo' | 'sin_base' | 'sin_reintento';
 
 const PRODUCTOS: readonly ProductoIA[] = ['asistente', 'lector'];
-const RESULTADOS: readonly ResultadoIA[] = ['ok', 'error', 'tope', 'sin_saldo', 'tiempo', 'sin_base'];
+const RESULTADOS: readonly ResultadoIA[] = ['ok', 'error', 'tope', 'sin_saldo', 'tiempo', 'sin_base', 'sin_reintento'];
 const ESCALONES: readonly Escalon[] = ['economico', 'medio', 'potente'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TAREA = /^[a-z][a-z0-9_]{0,39}$/;

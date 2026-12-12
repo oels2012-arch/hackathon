@@ -12,6 +12,10 @@
  *   402 / 403 "Key limit exceeded": anota `sin_saldo`/`tope`, no reintenta y apaga la IA de este puerto.
  *   Tiempo agotado o corte a medias: anota `tiempo`/`error` con costo NULL (desconocido: OpenRouter pudo
  *   cobrar) y NO se reintenta (`reintentableOpenRouter`), para no pagar dos veces.
+ *   Candado contra doble cobro: si en ESTE puerto (una petición) un intento pudo haber cobrado (tiempo agotado,
+ *   corte de red, 200 ilegible o contenido que no es JSON), el siguiente intento del mismo producto se rechaza
+ *   sin llamar y se anota `sin_reintento`. Así, aunque quien llama use `llamarIA` con reintentos y sin
+ *   predicado (como el Lector hoy), no se paga dos veces. El aviso de abort se marca en el momento del corte.
  *   Si la bitácora no se puede escribir, el gasto queda en el log estructurado (`ia_bitacora_falla`).
  *
  * Llaves: solo secretos del Worker (`wrangler secret put`) o `.dev.vars`; aquí llegan como parámetro.
@@ -25,7 +29,7 @@ import {
   clasificarFallo, falloPorTope, FalloOpenRouter, registrarEjecucion, reintentableIA, resultadoDeTope, revisarTope,
   type Ejecucion, type FilaBitacora, type MotivoTope, type ProductoIA, type ResultadoIA,
 } from './ia-gasto';
-import { registrar } from './rastreo';
+import { registrar, registrarEn } from './rastreo';
 import { type IA, type PeticionExtraer, type PeticionRedactar, type SqlNeon } from './puertos';
 import { enSegundoPlano } from './segundo-plano';
 import type { Entorno } from './tipos';
@@ -52,6 +56,8 @@ export interface OpcionesOpenRouter {
   url?: string;
   /** Cómo mandar la bitácora a segundo plano (Worker: enSegundoPlano). Por defecto: promesa suelta con catch. */
   segundoPlano?: (nombre: string, tarea: () => Promise<void>) => void;
+  /** Log estructurado (Worker: registrarEn, con el rastreo de la petición). */
+  log?: (nivel: 'info' | 'aviso' | 'error', evento: string, datos: Record<string, unknown>) => void;
   /** Mide la latencia (ms). */
   cronometro?: () => number;
 }
@@ -136,6 +142,9 @@ export class IAOpenRouter implements IA {
   /** Filas anotadas por este puerto (ids para marcar `aceptado` después, R11). Sin texto. */
   readonly ejecuciones: FilaBitacora[] = [];
   private readonly apagada = new Map<ProductoIA, MotivoTope | 'tope' | 'sin_saldo'>();
+  /** Productos con un intento que pudo cobrar en este puerto: no se vuelve a llamar. */
+  private readonly pudoCobrar = new Set<ProductoIA>();
+  private readonly log: NonNullable<OpcionesOpenRouter['log']>;
   private readonly fetch: Fetch;
   private readonly url: string;
   private readonly segundoPlano: (nombre: string, tarea: () => Promise<void>) => void;
@@ -148,6 +157,7 @@ export class IAOpenRouter implements IA {
     this.segundoPlano = op.segundoPlano ?? porDefectoSegundoPlano;
     this.cronometro = op.cronometro ?? (() => Date.now());
     this.negocioId = op.negocioId ?? null;
+    this.log = op.log ?? registrar;
   }
 
   async redactar(p: PeticionRedactar, senal: AbortSignal): Promise<string> {
@@ -161,7 +171,8 @@ export class IAOpenRouter implements IA {
     try {
       return jsonDeTexto(r.contenido);
     } catch {
-      throw new FalloOpenRouter('error', false); // ya se cobró y se anotó; el Lector sigue con preguntas
+      this.pudoCobrar.add('lector'); // ya se cobró y se anotó: otro intento volvería a cobrar
+      throw new FalloOpenRouter('error', false); // el Lector sigue con preguntas
     }
   }
 
@@ -175,6 +186,10 @@ export class IAOpenRouter implements IA {
     if (apagada) throw falloPorTope(apagada);
 
     const peldano = await leerEscalera(this.op.sql, tarea, { respaldo: producto === 'lector' ? TAREA_LECTOR : TAREA_ASISTENTE });
+    if (this.pudoCobrar.has(producto)) {
+      this.anotar(producto, peldano, { resultado: 'sin_reintento', costoUsd: 0 });
+      throw new FalloOpenRouter('sin_reintento', false);
+    }
     const tope = await revisarTope(this.op.sql, { producto, negocioId: this.negocioId });
     if (!tope.permitido) {
       this.apagada.set(producto, tope.motivo);
@@ -183,6 +198,10 @@ export class IAOpenRouter implements IA {
     }
 
     const t0 = this.cronometro();
+    // Desde que sale el pedido hasta tener una respuesta clara, un corte puede haber cobrado.
+    const marcar = () => this.pudoCobrar.add(producto);
+    senal.addEventListener('abort', marcar);
+    const soltar = () => senal.removeEventListener('abort', marcar);
     let res: Response;
     try {
       res = await this.fetch(this.url, {
@@ -194,11 +213,14 @@ export class IAOpenRouter implements IA {
     } catch {
       // Se cortó sin respuesta: el pedido pudo llegar y cobrarse. Costo desconocido (NULL) y sin reintento.
       const resultado: ResultadoIA = senal.aborted ? 'tiempo' : 'error';
+      marcar();
+      soltar();
       this.anotar(producto, peldano, { resultado, latenciaMs: this.cronometro() - t0, costoUsd: null });
       throw new FalloOpenRouter(resultado, false);
     }
 
     if (!res.ok) {
+      soltar(); // respuesta clara de error: OpenRouter no cobra
       const cuerpo = (await res.text().catch(() => '')).slice(0, 2_000);
       const c = clasificarFallo(res.status, cuerpo);
       this.anotar(producto, peldano, { resultado: c.resultado, latenciaMs: this.cronometro() - t0, costoUsd: 0 });
@@ -211,9 +233,12 @@ export class IAOpenRouter implements IA {
       r = leerRespuesta(await res.json());
     } catch {
       // 200 que no se pudo leer (p. ej. se cortó el cuerpo): ya se cobró, costo desconocido, sin reintento.
+      marcar();
+      soltar();
       this.anotar(producto, peldano, { resultado: 'error', latenciaMs: this.cronometro() - t0, costoUsd: null });
       throw new FalloOpenRouter('error', false, res.status);
     }
+    soltar();
     this.anotar(producto, peldano, {
       resultado: 'ok',
       latenciaMs: this.cronometro() - t0,
@@ -247,7 +272,7 @@ export class IAOpenRouter implements IA {
       try {
         this.ejecuciones.push(await registrarEjecucion(this.op.sql, e));
       } catch (err) {
-        registrar('error', 'ia_bitacora_falla', {
+        this.log('error', 'ia_bitacora_falla', {
           ejecucion_id: e.id,
           producto: e.producto,
           negocio_id: e.negocioId,
@@ -274,6 +299,7 @@ export function iaOpenRouterDe(c: Context<Entorno>, llaves: LlavesOpenRouter, ne
     llaves,
     sql: clienteSql(fuenteDe(c)),
     negocioId: negocioId ?? c.get('negocioId') ?? null,
+    log: (nivel, evento, datos) => registrarEn(c, nivel, evento, datos),
     segundoPlano: (nombre, tarea) => enSegundoPlano(c, nombre, tarea),
   });
 }
