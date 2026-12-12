@@ -80,7 +80,7 @@
   animation: edicion-tacha var(--dur-rapida) var(--curva-entra) both; animation-delay: var(--t, 0s);
 }
 .edicion__nuevo { color: var(--sec); font-weight: var(--peso-fuerte); }
-.edicion__nuevo--cifra { font-family: var(--letra-dato); font-size: var(--texto-l); letter-spacing: var(--tracking-cifra); text-shadow: var(--brillo-dato); }
+.edicion__nuevo--cifra { font-family: var(--letra-dato); font-size: var(--texto-l); letter-spacing: var(--tracking-cifra); filter: drop-shadow(var(--brillo-dato)); /* el brillo sigue la forma de los dígitos: text-shadow se recortaba en cada columna y dejaba un rectángulo */ }
 
 /* ── Cifra que rueda ── */
 .rueda__cifras { display: inline-flex; align-items: baseline; line-height: 1.2; }
