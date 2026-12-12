@@ -34,6 +34,14 @@ import { Partes } from '../graficas/Partes';
 import { Par } from '../graficas/Par';
 import { Estrella } from '../graficas/Estrella';
 import { useSinMovimiento } from '../graficas/movimiento';
+import { formaRecordada } from './formas/elegir';
+import { Linea } from './formas/Linea';
+import { Ranking } from './formas/Ranking';
+import { Medidor, Medidores } from './formas/Medidor';
+import { AntesAhora } from './formas/AntesAhora';
+import { LineaDelDia } from './formas/LineaDelDia';
+import { Calor } from './formas/Calor';
+import './formas/formas.css';
 import { TextoArmado } from '../escenas/textoArmado';
 import { mayuscula, numero, palabras } from '../palabras';
 import { citasDeUnDia, entidadDeTexto, esSerieDeTiempo, fechasDeSerie, fichaDe } from './detalle';
@@ -64,27 +72,8 @@ const T = { pregunta: 0, titulo: 0.08, frase: 0.4, grafico: 0.7 } as const;
 /** Cuántas palabras tiene un texto (para encadenar el siguiente bloque cuando termina el anterior). */
 const palabrasDe = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
-export type Forma = 'cifra' | 'cifra-par' | 'columnas' | 'area' | 'barras' | 'partes' | 'tabla' | 'ficha' | 'lista' | 'sugeridas';
-
-/** La forma según el dato (skill dataviz: el trabajo del dato elige la gráfica). Pura; la prueba el test de T-052. */
-export function formaDe(r: RespuestaCompleta, d: Datos): Forma {
-  if (r.sugeridas) return 'sugeridas';
-  if (r.tipo === 'cifra') {
-    const c = r.datos.comparacion;
-    return c && r.datos.unidad === 'dinero' && (r.datos.valor > 0 || c.valor > 0) ? 'cifra-par' : 'cifra';
-  }
-  if (r.tipo === 'grafica') {
-    const et = r.datos.puntos.map((p) => p.etiqueta);
-    if (esSerieDeTiempo(et)) return et.length > 10 ? 'area' : 'columnas';
-    const sonServicios = et.every((e) => entidadDeTexto(d, e, 'servicio')?.tipo === 'servicio');
-    if (sonServicios && r.datos.unidad === 'dinero' && r.datos.puntos.filter((p) => p.valor > 0).length >= 2) return 'partes';
-    return 'barras';
-  }
-  const t = r.datos.tabla;
-  if (t && t.encabezados.length === 2 && /^dato$/i.test(t.encabezados[0]!)) return 'ficha';
-  if (t) return 'tabla';
-  return r.datos.filas.length ? 'tabla' : 'lista';
-}
+/** La forma sale del dato y rota entre las que le quedan bien (formas/elegir.ts). */
+export { formaDe, type Forma } from './formas/elegir';
 
 export function Respuesta(props: Props) {
   const quieto = useSinMovimiento();
@@ -104,7 +93,8 @@ export function Respuesta(props: Props) {
   const { respuesta: r, pregunta } = mostrada;
   const { onPreguntar, datos: d } = props;
   const v = palabras(d.negocio.vocabulario);
-  const forma = useMemo(() => formaDe(r, d), [r, d]);
+  // Pendiente 6 · La forma rota entre las que le quedan al dato; dos respuestas seguidas no se repiten.
+  const forma = useMemo(() => formaRecordada(r, d, pregunta), [r, d, pregunta]);
   const ahora = useMemo(() => new Date(), [r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La tabla: la de la respuesta o, si es una lista sencilla (nombres), una tabla de una columna.
@@ -149,12 +139,12 @@ export function Respuesta(props: Props) {
   const paso = (s: number) => ({ '--t': `${s.toFixed(3)}s`, '--s': '0s' }) as CSSProperties;
 
   // Tocar un día de una serie: sus citas. Tocar una barra de personas/servicios: su ficha.
-  const serieDeTiempo = forma === 'columnas' || forma === 'area';
+  const serieDeTiempo = forma === 'columnas' || forma === 'area' || (forma === 'linea' && esSerieDeTiempo(puntos.map((p) => p.etiqueta)));
   const fechas = useMemo(
     () => (serieDeTiempo ? fechasDeSerie(puntos.map((p) => p.etiqueta), ahora, { foco: puntos.findIndex((p) => p.resaltar), deHoy: /\bhoy\b/i.test(r.titulo) }) : []),
     [serieDeTiempo, puntos, ahora, r.titulo],
   );
-  const entidadesBarra = useMemo(() => (forma === 'barras' || forma === 'partes' ? puntos.map((p) => entidadDeTexto(d, p.etiqueta)) : []), [forma, puntos, d]);
+  const entidadesBarra = useMemo(() => (forma === 'barras' || forma === 'partes' || forma === 'ranking' ? puntos.map((p) => entidadDeTexto(d, p.etiqueta)) : []), [forma, puntos, d]);
   const tocarPunto = serieDeTiempo
     ? (fechas.some(Boolean) ? (i: number) => setElegido((e) => (e === i ? null : i)) : undefined)
     : entidadesBarra.some(Boolean) ? (i: number) => entidadesBarra[i] && setElegido((e) => (e === i ? null : i)) : undefined;
@@ -193,6 +183,16 @@ export function Respuesta(props: Props) {
         </div>
       )}
 
+      {/* Pendiente 6 · Una proporción (margen): medidor que se llena. */}
+      {r.tipo === 'cifra' && forma === 'medidor' && (
+        <Medidor valor={r.datos.valor} comparacion={r.datos.comparacion} invertir={r.tono === 'alerta'} titulo={r.titulo} retraso={tGrafico} />
+      )}
+
+      {/* Pendiente 6 · Antes → ahora: el número rueda desde el de antes. */}
+      {r.tipo === 'cifra' && forma === 'antes-ahora' && r.datos.comparacion && (
+        <AntesAhora actual={r.datos.valor} anterior={r.datos.comparacion.valor} etiqueta={r.datos.comparacion.etiqueta} unidad={r.datos.unidad} moneda={r.datos.moneda} invertir={r.tono === 'alerta'} titulo={r.titulo} retraso={tGrafico} />
+      )}
+
       {r.tipo === 'cifra' && forma === 'cifra-par' && r.datos.comparacion && (
         <div className="respuesta__par">
           <div className="respuesta__dato">
@@ -213,6 +213,10 @@ export function Respuesta(props: Props) {
           )}
           {forma === 'columnas' && <Columnas puntos={puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} retraso={tGraf} foco={foco} onElegir={tocarPunto} elegido={elegido} accion="ver sus citas" />}
           {forma === 'area' && <Area puntos={puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} retraso={tGraf} foco={foco} onElegir={tocarPunto} elegido={elegido} accion="ver sus citas" />}
+          {forma === 'linea' && <Linea puntos={puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} retraso={tGraf} foco={foco} onElegir={tocarPunto} elegido={elegido} accion="ver sus citas" />}
+          {forma === 'ranking' && <Ranking puntos={puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} retraso={tGraf} foco={foco} onElegir={tocarPunto} elegido={elegido} />}
+          {forma === 'medidor' && <Medidores puntos={puntos} titulo={r.titulo} retraso={tGraf} foco={foco} />}
+          {forma === 'calor' && <Calor datos={d} ahora={ahora} titulo={r.titulo} retraso={tGraf} foco={foco} />}
           {forma === 'partes' && <Partes puntos={puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} retraso={tGraf} foco={foco} onElegir={tocarPunto} elegido={elegido} />}
           {forma === 'barras' && (
             <Barras grande puntos={puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} retraso={tGraf} foco={foco} onElegir={tocarPunto} elegido={elegido}
@@ -246,6 +250,11 @@ export function Respuesta(props: Props) {
 
       {forma === 'ficha' && r.tipo === 'lista' && r.datos.tabla && (
         <FichaPlana filas={r.datos.tabla.filas} retraso={tGrafico} foco={foco} />
+      )}
+
+      {/* Pendiente 6 · Las citas del día en una línea de tiempo (los huecos se ven). */}
+      {forma === 'linea-dia' && r.tipo === 'lista' && r.datos.tabla && (
+        <LineaDelDia encabezados={r.datos.tabla.encabezados} filas={r.datos.tabla.filas} titulo={r.titulo} retraso={tGrafico} foco={foco} />
       )}
 
       {tabla && (
@@ -284,14 +293,15 @@ function destinoExplicado(sec: HTMLElement, e: Explicando): { el: Element; arrib
   const de = (el: Element | null, arriba = false) => (el ? { el, arriba } : null);
   const q = (sel: string) => sec.querySelector(sel);
   if (e.parte === 'frase') return de(q('.respuesta__frase'));
-  if (e.parte === 'dato') return de(q('.respuesta__dato .cifra__valor') ?? q('.respuesta__dato'));
+  // Las formas nuevas marcan su número principal con data-orbe-dato (medidor, antes → ahora).
+  if (e.parte === 'dato') return de(q('[data-orbe-dato]') ?? q('.respuesta__dato .cifra__valor') ?? q('.respuesta__dato'));
   // Gráfico: el elemento que nombra (columna → su cifra de arriba; barra/fila → la fila) o, si no, la gráfica entera.
   const marcado = q('.es-explica') ?? q('.tabla-viva__fila.es-foco') ?? q('.ficha-plana__dato.es-foco');
   if (marcado) {
     const columna = marcado.querySelector('.columnas__valor:not(:empty)') ?? marcado.querySelector('.columnas__barra');
     return columna ? de(columna, true) : de(marcado);
   }
-  return de(q('.respuesta__grafica > :not(.respuesta__destacado)') ?? q('.tabla-viva') ?? q('.ficha-plana'));
+  return de(q('.respuesta__grafica > :not(.respuesta__destacado)') ?? q('.tabla-viva') ?? q('.linea-dia') ?? q('.ficha-plana'));
 }
 
 /**
