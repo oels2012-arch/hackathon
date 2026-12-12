@@ -1,14 +1,29 @@
 # Estado actual (handoff)
 
 ## 📣 T-041 ONBOARDING CON IA (12 dic, madrugada) → INFRAESTRUCTURA
-- **En main y panel publicado.** Falta **publicar api-clientes desde main** (`cd apps/api-clientes && npx wrangler deploy`). **No hay migraciones nuevas:** el perfil (cobro, sucursales, dolores, deseos, notas) vive en el dato `negocio` del borrador (`alta_dato.datos.perfil`).
+- ✅ **api-clientes publicada por infra (12 dic 0:15).** ~~Falta publicar api-clientes desde main~~ (`cd apps/api-clientes && npx wrangler deploy`). **No hay migraciones nuevas:** el perfil (cobro, sucursales, dolores, deseos, notas) vive en el dato `negocio` del borrador (`alta_dato.datos.perfil`).
 - Mientras api-clientes no se publique, `/alta` sigue con el alta de siempre (el panel detecta que no existe `/alta/guion` y no se rompe).
 - Rutas nuevas: `GET /alta/guion`, `POST /alta/platica` (IA: tarea `alta_platica` → escalera del asistente GLM 5.3/Haiku, tope del asistente, bitácora sin texto), `POST /alta/perfil`, `POST /alta/acomodar`. Usa `OPENROUTER_LLAVE_ASISTENTE`, que ya está en la nube.
 - Cambio chico en `base/openrouter.ts`: `leerRespuesta` también devuelve las tool calls (`llamadas`), y solo cuando hay. Es aditivo.
 - **Pendiente de decidir:** el alta con IA no distingue entre plan Gratis y Pro. El gasto lo frena el tope del asistente ($0.50 al día por negocio).
 - Spec `specs/T-041-onboarding-ia/`; capturas `progress/capturas/t041-alta-*-{390,1440}.png`.
 
-## 🔁 RELEVO INFRAESTRUCTURA (12 dic, ~0:30) — la sesión nueva empieza AQUÍ
+## ✅ INFRAESTRUCTURA — TODO EN PRODUCCIÓN (12 dic, ~0:15) — empezar aquí
+**Links finales (producción):**
+- Web: https://deskathon-web.deskathon-clientes.workers.dev ("Pruébalo gratis" → /pro)
+- Panel demo Pro: https://deskathon-panel.deskathon-clientes.workers.dev/pro (comparación: `/gratis`)
+- Reservas (calendario T-022): https://deskathon-reservas.deskathon-clientes.workers.dev/el-guero-barberia
+- API: https://deskathon-api-clientes.deskathon-clientes.workers.dev/salud
+**Integrado en main y publicado (cada rama con revisor independiente APROBADO):** rama backend (T-039 límites 0805, Lector R11 0806, anti-injection, "sí, avísale" sin 500, semilla 0402; 2 rondas de revisor) → rama seguridad (demo Pro 0501, /voz/consumo con secreto, el dueño decide el aviso) → T-022 calendario (3 rondas; la sesión demo ya NO recibe teléfonos ni correos en ninguna ruta, `base/demo.ts`). Orden real: Neon main (0805, 0806, semillas 0402/0501) → api-clientes → panel → reservas. También publicada api-clientes con T-041 (onboarding IA).
+**Arreglos extra de infra:** cabeceras de seguridad en páginas del panel (`apps/panel/public/_headers`); web "Pruébalo gratis" → /pro; en Chrome el primer clic en ese botón se perdía (la página saltaba al recibir foco) → ahora solo salta con Tab (`apps/web/src/lib/movimiento.ts`), probado 6/6.
+**Prueba de punta a punta en navegador real (Chromium con micrófono falso + WebKit 390), 12 dic 0:00:** web → /pro ✅ · voz conecta y contesta en ~1–2 s ("Mañana tienes diecisiete citas…") ✅ · apartar cita en calendario → "¡Listo!" en 0.8 s ✅ · la cita sale en /pro (Semana con aro verde, Histórico "desde tu página"), /api/citas sin teléfonos ✅ · cancelar con su liga ✅. Capturas `progress/capturas/e2e-final-*` y `verif-voz-pro-*`. Clientes de prueba borrados de la base (queda "Prueba verificador (borrar)", esperando sí de Eddy).
+**Pendientes (por carril):**
+- Panel (Eddy): vista Día siempre muestra HOY aunque se pida "mañana" (la voz dice 18, la pantalla 33 de hoy); citas cortas (20 min) en Día salen como rayita sin nombre; orbe parpadea hablando/escuchando; error de consola de `@elevenlabs/client` (`object is not iterable`, no rompe); `/ia/pase` se pide antes de `/sesion/demo` (401 y reintento); "¡Listo!" de reservas no muestra precio; aviso CSP de estilos en WebKit (sin confirmar en qué página).
+- Decidir (Eddy + Diego): "sí, avísale" marca la oferta como enviada aunque sin WhatsApp no se manda nada (en demo da igual); con la sesión demo cualquiera puede mover/cancelar citas del negocio de ejemplo; POST /panel/clientes en demo devuelve el mismo id si el teléfono existe; El Güero en Pro con 3 personas = justo el tope (agregar una 4.ª saldrá el aviso de límite); alta con IA no distingue Gratis/Pro.
+- ElevenLabs: actualizar descripción de `contestar_reagendamiento` ("enseña el aviso; el dueño confirma").
+- **Antes de la demo (mañana):** `cd db && node aplicar.mjs --rama main --forzar-semillas` para renovar fechas de ejemplo.
+
+## 🔁 RELEVO INFRAESTRUCTURA (12 dic, ~0:30) [HECHO, ver arriba] — la sesión nueva empieza AQUÍ
 **Ramas listas para integrar (cada una en `.claude/worktrees/agent-<id>`), en este ORDEN, desde `~/deskathon-wt/integracion` (rebase sobre origin/main → `bash init.sh` verde → `git push origin HEAD:main`):**
 1. `worktree-agent-a21cc85a42cf2feea` — backend: T-039 límites por plan (0805), Lector R11 (0806 `ia_ejecucion.archivo_id`), regla anti-injection, `mensajesDemo` ("Sí, avísale" ya no da 500), semilla 0402 fechas. **En revisor independiente** (esperar APROBADO). ⚠️ Al publicar: `cd db && node aplicar.mjs --rama main` ANTES de `wrangler deploy` de api-clientes (sin 0806 falla la bitácora de IA y de voz).
 2. `worktree-agent-ae2afd1e81c7be913` — seguridad: semilla 0501 demo Pro, `/voz/consumo` solo con `x-voz-interna` (`VOZ_INTERNA_SECRETO` YA subido a api-clientes y panel; valor en `~/.deskathon-secretos/voz_interna_secreto.env`), cabeceras del panel, reagendamiento solo con toque del dueño, id `cs_` validado, Meta en tiempo constante. **En revisor independiente.** Publicar api-clientes Y panel juntos.
