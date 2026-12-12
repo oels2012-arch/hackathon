@@ -15,6 +15,13 @@
 - Repo: https://github.com/oels2012-arch/hackathon (privado). Diego = `gorra2451-ai`.
 - **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); Deskathon clientes y Deskathon Interno ya creadas. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).
 
+## 📣 Arreglos del panel (T-037, 11 dic noche) → INFRAESTRUCTURA
+- Hecho y en main: estados de cita = shared (`confirmada/atendida/cancelada/no_vino`); `apps/panel/.env.example`; una sola puerta a la API (`src/config.ts`: `/api` en la nube, `localhost:8787` en la Mac, `VITE_API` opcional; `npm run build` ya no pone variables a mano y `VITE_STRIPE_PK` se toma de `.env`).
+- **api-clientes cambió (NO publicado; publícalo tú):** conexiones guardan en la tabla `conexion` (0801) cuando hay base; webhook de Meta montado (`GET/POST /meta/webhook`, dentro de `conexiones/`); nuevo `GET /demo/gasto` (sin sesión, solo `DEMO=1`, en `plan/demo-gasto.ts`).
+- **Variables nuevas de api-clientes** (declararlas en `env.d.ts` / `.dev.vars.example`, que no son de mi carril): `DEMO_TOPE_USD` (def. 20), `DEMO_DESDE` (ISO o epoch; desde cuándo cuenta la demo), `VOZ_USD_MINUTO` (def. 0.10), `ELEVENLABS_AGENTE` (no secreto), y secreto `ELEVENLABS_API_KEY` (solo leer conversaciones). Sin la llave, la voz la estima el navegador.
+- Demo /pro: abre `/sesion/demo`, pide `/ia/pase` y lo manda en `customLlmExtraBody`; contador discreto de gasto (IA, voz) junto al distintivo; al tope cuelga la voz y contesta con el panel. El tope es "de puerta" en el navegador: el candado de servidor sigue siendo `ia_tope` + límite de la llave de OpenRouter. Para que IA cuente de verdad, el agente de ElevenLabs debe usar la pasarela (Custom LLM, T-012).
+- Punto visual (calendario 1440, sillas y respuesta en 390) pasó al agente de diseño. Capturas: `progress/capturas/t037-pro-{gasto,tope}-{390,1440}.png`.
+
 ## HANDOFF infraestructura (11 dic, noche) — retomar desde aquí
 - ✅ T-010 Cimientos (PR #1) y T-011 Herramientas del asistente (PR #2) en main. API: https://deskathon-api-clientes.deskathon-clientes.workers.dev
 - ✅ adr/0006: solo 2 agentes con IA (asistente del dueño con modos panel=Eddy / alta=Diego; lector=Diego). Llenahuecos y "qué falta" = reglas sin IA. Fase 2: modelo local.
