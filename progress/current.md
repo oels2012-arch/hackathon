@@ -275,6 +275,14 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - **Pantalla interno:** sin "huecos": dice "citas recuperadas con la lista de espera".
 - **No hice:** límite de personas/sucursales (es de infraestructura, 0805), ni publicar api-clientes ni tocar Neon de producción.
 
+## ✅ INTERNO EN PRODUCCIÓN (infra, 12 dic) + 📣 para DIEGO
+- Pantalla: https://deskathon-interno.deskathon-interno-528.workers.dev ("Entrar como equipo (demo)") · API: https://deskathon-api-interna.deskathon-interno-528.workers.dev (cuenta Deskathon Interno). Probado en Chromium 1440 y WebKit 390 (`progress/capturas/interno-*`).
+- Base deskathon-interno: 0601 + semilla, 0602/0603 permisos mínimos de app_interno (revisor: APROBADO; sin borrar eventos ni métricas).
+- Secretos puestos (sin imprimir): DATABASE_URL_INTERNA (usuario app_interno), AVISO_SECRETO (igual al de api-clientes), SESSION_SECRET_INTERNO (nuevo, distinto al de clientes, guardado en ~/.deskathon-secretos/session_secret_interno.env). Vars: DEMO=1 (solo lectura; apagar después del hackathon), ORIGENES = la pantalla.
+- Build de la pantalla: `apps/interno/.env.production` (local, ignorado) con `VITE_API_URL=<url de api-interna>`.
+- Comprobado: sin sesión → 401; /avisos sin firma → 401; cabeceras de seguridad en la pantalla.
+- 📣 **Diego — falta para que los números se muevan solos:** api-clientes NO manda avisos en la nube todavía: (1) `puertosDe` usa `avisoSinConectar`; falta armar `EmisorAviso` con `transporteFetch(INTERNA_URL)` + `AVISO_SECRETO` (infra lo conecta cuando (2) y (3) estén); (2) nadie emite `cita_creada` al reservar; (3) `alCancelar` manda `persona_id/inicio/fin/cancelada_por`, que el contrato `AvisoEvento` probablemente rechaza (revisa). Hoy la pantalla muestra la semilla de ejemplo.
+
 ## T-046 · Alta dentro del panel (12 dic, subagente)
 - Primera vez en /pro, /gratis o el panel: se abre el modo onboarding (¿hablando o escribiendo?); cada pregunta con "Para después"; las que piden archivo abren la ventana de arrastrar / tocar para elegir.
 - Lo saltado queda como "Te faltan N cosas" (arriba a la izquierda en celular, abajo a la izquierda en escritorio); al tocarlo, pantalla completa con solo lo pendiente.
