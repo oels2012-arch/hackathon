@@ -55,3 +55,8 @@ Al back de Diego le faltan: mover/reagendar cita, registrar venta con monto, agr
 - **T-014/T-015 en main:** candados `0601` (negocio) y `0602` (alta). Aplicados solo en Neon `dev`. `publicar_alta`, `alta_tomar_version` y `alta_registrar_archivo` ahora son SECURITY DEFINER (misma firma). Doble publicar = `nuevo=false` sin duplicar; negocio en pausa = AL423. Producción solo tiene `0001`: se aplica todo junto cuando se despliegue el back unificado.
 - **Pendiente tuyo (Lector):** sin IA, usar `FRASES_SIN_IA.lector` (ofrecer Excel o escribir); pasar `reintentable: reintentableIA` en la llamada a IA; marcar `aceptado` en `ia_ejecucion` al confirmar/corregir (T-012 tarea 11). Llega cuando se integre la rama `t-012-ia-openrouter`.
 - **Abierto:** la app aún escribe directo en `archivo` y `alta_dato` (salta el tope de 10 archivos y puede marcar confirmado). Cerrarlo pide pasar `alta_guardar`/`alta_decidir` a SECURITY DEFINER y tocar `alta/index.ts:165`.
+
+## 📣 Panel → INFRAESTRUCTURA: 2 pendientes de T-034 Conexiones (11 dic noche)
+1. Dejar pasar el webhook de Meta por el candado CSRF de `src/base/` (Meta no manda origen; la ruta ya verifica la firma `X-Hub-Signature-256` con META_APP_SECRET). Solo esa ruta.
+2. Revisar la línea que el agente de Conexiones agregó en `apps/api-clientes/src/index.ts` para registrar sus rutas (fuera de su carril), y si conviene un código de error compartido para "servicio externo caído".
+Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investigacion/10-composio-whatsapp-instagram.md` (Composio no avisa mensajes entrantes → se recibe con webhook de Meta, gratis).
