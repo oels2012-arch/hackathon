@@ -174,11 +174,11 @@ button {
 /* v7: textura. La palabra de color lleva dos tonos vecinos del logo + grano, dentro de la letra.
    Si el navegador no recorta fondo a texto, se queda el color plano de arriba. */
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .t-verde,
-  .t-azul,
-  .t-uva,
-  .t-rosa,
-  .t-miel,
+  .t-verde:not(.letras-sueltas),
+  .t-azul:not(.letras-sueltas),
+  .t-uva:not(.letras-sueltas),
+  .t-rosa:not(.letras-sueltas),
+  .t-miel:not(.letras-sueltas),
   .titulo--arcoiris .palabra {
     color: transparent;
     -webkit-background-clip: text;
@@ -189,16 +189,16 @@ button {
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
-  .t-verde { background-image: var(--grano), var(--tono-verde); }
-  .t-azul { background-image: var(--grano), var(--tono-azul); }
-  .t-uva { background-image: var(--grano), var(--tono-uva); }
-  .t-rosa { background-image: var(--grano), var(--tono-rosa); }
-  .t-miel { background-image: var(--grano), var(--tono-miel); }
-  .t-verde,
-  .t-azul,
-  .t-uva,
-  .t-rosa,
-  .t-miel {
+  .t-verde:not(.letras-sueltas) { background-image: var(--grano), var(--tono-verde); }
+  .t-azul:not(.letras-sueltas) { background-image: var(--grano), var(--tono-azul); }
+  .t-uva:not(.letras-sueltas) { background-image: var(--grano), var(--tono-uva); }
+  .t-rosa:not(.letras-sueltas) { background-image: var(--grano), var(--tono-rosa); }
+  .t-miel:not(.letras-sueltas) { background-image: var(--grano), var(--tono-miel); }
+  .t-verde:not(.letras-sueltas),
+  .t-azul:not(.letras-sueltas),
+  .t-uva:not(.letras-sueltas),
+  .t-rosa:not(.letras-sueltas),
+  .t-miel:not(.letras-sueltas) {
     background-size: var(--arcoiris-grano-tam), 100% 100%;
   }
   /* Titular arcoíris: cada palabra agarra un tramo distinto del mismo degradado, que viaja lento */

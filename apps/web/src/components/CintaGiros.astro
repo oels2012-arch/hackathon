@@ -16,7 +16,7 @@ import { cintaGiros } from "../contenido";
         p.ico ? (
           <span class:list={["frase__ico", `c-${p.color}`]} data-frase-ico><Icono nombre={p.ico} dibujo /></span>
         ) : (
-          <span class:list={["frase__palabra", p.color && `t-${p.color}`]}>
+          <span class:list={["frase__palabra", "letras-sueltas", p.color && `t-${p.color}`]}>
             {[...(p.t ?? "")].map((c) => <span class="frase__l" data-frase-l>{c}</span>)}
           </span>
         ),

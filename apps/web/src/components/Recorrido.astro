@@ -33,7 +33,7 @@ const ANGULOS = [0, 45, 90, 135, 180, 225, 270, 315];
           </span>
           <Icono nombre={p.icono} dibujo />
         </span>
-        <p class:list={["parada__palabra", `t-${p.color}`]}>
+        <p class:list={["parada__palabra", "letras-sueltas", `t-${p.color}`]}>
           <span class="sr-only">{p.palabra}</span>
           <span aria-hidden="true">{[...p.palabra].map((c) => <span class="parada__l" data-parada-l>{c === " " ? " " : c}</span>)}</span>
         </p>

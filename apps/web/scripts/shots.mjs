@@ -51,7 +51,7 @@ for (const a of anchos) {
   await p.waitForTimeout(1500);
   await p.screenshot({ path: `${dir}/${a.n}-mov-portada.png` });
   // el puntero sobre el orbe: las partículas se apartan
-  const ob = await p.locator("#orbe-portada").boundingBox();
+  const ob = await p.locator("#orbe-portada").boundingBox({ timeout: 5000 }).catch(() => null);
   if (ob) {
     await p.mouse.move(ob.x + ob.width * 0.3, ob.y + ob.height * 0.35, { steps: 8 });
     await p.waitForTimeout(250);

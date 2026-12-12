@@ -30,7 +30,7 @@ const lineas = partes.map((p) => ({
       <span class="sr-only">{panel.titulo}</span>
       <span aria-hidden="true">
         {lineas.map((ln) => (
-          <span class:list={["esc__linea", `t-${ln.color}`]}>
+          <span class:list={["esc__linea", "letras-sueltas", `t-${ln.color}`]}>
             {ln.palabras.map((pal, i) => (
               <>
                 <span class="esc__palabra">{pal.map((x) => <span class="esc__l" style={`--d:${x.d}ms`}>{x.l}</span>)}</span>{i < ln.palabras.length - 1 ? " " : ""}
