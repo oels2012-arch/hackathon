@@ -8,7 +8,7 @@ export function Clientes({ fuente }: { fuente: Fuente }) {
   const { datos: x } = useCarga(() => fuente.clientes(), [fuente]);
   const v = palabras(fuente.negocio().vocabulario);
   return (
-    <section className="vista vista--clientes">
+    <section className="vista vista--clientes" data-tono="clientes">
       <Encabezado
         titulo={mayuscula(v.clientes)}
         frase={x ? (x.no_han_vuelto.length ? `${x.no_han_vuelto.length} llevan más de un mes sin venir. Un mensaje los trae de regreso.` : `Todos tus ${v.clientes} han vuelto este mes.`) : undefined}

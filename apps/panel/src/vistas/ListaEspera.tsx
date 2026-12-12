@@ -9,10 +9,10 @@ interface Props { fuente: Fuente; version: number; onContestar: (o: Oferta, si: 
 export function ListaEspera({ fuente, version, onContestar }: Props) {
   const { datos: x } = useCarga(() => fuente.listaEspera(), [fuente, version]);
   return (
-    <section className="vista vista--espera">
+    <section className="vista vista--espera" data-tono="espera">
       <Encabezado
-        titulo="Lista de espera"
-        frase={x ? (x.ofertas_pendientes.length ? 'Se liberó un lugar y alguien de aquí lo puede tomar.' : x.personas.length ? `${x.personas.length} esperan un lugar. Si alguien cancela, te aviso.` : 'Nadie espera por ahora.') : undefined}
+        titulo="Reagendamiento"
+        frase={x ? (x.ofertas_pendientes.length ? 'Se liberó un lugar y alguien de tu lista de espera lo puede tomar.' : x.personas.length ? `${x.personas.length} en lista de espera. Si alguien cancela, te propongo quién ocupa su lugar.` : 'Nadie espera por ahora.') : undefined}
       />
       {!x ? <Cargando /> : (
         <div className="vista__cuerpo">

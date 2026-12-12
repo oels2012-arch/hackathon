@@ -56,6 +56,7 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 ## Sesiones y carriles (que no se cruce el trabajo)
 - **Una sola sesión principal por carpeta.** Nunca dos sesiones de Claude escribiendo a la vez en el mismo clon.
   Si ves cambios que no hiciste (`git status`), DETENTE y pregunta.
+- **Orquestación (Eddy, 11 dic):** una sesión orquestadora + subagentes con encargo propio y spec de solo lectura (`docs/orquestacion.md`).
 - Paralelo SOLO con subagentes de roles distintos (Spec Author, Implementer, Reviewer), cada uno en su carril
   de archivos. Si dos implementan a la vez: cada uno en su git worktree y su rama.
 - Carriles por producto (quien hace un producto hace pantalla + API + tablas + agentes; tabla en `specs/00-plan.md`):

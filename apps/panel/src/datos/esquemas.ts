@@ -83,6 +83,8 @@ export const DatosGraficaEsquema = z.object({
 });
 export const DatosListaEsquema = z.object({
   filas: z.array(z.object({ texto: z.string(), detalle: z.string().optional() })),
+  /** Si viene, la lista se pinta como tabla (huecos, citas, clientes). */
+  tabla: z.object({ encabezados: z.array(z.string()).min(1), filas: z.array(z.array(z.string())) }).optional(),
 });
 
 export const RespuestaCompletaEsquema = z.discriminatedUnion('tipo', [
@@ -90,4 +92,6 @@ export const RespuestaCompletaEsquema = z.discriminatedUnion('tipo', [
   RespuestaPanelEsquema.extend({ tipo: z.literal('grafica'), datos: DatosGraficaEsquema }),
   RespuestaPanelEsquema.extend({ tipo: z.literal('lista'), datos: DatosListaEsquema }),
 ]);
-export type RespuestaCompleta = z.infer<typeof RespuestaCompletaEsquema> & { sugeridas?: string[] };
+/** Color de significado de cada sección (psicología del color, tokens --tono-*). */
+export type Tono = 'agenda' | 'clientes' | 'espera' | 'ventas' | 'alerta';
+export type RespuestaCompleta = z.infer<typeof RespuestaCompletaEsquema> & { sugeridas?: string[]; tono?: Tono };

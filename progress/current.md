@@ -22,3 +22,13 @@
 - Pestañas de Eddy: panel cliente (~/deskathon-wt/panel), web, video. Diego: principal, reservas, alta, interno (su clon).
 - **Pendiente infraestructura:** 1) publicar páginas vacías de web/reservas/panel y probar la cookie en navegador real; 2) entregar llaves a Diego; 3) revisar y unir PRs de las otras pestañas.
 - Post-hackathon: apagar DEMO y localhost en ORIGENES.
+
+## Lo que toca a Eddy (a mano) — 11 dic noche
+**Conexiones a producción:**
+- OpenRouter: crear cuenta, cargar saldo y crear la llave (T-012). La llave se pone con `! npx wrangler secret put ...`, nunca en el chat.
+- ElevenLabs: llave para el asistente de voz del panel, también con `wrangler secret put`.
+- Mandar a Diego el archivo de contraseñas de `~/.deskathon-secretos/` por un medio privado.
+**Estrategia:**
+- Aprobar spec T-050 (web) y contestar las 5 preguntas del loader.
+- Guion del video T-070 antes de gastar créditos.
+- Pedir a Diego: sí a `apps/shared/src/vistas.ts` (T-030 #1) y a adr/0007.
