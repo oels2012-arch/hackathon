@@ -5,7 +5,8 @@ export type ColorIcono = "verde" | "azul" | "uva" | "rosa" | "miel";
 
 export const APP_URL: string = import.meta.env.PUBLIC_APP_URL ?? "#";
 
-export const boton = { texto: "Pruébalo gratis", url: APP_URL };
+// La demo se presenta como Pro (decisión de Eddy, 12 dic): el botón lleva a /pro del panel.
+export const boton = { texto: "Pruébalo gratis", url: APP_URL === "#" ? "#" : `${APP_URL.replace(/\/+$/, "")}/pro` };
 
 export const marca = { nombre: "¡YAKéDO!", lema: "¿Ya quedó? ¡YAKéDO!" };
 
