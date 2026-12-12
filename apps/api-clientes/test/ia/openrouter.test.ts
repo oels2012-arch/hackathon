@@ -8,12 +8,12 @@ import { FalloApi, Interruptor, llamarIA } from '../../src/base';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
 import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
 import { FalloOpenRouter, reintentableIA } from '../../src/base/ia-gasto';
-import { IAOpenRouter, jsonDeTexto, leerRespuesta, URL_OPENROUTER } from '../../src/base/openrouter';
+import type { SqlNeon } from '../../src/base/puertos';
+import { IAOpenRouter, jsonDeTexto, leerRespuesta, reintentableOpenRouter, URL_OPENROUTER } from '../../src/base/openrouter';
 import { PUERTOS_POR_DEFECTO, iaSinConectar } from '../../src/base/puertos';
 import { GUERO } from '../apoyo';
 import { bitacora, OpenRouterSimulado, respuestaOk, segundoPlanoEsperable } from './apoyo-ia';
 
-const AHORA = new Date('2026-12-15T18:00:00Z');
 const LLAVES = { lector: 'sk-or-prueba-lector', asistente: 'sk-or-prueba-asistente' };
 const EXTRACCION = { servicios: [{ nombre: 'Corte', precio_centavos: 15000, confianza: 0.97 }] };
 const senal = () => new AbortController().signal;
@@ -36,7 +36,7 @@ function puerto(or: OpenRouterSimulado, extra: Partial<ConstructorParameters<typ
   const sp = segundoPlanoEsperable();
   let t = 0;
   const ia = new IAOpenRouter({
-    llaves: LLAVES, sql: b.sql, negocioId: GUERO, fetch: or.fetch, ahora: () => AHORA, segundoPlano: sp.correr,
+    llaves: LLAVES, sql: b.sql, negocioId: GUERO, fetch: or.fetch, segundoPlano: sp.correr,
     cronometro: () => (t += 250), ...extra,
   });
   return { ia, sp };
@@ -134,7 +134,7 @@ describe('tope y saldo (R13, R15)', () => {
 
   it('R14: el negocio que ya gastó su día no llama; sin negocio sí (solo tope del mes)', async () => {
     await b.pg.query(`insert into ia_ejecucion (negocio_id, producto, tarea, escalon, modelo_pedido, costo_usd, resultado, creado)
-      values ($1, 'lector', 'lector_foto', 'economico', 'a/b', 0.5, 'ok', $2)`, [GUERO, AHORA.toISOString()]);
+      values ($1, 'lector', 'lector_foto', 'economico', 'a/b', 0.5, 'ok', now())`, [GUERO]);
     const or = new OpenRouterSimulado().programar({ json: respuestaOk('{}') });
     expect(await puerto(or).ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, senal()).catch((x) => x)).toBeInstanceOf(FalloApi);
     expect(or.pedidos).toHaveLength(0);
@@ -173,15 +173,84 @@ describe('tope y saldo (R13, R15)', () => {
     expect((await bitacora(b.pg)).map((f) => f.resultado).sort()).toEqual(['error', 'ok']);
   });
 
-  it('tiempo agotado: se anota "tiempo"', async () => {
+  it('tiempo agotado: se anota "tiempo" con costo DESCONOCIDO (NULL) y no se reintenta (pudo cobrar)', async () => {
     const lento = (_u: string, init: RequestInit) => new Promise<Response>((_, mal) => {
       init.signal?.addEventListener('abort', () => mal(new Error('abortado')));
     });
-    const { ia, sp } = puerto(new OpenRouterSimulado(), { fetch: lento });
-    await llamarIA((s) => ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, s), { timeoutMs: 20, reintentos: 0, corte: new Interruptor() }).catch(() => {});
+    const or = new OpenRouterSimulado();
+    let llamadas = 0;
+    const { ia, sp } = puerto(or, { fetch: (u, i) => { llamadas++; return lento(u, i); } });
+    const e = await llamarIA((s) => ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, s), {
+      timeoutMs: 20, reintentos: 2, corte: new Interruptor(), reintentable: reintentableOpenRouter, dormir: async () => {},
+    }).catch((x) => x);
+    expect((e as FalloApi).codigo).toBe('IA_NO_DISPONIBLE');
+    expect(llamadas).toBe(1);
     await new Promise((r) => setTimeout(r, 10));
     await sp.esperar();
-    expect((await bitacora(b.pg))[0]).toMatchObject({ resultado: 'tiempo' });
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ resultado: 'tiempo', costo_usd: null })]);
+  });
+
+  it('corte de red sin respuesta o 200 ilegible: costo NULL, sin reintento', async () => {
+    const or = new OpenRouterSimulado().programar({ lanzar: new TypeError('network') }, { texto: '{"id":"gen-1","choices":[' });
+    const { ia, sp } = puerto(or);
+    for (let i = 0; i < 2; i++) {
+      await llamarIA((s) => ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, s), {
+        timeoutMs: 1_000, reintentos: 2, corte: new Interruptor(), reintentable: reintentableOpenRouter, dormir: async () => {},
+      }).catch(() => {});
+    }
+    expect(or.pedidos).toHaveLength(2); // uno por llamada, ninguno repetido
+    await sp.esperar();
+    expect((await bitacora(b.pg)).map((f) => [f.resultado, f.costo_usd])).toEqual([['error', null], ['error', null]]);
+  });
+
+  it('reintentableOpenRouter: ni tiempo, ni abort, ni 402/403; sí 429/5xx', async () => {
+    const { TiempoAgotado } = await import('../../src/base/ia');
+    expect(reintentableOpenRouter(new TiempoAgotado(10))).toBe(false);
+    expect(reintentableOpenRouter(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe(false);
+    expect(reintentableOpenRouter(new FalloOpenRouter('sin_saldo', false, 402))).toBe(false);
+    expect(reintentableOpenRouter(new FalloOpenRouter('error', true, 503))).toBe(true);
+  });
+
+  it('si la base falla al revisar el tope, se anota "sin_base" (no "tope") y no se llama', async () => {
+    const or = new OpenRouterSimulado();
+    const anotadas: unknown[] = [];
+    // La base contesta la escalera pero falla en ia_gasto; la bitácora se captura aparte.
+    const sql = ((partes: TemplateStringsArray, ...v: unknown[]) => {
+      const texto = partes.join('?');
+      if (texto.includes('ia_gasto')) return Promise.reject(new Error('caída'));
+      if (texto.includes('insert into ia_ejecucion')) { anotadas.push(v); return Promise.resolve([]); }
+      return (b.sql as unknown as (p: TemplateStringsArray, ...x: unknown[]) => unknown)(partes, ...v);
+    }) as unknown as SqlNeon;
+    const { ia, sp } = puerto(or, { sql, negocioId: null });
+    const e = await ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, senal()).catch((x) => x);
+    expect(String((e as FalloApi).cause)).toBe('sin_base');
+    expect(or.pedidos).toHaveLength(0);
+    await sp.esperar();
+    expect(anotadas).toHaveLength(1);
+    expect(anotadas[0]).toContain('sin_base');
+    expect(anotadas[0]).not.toContain('tope');
+  });
+});
+
+describe('si la bitácora no se puede escribir', () => {
+  it('el gasto queda en el log estructurado (costo, generación, producto, negocio), sin texto', async () => {
+    const lineas: string[] = [];
+    const espia = vi.spyOn(console, 'error').mockImplementation((l: unknown) => { lineas.push(String(l)); });
+    const or = new OpenRouterSimulado().programar({ json: respuestaOk('PROMPT_O_RESPUESTA_SECRETA', { costo: 0.00042, id: 'gen-999-log' }) });
+    const sql = ((partes: TemplateStringsArray, ...v: unknown[]) => {
+      if (partes.join('?').includes('insert into ia_ejecucion')) return Promise.reject(new Error('Neon caído'));
+      return (b.sql as unknown as (p: TemplateStringsArray, ...x: unknown[]) => unknown)(partes, ...v);
+    }) as unknown as SqlNeon;
+    Object.assign(sql, { transaction: () => Promise.reject(new Error('Neon caído')) });
+    // Sin negocio: revisarTope va por sql directo; con negocio, transaction (también caída → sin_base). Usamos sin negocio.
+    const { ia, sp } = puerto(or, { sql, negocioId: null });
+    await ia.redactar({ tarea: 'asistente', prompt: 'PROMPT_O_RESPUESTA_SECRETA' }, senal());
+    await sp.esperar();
+    espia.mockRestore();
+    const falla = lineas.map((l) => JSON.parse(l)).find((l) => l.evento === 'ia_bitacora_falla');
+    expect(falla).toMatchObject({ nivel: 'error', producto: 'asistente', negocio_id: null, costo_usd: 0.00042, generacion_id: 'gen-999-log', resultado: 'ok' });
+    expect(lineas.join('\n')).not.toContain('SECRETA');
+    expect(await bitacora(b.pg)).toEqual([]);
   });
 });
 

@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS ia_ejecucion (
   generacion_id    text,
   tokens_entrada   integer NOT NULL DEFAULT 0,
   tokens_salida    integer NOT NULL DEFAULT 0,
-  costo_usd        numeric(12,8) NOT NULL DEFAULT 0,
+  costo_usd        numeric(12,8) DEFAULT 0,            -- NULL = desconocido (llamada cortada a medias)
   latencia_ms      integer NOT NULL DEFAULT 0,
   resultado        text NOT NULL,
   aceptado         boolean,
@@ -61,9 +61,9 @@ CREATE TABLE IF NOT EXISTS ia_ejecucion (
   CONSTRAINT ia_ejecucion_respondio_ck CHECK (modelo_respondio IS NULL OR modelo_respondio ~ '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$'),
   CONSTRAINT ia_ejecucion_gen_ck       CHECK (generacion_id IS NULL OR generacion_id ~ '^[A-Za-z0-9_-]{1,100}$'),
   CONSTRAINT ia_ejecucion_tokens_ck    CHECK (tokens_entrada >= 0 AND tokens_salida >= 0),
-  CONSTRAINT ia_ejecucion_costo_ck     CHECK (costo_usd >= 0),
+  CONSTRAINT ia_ejecucion_costo_ck     CHECK (costo_usd IS NULL OR costo_usd >= 0),
   CONSTRAINT ia_ejecucion_latencia_ck  CHECK (latencia_ms >= 0),
-  CONSTRAINT ia_ejecucion_resultado_ck CHECK (resultado IN ('ok', 'error', 'tope', 'sin_saldo', 'tiempo'))
+  CONSTRAINT ia_ejecucion_resultado_ck CHECK (resultado IN ('ok', 'error', 'tope', 'sin_saldo', 'tiempo', 'sin_base'))
 );
 
 -- ---------------------------------------------------------------------------
@@ -90,28 +90,31 @@ CREATE POLICY ia_ejecucion_anotar ON ia_ejecucion FOR INSERT
   WITH CHECK (negocio_id IS NOT DISTINCT FROM nullif(current_setting('app.negocio_id', true), '')::uuid);
 
 -- ---------------------------------------------------------------------------
--- Gasto para el tope (R13, R14): solo totales. Mes en UTC (como el límite mensual de la llave de OpenRouter);
--- día del negocio en hora de Ciudad de México ("hasta mañana").
+-- Gasto para el tope (R13, R14): solo totales, siempre "ahora" (now()): no se pueden consultar otros días.
+-- Mes del producto en UTC (como el límite mensual de la llave de OpenRouter), de todos los negocios.
+-- Día del negocio en hora de Ciudad de México ("hasta mañana"), y SOLO del negocio de la sesión
+-- (app.negocio_id): un negocio no puede pedir el gasto de otro. Sin sesión, el gasto del día sale 0.
+-- Costo NULL = desconocido (la llamada se cortó): no suma; el respaldo es el límite de la llave.
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION ia_gasto(p_producto text, p_negocio uuid, p_ahora timestamptz)
+DROP FUNCTION IF EXISTS ia_gasto(text, uuid, timestamptz);  -- firma de una versión previa de este archivo
+CREATE OR REPLACE FUNCTION ia_gasto(p_producto text)
 RETURNS TABLE (limite_usd_mes numeric, gasto_mes numeric, limite_usd_dia_negocio numeric, gasto_dia_negocio numeric)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
+  WITH s AS (SELECT nullif(current_setting('app.negocio_id', true), '')::uuid AS negocio)
   SELECT t.limite_usd_mes,
          coalesce((SELECT sum(e.costo_usd) FROM public.ia_ejecucion e
                     WHERE e.producto = p_producto
-                      AND e.creado >= date_trunc('month', p_ahora, 'UTC')
-                      AND e.creado <= p_ahora), 0),
+                      AND e.creado >= date_trunc('month', now(), 'UTC')), 0),
          t.limite_usd_dia_negocio,
-         CASE WHEN p_negocio IS NULL THEN 0 ELSE
+         CASE WHEN s.negocio IS NULL THEN 0 ELSE
            coalesce((SELECT sum(e.costo_usd) FROM public.ia_ejecucion e
-                      WHERE e.negocio_id = p_negocio
+                      WHERE e.negocio_id = s.negocio
                         AND e.producto = p_producto
-                        AND e.creado >= date_trunc('day', p_ahora, 'America/Mexico_City')
-                        AND e.creado <= p_ahora), 0)
+                        AND e.creado >= date_trunc('day', now(), 'America/Mexico_City')), 0)
          END
-    FROM public.ia_tope t
+    FROM public.ia_tope t, s
    WHERE t.producto = p_producto;
 $$;
 
@@ -122,8 +125,8 @@ REVOKE ALL ON ia_escalera, ia_tope, ia_ejecucion FROM app_clientes;
 GRANT SELECT ON ia_escalera, ia_tope TO app_clientes;
 GRANT SELECT, INSERT ON ia_ejecucion TO app_clientes;
 GRANT UPDATE (aceptado) ON ia_ejecucion TO app_clientes;
-REVOKE ALL ON FUNCTION ia_gasto(text, uuid, timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION ia_gasto(text, uuid, timestamptz) TO app_clientes;
+REVOKE ALL ON FUNCTION ia_gasto(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ia_gasto(text) TO app_clientes;
 
 -- ---------------------------------------------------------------------------
 -- Semilla (design.md §3 y §5). No pisa lo que Eddy ya haya cambiado a mano.

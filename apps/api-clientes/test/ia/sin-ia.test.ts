@@ -45,7 +45,7 @@ beforeAll(async () => {
   const reloj = new RelojFijo(new Date(a('09:00')));
   const ia = new IAOpenRouter({
     llaves: { lector: 'sk-or-prueba-lector', asistente: 'sk-or-prueba-asistente' }, sql: b.sql, negocioId: null,
-    fetch: or.fetch, ahora: () => reloj.ahora(), segundoPlano: (_n, t) => { iaPendientes.push(t()); },
+    fetch: or.fetch, segundoPlano: (_n, t) => { iaPendientes.push(t()); },
   });
   puertos = { ...crearPuertosSimulados({ sql: b.sql, reloj }), ia } as unknown as PuertosSimulados;
   app = crearApp(puertos);
@@ -60,7 +60,7 @@ afterAll(async () => {
 describe('IA apagada por tope ($0 al mes)', () => {
   it('el tope dice que no, para lector y asistente', async () => {
     for (const producto of ['lector', 'asistente'] as const) {
-      expect(await revisarTope(b.sql, { producto, negocioId: GUERO, ahora: new Date(a('09:00')) })).toMatchObject({ permitido: false });
+      expect(await revisarTope(b.sql, { producto, negocioId: GUERO })).toMatchObject({ permitido: false });
     }
   });
 

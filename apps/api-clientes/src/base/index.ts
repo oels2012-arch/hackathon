@@ -16,4 +16,4 @@ export {
   revisarTope, registrarEjecucion, reintentableIA, clasificarFallo, FalloOpenRouter, FRASES_SIN_IA,
   type ProductoIA, type ResultadoIA, type Ejecucion,
 } from './ia-gasto';
-export { IAOpenRouter, iaOpenRouterDe, type LlavesOpenRouter } from './openrouter';
+export { IAOpenRouter, iaOpenRouterDe, reintentableOpenRouter, type LlavesOpenRouter } from './openrouter';

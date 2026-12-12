@@ -30,7 +30,7 @@ beforeEach(async () => {
 describe('la tabla no tiene dónde guardar texto', () => {
   it('columnas exactas: las que escribe la app + `aceptado`; ninguna de prompt, respuesta ni archivo', async () => {
     const cols = (await b.pg.query<{ c: string }>(`select column_name c from information_schema.columns where table_name = 'ia_ejecucion' order by ordinal_position`)).rows.map((r) => r.c);
-    expect(cols.sort()).toEqual([...COLUMNAS_BITACORA, 'aceptado'].sort());
+    expect(cols.sort()).toEqual([...COLUMNAS_BITACORA, 'aceptado', 'creado'].sort()); // creado lo pone la base
     expect(cols.filter((c) => /prompt|respuesta|texto|mensaje|contenido|archivo|nombre|telefono|conversacion/.test(c))).toEqual([]);
   });
 
@@ -74,7 +74,7 @@ describe('la app no manda texto', () => {
       { estado: 400, texto: JSON.stringify({ error: { message: `bad request: ${MARCA_PROMPT}` } }) },
     );
     const sp = segundoPlanoEsperable();
-    const ia = new IAOpenRouter({ llaves: { lector: 'k1', asistente: 'k2' }, sql: b.sql, negocioId: GUERO, fetch: or.fetch, ahora: () => AHORA, segundoPlano: sp.correr });
+    const ia = new IAOpenRouter({ llaves: { lector: 'k1', asistente: 'k2' }, sql: b.sql, negocioId: GUERO, fetch: or.fetch, segundoPlano: sp.correr });
     const s = new AbortController().signal;
     await ia.extraer({ tipo: 'imagen', contenido: MARCA_ARCHIVO, vocabulario: { nota: MARCA_PROMPT } }, s);
     await ia.redactar({ tarea: 'asistente', prompt: MARCA_PROMPT }, s);

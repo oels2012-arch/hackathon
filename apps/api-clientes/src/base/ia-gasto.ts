@@ -15,10 +15,10 @@ import type { SqlNeon } from './puertos';
 import type { Escalon } from './ia-escalera';
 
 export type ProductoIA = 'asistente' | 'lector';
-export type ResultadoIA = 'ok' | 'error' | 'tope' | 'sin_saldo' | 'tiempo';
+export type ResultadoIA = 'ok' | 'error' | 'tope' | 'sin_saldo' | 'tiempo' | 'sin_base';
 
 const PRODUCTOS: readonly ProductoIA[] = ['asistente', 'lector'];
-const RESULTADOS: readonly ResultadoIA[] = ['ok', 'error', 'tope', 'sin_saldo', 'tiempo'];
+const RESULTADOS: readonly ResultadoIA[] = ['ok', 'error', 'tope', 'sin_saldo', 'tiempo', 'sin_base'];
 const ESCALONES: readonly Escalon[] = ['economico', 'medio', 'potente'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TAREA = /^[a-z][a-z0-9_]{0,39}$/;
@@ -33,6 +33,14 @@ export const FRASES_SIN_IA = Object.freeze({
 });
 
 // ── Tope (R13, R14) ──────────────────────────────────────────────────────────────────────────────────
+//
+// HUECO CONOCIDO (aceptado por Eddy para el hackathon): revisar el tope y anotar el gasto NO es atómico.
+// Si llegan varias llamadas a la vez justo debajo del límite, todas pasan la revisión antes de que alguna
+// anote su costo, y el gasto puede pasarse del tope por lo que cuesten esas llamadas simultáneas. Tampoco
+// suman las llamadas cortadas a medias (costo desconocido = NULL). El respaldo que SÍ corta es el límite
+// mensual de cada llave de OpenRouter (`deskathon-lector` $5, `deskathon-asistente` $10): al llegar, OpenRouter
+// responde 403 "Key limit exceeded" y aquí se trata como tope. Arreglo de verdad (después): contador atómico
+// en un Durable Object. Prueba que documenta el hueco: test/ia/gasto.test.ts ("HUECO CONOCIDO").
 
 export type MotivoTope = 'tope_mes' | 'tope_dia_negocio' | 'sin_tope' | 'sin_base';
 export type DecisionTope = { permitido: true } | { permitido: false; motivo: MotivoTope };
@@ -75,15 +83,19 @@ export function decidirTope(g: GastoIA | undefined, negocioId: string | null): D
 export interface PedidoTope {
   producto: ProductoIA;
   negocioId: string | null;
-  ahora: Date;
 }
 
-/** Revisa el tope antes de llamar (R13, R14). Nunca lanza: si la base falla, responde "no". */
+/**
+ * Revisa el tope antes de llamar (R13, R14). Siempre "ahora" (lo decide la base). Con negocio, corre con su
+ * sesión (consultarComoNegocio): la base solo le da SU gasto del día. Nunca lanza: si la base falla, "no".
+ */
 export async function revisarTope(sql: SqlNeon, p: PedidoTope): Promise<DecisionTope> {
   const negocio = p.negocioId && UUID.test(p.negocioId) ? p.negocioId : null;
   try {
-    const filas = (await sql`select * from ia_gasto(${p.producto}, ${negocio}::uuid, ${p.ahora.toISOString()}::timestamptz)`) as GastoIA[];
-    return decidirTope(filas[0], negocio);
+    const filas = negocio
+      ? ((await consultarComoNegocio(sql, negocio, (tx) => [tx`select * from ia_gasto(${p.producto})`]))[0] as unknown as GastoIA[])
+      : ((await sql`select * from ia_gasto(${p.producto})`) as GastoIA[]);
+    return decidirTope(filas?.[0], negocio);
   } catch {
     return { permitido: false, motivo: 'sin_base' };
   }
@@ -91,8 +103,12 @@ export async function revisarTope(sql: SqlNeon, p: PedidoTope): Promise<Decision
 
 /** Error para el que llama cuando la IA está apagada por dinero (503 IA_NO_DISPONIBLE, motivo en el log). */
 export function falloPorTope(motivo: MotivoTope | 'tope' | 'sin_saldo'): FalloApi {
-  return new FalloApi('IA_NO_DISPONIBLE', { causa: motivo === 'sin_saldo' ? 'sin_saldo' : `tope:${motivo}` });
+  const causa = motivo === 'sin_saldo' || motivo === 'sin_base' ? motivo : `tope:${motivo}`;
+  return new FalloApi('IA_NO_DISPONIBLE', { causa });
 }
+
+/** Resultado que se anota cuando NO se llamó por el tope: si fue la base la que falló, se dice así. */
+export const resultadoDeTope = (m: MotivoTope): ResultadoIA => (m === 'sin_base' ? 'sin_base' : 'tope');
 
 // ── Fallos de OpenRouter (R15) ───────────────────────────────────────────────────────────────────────
 
@@ -123,13 +139,17 @@ export class FalloOpenRouter extends Error {
 }
 
 /**
- * Para `llamarIA({ reintentable: reintentableIA })`: tope y sin saldo NO se reintentan ni abren el corte.
+ * Para `llamarIA({ reintentable: reintentableIA })`. NO se reintenta (ni abre el corte) lo que es dinero o lo
+ * que pudo haber cobrado: tope y sin saldo (402/403), tiempo agotado o corte a medias (OpenRouter pudo
+ * cobrar aunque no llegó la respuesta), respuesta 200 ilegible, tope propio o sin llave.
+ * Sí se reintenta lo que OpenRouter rechazó sin cobrar: 429 y 5xx.
  * @example llamarIA((s) => ia.extraer(p, s), { timeoutMs: 20_000, reintentable: reintentableIA })
  */
 export function reintentableIA(e: unknown): boolean {
   if (e instanceof FalloOpenRouter) return e.reintentable;
-  if (e instanceof FalloApi) return false; // tope propio, sin llave: reintentar no cambia nada
-  if (e instanceof TiempoAgotado) return true;
+  if (e instanceof FalloApi) return false;
+  if (e instanceof TiempoAgotado) return false;
+  if (e instanceof Error && e.name === 'AbortError') return false;
   return true;
 }
 
@@ -147,22 +167,25 @@ export interface Ejecucion {
   generacionId?: string | null;
   tokensEntrada?: number;
   tokensSalida?: number;
-  costoUsd?: number | string;
+  /** USD de `usage.cost`. null = desconocido (llamada cortada a medias). */
+  costoUsd?: number | string | null;
   latenciaMs?: number;
   resultado: ResultadoIA;
-  creado: Date;
 }
 
 /** Columnas de ia_ejecucion que la app escribe (el test de R10 compara contra la tabla real). */
 export const COLUMNAS_BITACORA = [
   'id', 'negocio_id', 'producto', 'tarea', 'escalon', 'modelo_pedido', 'modelo_respondio', 'generacion_id',
-  'tokens_entrada', 'tokens_salida', 'costo_usd', 'latencia_ms', 'resultado', 'creado',
+  'tokens_entrada', 'tokens_salida', 'costo_usd', 'latencia_ms', 'resultado',
 ] as const;
+// `creado` lo pone la base (now()): el mismo reloj con el que ia_gasto suma el tope.
 export type FilaBitacora = Record<(typeof COLUMNAS_BITACORA)[number], string | number | null>;
 
 const entero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.round(v), 2_147_483_647) : 0);
 
-function costo(v: unknown): string {
+/** null = costo desconocido (se guarda NULL, no 0). */
+function costo(v: unknown): string | null {
+  if (v === null) return null;
   const n = aCentesimos8(v);
   if (n === null || n <= 0n) return '0';
   const s = n.toString().padStart(ESCALA + 1, '0');
@@ -180,7 +203,6 @@ export function filaBitacora(e: Ejecucion): FilaBitacora {
   if (!MODELO_PEDIDO.test(e.modeloPedido)) throw new Error('bitácora: modelo pedido inválido');
   if (!RESULTADOS.includes(e.resultado)) throw new Error('bitácora: resultado inválido');
   if (e.negocioId !== null && !UUID.test(e.negocioId)) throw new Error('bitácora: negocio inválido');
-  if (!(e.creado instanceof Date) || Number.isNaN(e.creado.getTime())) throw new Error('bitácora: fecha inválida');
   const id = e.id ?? crypto.randomUUID();
   if (!UUID.test(id)) throw new Error('bitácora: id inválido');
   return {
@@ -197,7 +219,6 @@ export function filaBitacora(e: Ejecucion): FilaBitacora {
     costo_usd: costo(e.costoUsd),
     latencia_ms: entero(e.latenciaMs),
     resultado: e.resultado,
-    creado: e.creado.toISOString(),
   };
 }
 
@@ -209,10 +230,10 @@ export async function registrarEjecucion(sql: SqlNeon, e: Ejecucion): Promise<Fi
   const f = filaBitacora(e);
   const insertar = (q: SqlNeon | Parameters<Parameters<typeof consultarComoNegocio>[2]>[0]) => q`
     insert into ia_ejecucion (id, negocio_id, producto, tarea, escalon, modelo_pedido, modelo_respondio, generacion_id,
-                              tokens_entrada, tokens_salida, costo_usd, latencia_ms, resultado, creado)
+                              tokens_entrada, tokens_salida, costo_usd, latencia_ms, resultado)
     values (${f.id}::uuid, ${f.negocio_id}::uuid, ${f.producto}, ${f.tarea}, ${f.escalon}, ${f.modelo_pedido},
             ${f.modelo_respondio}, ${f.generacion_id}, ${f.tokens_entrada}, ${f.tokens_salida}, ${f.costo_usd}::numeric,
-            ${f.latencia_ms}, ${f.resultado}, ${f.creado}::timestamptz)`;
+            ${f.latencia_ms}, ${f.resultado})`;
   if (f.negocio_id) await consultarComoNegocio(sql, String(f.negocio_id), (tx) => [insertar(tx)]);
   else await insertar(sql);
   return f;
