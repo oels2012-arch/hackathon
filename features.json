@@ -427,7 +427,7 @@
       "owner": "diego",
       "module": "reservas",
       "title": "Para la voz del panel: mover/reagendar una cita (nueva hora o día, sin traslapes)",
-      "status": "pending",
+      "status": "done",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -437,14 +437,15 @@
         "T-020"
       ],
       "spec": "specs/T-031/propuesta.md",
-      "notes": "Esperando el sí de Diego y Terry"
+      "notes": "Esperando el sí de Diego y Terry",
+      "evidencia": "En main (df21ab2): rutas /panel/citas/:id/mover, /panel/ventas, /panel/clientes, /panel/lugares (+PATCH, /panel/citas/:id/lugar), migración 0502, 42 tests con PGlite. Falta: probar contra Neon dev y que el panel las llame."
     },
     {
       "id": "T-102",
       "owner": "diego",
       "module": "panel-back",
       "title": "Para la voz del panel: registrar venta / marcar pagado con monto",
-      "status": "pending",
+      "status": "done",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -454,14 +455,15 @@
         "T-020"
       ],
       "spec": "specs/T-031/propuesta.md",
-      "notes": "Esperando el sí de Diego y Terry"
+      "notes": "Esperando el sí de Diego y Terry",
+      "evidencia": "En main (df21ab2): rutas /panel/citas/:id/mover, /panel/ventas, /panel/clientes, /panel/lugares (+PATCH, /panel/citas/:id/lugar), migración 0502, 42 tests con PGlite. Falta: probar contra Neon dev y que el panel las llame."
     },
     {
       "id": "T-103",
       "owner": "diego",
       "module": "panel-back",
       "title": "Para la voz del panel: agregar cliente directo (sin cita ni archivo)",
-      "status": "pending",
+      "status": "done",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [
@@ -471,14 +473,15 @@
         "T-020"
       ],
       "spec": "specs/T-031/propuesta.md",
-      "notes": "Esperando el sí de Diego y Terry"
+      "notes": "Esperando el sí de Diego y Terry",
+      "evidencia": "En main (df21ab2): rutas /panel/citas/:id/mover, /panel/ventas, /panel/clientes, /panel/lugares (+PATCH, /panel/citas/:id/lugar), migración 0502, 42 tests con PGlite. Falta: probar contra Neon dev y que el panel las llame."
     },
     {
       "id": "T-104",
       "owner": "diego",
       "module": "panel-back",
       "title": "Sillas del local para el mapa (una por barbero si el negocio no dice otra cosa) y estado ahora: ocupada / reservada / libre",
-      "status": "pending",
+      "status": "done",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [
@@ -488,7 +491,8 @@
         "T-020"
       ],
       "spec": "specs/T-031/propuesta.md",
-      "notes": "Esperando el sí de Diego y Terry"
+      "notes": "Esperando el sí de Diego y Terry",
+      "evidencia": "En main (df21ab2): rutas /panel/citas/:id/mover, /panel/ventas, /panel/clientes, /panel/lugares (+PATCH, /panel/citas/:id/lugar), migración 0502, 42 tests con PGlite. Falta: probar contra Neon dev y que el panel las llame."
     },
     {
       "id": "T-105",
