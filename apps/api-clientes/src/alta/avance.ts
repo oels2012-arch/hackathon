@@ -82,6 +82,12 @@ export function errorDeAlta(e: unknown): unknown {
     case 'AL404': return new FalloApi('NO_ENCONTRADO', { mensaje: 'Este negocio no tiene un alta en curso.' });
     case 'AL400': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Ese dato ya no está por confirmar.' });
     case 'AL413': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Ya subiste 10 archivos; es el máximo por alta.' });
+    // T-039 (0805): el equipo se pasa del límite del plan. Mensaje de la base (plan y tope, sin datos internos);
+    // `campos` le dice a la pantalla que abra el cambio de plan.
+    case 'AL402': return new FalloApi('PROHIBIDO', {
+      mensaje: String(err.message ?? 'Tu plan no permite más personas en el equipo.'),
+      campos: [{ campo: 'plan', mensaje: 'limite_personas' }],
+    });
     // Mensaje escrito por nosotros en 0301 (sin SQL ni datos internos).
     case 'AL422': return new FalloApi('DATOS_INVALIDOS', { mensaje: String(err.message ?? 'Todavía falta algo antes de publicar.') });
     case '22023': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Revisa el nombre del negocio.' });

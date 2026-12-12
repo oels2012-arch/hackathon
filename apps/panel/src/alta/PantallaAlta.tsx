@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PASOS_ALTA, type DatoAlta, type PasoAlta, type SiguienteAlta, type Vocabulario } from '@deskathon/shared';
 import { OrbeAlta as Orbe } from './OrbeAlta';
 import { Tema } from '../app/Tema';
+import { abrirPaywall } from '../plan';
 import { palabras } from '../palabras';
 import { ACEPTA } from './archivo';
 import { opcionesVisibles } from './interpretar';
@@ -116,6 +117,11 @@ export function PantallaAlta() {
   const etiqueta = e.fase === 'empezar' ? 'Armemos tu negocio' : nombrePaso(paso, v);
   const opciones = e.fase === 'platica' && s?.accion === 'preguntar' ? opcionesVisibles(s) : [];
   const enPregunta = (e.fase === 'platica' || e.fase === 'empezar') && !leidos.length;
+  /** Límite del plan: abre los planes (Negocio = 10 personas). Si cambió de plan, puede volver a publicar. */
+  const verPlanes = async () => {
+    const plan = await abrirPaywall(e.limitePlan ?? 'Más personas en tu equipo', { recomendado: 'negocio' });
+    if (plan && plan !== 'gratis') flujo.cerrarLimite();
+  };
   const elegirArchivo = (f: File | undefined) => { if (f) void flujo.subir(f); if (archivo.current) archivo.current.value = ''; };
 
   const orbe = (tam: 'grande' | 'chico') => (
@@ -191,6 +197,16 @@ export function PantallaAlta() {
 
         {e.fase === 'revision' && e.revision && (
           <Revision revision={e.revision} ocupado={ocupado} onPublicar={() => void flujo.publicar(true)} />
+        )}
+
+        {e.fase === 'revision' && e.limitePlan && (
+          <section className="alta__limite" aria-labelledby="alta-limite">
+            <p id="alta-limite" className="alta__limite-texto" role="alert">{e.limitePlan}</p>
+            <div className="alta__acciones">
+              <button type="button" className="boton boton--principal boton--grande" disabled={ocupado} onClick={() => void verPlanes()}>Ver planes</button>
+              <button type="button" className="boton boton--grande" disabled={ocupado} onClick={() => void flujo.quitarPersonas()}>Quitar {v.personas}</button>
+            </div>
+          </section>
         )}
 
         {e.fase === 'publicado' && e.publicado && (

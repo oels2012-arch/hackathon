@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AvanceAlta, PublicadoAlta, RevisionAlta, SiguienteAlta } from '@deskathon/shared';
 import { crearApiAlta, ErrorAlta, type ApiAlta } from '../src/alta/api';
 import { MAX_BYTES, bytesABase64, revisarArchivo } from '../src/alta/archivo';
-import { AVISO_CHOQUE, FlujoAlta } from '../src/alta/flujo';
+import { AVISO_CHOQUE, esLimitePlan, FlujoAlta } from '../src/alta/flujo';
 import { centavos, horario, interpretar, minutos, nombres, opcionesVisibles, servicios } from '../src/alta/interpretar';
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -37,6 +37,7 @@ function apiFalsa(): Falsa {
     decidir: vi.fn(async () => avance()),
     avanzar: vi.fn(async () => avance()),
     saltar: vi.fn(async () => avance()),
+    volver: vi.fn(async () => avance({ paso: 'equipo' })),
     publicar: vi.fn(async (): Promise<PublicadoAlta> => ({ slug: 'el-guero', liga: '/negocios/el-guero', avance: avance({ paso: 'publicado', version: 8 }) })),
   } as never;
 }
@@ -91,6 +92,48 @@ describe('publicar (lógica crítica)', () => {
     expect(await f.publicar(true)).toBe(false);
     expect(f.estado.fase).toBe('empezar');
     expect(f.estado.publicado).toBeNull();
+  });
+});
+
+describe('límite de personas del plan (403 de /alta/publicar)', () => {
+  let api: ReturnType<typeof apiFalsa>;
+  let f: FlujoAlta;
+  const MENSAJE = 'Tu plan Gratis permite 3 personas.';
+  const limite = () => new ErrorAlta(403, 'PROHIBIDO', MENSAJE, [{ campo: 'plan', mensaje: 'limite_personas' }]);
+  beforeEach(async () => { api = apiFalsa(); f = new FlujoAlta(api); await f.iniciar(); });
+
+  it('NO dice "falta algo" ni relee en círculo: muestra el mensaje de la API y se queda en revisión', async () => {
+    api.publicar.mockRejectedValueOnce(limite());
+    expect(await f.publicar(true)).toBe(false);
+    expect(f.estado.limitePlan).toBe(MENSAJE);
+    expect(f.estado.aviso).toBeNull();
+    expect(f.estado.fase).toBe('revision');
+    expect(f.estado.publicado).toBeNull();
+    expect(api.avance).toHaveBeenCalledTimes(1); // solo iniciar
+  });
+
+  it('"Quitar personas" regresa al paso del equipo con la versión leída', async () => {
+    api.publicar.mockRejectedValueOnce(limite());
+    await f.publicar(true);
+    api.siguiente.mockResolvedValueOnce(sig({ paso: 'equipo', accion: 'preguntar', pregunta: { campo: 'personas', pregunta: '¿Quiénes trabajan contigo?' } }));
+    expect(await f.quitarPersonas()).toBe(true);
+    expect(api.volver).toHaveBeenCalledWith('equipo', 7);
+    expect(f.estado.fase).toBe('platica');
+    expect(f.estado.avance?.paso).toBe('equipo');
+    expect(f.estado.limitePlan).toBeNull();
+  });
+
+  it('otro 403 (sin campo plan) sigue el camino de siempre', async () => {
+    api.publicar.mockRejectedValueOnce(new ErrorAlta(403, 'PROHIBIDO', 'No.'));
+    await f.publicar(true);
+    expect(f.estado.limitePlan).toBeNull();
+  });
+
+  it('la API manda la forma que el panel espera (403 + campos[0].campo = plan)', async () => {
+    const pedir = vi.fn(async () => new Response(JSON.stringify({ error: { codigo: 'PROHIBIDO', mensaje: MENSAJE, rastreo: 'r1', campos: [{ campo: 'plan', mensaje: 'limite_personas' }] } }), { status: 403 }));
+    const e = await crearApiAlta('https://api.x', pedir).publicar(7).catch((x: unknown) => x);
+    expect(esLimitePlan(e)).toBe(true);
+    expect((e as ErrorAlta).message).toBe(MENSAJE);
   });
 });
 

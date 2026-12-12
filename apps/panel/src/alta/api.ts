@@ -7,7 +7,7 @@ import {
   ArchivoSubidoEsquema, AvanceAltaEsquema, ErrorApiEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
   PublicadoAltaEsquema, RevisionAltaEsquema, SiguienteAltaEsquema,
   type ArchivoSubido, type AvanceAlta, type DecidirPropuestasEntrada, type GuardarDatoEntrada, type GIROS,
-  type PedirArchivo, type PlantillaAplicada, type PublicadoAlta, type RevisionAlta, type SiguienteAlta,
+  type PasoAlta, type PedirArchivo, type PlantillaAplicada, type PublicadoAlta, type RevisionAlta, type SiguienteAlta,
 } from '@deskathon/shared';
 import type { z } from 'zod';
 import { API } from '../config';
@@ -40,6 +40,8 @@ export interface ApiAlta {
   decidir(e: Partial<DecidirPropuestasEntrada>): Promise<AvanceAlta>;
   avanzar(version?: number): Promise<AvanceAlta>;
   saltar(version?: number): Promise<AvanceAlta>;
+  /** Regresa a un paso anterior (p. ej. al equipo para quitar personas). */
+  volver(paso: PasoAlta, version?: number): Promise<AvanceAlta>;
   publicar(version?: number): Promise<PublicadoAlta>;
 }
 
@@ -79,6 +81,7 @@ export function crearApiAlta(base = API_CLIENTES, pedir: Pedir = (u, i) => fetch
     decidir: (e) => llamar(AvanceAltaEsquema, '/alta/propuestas', { confirmar: [], corregir: [], descartar: [], ...e }),
     avanzar: (version) => llamar(AvanceAltaEsquema, '/alta/avanzar', v(version)),
     saltar: (version) => llamar(AvanceAltaEsquema, '/alta/saltar', v(version)),
+    volver: (paso, version) => llamar(AvanceAltaEsquema, '/alta/volver', { paso, ...v(version) }),
     publicar: (version) => llamar(PublicadoAltaEsquema, '/alta/publicar', v(version)),
   };
 }

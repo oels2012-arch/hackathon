@@ -121,3 +121,22 @@ export function propuestasDeExtraccion(ex: ExtraccionIA, existentes: DatoAlta[])
   return { nuevos, omitidas };
 }
 
+/**
+ * T-012 R11: qué lecturas del Lector acertaron. Por archivo: si el dueño CONFIRMA tal cual lo que propuso → sí;
+ * si CORRIGE o DESCARTA algo de ese archivo → no (y un "no" ya no vuelve a "sí"). Solo datos de origen lector con
+ * archivo. Devuelve ids de archivo (los datos y su contenido nunca salen de aquí).
+ * @example aceptacionLector(avance.datos, { confirmar: [id1], corregir: [], descartar: [id2] }) // { si: [...], no: [...] }
+ */
+export function aceptacionLector(
+  datos: readonly DatoAlta[],
+  d: { confirmar: readonly string[]; corregir: readonly { id: string }[]; descartar: readonly string[] },
+): { si: string[]; no: string[] } {
+  const archivoDe = (id: string) => {
+    const x = datos.find((y) => y.id === id);
+    return x && x.origen === 'lector' && x.archivo_id ? x.archivo_id : null;
+  };
+  const no = new Set([...d.corregir.map((x) => x.id), ...d.descartar].map(archivoDe).filter((x): x is string => !!x));
+  const si = new Set(d.confirmar.map(archivoDe).filter((x): x is string => !!x && !no.has(x)));
+  return { si: [...si], no: [...no] };
+}
+

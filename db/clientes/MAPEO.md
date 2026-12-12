@@ -83,3 +83,24 @@ Fuente: `PRODUCT.md` "Cómo gana dinero". Los topes viven en la base y se reflej
 | `voz_consumo (negocio_id, dia, segundos)` | `app_clientes`: `SELECT` de su negocio (RLS) | Segundos de Whisper por día de México. Nadie de la app escribe. |
 | `voz_consumo_global (dia, segundos)` | nadie (solo el dueño) | Total del día entre todos. |
 | `voz_reservar(negocio, segundos)` | `app_clientes` | Amarrada a la sesión (`PL403`), 1–120 s (`PL422`). Gratis 180 s/día por negocio; de paga sin tope por negocio; global 12,840 s/día. Candado: fila global y luego la del negocio (`FOR UPDATE`), sin carrera. Devuelve `permitido, motivo (ok/tope_negocio/tope_global), segundos_hoy, tope_hoy`. |
+
+## 0805 · Límite de personas (y sucursales) por plan (T-039)
+
+Fuente: `adr/0008`. Gratis 3 personas / 1 sucursal · Pro 3 / 1 · Negocio 10 / 3. Prueba vigente = el plan guardado en `plan_negocio.plan`; vencida = Gratis (igual que 0804).
+
+| Tabla / función | Quién puede | Notas |
+|---|---|---|
+| `plan_limites(negocio)` | nadie de la app (solo el trigger) | Devuelve `plan, personas, sucursales` del plan que cuenta. Única fuente de los topes en la base. |
+| trigger `persona_limite_plan` en `persona` | corre para todos (también dentro de `publicar_alta`) | Antes de `INSERT` y de `UPDATE OF activo, negocio_id`. Solo cuentan las activas. Pasarse → `AL402` con mensaje para la pantalla ("Tu plan Gratis permite hasta 3 personas…"). La API lo da como `403 PROHIBIDO` con `campos: [{campo: 'plan', mensaje: 'limite_personas'}]`. Bajar de plan no borra a nadie. Candado: fila del negocio `FOR NO KEY UPDATE`. |
+| Sucursales | — | **No existen en la base** (un negocio = una sucursal; `lugar` es silla/cabina). El tope queda en `plan_limites()` para cuando haya tabla. |
+
+`publicar_alta`, `alta_candado_paso` y los permisos de 0601/0602 **no cambian**: si el trigger corta, toda la publicación se deshace.
+
+## 0806 · Lector ↔ bitácora de IA (T-012 R11)
+
+| Tabla / función | Quién puede | Notas |
+|---|---|---|
+| `ia_ejecucion.archivo_id` | `app_clientes`: lo escribe al anotar (INSERT); `UPDATE` sigue siendo solo de `aceptado` | uuid del archivo leído, sin llave foránea (la bitácora se escribe en segundo plano y puede llegar antes que la fila de `archivo`). CHECK: solo `producto = 'lector'`. |
+
+`/alta/propuestas` marca `aceptado` en las filas `ok` del Lector de cada archivo: confirmar tal cual = sí; corregir o descartar algo = no (un no ya no vuelve a sí).
+**Orden de despliegue:** aplicar 0806 ANTES de publicar la API (el INSERT de la bitácora ya manda `archivo_id`).

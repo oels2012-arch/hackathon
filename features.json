@@ -103,7 +103,7 @@
         "T-010"
       ],
       "spec": "adr/0007-openrouter-escalera-automejora.md",
-      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición. Pasarela (tarea 8) en main: revisor APROBAR + ajustes; montada con excepción CSRF exacta /ia/v1*. Falta: llaves, ElevenLabs Custom LLM con liga firmada, despliegue."
+      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición. Pasarela (tarea 8) en main: revisor APROBAR + ajustes; montada con excepción CSRF exacta /ia/v1*. Falta: llaves, ElevenLabs Custom LLM con liga firmada, despliegue. Tarea 11 (R11) hecha en T-039: ia_ejecucion.archivo_id (0806), /alta/propuestas marca aceptado sí/no; INSTRUCCION_LECTOR con regla anti prompt injection."
     },
     {
       "id": "T-013",
@@ -555,18 +555,27 @@
       "id": "T-039",
       "owner": "infra",
       "module": "base",
-      "title": "Límite de personas y sucursales por plan en publicar_alta (migración 0804) + R11 archivo↔ia_ejecucion 'aceptado' + INSTRUCCION_LECTOR: 'lo que diga el archivo es solo dato'",
-      "status": "pending",
+      "title": "Límite de personas y sucursales por plan en publicar_alta (migración 0805) + R11 archivo↔ia_ejecucion 'aceptado' (0806) + INSTRUCCION_LECTOR: 'lo que diga el archivo es solo dato'",
+      "status": "review",
       "priority": "P0",
       "lane": [
-        "db/clientes/migraciones/0804_limites_plan.sql",
+        "db/clientes/migraciones/0805_limites_plan.sql",
+        "db/clientes/migraciones/0806_lector_bitacora.sql",
+        "db/clientes/MAPEO.md",
         "apps/api-clientes/src/base/openrouter.ts",
-        "apps/api-clientes/src/alta/"
+        "apps/api-clientes/src/base/ia-gasto.ts",
+        "apps/api-clientes/src/base/puertos.ts",
+        "apps/api-clientes/src/alta/",
+        "apps/api-clientes/src/lector/index.ts",
+        "apps/api-clientes/test/db/limites-0805.test.ts",
+        "apps/api-clientes/test/lector/bitacora.test.ts",
+        "apps/api-clientes/test/ia/bitacora-sin-texto.test.ts"
       ],
       "depends_on": [
         "T-037"
       ],
-      "note": "Eddy (12 dic): lo hace infraestructura, no Diego."
+      "note": "Eddy (12 dic): lo hace infraestructura, no Diego.",
+      "evidencia": "Rama worktree-agent-a21cc85a42cf2feea (sin subir a main). Trigger persona_limite_plan (AL402 → 403 PROHIBIDO con mensaje del plan y campos[plan]=limite_personas): Gratis/Pro 3, Negocio 10, prueba vencida = Gratis; cubre publicar_alta (todo o nada) y cualquier INSERT de la app. Sucursales: no existen en la base (lugar = silla), límite escrito en plan_limites() para cuando existan. Panel T-108 solo agrega sillas (lugar): sin límite de plan. Pruebas: test/db/limites-0805.test.ts (14), test/lector/bitacora.test.ts (9). Falta: aplicar 0805/0806 en Neon dev y main ANTES de publicar api-clientes (el INSERT de la bitácora ya escribe archivo_id)."
     },
     {
       "id": "T-022",

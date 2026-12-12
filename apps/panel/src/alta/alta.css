@@ -65,6 +65,8 @@
 .boton--grande { min-height: 3.25rem; padding-inline: var(--esp-6); font-size: var(--texto-m); display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); text-decoration: none; color: inherit; }
 .boton--principal.boton--grande { color: var(--color-fondo); }
 .alta__subir svg { color: var(--color-acento); }
+.alta__limite { display: grid; justify-items: center; gap: var(--esp-4); }
+.alta__limite-texto { margin: 0; max-width: 28ch; text-align: center; font-size: var(--texto-l); font-weight: var(--peso-medio); color: var(--tono-alerta); }
 .alta__aviso { min-height: 1.5em; color: var(--tono-alerta); font-weight: var(--peso-medio); text-align: center; max-width: 36ch; }
 
 /* Lo que leyó el Lector: cifras que cuentan + nombres que entran uno a uno */
