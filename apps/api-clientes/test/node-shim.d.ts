@@ -8,6 +8,9 @@ declare module 'node:fs' {
 declare module 'node:path' {
   export function join(...partes: string[]): string;
 }
+declare module 'node:url' {
+  export function fileURLToPath(url: string | URL): string;
+}
 interface ImportMeta {
   readonly url: string;
 }
