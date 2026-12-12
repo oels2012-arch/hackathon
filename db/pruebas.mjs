@@ -8,6 +8,8 @@
 //        crear y publicar solo por crear_negocio_alta / publicar_alta (SECURITY DEFINER, amarrada a la sesión)
 //   T-015 candado de alta (0602): la app no brinca pasos, no toca version/publicado_en/negocio_id ni crea altas,
 //        no regresa un alta publicada y publicar_alta nunca copia dos veces ni republica un negocio en pausa
+//   T-033 plan, conexiones e historial (0801): la app no escribe el plan; plan_guardar_cliente_stripe no pisa ni corre
+//        sin sesión; plan_desde_stripe idempotente por evento; A no ve lo de B; historial sin borrar ni editar; deshacer lo propio
 // Uso: node pruebas.mjs   (sale con código 1 si algo FALLA). Nunca imprime secretos.
 import { leerUrl, conectar } from './lib.mjs';
 
@@ -215,8 +217,70 @@ try {
     revisar(nombre, /must be owner|permission denied/i.test(error), error || 'lo logró (mal)');
   }
 
+  // T-033 · plan (Stripe), conexiones e historial (0801). Todo con ROLLBACK -------------------------
+  const sesion = (id) => app.query("SELECT set_config('app.negocio_id', $1, true)", [id ?? '']);
+  const desdeStripe = async (cliente, sub, plan, estado, evento, creado = null) =>
+    (await app.query('SELECT plan_desde_stripe($1, $2, $3, $4, NULL, $5, $6) r', [cliente, sub, plan, estado, evento, creado])).rows[0].r;
+
+  await comoNegocio(app, GUERO, async () => {
+    const eIns = await intento(app, "INSERT INTO negocio_plan (negocio_id, plan) VALUES ($1, 'pro')", [GUERO]);
+    revisar('T033 (a) la app no puede insertar su plan', negado(eIns), eIns || 'insertó (mal)');
+    await app.query('SELECT plan_guardar_cliente_stripe($1)', ['cus_PruebaT033a']);
+    const eUpd = await intento(app, "UPDATE negocio_plan SET plan = 'pro'");
+    const eDel = await intento(app, 'DELETE FROM negocio_plan');
+    const eEvt = await intento(app, 'SELECT * FROM stripe_evento');
+    revisar('T033 (a) la app no puede subir su plan a Pro, borrarlo ni ver stripe_evento',
+      [eUpd, eDel, eEvt].every(negado), [eUpd, eDel, eEvt].map((e) => e || 'lo logró (mal)').join(' · '));
+
+    const otro = (await app.query('SELECT plan_guardar_cliente_stripe($1) c', ['cus_PruebaT033b'])).rows[0].c;
+    await sesion(null);
+    const eSin = await intento(app, 'SELECT plan_guardar_cliente_stripe($1)', ['cus_PruebaT033c']);
+    revisar('T033 (b) plan_guardar_cliente_stripe no pisa el ya guardado y sin sesión falla (PL401)',
+      otro === 'cus_PruebaT033a' && /^PL401 /.test(eSin), `segundo intento devolvió ${otro} · sin sesión: ${eSin || 'guardó (mal)'}`);
+
+    const r1 = await desdeStripe('cus_PruebaT033a', 'sub_PruebaT033', 'pro', 'activa', 'evt_PruebaT033x1', '2026-12-01T10:00:00Z');
+    const r2 = await desdeStripe('cus_PruebaT033a', 'sub_PruebaT033', 'pro', 'activa', 'evt_PruebaT033x1', '2026-12-01T10:00:00Z');
+    const r3 = await desdeStripe('cus_PruebaT033a', 'sub_PruebaT033', null, 'pendiente', 'evt_PruebaT033x0', '2026-12-01T09:00:00Z');
+    await sesion(GUERO);
+    const efectivo = (await app.query('SELECT plan_efectivo() p')).rows[0].p;
+    revisar('T033 (c) plan_desde_stripe: aplica, el repetido no duplica y el viejo no pisa',
+      r1 === 'aplicado' && r2 === 'repetido' && r3 === 'viejo' && efectivo === 'pro', `${r1} · ${r2} · ${r3} · plan efectivo=${efectivo}`);
+
+    await app.query(`INSERT INTO conexion (negocio_id, app, estado, cuenta_id) VALUES ($1, 'whatsapp', 'conectado', 'ca_PruebaT033')`, [GUERO]);
+    const h = (await app.query(`INSERT INTO historial (quien, canal, entidad, entidad_id, accion, antes, despues)
+      VALUES ('dueño', 'voz', 'cita', 'c1', 'reagendar', '{"hora":"16:00"}', '{"hora":"18:00"}') RETURNING id`)).rows[0].id;
+
+    await sesion(LUPITA);
+    const ve = (await app.query(`SELECT (SELECT count(*) FROM negocio_plan)::int p, (SELECT count(*) FROM conexion)::int c,
+      (SELECT count(*) FROM historial)::int h, plan_efectivo() e`)).rows[0];
+    revisar('T033 (d) Lupita no ve el plan, las conexiones ni el historial de El Güero',
+      ve.p === 0 && ve.c === 0 && ve.h === 0 && ve.e === 'gratis', JSON.stringify(ve));
+    const eAjeno = await intento(app, 'SELECT * FROM historial_deshacer($1)', [h]);
+    const eConAjena = await intento(app, `INSERT INTO conexion (negocio_id, app, estado) VALUES ($1, 'instagram', 'conectado')`, [GUERO]);
+    revisar('T033 (f) deshacer un cambio ajeno (HI404) y escribir conexiones ajenas son rechazados',
+      /^HI404 /.test(eAjeno) && /row-level security/i.test(eConAjena), `${eAjeno || 'deshizo (mal)'} · ${eConAjena || 'insertó (mal)'}`);
+
+    await sesion(GUERO);
+    const eHDel = await intento(app, 'DELETE FROM historial');
+    const eHAntes = await intento(app, `UPDATE historial SET antes = '{}'::jsonb`);
+    const eHDesp = await intento(app, `UPDATE historial SET despues = '{}'::jsonb`);
+    const eHCreado = await intento(app, `INSERT INTO historial (quien, canal, entidad, accion, creado) VALUES ('x', 'clic', 'cita', 'crear', '2000-01-01')`);
+    const eCDel = await intento(app, 'DELETE FROM conexion');
+    revisar('T033 (e) historial: no se borra, no se edita antes/después, creado lo pone la base; conexiones sin DELETE',
+      [eHDel, eHAntes, eHDesp, eHCreado, eCDel].every(negado), [eHDel, eHAntes, eHDesp, eHCreado, eCDel].map((e) => e || 'lo logró (mal)').join(' · '));
+    const d = (await app.query('SELECT * FROM historial_deshacer($1)', [h])).rows[0];
+    const eOtraVez = await intento(app, 'SELECT * FROM historial_deshacer($1)', [h]);
+    revisar('T033 (f) deshacer lo propio devuelve el antes y solo una vez (HI409)',
+      d?.antes?.hora === '16:00' && /^HI409 /.test(eOtraVez), `antes=${JSON.stringify(d?.antes)} · segunda: ${eOtraVez || 'deshizo dos veces (mal)'}`);
+
+    await sesion(null);
+    const sinSes = (await app.query(`SELECT (SELECT count(*) FROM negocio_plan)::int p, (SELECT count(*) FROM conexion)::int c,
+      (SELECT count(*) FROM historial)::int h`)).rows[0];
+    revisar('T033 (d) sin sesión: 0 filas de plan, conexiones e historial', sinSes.p + sinSes.c + sinSes.h === 0, JSON.stringify(sinSes));
+  });
+
   // (d) negocio_publico sin sesión
-  const pub = (await app.query('SELECT negocio_publico($1) j', ['el-guero-barberia'])).rows[0].j;
+  const pub =(await app.query('SELECT negocio_publico($1) j', ['el-guero-barberia'])).rows[0].j;
   const texto = JSON.stringify(pub ?? {});
   const privado = /Don Beto|5501|example\.com|dueno|telefono|notas/.test(texto);
   revisar('(d)  negocio_publico("el-guero-barberia") sin sesión',

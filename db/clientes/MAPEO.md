@@ -41,3 +41,16 @@ La copia de prueba vive solo en el scratchpad. Cambios contra la 0201 de `reserv
 ## Llenahuecos sin IA (adr/0006)
 
 `oferta.razon`, `texto_dueno` y `texto_cliente` se quedan (con `DEFAULT ''`). Los llena la API con plantillas y ninguna función SQL depende de IA.
+
+## 0801 · Plan (Stripe), conexiones e historial (T-033)
+
+| Tabla / función | La app (`app_clientes`) puede | Notas |
+|---|---|---|
+| `negocio_plan` | solo `SELECT` de su negocio (RLS) | `plan` ∈ gratis/pro/recepcionista, `estado` ∈ activa/pendiente/cancelada/vencida. Nunca escribe directo: un bug en una ruta no regala Pro. |
+| `plan_guardar_cliente_stripe(cliente_id)` | `EXECUTE` | Para el negocio de la sesión; solo si aún no tiene cliente. Devuelve el que quedó (nunca pisa). Sin sesión `PL401`, formato malo `PL422`. Un `cus_…` no puede estar en dos negocios. |
+| `plan_desde_stripe(cliente, suscripcion, plan, estado, vigente_hasta, evento_id, evento_creado?)` | `EXECUTE` (solo la llama el webhook firmado) | Busca por `stripe_cliente_id`. Devuelve `aplicado` / `repetido` / `viejo` / `otra_suscripcion` / `sin_negocio`. `plan` NULL = no lo cambia; `cancelada` → gratis. |
+| `plan_efectivo()` | `EXECUTE` | El plan que cuenta para el paywall: el de la fila si está `activa` y no vencida; si no, `gratis`. |
+| `stripe_evento` | nada | Ids `evt_…` ya procesados. |
+| `conexion` | `SELECT`, `INSERT`, `UPDATE (estado, cuenta_id, desde, actualizado)` | Sin `DELETE` (el código de `src/conexiones/` no borra). Política `solo_su_negocio` (en la propuesta se llamaba `conexion_del_negocio`). Sin tokens. |
+| `historial` | `SELECT`, `INSERT (negocio_id, quien, canal, entidad, entidad_id, accion, antes, despues)` | `negocio_id` por defecto = sesión; `creado` lo pone la base. Sin `UPDATE` ni `DELETE`. `antes`/`despues` ≤ 8 KB. |
+| `historial_deshacer(id, quien?, canal?)` | `EXECUTE` | Solo lo del negocio de la sesión (`HI404`), una vez (`HI409`). Anota una fila `accion = 'deshacer'` y devuelve `entidad, entidad_id, accion, antes, deshecho_por_id`: la API restaura la entidad con ese `antes`. |
