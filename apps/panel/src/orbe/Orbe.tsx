@@ -1,6 +1,8 @@
 /**
  * El orbe: el asistente del dueño (T-031).
- * - T-039: tocarlo (clic, Enter o Espacio) = hablar de inmediato. Otro toque termina la plática.
+ * - T-039: tocarlo (clic, Enter o Espacio) = hablar de inmediato.
+ * - T-043: con la plática abierta, tocarlo = silenciar / activar MI micrófono. Nunca corta al asistente:
+ *   termina sus oraciones. Prendido = me escucha; tenue = mi micrófono está en mute. Sin aro alrededor.
  *   Las secciones se abren con el botón de cuadritos a la izquierda de la caja (menú circular).
  * - Debajo, lo que dijo y las preguntas de ejemplo de la sección, pasando de una en una.
  * - Obedece los vuelos de vuelo.ts: va hasta algo de la pantalla, lo señala y regresa.
@@ -15,13 +17,14 @@ import { MenuCircular } from './MenuCircular';
 import { PreguntasRotan } from './PreguntasRotan';
 import { alPedirVuelo } from './vuelo';
 import { desbloquearAudio } from '../voz/desbloquear';
+import { useMicro, type Volumen } from '../voz/micro';
 
 interface Props {
   estado: EstadoAsistente;
   modoVoz: boolean;
   dicho: string;
   oido: string;
-  volumen: () => number;
+  volumen: Volumen;
   onPreguntar: (texto: string) => void;
   onVoz: () => void;
   saludo?: string;
@@ -114,7 +117,8 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   const hablarDesde = () => { desbloquearAudio(); onVoz(); };
 
   const enEscucha = estado === 'escuchando';
-  const etiqueta = modoVoz ? 'Terminar la plática por voz' : 'Hablar con tu asistente';
+  const micro = useMicro();
+  const etiqueta = micro === 'abierto' ? 'Silenciar mi micrófono' : micro === 'silenciado' ? 'Activar mi micrófono' : 'Hablar con tu asistente';
   const subtitulo = estado === 'hablando' || (estado === 'reposo' && dicho) ? dicho : estado === 'escuchando' && oido ? `“${oido}”` : AYUDA[estado];
 
   return (
@@ -126,13 +130,12 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
           type="button"
           className="orbe__bola"
           aria-label={etiqueta}
-          aria-pressed={modoVoz}
+          aria-pressed={micro === 'abierto' || modoVoz}
           disabled={estado === 'conectando'}
           onClick={tocar}
         >
           <span ref={cuerpo} className="orbe__cuerpo">
-            <OrbeParticulas estado={estado} volumen={volumen} chico={!grande} />
-            {modoVoz && <span className="orbe__vivo" aria-hidden="true" />}
+            <OrbeParticulas estado={estado} volumen={volumen} chico={!grande} micro={micro} />
           </span>
         </button>
         {menu && secciones && (
@@ -187,7 +190,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             maxLength={500}
           />
           {conMenu && !texto.trim() ? (
-            <button type="button" className="orbe__enviar orbe__micro" aria-pressed={enEscucha} aria-label={enEscucha ? 'Dejar de escuchar' : 'Hablar'} onClick={hablarDesde}>
+            <button type="button" className="orbe__enviar orbe__micro" aria-pressed={micro === 'abierto' || enEscucha} aria-label={micro === 'abierto' ? 'Silenciar mi micrófono' : micro === 'silenciado' ? 'Activar mi micrófono' : enEscucha ? 'Dejar de escuchar' : 'Hablar'} onClick={hablarDesde}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
             </button>
           ) : (

@@ -3,17 +3,43 @@
  * Colores desde los tokens (--orbe-1…3); nada suelto. Con reduced motion: se dibuja quieto.
  * T-031 · Vivo: respira (crece y se encoge despacio), los ojos siguen al cursor y, cuando el cursor
  * se le acerca, brilla más y abre los ojos.
- * T-039 · Mientras el dueño habla (o la voz contesta) las partículas siguen el VOLUMEN REAL, bajito: un temblor
- * suave y proporcional al nivel (sube rápido, baja despacio). Con reduced motion no se mueve nada: solo sube un
- * poco el brillo con el nivel.
+ * T-043 · Una onda para cada quien, lenta y suave:
+ *   - HABLA EL ASISTENTE → anillos que nacen del centro y se abren hacia afuera, como respiración.
+ *   - ME ESCUCHA → una ola horizontal que cruza la esfera de lado a lado y crece con MI volumen.
+ *   El volumen pasa por una envolvente lenta (sube en ~0.35 s, baja en ~0.9 s) y el cambio de una onda a otra
+ *   se funde en ~0.7 s: nada nervioso.
+ *   Micrófono abierto → partículas "prendidas" (más grandes y brillantes); silenciado → tenues.
+ *   Con reduced motion no hay onda: solo cambia el brillo (CSS por data-micro + nivel de voz).
  */
 import { useEffect, useRef } from 'react';
 import type { EstadoAsistente } from '../asistente/useAsistente';
 import { useSinMovimiento } from '../graficas/movimiento';
+import type { EstadoMicro, Volumen } from '../voz/micro';
 
-interface Props { estado: EstadoAsistente; volumen: () => number; chico?: boolean }
+interface Props {
+  estado: EstadoAsistente;
+  volumen: Volumen;
+  chico?: boolean;
+  /** Cómo está el micrófono del dueño. Sin esto (alta), el orbe se guía solo por el estado. */
+  micro?: EstadoMicro;
+}
 
 const N = 900;
+
+/** Constantes de tiempo (segundos) de la envolvente del volumen y de los cambios de onda/brillo. */
+export const SUBE_S = 0.35;
+export const BAJA_S = 0.9;
+const FUNDE_S = 0.7;
+
+/** Acerca `actual` a `meta` con constante de tiempo `tau` (igual a 30 o a 120 cuadros por segundo). */
+export function acercar(actual: number, meta: number, dt: number, tau: number) {
+  return actual + (meta - actual) * (1 - Math.exp(-dt / tau));
+}
+
+/** Envolvente del volumen: sube despacio, baja más despacio. */
+export function envolvente(actual: number, crudo: number, dt: number) {
+  return acercar(actual, crudo, dt, crudo > actual ? SUBE_S : BAJA_S);
+}
 
 function esfera(n: number) {
   const pts: { x: number; y: number; z: number; s: number }[] = [];
@@ -32,12 +58,14 @@ function colores(el: Element): [string, string, string] {
   return [cs.getPropertyValue('--orbe-1').trim(), cs.getPropertyValue('--orbe-2').trim(), cs.getPropertyValue('--orbe-3').trim()];
 }
 
-export function OrbeParticulas({ estado, volumen, chico }: Props) {
+export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null);
   const ojos = useRef<SVGSVGElement>(null);
   const quieto = useSinMovimiento();
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
+  const microRef = useRef(micro);
+  microRef.current = micro;
 
   useEffect(() => {
     const c = lienzo.current!;
@@ -46,7 +74,10 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     let raf = 0;
     let ang = 0;
     let energia = 0;
-    let nivel = 0; // volumen suavizado (0..1)
+    // Envolventes (0..1): mi voz, la del asistente, cuánto pesa cada onda y qué tan prendido/tenue se ve.
+    let yo = 0, el = 0, ondaEl = 0, ondaYo = 0, prendido = 0, tenue = 0;
+    // Fase propia de cada onda: avanza poco a poco (no brinca si cambia la velocidad).
+    let faseEl = 0, faseYo = 0;
     let t0 = performance.now();
     let [c1, c2, c3] = colores(c);
     const tema = new MutationObserver(() => { [c1, c2, c3] = colores(c); });
@@ -61,24 +92,38 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     const dibujar = (t: number) => {
       const dpr = Math.min(2, devicePixelRatio || 1);
       const w = c.clientWidth;
-      if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(w * dpr); }
+      // Se revisan los dos lados: un lienzo nuevo mide 300×150 y, si el orbe mide justo 300 px, se quedaba aplastado.
+      const lado = Math.round(w * dpr);
+      if (c.width !== lado || c.height !== lado) { c.width = lado; c.height = lado; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, w);
       const e = estadoRef.current;
-      const conVoz = e === 'hablando' || e === 'escuchando';
-      // Nivel real del micrófono/voz, suavizado: sube rápido (ataque) y baja despacio (para que no tiemble feo).
-      const crudo = conVoz ? Math.min(1, volumen() * 1.8) : 0;
-      nivel += (crudo - nivel) * (crudo > nivel ? 0.35 : 0.08);
-      const vol = nivel;
-      const meta = conVoz ? 0.12 + vol * 0.5 : e === 'pensando' ? 0.45 : 0.08;
-      energia += (meta - energia) * 0.12;
-      // Apertura: el cursor encima la abre un poco; la voz (nivel del micrófono) la abre según qué tan fuerte se oye.
-      const cerca = !!boton?.matches(':hover');
-      const metaAbre = Math.max(cerca ? 0.35 : 0, vol * 0.6);
-      apertura += (metaAbre - apertura) * 0.14;
-      const dt = (t - t0) / 1000;
+      const mic = microRef.current;
+      const dt = Math.min(0.1, Math.max(0, (t - t0) / 1000));
       t0 = t;
-      ang += dt * (e === 'pensando' ? 1.6 : 0.35 + energia * 0.8);
+      const habla = e === 'hablando';
+      const escucha = e === 'escuchando' && mic !== 'silenciado';
+      // Niveles por separado (si el volumen no trae detalle, el combinado va a quien tiene el turno).
+      const total = habla || escucha ? volumen() : 0;
+      const crudoYo = escucha ? Math.min(1, (volumen.entrada?.() ?? total) * 1.6) : 0;
+      const crudoEl = habla ? Math.min(1, (volumen.salida?.() ?? total) * 1.6) : 0;
+      yo = envolvente(yo, crudoYo, dt);
+      el = envolvente(el, crudoEl, dt);
+      ondaEl = acercar(ondaEl, habla ? 1 : 0, dt, FUNDE_S);
+      ondaYo = acercar(ondaYo, escucha ? 1 : 0, dt, FUNDE_S);
+      prendido = acercar(prendido, mic === 'abierto' || escucha ? 1 : 0, dt, FUNDE_S * 0.6);
+      tenue = acercar(tenue, mic === 'silenciado' ? 1 : 0, dt, FUNDE_S * 0.6);
+      const vol = Math.max(yo, el);
+      const meta = habla || escucha ? 0.1 + vol * 0.25 : e === 'pensando' ? 0.3 : 0.06;
+      energia = acercar(energia, meta, dt, 0.6);
+      // Apertura: el cursor encima la abre un poco; la voz la abre según qué tan fuerte se oye.
+      const cerca = !!boton?.matches(':hover');
+      const metaAbre = Math.max(cerca ? 0.35 : 0, vol * 0.45);
+      apertura = acercar(apertura, metaAbre, dt, 0.5);
+      // Giro lento (antes casi se duplicaba con la voz).
+      ang += dt * (e === 'pensando' ? 0.9 : 0.22 + energia * 0.35);
+      faseEl += dt * (0.24 + el * 0.12); // anillos: ~1 cada 3–4 s
+      faseYo += dt * (0.3 + yo * 0.16); // ola: un poco más viva, pero lenta
       const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
       const R = w * 0.5 * respira * 1.6; // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
       const cx = w / 2;
@@ -89,6 +134,13 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
       const ci = Math.cos(inc);
       const si = Math.sin(inc);
       const tt = t / 1000;
+      const DOS_PI = Math.PI * 2;
+      // Amplitudes: base suave + volumen. Anillos ≤ ~9 % del radio; ola ≤ ~10 % de alto.
+      const aEl = 0.03 + el * 0.06;
+      const aYo = ondaYo * (0.02 + yo * 0.08);
+      // Brillo: prendido = partículas más grandes y opacas; tenue = chicas y transparentes.
+      const alfaK = (1 + prendido * 0.25) * (1 - tenue * 0.55);
+      const tamK = (1 + prendido * 0.18) * (1 - tenue * 0.3);
       // El cursor dentro del lienzo empuja a las partículas cercanas (reaccionan a él).
       let ux = -1e4, uy = -1e4;
       if (cursor && cerca) { const rr = c.getBoundingClientRect(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
@@ -97,12 +149,18 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
         // rotación en Y y una inclinación fija en X
         const x = p.x * ca - p.z * sa;
         let z = p.x * sa + p.z * ca;
-        const y = p.y * ci - z * si;
+        let y = p.y * ci - z * si;
         z = p.y * si + z * ci;
-        // Ola bajita: con voz, amplitud proporcional al nivel (máx. ≈ 6 % del radio).
-        const ola = 1 + (energia * 0.06 + vol * 0.05) * Math.sin(tt * (4 + vol * 4) + p.s * 12 + p.y * 4);
+        // Onda del asistente: anillos concéntricos que salen del centro de la cara visible.
+        // La cresta es angosta (potencia 3): se lee como un aro de luz que viaja, no como un temblor.
+        const rc = Math.sqrt(x * x + y * y);
+        const cresta = ondaEl > 0.01 ? ondaEl * Math.pow(0.5 + 0.5 * Math.sin(rc * 9 - faseEl * DOS_PI), 3) : 0;
+        const anillo = aEl * cresta;
+        // Mi onda: ola horizontal que cruza la esfera; más alta en el ecuador, se calma en los polos.
+        if (aYo > 0.0005) y += aYo * Math.sin(x * 4.2 - faseYo * DOS_PI + p.s * 0.4) * (1 - Math.abs(p.y) * 0.6);
+        const ola = 1 + energia * 0.03 * Math.sin(tt * 1.2 + p.s * 12) + anillo;
         // Al abrirse, cada partícula se separa del centro a su propio ritmo (no todas igual): se ve "esponjarse".
-        const abreK = 1 + apertura * (0.02 + p.s * 0.06);
+        const abreK = 1 + apertura * (0.02 + p.s * 0.05);
         const k = (R * ola * abreK) / (1.9 - z * 0.6);
         let px = cx + x * k;
         let py = cy + y * k;
@@ -115,11 +173,13 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
           py += (dy / d) * f;
         }
         const prof = (z + 1) / 2; // 0 atrás, 1 adelante
-        ctx.globalAlpha = 0.18 + prof * 0.82;
+        // La cresta del anillo se ilumina y engorda (más en la cara de enfrente): así se lee "sale del centro".
+        const luzAro = cresta * prof * (0.6 + el * 0.4);
+        ctx.globalAlpha = Math.min(1, (0.18 + prof * 0.82) * alfaK + luzAro * 0.5);
         ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
-        const r = (chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 0.6 + vol * 0.5 + abre * 0.5;
+        const r = ((chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 0.4 + vol * 0.25 + abre * 0.5) * tamK * (1 + luzAro * 0.9);
         ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.arc(px, py, r, 0, DOS_PI);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -149,25 +209,27 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); };
   }, [chico, quieto, volumen]);
 
-  // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel.
+  // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel (envolvente lenta).
   useEffect(() => {
     const c = lienzo.current;
     if (!c || !quieto) return;
-    if (estado !== 'escuchando' && estado !== 'hablando') { c.style.filter = ''; return; }
+    if (estado !== 'escuchando' && estado !== 'hablando') { c.style.removeProperty('--nivel'); return; }
     let raf = 0;
     let nivel = 0;
-    const brillar = () => {
-      const crudo = Math.min(1, volumen() * 1.8);
-      nivel += (crudo - nivel) * (crudo > nivel ? 0.3 : 0.06);
-      c.style.filter = `brightness(${(1 + nivel * 0.3).toFixed(3)})`;
+    let t0 = performance.now();
+    const brillar = (t: number) => {
+      const dt = Math.min(0.1, Math.max(0, (t - t0) / 1000));
+      t0 = t;
+      nivel = envolvente(nivel, Math.min(1, volumen() * 1.6), dt);
+      c.style.setProperty('--nivel', nivel.toFixed(3));
       raf = requestAnimationFrame(brillar);
     };
     raf = requestAnimationFrame(brillar);
-    return () => { cancelAnimationFrame(raf); c.style.filter = ''; };
+    return () => { cancelAnimationFrame(raf); c.style.removeProperty('--nivel'); };
   }, [quieto, estado, volumen]);
 
   return (
-    <span className={`particulas${chico ? ' particulas--chico' : ''}`} data-estado={estado} aria-hidden="true">
+    <span className={`particulas${chico ? ' particulas--chico' : ''}`} data-estado={estado} data-micro={micro ?? 'apagado'} aria-hidden="true">
       <canvas ref={lienzo} className="particulas__lienzo" />
       <svg ref={ojos} className="particulas__ojos" viewBox="0 0 100 100">
         <g className="particulas__parpado">

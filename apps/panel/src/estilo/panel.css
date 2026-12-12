@@ -309,8 +309,21 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .orbe__secciones svg { stroke-width: 1.9; }
 .orbe__forma:has(.orbe__secciones) .orbe__entrada { padding-left: calc(var(--esp-7) + var(--esp-1)); }
 .orbe--dock .orbe__secciones { left: 0; right: auto; }
-/* Reducir movimiento: el orbe no se mueve con la voz; solo sube un poco su brillo (lo pone OrbeParticulas). */
-.particulas__lienzo { transition: filter var(--dur-rapida) linear; }
+/*
+ * T-043 · Luz del orbe según MI micrófono: abierto = prendido (más luz, más color y un halo pegado a cada
+ * partícula, no un aro); silenciado = tenue. --nivel lo pone OrbeParticulas solo con reduced motion (brillo con la voz).
+ */
+.particulas__lienzo {
+  --nivel: 0;
+  filter: brightness(calc(1 + var(--nivel) * var(--orbe-luz-nivel)));
+  transition: filter var(--dur-orbe-luz) var(--curva-entra), opacity var(--dur-orbe-luz) var(--curva-entra);
+}
+.particulas[data-micro='abierto'] .particulas__lienzo {
+  filter: brightness(calc(var(--orbe-prendido-luz) + var(--nivel) * var(--orbe-luz-nivel))) saturate(var(--orbe-prendido-color))
+    drop-shadow(0 0 var(--orbe-halo-radio) var(--orbe-prendido-halo));
+}
+.particulas[data-micro='silenciado'] .particulas__lienzo { filter: saturate(var(--orbe-tenue-color)); opacity: var(--orbe-tenue-opacidad); }
+.particulas[data-micro='silenciado'] .particulas__ojos { opacity: var(--orbe-tenue-opacidad); }
 /* T-039 · Safari iOS: sin destello gris al tocar el orbe y sin zoom (salto) al enfocar la caja (iOS hace zoom si la letra < 16px). */
 .orbe__bola, .orbe__enviar { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 @supports (-webkit-touch-callout: none) { .orbe__entrada { font-size: max(var(--texto-m), 1rem); } }

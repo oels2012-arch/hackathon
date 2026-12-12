@@ -9,13 +9,17 @@
  * (setMicMuted(true)) mientras el dueño no esté hablando. `decir(texto)` hace que el asistente lea en voz una frase
  * que ya armó el panel (respuestas del catálogo, aviso de la lista de espera). En /gratis nunca hay voz.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Conversation } from '@elevenlabs/client';
 import type { Datos } from '../datos/ejemplo';
 import type { RespuestaCompleta } from '../datos/esquemas';
 import { preguntar as preguntarLocal } from '../orbe/catalogo';
 import { palabras } from '../palabras';
 import { ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
+import { conDetalle, ponerMicro } from '../voz/micro';
+
+/** T-043 · Con el micrófono en mute y el asistente callado tanto tiempo, la plática se cierra sola (no gasta de más). */
+export const CIERRE_EN_MUTE_MS = 25_000;
 
 export const AGENTE_ID = (import.meta.env.VITE_ELEVENLABS_AGENTE as string | undefined) || 'agent_2801m9kr7mgheqrvwst1360z4yk8';
 const LIMITE_MS = 12_000;
@@ -96,6 +100,10 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
   const leyendo = useRef(0);
   /** Desde cuándo habla el asistente (para el contador de gasto de voz cuando el micrófono está cerrado). */
   const hablaDesde = useRef(0);
+  /** T-043 · El dueño abrió la plática por voz (tocó el orbe). Desde ahí, tocar = mute / activar, no colgar. */
+  const platica = useRef(false);
+  /** Desde cuándo el micrófono está en mute con el asistente callado (para cerrar la plática sola). */
+  const calladoDesde = useRef(0);
 
   const herramientas = useCallback(() => ({
     responder_en_pantalla: async (p: ParamsResponder) => {
@@ -131,14 +139,16 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       if (cual !== 'voz') return;
       if (mode === 'speaking') { setEstado('hablando'); hablaDesde.current = performance.now(); return; }
       // Con el micrófono cerrado (contesta lo escrito) la voz también cuesta: se suma lo que habló.
-      if (hablaDesde.current && !microAbierto.current) opcionesRef.current.alGastarVoz?.(Math.ceil((performance.now() - hablaDesde.current) / 1000));
+      // (Con la plática abierta ya cuenta el reloj de modoVoz: no se suma dos veces.)
+      if (hablaDesde.current && !microAbierto.current && !platica.current) opcionesRef.current.alGastarVoz?.(Math.ceil((performance.now() - hablaDesde.current) / 1000));
       hablaDesde.current = 0;
+      calladoDesde.current = performance.now();
       setEstado(microAbierto.current ? 'escuchando' : 'reposo');
       alCallar.current?.();
       alCallar.current = null;
     },
     onDisconnect: () => {
-      if (cual === 'voz') { voz.current = null; microAbierto.current = false; setModoVoz(false); setEstado('reposo'); alCallar.current?.(); alCallar.current = null; }
+      if (cual === 'voz') { voz.current = null; microAbierto.current = false; platica.current = false; ponerMicro('apagado'); setModoVoz(false); setEstado('reposo'); alCallar.current?.(); alCallar.current = null; }
       else texto.current = null;
     },
     onError: () => setSinRed(true),
@@ -242,52 +252,89 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     }
   }, [abrirBoca, conVoz]);
 
+  /**
+   * T-043 · Tocar el orbe:
+   * - Sin plática abierta → se abre (micrófono activo, partículas prendidas).
+   * - Con plática abierta → silencia / activa MI micrófono (setMicMuted). NUNCA cuelga ni corta al asistente:
+   *   termina sus oraciones. En mute ElevenLabs recibe silencio (la pista va apagada), así que el ruido no lo interrumpe.
+   */
   const alternarVoz = useCallback(async () => {
-    // Ya habla el dueño: se cierra la plática (y el micrófono).
-    if (voz.current && microAbierto.current) {
-      microAbierto.current = false;
-      await voz.current.endSession(); voz.current = null; setModoVoz(false); setEstado('reposo'); return;
+    const s0 = voz.current;
+    if (s0 && platica.current) {
+      if (microAbierto.current) {
+        microAbierto.current = false;
+        s0.setMicMuted(true);
+        calladoDesde.current = performance.now();
+        ponerMicro('silenciado');
+        setEstado((e) => (e === 'escuchando' ? 'reposo' : e));
+      } else {
+        microAbierto.current = true;
+        s0.setMicMuted(false);
+        ponerMicro('abierto');
+        setEstado((e) => (e === 'reposo' ? 'escuchando' : e));
+      }
+      return;
     }
     if (opcionesRef.current.bloqueado) return;
-    setEstado('conectando');
+    if (!s0) setEstado('conectando');
+    microAbierto.current = true;
+    ponerMicro('abierto');
     try {
-      microAbierto.current = true;
       // Solo para pedir permiso en el mismo toque; el micrófono de verdad lo abre ElevenLabs (no se dejan dos abiertos).
-      const permiso = await navigator.mediaDevices.getUserMedia({ audio: true });
-      permiso.getTracks().forEach((t) => t.stop());
-      const s = voz.current ?? await abrirBoca();
+      if (!s0) {
+        const permiso = await navigator.mediaDevices.getUserMedia({ audio: true });
+        permiso.getTracks().forEach((t) => t.stop());
+      }
+      // Si la sesión ya existía (el asistente leía algo escrito), se reutiliza: no se corta lo que está diciendo.
+      const s = s0 ?? await abrirBoca();
       s.setMicMuted(false);
+      platica.current = true;
       setModoVoz(true);
       setSinRed(false);
-      setEstado('escuchando');
+      setEstado((e) => (e === 'hablando' ? e : 'escuchando'));
     } catch {
       microAbierto.current = false;
+      ponerMicro('apagado');
       setSinRed(true);
       setEstado('reposo');
       setDicho('No pude abrir el micrófono o la conexión. Escribe tu pregunta.');
     }
   }, [abrirBoca]);
 
-  /** Volumen 0–1 para que las partículas se muevan con la voz. */
-  const volumen = useCallback((): number => {
-    const s = voz.current;
-    if (!s) return 0;
-    try { return Math.max(s.getInputVolume(), s.getOutputVolume()); } catch { return 0; }
+  /** Volumen 0–1 para que las partículas se muevan con la voz; con detalle de quién habla (T-043). */
+  const volumen = useMemo(() => {
+    const leer = (f: (s: Sesion) => number) => () => {
+      const s = voz.current;
+      if (!s) return 0;
+      try { return f(s); } catch { return 0; }
+    };
+    const entrada = leer((s) => (microAbierto.current ? s.getInputVolume() : 0));
+    const salida = leer((s) => s.getOutputVolume());
+    return conDetalle(() => Math.max(entrada(), salida()), entrada, salida);
   }, []);
 
-  useEffect(() => () => { void voz.current?.endSession(); void texto.current?.endSession(); }, []);
+  useEffect(() => () => { ponerMicro('apagado'); void voz.current?.endSession(); void texto.current?.endSession(); }, []);
 
   // Mientras la voz está abierta, cuenta los segundos (el tope de la demo los suma).
+  // T-043 · Y si el micrófono lleva rato en mute con el asistente callado, la plática se cierra sola.
   useEffect(() => {
     if (!modoVoz) return;
     const t = setInterval(() => opcionesRef.current.alGastarVoz?.(PASO_VOZ_S), PASO_VOZ_S * 1000);
-    return () => clearInterval(t);
+    const vigia = setInterval(() => {
+      const s = voz.current;
+      if (!s || microAbierto.current || hablaDesde.current || !calladoDesde.current) return;
+      if (performance.now() - calladoDesde.current < CIERRE_EN_MUTE_MS) return;
+      platica.current = false;
+      ponerMicro('apagado');
+      void s.endSession();
+    }, 1000);
+    return () => { clearInterval(t); clearInterval(vigia); };
   }, [modoVoz]);
 
   // Al llegar al tope se cuelga lo que esté abierto.
   useEffect(() => {
     if (!opciones.bloqueado) return;
-    if (voz.current) { void voz.current.endSession(); voz.current = null; microAbierto.current = false; setModoVoz(false); setEstado('reposo'); }
+    if (voz.current) { void voz.current.endSession(); voz.current = null; microAbierto.current = false; platica.current = false; ponerMicro('apagado'); setModoVoz(false); setEstado('reposo'); }
     if (texto.current) { void texto.current.endSession(); texto.current = null; }
   }, [opciones.bloqueado]);
 

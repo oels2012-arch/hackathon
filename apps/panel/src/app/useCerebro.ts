@@ -4,11 +4,12 @@
  *   y dice su frase. Si hay varias órdenes, cada una es una tarea en el carril (corren en paralelo) y al
  *   terminar se anota en el histórico. Lo de paga abre el paywall.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVozGratis } from '../voz/useVozGratis';
 import { entender, type Entendido } from '../voz/entender';
 import { responder, FIJAS, type Respuesta } from '../voz/respuestas';
 import { hablar, nivelSalida, type Hablando } from '../voz/hablar';
+import { conDetalle, ponerMicro, type EstadoMicro } from '../voz/micro';
 import { senalarDe } from '../escenas';
 import { senalar } from '../orbe/vuelo';
 import { iniciarTarea } from '../tareas/tareas';
@@ -188,16 +189,37 @@ export function useCerebro(manos: Manos) {
     setEstado('reposo');
   }, []);
 
+  /** T-043 · El dueño tocó el orbe mientras el asistente hablaba: escuchará en cuanto termine (sin cortarlo). */
+  const [armado, setArmado] = useState(false);
+
   const alternarVoz = useCallback(() => {
     if (voz.estado === 'escuchando') { voz.parar(); return; }
     if (voz.estado === 'pensando') return;
+    // Mientras contesta, tocar NO lo corta: arma (o desarma) el micrófono para escuchar al terminar.
+    if (estado === 'hablando') { setArmado((a) => !a); return; }
+    setArmado(false);
     callar();
     void voz.empezar();
-  }, [voz, callar]);
+  }, [voz, callar, estado]);
 
-  // Volumen del micrófono para el orbe (0..1), sin re-render por cuadro.
+  // Terminó de hablar con el micrófono armado: escucha de una vez (el audio ya se desbloqueó en el toque).
+  useEffect(() => {
+    if (estado === 'hablando' || !armado) return;
+    setArmado(false);
+    if (voz.estado === 'reposo') void voz.empezar();
+  }, [estado, armado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cómo pinta el orbe mi micrófono: abierto mientras escucha o está armado. Solo escribe cuando cambia
+  // (en /pro el que manda es useAsistente y aquí no se toca).
+  const microPuesto = useRef<EstadoMicro>('apagado');
+  useEffect(() => {
+    const v: EstadoMicro = voz.estado === 'escuchando' || armado ? 'abierto' : 'apagado';
+    if (v !== microPuesto.current) { microPuesto.current = v; ponerMicro(v); }
+  }, [voz.estado, armado]);
+
+  // Volumen para el orbe (0..1), sin re-render por cuadro: mi micrófono (entrada) y la voz que contesta (salida).
   const leerMicro = voz.leerNivel;
-  const volumen = useCallback(() => Math.max(leerMicro(), nivelSalida()), [leerMicro]);
+  const volumen = useMemo(() => conDetalle(() => Math.max(leerMicro(), nivelSalida()), leerMicro, nivelSalida), [leerMicro]);
 
   useEffect(() => () => { boca.current?.callar(); }, []);
 
