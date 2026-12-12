@@ -19,7 +19,7 @@ import { activarSiPagado } from './activar';
 import { almacenMemoria, almacenNeon, type AlmacenPlan } from './almacen';
 import { crearDemoGasto, type DepsDemoGasto } from './demo-gasto';
 import { firmaValida } from './firma';
-import { ESTADOS_TERMINADOS, pasarelaStripe, type Pasarela, type SesionStripe } from './pasarela';
+import { ESTADOS_TERMINADOS, ID_SESION_STRIPE, pasarelaStripe, type Pasarela, type SesionStripe } from './pasarela';
 import { CompraEsquema, PAQUETE_EXTRA } from './precios';
 
 export interface DepsPlan {
@@ -80,7 +80,10 @@ export function crearPlan(deps: DepsPlan = {}) {
 
   plan.get('/plan/pago/:sesion', async (c) => {
     const negocioId = c.get('negocioId');
-    const s = await pasarela(c).leerSesion(c.req.param('sesion'));
+    const id = c.req.param('sesion');
+    // Id con forma de Stripe o 404: nada raro (../, ?, %2F) llega a la URL de Stripe.
+    if (!ID_SESION_STRIPE.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
+    const s = await pasarela(c).leerSesion(id);
     // Solo el negocio que pagó puede confirmar su pago.
     if (s.client_reference_id !== negocioId) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
     const r = await activarSiPagado(almacen(c), pasarela(c), s, null);

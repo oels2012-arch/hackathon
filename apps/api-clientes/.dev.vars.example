@@ -24,3 +24,5 @@ OPENROUTER_LLAVE_ASISTENTE=
 OPENROUTER_LLAVE_LECTOR=
 PASARELA_IA_SECRETO=
 PASE_IA_SECRETO=
+# Candado de /voz/*: el mismo valor en el panel (worker) y aquí; mínimo 32 caracteres.
+VOZ_INTERNA_SECRETO=cambia-esto-por-32-caracteres-o-mas-local

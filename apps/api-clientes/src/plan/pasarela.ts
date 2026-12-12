@@ -6,6 +6,9 @@ import { FalloApi } from '../base';
 import { DIAS_PRUEBA, LINEAS, MONEDA, PLAN_DE_COMPRA, type Compra } from './precios';
 // Precios con IVA INCLUIDO (`tax_behavior=inclusive`): el monto que ve el dueño es el que paga.
 
+/** Id de sesión de Checkout de Stripe (cs_…, cs_test_…, cs_live_…). Se valida ANTES de armar la URL de Stripe. */
+export const ID_SESION_STRIPE = /^cs_(test_|live_)?[A-Za-z0-9]+$/;
+
 /** Lo que usamos de una Checkout Session de Stripe. */
 export interface SesionStripe {
   id: string;
@@ -115,7 +118,7 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
       return { id: String(s.id), client_secret: String(s.client_secret) };
     },
     async leerSesion(id) {
-      if (!/^cs_[A-Za-z0-9_]+$/.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
+      if (!ID_SESION_STRIPE.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
       return (await pedir(`/checkout/sessions/${id}`)) as unknown as SesionStripe;
     },
     async leerSuscripcion(id) {

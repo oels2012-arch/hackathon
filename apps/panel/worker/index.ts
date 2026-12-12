@@ -6,13 +6,43 @@
  * T-037: ANTES de Whisper pide permiso a la API (POST /voz/consumo por el binding API, con la cookie del dueño y los
  * segundos del audio). La API cuenta por negocio y por día (Gratis: 3 min) y un total global del día. Si dice que no
  * → 429 "Llegaste al límite de voz de hoy"; sin sesión → 401; si la API no responde → 503. Nunca llama a Whisper sin sí.
+ * Auditoría 11 dic: /voz/consumo solo acepta al panel. Este Worker manda la cabecera `x-voz-interna` con el secreto
+ * VOZ_INTERNA_SECRETO (`npx wrangler secret put VOZ_INTERNA_SECRETO`, el mismo valor en deskathon-api-clientes).
+ * Toda respuesta lleva cabeceras de seguridad (conSeguridad): HSTS, nosniff, Referrer-Policy, X-Frame-Options,
+ * Permissions-Policy (micrófono solo aquí) y una CSP prudente que NO toca scripts ni conexiones (ElevenLabs/LiveKit, Stripe).
  */
 
 interface Ai { run(modelo: string, entrada: Record<string, unknown>): Promise<{ text?: string } & Record<string, unknown>> }
 interface Assets { fetch(req: Request): Promise<Response> }
 interface Servicio { fetch(req: Request): Promise<Response> }
 /** API: service binding a deskathon-api-clientes (T-016: mismo origen para que Safari no bloquee la cookie). */
-export interface Env { AI: Ai; ASSETS: Assets; API: Servicio }
+export interface Env {
+  AI: Ai; ASSETS: Assets; API: Servicio;
+  /** Secreto compartido con deskathon-api-clientes para POST /voz/consumo (≥ 32). Nunca en el repo. */
+  VOZ_INTERNA_SECRETO?: string;
+}
+
+/** Cabecera del secreto panel → API (el mismo nombre que CABECERA_VOZ_INTERNA en apps/api-clientes/src/voz). */
+export const CABECERA_VOZ_INTERNA = 'x-voz-interna';
+
+/** Cabeceras de seguridad de TODA respuesta del panel. La CSP no lleva script-src/connect-src/default-src a propósito. */
+export const CABECERAS_SEGURIDAD: Readonly<Record<string, string>> = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'microphone=(self), camera=(), geolocation=()',
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+};
+
+/** Copia la respuesta con las cabeceras de seguridad (las de assets/API pueden venir inmutables). */
+export function conSeguridad(r: Response): Response {
+  // Un upgrade (101, WebSocket) no se puede copiar con new Response: va tal cual (hoy no hay ninguno).
+  if (r.status === 101 || (r as Response & { webSocket?: unknown }).webSocket) return r;
+  const headers = new Headers(r.headers);
+  for (const [k, v] of Object.entries(CABECERAS_SEGURIDAD)) headers.set(k, v);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
+}
 
 const PREFIJO_API = '/api';
 
@@ -54,6 +84,8 @@ export async function pedirPermisoVoz(req: Request, env: Env, segundos: number):
   const headers = new Headers({ 'content-type': 'application/json', origin: req.headers.get('origin') ?? new URL(req.url).origin });
   const cookie = req.headers.get('cookie');
   if (cookie) headers.set('cookie', cookie);
+  // Sin secreto la API contesta 404 → aquí 503 (falla cerrado): nunca se oye sin permiso.
+  if (env.VOZ_INTERNA_SECRETO) headers.set(CABECERA_VOZ_INTERNA, env.VOZ_INTERNA_SECRETO);
   try {
     const r = await env.API.fetch(new Request(new URL('/voz/consumo', req.url).toString(), {
       method: 'POST', headers, body: JSON.stringify({ segundos }), redirect: 'manual',
@@ -133,16 +165,23 @@ export async function oir(req: Request, env: Env): Promise<Response> {
   }
 }
 
+async function atender(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  if (url.pathname === '/oir') return oir(req, env);
+  // T-016: /api/* va a la API por dentro de Cloudflare (misma petición, sin el prefijo; respuesta tal cual).
+  const ruta = rutaApi(url.pathname);
+  if (ruta !== null) {
+    url.pathname = ruta;
+    const reenvio = new Request(url.toString(), new Request(req, { redirect: 'manual' }));
+    // El secreto interno solo lo pone /oir: nadie lo cuela desde el navegador por /api.
+    reenvio.headers.delete(CABECERA_VOZ_INTERNA);
+    return env.API.fetch(reenvio);
+  }
+  return env.ASSETS.fetch(req);
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname === '/oir') return oir(req, env);
-    // T-016: /api/* va a la API por dentro de Cloudflare (misma petición, sin el prefijo; respuesta tal cual).
-    const ruta = rutaApi(url.pathname);
-    if (ruta !== null) {
-      url.pathname = ruta;
-      return env.API.fetch(new Request(url.toString(), new Request(req, { redirect: 'manual' })));
-    }
-    return env.ASSETS.fetch(req);
+    return conSeguridad(await atender(req, env));
   },
 };

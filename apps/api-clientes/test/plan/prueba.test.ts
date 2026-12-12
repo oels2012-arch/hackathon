@@ -343,7 +343,7 @@ describe('prueba vencida sin cobro (tarjeta que se guarda pero rechaza el cargo,
 });
 
 describe('dos pruebas abiertas en dos pestañas', () => {
-  const sesionB = () => sesionPrueba({ id: 'cs_test_prueba_b', subscription: 'sub_p2' });
+  const sesionB = () => sesionPrueba({ id: 'cs_test_pruebab', subscription: 'sub_p2' });
   beforeEach(() => { subs.set('sub_p2', suscripcion({ id: 'sub_p2' })); });
 
   it('por webhook: activa una, y la suscripción sobrante se cancela en Stripe (no cobra $349 al día 15)', async () => {
@@ -368,10 +368,10 @@ describe('dos pruebas abiertas en dos pestañas', () => {
 
   it('por la confirmación en pantalla (GET /plan/pago/:sesion) también cancela la sobrante', async () => {
     sesiones.set('cs_test_prueba1', sesionPrueba());
-    sesiones.set('cs_test_prueba_b', sesionB());
+    sesiones.set('cs_test_pruebab', sesionB());
     const cookie = await entrar(GUERO);
     expect(await (await app.request('/plan/pago/cs_test_prueba1', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: true });
-    expect(await (await app.request('/plan/pago/cs_test_prueba_b', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: false, plan: 'pro' });
+    expect(await (await app.request('/plan/pago/cs_test_pruebab', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: false, plan: 'pro' });
     expect(canceladas).toEqual(['sub_p2']);
   });
 
