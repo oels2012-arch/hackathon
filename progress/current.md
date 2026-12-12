@@ -21,6 +21,9 @@
 ### Aprendizajes de la noche (ciclo de auto-mejora)
 1. Medir antes de confiar: GLM "rápido" en papel tardaba hasta 2.9 s por razonar; medirlo en OpenRouter real cambió el diseño (effort low).
 2. Un revisor independiente por ronda en todo lo de dinero encontró 6 bloqueantes reales en T-037 que las pruebas del implementador no veían.
+4. **Verificar después de cada cambio de configuración externo.** El allowlist del agente de voz con hostname sin `https://` bloqueó la voz del panel ("domain is not authorized"); el verificador lo detectó en 15 min. Corregido (ambas formas). Regla: tras tocar ElevenLabs/Cloudflare, prueba real en navegador.
+5. Prompts con reglas absolutas ("nunca digas cifras que no vengan de herramienta") chocan con pedidos legítimos del panel ("lee esta frase"): GLM se negó en voz alta. Toda regla absoluta necesita su excepción explícita.
+6. Bitácora real (ia_ejecucion, 23:06–23:08): GLM 5.3 contesta en 0.6–1.8 s; 2 de 9 pasaron 2.5 s → Haiku (1 error, 1 ok 0.98 s). Costo por turno $0.0002–$0.0019 USD. Vigilar el error de Haiku de respaldo.
 3. `revisar-carril.sh` marca features.json como "documento de decisión" aunque el cambio sea del orquestador: esperado, no es error.
 
 ## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
