@@ -25,12 +25,11 @@ const destello = (cx: number, cy: number, r: number) => {
       {plan.planes.map((p) => (
         <li class:list={["plan__col", `plan__col--${p.color}`, p.destacado && "plan__col--destacado"]} data-plan-col>
           <div class="plan__tilt" data-plan-tilt>
-            {p.etiqueta && (
-              <span class="plan__etiqueta">
-                <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d={destello(50, 50, 46)} /></svg>
-                {p.etiqueta}
-              </span>
-            )}
+            {/* todas las columnas guardan el renglón de la etiqueta para que queden alineadas; solo Pro la muestra */}
+            <span class:list={["plan__etiqueta", !p.etiqueta && "plan__etiqueta--vacia"]} aria-hidden={p.etiqueta ? undefined : "true"}>
+              <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d={destello(50, 50, 46)} /></svg>
+              {p.etiqueta ?? "Recomendado"}
+            </span>
             <span class="plan__estrella" data-plan-estrella aria-hidden="true">
               <svg class="estrella" viewBox="0 0 100 100" focusable="false">
                 {p.color === "gratis" && (
@@ -64,7 +63,7 @@ const destello = (cx: number, cy: number, r: number) => {
               {p.incluye.map((x) => <li data-plan-item><Icono nombre="check" color={colorIcono[p.color]} /> {x}</li>)}
             </ul>
             <a class:list={["plan__cta", p.destacado && "plan__cta--lleno"]} href={liga(p.ruta)} data-plan-item>
-              {p.cta}<span aria-hidden="true"> →</span>
+              {p.cta}<span class="plan__flecha" aria-hidden="true">→</span>
             </a>
           </div>
         </li>
@@ -77,11 +76,6 @@ const destello = (cx: number, cy: number, r: number) => {
 <style>
   /* v11: etiqueta del Pro (✦ Recomendado · Bestseller) y botón de cada plan, en el color de su plan */
   .plan__etiqueta {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    translate: -50% -60%;
-    z-index: 2;
     display: inline-flex;
     align-items: center;
     gap: var(--e-1);
@@ -94,6 +88,8 @@ const destello = (cx: number, cy: number, r: number) => {
     font-weight: 700;
     white-space: nowrap;
   }
+  .plan__etiqueta { margin-bottom: var(--e-4); }
+  .plan__etiqueta--vacia { visibility: hidden; }
   .plan__etiqueta svg { width: 1em; height: 1em; fill: var(--c); }
   .plan__cta {
     justify-self: center;
@@ -113,6 +109,8 @@ const destello = (cx: number, cy: number, r: number) => {
   .plan__cta:hover { transform: translateY(-2px); background: color-mix(in oklch, var(--c) 12%, transparent); }
   .plan__cta--lleno { background: var(--c-texto); color: var(--fondo); border-color: var(--c-texto); }
   .plan__cta--lleno:hover { background: var(--c); border-color: var(--c); }
+  .plan__flecha { margin-left: 0.4em; transition: translate var(--dur-rapida) var(--curva); }
+  .plan__cta:hover .plan__flecha { translate: 3px 0; }
   .plan__cta:focus-visible { outline: 3px solid var(--c); outline-offset: 3px; }
   .plan__caja { display: grid; gap: var(--e-7); }
   .plan__titulo { text-align: center; justify-self: center; font-weight: var(--peso-portada); letter-spacing: var(--tracking-gigante); }
