@@ -71,8 +71,8 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* ── Textos ──────────────────────────────────────────────── */
 .titulo { font-family: var(--letra-titulo); font-weight: normal; font-size: var(--texto-xl); line-height: 1.05; letter-spacing: -0.01em; }
 .titulo:focus { outline: none; }
-.titulo:focus-visible { outline: 3px solid var(--color-foco); }
-.titulo--grande { font-size: clamp(2.5rem, 1.8rem + 3vw, 4rem); color: var(--color-acento); }
+.titulo:focus-visible { outline: none; } /* el título recibe foco por programa (no está en el orden de Tab) */
+.titulo--grande { font-size: calc(var(--texto-xl) * 1.4); color: var(--color-acento); }
 .bajada { color: var(--color-texto-suave); font-size: var(--texto-m); }
 .resumen b { color: var(--color-texto); }
 .nota, .vacio { color: var(--color-texto-suave); }
@@ -138,7 +138,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .dia[aria-pressed='true'] { background: var(--color-texto); border-color: var(--color-texto); color: var(--color-fondo); }
 .dia[aria-pressed='true'] .dia__semana, .dia[aria-pressed='true'] .dia__mes { color: var(--color-fondo); }
 .dia:disabled { opacity: 0.45; background: transparent; }
-.dia:disabled .dia__mes { font-size: var(--texto-xs); }
+.dia:disabled .dia__numero { text-decoration: line-through; text-decoration-thickness: var(--linea-gruesa); }
 
 .horas { display: grid; gap: var(--esp-5); }
 .horas__grupo { display: grid; gap: var(--esp-3); }

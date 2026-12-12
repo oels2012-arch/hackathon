@@ -28,7 +28,7 @@ export function Cancelar({ token }: { token: string }) {
   const definitivo = estado.tipo === 'fallo' && !estado.f.sinRed && estado.f.estado !== 500;
 
   return (
-    <Marco>
+    <Marco rotulo="Tu cita">
       <section className="paso" aria-labelledby="titulo-cancelar">
         {estado.tipo === 'hecho' ? (
           <>

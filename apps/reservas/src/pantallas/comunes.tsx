@@ -2,7 +2,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { modoEjemplo } from '../datos/api';
 
-export function Marco({ negocio, children }: { negocio?: { nombre: string; giro: string }; children: ReactNode }) {
+export function Marco({ negocio, rotulo = 'Aparta tu cita', children }: { negocio?: { nombre: string; giro: string }; rotulo?: string; children: ReactNode }) {
   return (
     <div className="pagina">
       <a className="saltar" href="#contenido">Saltar al contenido</a>
@@ -13,7 +13,7 @@ export function Marco({ negocio, children }: { negocio?: { nombre: string; giro:
             <p className="cabeza__nombre">{negocio.nombre}</p>
           </>
         ) : (
-          <p className="cabeza__nombre">Aparta tu cita</p>
+          <p className="cabeza__nombre">{rotulo}</p>
         )}
       </header>
       <main id="contenido" className="contenido">{children}</main>

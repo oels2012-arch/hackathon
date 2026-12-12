@@ -65,7 +65,7 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
   const [anuncio, setAnuncio] = useState('');
   const [hecha, setHecha] = useState<CitaCreada | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
-  const primerPaso = useRef(true);
+  const pasoAnterior = useRef<Paso>('servicio');
 
   const servicio = n.servicios.find((s) => s.id === servicioId) ?? null;
   const personasDelServicio = n.personas.filter((p) => n.persona_servicio.some((ps) => ps.persona_id === p.id && ps.servicio_id === servicioId));
@@ -75,7 +75,8 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
 
   // Al cambiar de paso: foco al título y aviso para lectores de pantalla.
   useEffect(() => {
-    if (primerPaso.current) { primerPaso.current = false; return; }
+    if (pasoAnterior.current === paso) return; // al abrir la página no se roba el foco
+    pasoAnterior.current = paso;
     titulo.current?.focus();
     const i = PASOS.indexOf(paso);
     setAnuncio(i >= 0 ? `Paso ${i + 1} de ${PASOS.length}: ${titulo.current?.textContent ?? ''}` : (titulo.current?.textContent ?? ''));
@@ -200,7 +201,14 @@ function ElegirHora(props: {
     ? n.persona_servicio.filter((ps) => ps.servicio_id === servicioId).map((ps) => ps.persona_id)
     : [personaId];
   const dias = proximosDias(zona, 7);
-  const abre = (f: string) => n.horarios.some((h) => h.dia_semana === diaSemana(f) && quienes.includes(h.persona_id));
+  const duracion = n.servicios.find((s) => s.id === servicioId)?.duracion_min ?? 0;
+  // Minuto del día de "ahora + 30 min" en la zona: hoy cuenta como cerrado si ya no cabe ninguna cita.
+  const [hh = 0, mm = 0] = new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date()).split(':').map(Number);
+  const minutoLimiteHoy = hh * 60 + mm + 30;
+  const aMin = (t: string) => { const [h = 0, m = 0] = t.split(':').map(Number); return h * 60 + m; };
+  const abre = (f: string) => n.horarios.some((h) => h.dia_semana === diaSemana(f) && quienes.includes(h.persona_id)
+    && (f !== dias[0] || minutoLimiteHoy + duracion <= aMin(h.cierra)));
   const elegido = fecha && dias.includes(fecha) && abre(fecha) ? fecha : (dias.find(abre) ?? null);
 
   const [disp, setDisp] = useState<Disponibilidad | null>(null);
@@ -234,7 +242,7 @@ function ElegirHora(props: {
               onClick={() => setFecha(f)}>
               <span className="dia__semana">{i === 0 ? 'Hoy' : nombreDiaCorto(f)}</span>
               <span className="dia__numero">{numeroDia(f)}</span>
-              <span className="dia__mes">{abierto ? mesCorto(f) : 'cerrado'}</span>
+              <span className="dia__mes">{mesCorto(f)}</span>
             </button>
           );
         })}
