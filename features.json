@@ -162,6 +162,25 @@
       "evidencia": "db 37/37 en dev; api-clientes 598/598; revisor independiente APROBAR. Pendiente: quitar transiciones a \"lugares\" (0602:69-71), distinguir AL423 en pausa (avance.ts:81), candado en archivo/alta_dato"
     },
     {
+      "id": "T-016",
+      "owner": "claude",
+      "module": "infra",
+      "title": "Safari: el panel reenvía /api/* a api-clientes por service binding (mismo origen, cookie de primera parte)",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/panel/worker/",
+        "apps/panel/wrangler.jsonc",
+        "apps/panel/src/datos/api-base.ts",
+        "tests/e2e/"
+      ],
+      "depends_on": [
+        "T-013"
+      ],
+      "spec": "tests/e2e/resultados/resumen.md"
+    },
+    {
       "id": "T-020",
       "owner": "diego",
       "module": "reservas",
@@ -369,6 +388,36 @@
         "T-033"
       ],
       "spec": "specs/T-034/"
+    },
+    {
+      "id": "T-035",
+      "owner": "eddy",
+      "module": "finanzas",
+      "title": "Finanzas del negocio: gastos en onboarding (renta, luz, agua, gas, sueldos, insumos), margen bruto y neto, IVA estimado en Ventas",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "specs/T-035/"
+      ],
+      "depends_on": [
+        "T-033"
+      ],
+      "spec": "specs/T-035/"
+    },
+    {
+      "id": "T-036",
+      "owner": "eddy",
+      "module": "negocio",
+      "title": "Modelo de créditos y margen neto por plan (IA tipo Sonnet barata, ElevenLabs en producción, IVA, Stripe, créditos extra)",
+      "status": "in_progress",
+      "risk_level": "MEDIUM",
+      "priority": "P1",
+      "lane": [
+        "investigacion/11-modelo-creditos.md"
+      ],
+      "depends_on": [],
+      "spec": "investigacion/09-modelo-de-negocio.md"
     },
     {
       "id": "T-101",
