@@ -13,6 +13,7 @@
   // ORIGENES: lista cerrada (localhost + web/reservas/panel en deskathon-clientes.workers.dev).
   "vars": {
     "DEMO": "1",
+    "PANEL_URL": "https://deskathon-panel.deskathon-clientes.workers.dev",
     "ORIGENES": "http://localhost:5173,http://localhost:5174,http://localhost:5175,https://deskathon-web.deskathon-clientes.workers.dev,https://deskathon-reservas.deskathon-clientes.workers.dev,https://deskathon-panel.deskathon-clientes.workers.dev"
   }
 }

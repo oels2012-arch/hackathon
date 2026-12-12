@@ -12,3 +12,15 @@ STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 # T-033 Cadena de Neon (rama dev) con el rol app_stripe: solo activa/baja/reinicia planes. ~/.deskathon-secretos/clientes-stripe-dev.env
 DATABASE_URL_STRIPE=
+# T-034 Conexiones (Composio y Meta). PANEL_URL en local: http://localhost:5173
+PANEL_URL=http://localhost:5173
+COMPOSIO_API_KEY=
+COMPOSIO_AUTH_WHATSAPP=
+COMPOSIO_AUTH_INSTAGRAM=
+META_APP_SECRET=
+META_VERIFY_TOKEN=
+# T-012 IA por OpenRouter: llaves con tope mensual; secretos de la pasarela y del pase (`openssl rand -hex 32`).
+OPENROUTER_LLAVE_ASISTENTE=
+OPENROUTER_LLAVE_LECTOR=
+PASARELA_IA_SECRETO=
+PASE_IA_SECRETO=
