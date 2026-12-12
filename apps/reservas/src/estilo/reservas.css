@@ -151,6 +151,33 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 }
 .chip:hover { border-color: var(--color-acento); background: var(--color-hueco); }
 
+/* ── Calendario del mes (T-022) ───────────────────────────── */
+.calendario { display: grid; gap: var(--esp-4); }
+.calendario__cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); }
+.calendario__mes { font-family: var(--letra-titulo); font-weight: normal; font-size: var(--texto-l); }
+.calendario__flechas { display: flex; gap: var(--esp-1); }
+.calendario__flecha { width: var(--alto-toque); padding: 0; border-color: var(--color-linea); }
+.calendario__flecha:disabled { opacity: 0.35; }
+.calendario__rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--esp-2); }
+.calendario__semana { text-align: center; color: var(--color-texto-suave); font-weight: var(--peso-medio); padding-bottom: var(--esp-1); }
+.cal-dia {
+  aspect-ratio: 1; min-height: 2.75rem; display: grid; place-items: center;
+  border-radius: var(--radio-total); border: var(--linea-gruesa) solid transparent; background: transparent;
+  font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1;
+  transition: background-color var(--dur-rapida), transform var(--dur-rapida), border-color var(--dur-rapida);
+}
+.cal-dia--libre, .cal-dia--error { background: var(--color-hueco); color: var(--color-texto); }
+.cal-dia--libre:hover, .cal-dia--error:hover { border-color: var(--color-acento); }
+.cal-dia--libre:active { transform: scale(0.94); }
+.cal-dia--lleno, .cal-dia--fuera { color: var(--color-texto-suave); opacity: 0.5; }
+.cal-dia--cargando { color: var(--color-texto-suave); background: var(--color-superficie-2); animation: late 1.2s ease-in-out infinite alternate; }
+.cal-dia--hoy { border-color: var(--color-linea); }
+.cal-dia[aria-pressed='true'] { background: var(--color-texto); color: var(--color-fondo); }
+@keyframes late { from { opacity: 0.45; } to { opacity: 0.9; } }
+.calendario__guia { display: flex; align-items: center; gap: var(--esp-2); color: var(--color-texto-suave); }
+.calendario__punto { width: 1rem; height: 1rem; border-radius: 50%; background: var(--color-hueco); border: var(--linea-gruesa) solid var(--color-acento); }
+.chip[aria-pressed='true'] { background: var(--color-texto); color: var(--color-fondo); border-color: var(--color-texto); }
+
 /* ── Formulario ──────────────────────────────────────────── */
 .formulario { display: grid; gap: var(--esp-5); }
 .campo { display: grid; gap: var(--esp-2); }

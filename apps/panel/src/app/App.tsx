@@ -46,6 +46,7 @@ import { Respuesta } from '../vistas/Respuesta';
 import { entender } from '../voz/entender';
 import { contextoDemo, esDePaga } from './acciones';
 import { HAY_API } from '../config';
+import { traerCitasReales } from '../datos/citasReales';
 
 const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
   agenda: 'citas.dia',
@@ -115,6 +116,14 @@ export function App() {
     if (DEMO || new URLSearchParams(location.search).get('plan') || !HAY_API) return;
     miPlan().then((e) => setPlan(e.plan), () => {});
   }, []);
+
+  // T-022: en la demo, las citas reales que se apartaron desde la página se suman al ejemplo (si la API falla, solo ejemplo).
+  useEffect(() => {
+    if (!DEMO || !HAY_API || slug !== SLUG_POR_DEFECTO) return;
+    let vivo = true;
+    traerCitasReales(fuente.datos()).then((n) => { if (vivo && n) { setVersion((x) => x + 1); setClave((c) => c + 1); } }, () => {});
+    return () => { vivo = false; };
+  }, [fuente, slug]);
 
   /** Cambiar de escena con un clic: sin datos (la escena usa el negocio de ejemplo). */
   const irA = useCallback((e: IdEscena | null) => {
