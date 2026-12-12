@@ -42,3 +42,11 @@
 - Diego aún no da el sí a adr/0007 (OpenRouter); el puerto IA del back ya es neutral al proveedor.
 - **Panel T-030 (11 dic noche):** publicado en https://deskathon-panel.deskathon-clientes.workers.dev con datos de ejemplo. Asistente real en ElevenLabs (`agent_2801m9kr7mgheqrvwst1360z4yk8`, voz IQUORA `5Fn67DOUB7bmJYb8tMaH`, LLM claude-haiku-5-5) con 3 client tools; texto probado en la nube (~1 s, cifras exactas). Voz con micrófono: falta prueba humana. Eddy decidió: el **alta la hacemos nosotros** (antes Diego) y en el panel se dice **Reagendamiento**. Pendiente: loader, alta por voz/texto, candado de dominio del agente, cambiar LLM a OpenRouter cuando esté T-012.
 - **Traspaso de la sesión panel (11 dic noche):** ver `progress/handoff-panel.md` (alta por subagente, Whisper + voz IQUORA, motion graphics, tipografía).
+
+## 📣 Pedido de la sesión panel a INFRAESTRUCTURA (11 dic noche, Eddy)
+Eddy quiere arrancar las conexiones. Necesitamos en la base de clientes (carril db/ y api-clientes/base):
+1. **Plan del negocio:** gratis / pro / recepcionista + id de cliente y suscripción de Stripe (modo prueba, Stripe de Eddy). Ruta de webhook de Stripe en api-clientes.
+2. **Conexiones por negocio** (Composio: un proyecto nuestro, cada negocio = un usuario): qué app, estado, fecha.
+3. **Histórico de cambios** (quién, qué, antes → después, voz o clic) para el botón de histórico y deshacer.
+Detalle completo: `specs/T-031/propuesta.md` (borrador, falta el sí de Eddy). Llaves: Eddy las pone con `wrangler secret put`.
+Al back de Diego le faltan: mover/reagendar cita, registrar venta con monto, agregar cliente directo, sillas del local.
