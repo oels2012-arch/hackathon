@@ -149,3 +149,27 @@
 :root {
   --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.035 0 0 0 0 0.153 0 0 0 0 0.153 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }
+
+/* v8 secciones (Eddy, 12 dic): frase más pausada, planes sin caja con estrellas protagonistas, precio en escalera,
+   preguntas con acordeón animado. Solo tokens NUEVOS; los de arriba no se tocan. */
+:root {
+  /* Estrellas de los planes (destello de 4 puntas ✦): un color por plan */
+  --estrella-gratis: var(--azul);
+  --estrella-pro: var(--verde);
+  --estrella-negocio: var(--uva);
+  --estrella-tam: clamp(6rem, min(22vw, 17svh), 10rem); /* también acotada por el alto: el plan va fijo en escritorio */
+  --estrella-trazo: 5; /* contorno de la estrella de Gratis (unidades del dibujo, viewBox 100) */
+  --estrella-brillo: 42%; /* cuánto color lleva el resplandor (color-mix con el color de cada plan) */
+  --estrella-latido: 3.6s; /* latido/brillo en loop: lento, casi respiración */
+  --estrella-titila: 2.4s; /* destellitos chicos */
+  /* Precio de los planes */
+  --t-precio: clamp(3.4rem, 9vw, 6.2rem);
+  /* Preguntas */
+  --t-pregunta: clamp(1.2rem, 3.6vw, 1.65rem);
+  --pregunta-ico: 2.75rem; /* ícono de línea junto a cada pregunta */
+  --pregunta-ico-grande: clamp(4.5rem, 14vw, 6.5rem); /* ícono que se dibuja junto a la respuesta */
+  --t-respuesta: clamp(1.35rem, 3.4vw, 2rem); /* la respuesta, más grande que la pregunta */
+  --pregunta-mas: 1.5rem; /* indicador + / × */
+  --pregunta-mas-barra: 2.5px;
+  --dur-acordeon: 0.7s;
+}

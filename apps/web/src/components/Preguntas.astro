@@ -1,35 +1,201 @@
 ---
+// Preguntas v8 (Eddy: "se ve muy plana"): acordeón accesible. Cada pregunta es un botón (aria-expanded, aria-controls)
+// con su ícono de línea y un indicador + que gira y se vuelve ×. Al abrir: la respuesta crece con altura animada, un ícono
+// grande se dibuja trazo por trazo y rebota a su lado, las palabras suben una por una y una raya de su color recorre el separador.
+// Teclado: Enter/Espacio abren; ↑ ↓ Inicio Fin saltan entre preguntas. Sin JS: todas las respuestas se ven.
+// Con reduced motion: abre y cierra al instante, sin animación.
 import Icono from "./Icono.astro";
 import { preguntas } from "../contenido";
 ---
 <section class="momento preguntas" aria-label="Preguntas frecuentes">
   <div class="contenedor preguntas__caja" data-salida>
-    {preguntas.map((q) => (
-      <details class="pregunta" data-entra="sube">
-        <summary>
-          <span>{q.p}</span>
-          <Icono nombre="chevron-down" class="pregunta__flecha" />
-        </summary>
-        <p class="pregunta__r">{q.r}</p>
-      </details>
+    {preguntas.map((q, i) => (
+      <div class="pregunta" data-entra="sube" data-pregunta style={`--c: var(--${q.color})`}>
+        <h3 class="pregunta__titulo">
+          <button class="pregunta__boton" type="button" id={`preg-${i}`} aria-expanded="true" aria-controls={`preg-r-${i}`} data-pregunta-boton>
+            <span class="pregunta__ico"><Icono nombre={q.ico} /></span>
+            <span class="pregunta__texto">{q.p}</span>
+            <span class="pregunta__mas" aria-hidden="true" />
+          </button>
+        </h3>
+        <div class="pregunta__panel" id={`preg-r-${i}`} role="region" aria-labelledby={`preg-${i}`} data-pregunta-panel>
+          <div class="pregunta__dentro">
+            <span class="pregunta__grande" aria-hidden="true" data-pregunta-grande><Icono nombre={q.ico} dibujo /></span>
+            <p class="pregunta__r">
+              {q.r.split(" ").map((w, k, a) => (
+                <>
+                  <span class="pregunta__w"><span class="pregunta__wi" data-pregunta-w>{w}</span></span>{k < a.length - 1 ? " " : ""}
+                </>
+              ))}
+            </p>
+          </div>
+        </div>
+        <span class="pregunta__linea" aria-hidden="true" data-pregunta-linea />
+      </div>
     ))}
   </div>
 </section>
 
+<script>
+  import gsap from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  const conMov = () =>
+    document.documentElement.classList.contains("mov") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const items = Array.from(document.querySelectorAll<HTMLElement>("[data-pregunta]"));
+  const botones: HTMLButtonElement[] = [];
+  const animas = new Map<HTMLElement, gsap.core.Timeline>();
+  // Las secciones de abajo (cierre) calculan su posición con el scroll: al cambiar el alto hay que recalcular.
+  const recalcula = () => ScrollTrigger.refresh();
+
+  const abre = (it: HTMLElement, b: HTMLButtonElement, panel: HTMLElement, abrir: boolean) => {
+    b.setAttribute("aria-expanded", String(abrir));
+    it.classList.toggle("abierta", abrir);
+    animas.get(it)?.kill();
+    if (!conMov()) {
+      panel.hidden = !abrir;
+      gsap.set(panel, { clearProps: "height" });
+      recalcula();
+      return;
+    }
+    const ws = it.querySelectorAll("[data-pregunta-w]");
+    const grande = it.querySelector("[data-pregunta-grande]");
+    const trazos = it.querySelectorAll("[data-pregunta-grande] [data-trazo]");
+    const linea = it.querySelector("[data-pregunta-linea]");
+    const tl = gsap.timeline({ onComplete: recalcula });
+    if (abrir) {
+      panel.hidden = false;
+      tl.fromTo(panel, { height: 0 }, { height: "auto", duration: 0.75, ease: "power3.out" }, 0)
+        .fromTo(grande, { scale: 0.2, rotation: -35, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 1, ease: "back.out(2.2)" }, 0.05)
+        .fromTo(trazos, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.1, stagger: 0.12, ease: "power2.inOut" }, 0.12)
+        .fromTo(ws, { yPercent: 115, rotation: 7, opacity: 0 }, { yPercent: 0, rotation: 0, opacity: 1, duration: 0.65, stagger: 0.07, ease: "power3.out" }, 0.18)
+        .fromTo(linea, { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "power3.inOut" }, 0);
+    } else {
+      tl.to(ws, { yPercent: -60, opacity: 0, duration: 0.25, stagger: 0.02, ease: "power2.in" }, 0)
+        .to(grande, { scale: 0.6, rotation: 20, opacity: 0, duration: 0.3, ease: "power2.in" }, 0)
+        .to(panel, { height: 0, duration: 0.5, ease: "power3.inOut" }, 0.08)
+        .to(linea, { scaleX: 0, duration: 0.5, ease: "power3.inOut" }, 0)
+        .add(() => (panel.hidden = true));
+    }
+    animas.set(it, tl);
+  };
+
+  items.forEach((it) => {
+    const b = it.querySelector<HTMLButtonElement>("[data-pregunta-boton]");
+    const panel = it.querySelector<HTMLElement>("[data-pregunta-panel]");
+    if (!b || !panel) return;
+    botones.push(b);
+    // con JS: empiezan cerradas (sin JS se quedan abiertas y legibles)
+    b.setAttribute("aria-expanded", "false");
+    panel.hidden = true;
+    b.addEventListener("click", () => abre(it, b, panel, b.getAttribute("aria-expanded") !== "true"));
+  });
+
+  // ↑ ↓ Inicio Fin: brincar entre preguntas (patrón de acordeón WAI-ARIA)
+  botones.forEach((b, i) =>
+    b.addEventListener("keydown", (e) => {
+      const n = botones.length;
+      const a =
+        e.key === "ArrowDown" ? (i + 1) % n : e.key === "ArrowUp" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+      if (a < 0) return;
+      e.preventDefault();
+      botones[a].focus();
+    }),
+  );
+</script>
+
 <style>
-  .preguntas__caja { max-width: 46rem; display: grid; }
-  .pregunta { border-bottom: var(--grosor) solid var(--linea-fuerte); }
-  .pregunta summary {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--e-4);
+  .preguntas__caja { max-width: 50rem; display: grid; }
+  .pregunta { position: relative; border-bottom: var(--grosor) solid var(--linea-fuerte); }
+  /* raya de su color que recorre el separador al abrir (gráfico, nunca detrás de palabras) */
+  .pregunta__linea {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--grosor) * -1);
+    height: var(--pregunta-mas-barra);
+    border-radius: var(--r-pastilla);
+    background: var(--c);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+  .pregunta__titulo { font: inherit; }
+  .pregunta__boton {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--e-4);
+    width: 100%;
     padding: var(--e-5) 0;
+    border: 0;
+    background: none;
+    color: var(--tinta);
+    text-align: left;
     cursor: pointer;
-    list-style: none;
-    font-weight: var(--peso-medio); letter-spacing: -0.02em;
-    font-size: clamp(1.15rem, 3.6vw, 1.6rem);
+    font-weight: var(--peso-medio);
+    letter-spacing: -0.02em;
+    font-size: var(--t-pregunta);
     line-height: 1.15;
   }
-  .pregunta summary::-webkit-details-marker { display: none; }
-  .pregunta :global(.pregunta__flecha) { width: 1.5rem; height: 1.5rem; color: var(--verde-texto); transition: rotate var(--dur-rapida) var(--curva-larga); }
-  .pregunta[open] :global(.pregunta__flecha) { rotate: 180deg; }
-  .pregunta__r { padding-bottom: var(--e-5); font-size: var(--t-insight); max-width: 34ch; }
+  .pregunta__ico {
+    display: grid;
+    place-items: center;
+    width: var(--pregunta-ico);
+    height: var(--pregunta-ico);
+    color: var(--c);
+    transition: scale var(--dur-media) var(--curva-rebote), rotate var(--dur-media) var(--curva-rebote);
+  }
+  .pregunta__ico :global(.ico) { width: 70%; height: 70%; --trazo: var(--trazo-grueso); }
+  .pregunta__boton:hover .pregunta__ico { scale: 1.12; rotate: -8deg; }
+  .pregunta.abierta .pregunta__ico { scale: 1.12; }
+
+  /* + que gira y se vuelve × (dos barras de su color) */
+  .pregunta__mas {
+    position: relative;
+    width: var(--pregunta-mas);
+    height: var(--pregunta-mas);
+    color: var(--tinta-suave);
+    transition: rotate var(--dur-media) var(--curva-rebote), color var(--dur-rapida) var(--curva);
+  }
+  .pregunta__mas::before,
+  .pregunta__mas::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--pregunta-mas-barra);
+    margin-top: calc(var(--pregunta-mas-barra) / -2);
+    border-radius: var(--r-pastilla);
+    background: currentColor;
+  }
+  .pregunta__mas::after { rotate: 90deg; transition: scale var(--dur-media) var(--curva-rebote); }
+  .pregunta__boton:hover .pregunta__mas { color: var(--c); rotate: 90deg; }
+  .pregunta__boton[aria-expanded="true"] .pregunta__mas { color: var(--c); rotate: 135deg; }
+
+  .pregunta__panel { overflow: clip; }
+  .pregunta__dentro {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--e-5);
+    padding: 0 0 var(--e-6) 0;
+  }
+  .pregunta__grande { display: block; width: var(--pregunta-ico-grande); height: var(--pregunta-ico-grande); color: var(--c); }
+  .pregunta__grande :global(.ico) { width: 100%; height: 100%; stroke-width: 1.6; }
+  .pregunta__r {
+    font-family: var(--letra-titulo);
+    font-size: var(--t-respuesta);
+    font-weight: var(--peso-medio);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    max-width: 30ch;
+    text-wrap: balance;
+  }
+  /* cada palabra sube dentro de su máscara (nunca se ve debajo de su línea) */
+  .pregunta__w { display: inline-block; overflow: clip; overflow-clip-margin: 0.12em; padding-bottom: 0.06em; vertical-align: bottom; }
+  .pregunta__wi { display: inline-block; transform-origin: 0 100%; }
+  @media (min-width: 48rem) {
+    .pregunta__dentro { padding-left: calc(var(--pregunta-ico) + var(--e-4)); }
+  }
 </style>
