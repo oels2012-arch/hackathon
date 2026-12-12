@@ -334,3 +334,8 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - Entra: avisos a interno (`cita_creada` + solo campos del contrato), 0807 (teléfono ajeno no revela nombre) y mover en Gratis sin prometer aviso (16f3cae). main en verde (`init.sh`, api-clientes 1142+).
 - Si da tiempo: conectar `EmisorAviso` con `INTERNA_URL` + `AVISO_SECRETO` para que interno se mueva solo.
 - ✅ **Hecho (12 dic, sesión de Eddy):** `init.sh` verde → 0807 aplicada en Neon main (era la única pendiente) → api-clientes publicada, versión `b960a607` (antes `aa18e273`, para regresar si falla). Comprobado en vivo: `/salud` 200, `/sesion/demo` desde el panel nuevo 200, `/negocios/el-guero-barberia` 200, pantalla de reservas 200. **No se hizo** lo de `EmisorAviso` (sigue pendiente).
+
+## T-056 · Onboarding con la IA de verdad (12 dic, subagente; rama worktree-agent-aa3ef1c65e6ad6315)
+- Fuera de /gratis, el onboarding del panel lo conduce el agente de ElevenLabs (voz IQUORA) con prompt de modo alta (override) y 4 herramientas: `guardar_respuesta`, `para_despues`, `pedir_archivo`, `terminar` (`apps/panel/src/pendientes/altaIA.ts`, `useAltaIA.ts`, `ModoAlta.tsx`). Voz por webrtc, texto por websocket. Si no hay pase, no abre en 12 s o se cae → flujo de antes (/decir + Whisper, o formulario).
+- ElevenLabs: 4 tools nuevas en el agente + override de `prompt` habilitado. Respaldo: `~/.deskathon-respaldos/elevenlabs/agente-20261212-1232-antes-t056.json` (versión antes `agtvrsn_5201m9nmdr1kfqaame489dbq07cn`, después `agtvrsn_4201m9nrj6q1eygv1ws5cspvzf9h`).
+- Probado real: texto (guarda días, horario, equipo, cobro; pide archivo) y voz con micrófono falso (saluda, oye "lunes a viernes", guarda). Capturas `progress/capturas/t056-*`.

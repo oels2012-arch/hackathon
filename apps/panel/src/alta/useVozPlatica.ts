@@ -69,7 +69,7 @@ function decirNavegador(frase: string): Promise<void> {
 }
 
 /** Pase de la pasarela con la sesión del alta (sin caer a la demo: eso cambiaría de negocio). */
-async function pase(): Promise<string | null> {
+export async function paseAlta(): Promise<string | null> {
   try {
     const r = await fetch(`${API}/ia/pase`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (!r.ok) return null;
@@ -207,7 +207,7 @@ export function useVozPlatica(op: Opciones) {
 
   const abrirBoca = useCallback(async (): Promise<Sesion> => {
     if (sesion.current) return sesion.current;
-    const p = await pase();
+    const p = await paseAlta();
     const { Conversation } = await import('@elevenlabs/client');
     const s = await Conversation.startSession({
       agentId: AGENTE_ID,

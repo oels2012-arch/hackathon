@@ -8,6 +8,9 @@
  * Voz (T-047): /pro = voz IQUORA (ElevenLabs TTS por /decir) + oído Whisper (/oir); /gratis = solo oído (la pregunta
  * se lee en pantalla). Si algo falla, la voz y el oído del navegador.
  * En la demo todo queda en este navegador; fuera de la demo, los archivos van al Lector (/alta/archivos).
+ * T-056 (Eddy: "que sea la IA tal cual haciendo el onboarding"): fuera de /gratis, la plática la conduce la IA
+ * (agente de ElevenLabs con prompt de modo alta y herramientas, useAltaIA): por voz o por escrito. Si la IA no abre o
+ * se cae, sigue el flujo de arriba (frases fijas + Whisper, o el formulario): nunca se queda muda.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -24,7 +27,9 @@ import { OrbeParticulas } from '../orbe/OrbeParticulas';
 import { TextoArmado } from '../escenas/textoArmado';
 import { CURVA, DUR } from '../escenas/coreografia';
 import { useSinMovimiento } from '../graficas/movimiento';
-import { contestar, contestarVarias, cuantos, pendientes, recibirArchivo, saltar, type ModoAlta as Modo, type TiendaPendientes } from './estado';
+import { contestada, contestar, contestarVarias, cuantos, pendientes, recibirArchivo, saltar, type ModoAlta as Modo, type TiendaPendientes } from './estado';
+import { faltan, primeraSinContestar } from './altaIA';
+import { precalentarAltaIA, useAltaIA } from './useAltaIA';
 import { esListo, esParaDespues, esRepetir, esRuido, esSi, opcionesOidas, opcionOida, type PreguntaAlta } from './preguntas';
 import { fraseFin as cierre } from './frases';
 import { VentanaArchivos } from './VentanaArchivos';
@@ -40,7 +45,11 @@ interface Props {
   onCerrar: () => void;
 }
 
-type Fase = 'elegir' | 'pregunta' | 'fin';
+/** platica = la IA conduce (T-056); pregunta = respaldo de preguntas fijas. */
+type Fase = 'elegir' | 'platica' | 'pregunta' | 'fin';
+
+/** /gratis no gasta en IA: va directo a las preguntas fijas. */
+const CON_IA = DEMO !== 'gratis';
 
 export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar }: Props) {
   const estado = useSyncExternalStore(tienda.oir, tienda.leer);
@@ -48,7 +57,10 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   // La fila se fija al abrir: solo lo que estaba pendiente (R8).
   const [fila] = useState(() => pendientes(tienda.estado, preguntas).map((p) => p.id));
   const [i, setI] = useState(0);
-  const [fase, setFase] = useState<Fase>(primeraVez || !tienda.estado.modo ? 'elegir' : fila.length ? 'pregunta' : 'fin');
+  const [conIA, setConIA] = useState(CON_IA);
+  const [fase, setFase] = useState<Fase>(primeraVez || !tienda.estado.modo ? 'elegir' : fila.length ? (CON_IA ? 'platica' : 'pregunta') : 'fin');
+  /** T-056 · La pregunta de archivo que pidió la IA (para la ventana). */
+  const [archivoIA, setArchivoIA] = useState<PreguntaAlta | null>(null);
   const [modo, setModo] = useState<Modo>(tienda.estado.modo ?? 'texto');
   const [ventana, setVentana] = useState(false);
   const [texto, setTexto] = useState('');
@@ -65,7 +77,9 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const proponer = (t: string | null) => { propuestaRef.current = t; setPropuesta(t); if (t !== null) setTexto(t); };
 
   const q: PreguntaAlta | undefined = preguntas.find((p) => p.id === fila[i]);
-  const recibidos = q ? estado.archivos[q.id] ?? [] : [];
+  /** La pregunta de la ventana de archivos: la que pidió la IA o la del respaldo. */
+  const qv: PreguntaAlta | undefined = fase === 'platica' ? archivoIA ?? undefined : q;
+  const recibidos = qv ? estado.archivos[qv.id] ?? [] : [];
   const quedan = cuantos(estado, preguntas).total;
 
   // Fuera de la demo: el Lector de verdad (si no hay sesión del alta, el archivo queda como recibido y se sigue).
@@ -78,7 +92,7 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
     [alta?.leido, alta?.avance],
   );
 
-  const gasto = useGastoDemo(DEMO === 'pro' && modo === 'voz');
+  const gasto = useGastoDemo(DEMO === 'pro');
 
   const siguiente = () => {
     propuestaRef.current = null;
@@ -137,6 +151,38 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
     paciencia: () => ventana,
   });
 
+  // T-056 · La IA conduce la plática (voz o texto) y guarda con herramientas.
+  const preguntasFila = useMemo(() => preguntas.filter((p) => fila.includes(p.id)), [preguntas, fila]);
+  const ia = useAltaIA({
+    tienda,
+    preguntas: preguntasFila,
+    vocabulario,
+    bloqueado: !CON_IA || (DEMO === 'pro' && gasto.gasto.agotado),
+    alGastarVoz: (s) => gasto.sumar({ vozSegundos: s }),
+    manos: {
+      pedirArchivo: (p) => { setAviso(null); setArchivoIA(p); setVentana(true); },
+      terminar: () => cerrar(),
+    },
+  });
+  // Lo que falta ahora en la plática con IA (la primera es "la pregunta actual" en pantalla).
+  const faltanIA = fase === 'platica' ? faltan(tienda, preguntasFila, ia.dejadas) : [];
+  const actual = faltanIA[0];
+  useEffect(() => { if (CON_IA) precalentarAltaIA(); }, []);
+
+  /** La IA no abrió o se cayó: sigue el respaldo (preguntas fijas) desde lo que falta, en el mismo modo. */
+  const alRespaldo = (m: Modo) => {
+    setConIA(false);
+    setVentana(false);
+    const k = primeraSinContestar(fila, (id) => contestada(tienda.estado, id));
+    if (k < 0) { setFase('fin'); return; }
+    setI(k);
+    setFase('pregunta');
+    if (m === 'voz' && !voz.activa) void voz.alternar();
+  };
+  useEffect(() => { if (ia.caida && conIA && fase === 'platica') alRespaldo(modo); }, [ia.caida]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Viene del aviso de pendientes por escrito: la plática por escrito se abre sola (la de voz espera el toque).
+  useEffect(() => { if (fase === 'platica' && modo === 'texto' && !ia.activa && !ia.caida) void ia.iniciar('texto'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Si la voz no se pudo abrir, se sigue por escrito (R5).
   useEffect(() => { if (voz.aviso && modo === 'voz') setModo('texto'); }, [voz.aviso, modo]);
 
@@ -176,9 +222,26 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const elegir = (m: Modo) => {
     setModo(m);
     tienda.cambiar((e) => ({ ...e, visto: true, modo: m }));
-    setFase(fila.length ? 'pregunta' : 'fin');
+    if (!fila.length) { setFase('fin'); return; }
+    if (conIA && !ia.caida) {
+      setFase('platica');
+      void ia.iniciar(m).then((ok) => { if (!ok) alRespaldo(m); });
+      return;
+    }
+    setFase('pregunta');
     if (m === 'voz' && !voz.activa) void voz.alternar();
   };
+
+  /** T-056 · "Mejor escribo / Mejor hablo" en la plática con IA: cierra la otra por completo y abre esta. */
+  const cambiarModoIA = (m: Modo) => {
+    setModo(m);
+    tienda.cambiar((e) => ({ ...e, modo: m }));
+    setElegidas([]);
+    setTexto('');
+    void ia.cerrar().then(() => ia.iniciar(m)).then((ok) => { if (!ok) alRespaldo(m); });
+  };
+
+  const enviarIA = (e: FormEvent) => { e.preventDefault(); if (ia.enviar(texto)) setTexto(''); };
 
   const ahoraNo = () => {
     tienda.cambiar((e) => ({ ...e, visto: true }));
@@ -188,12 +251,14 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const cerrar = () => {
     if (saliendo) return;
     void voz.cerrar();
+    void ia.cerrar();
     setSaliendo(true);
   };
 
   const enviar = (e: FormEvent) => { e.preventDefault(); responder(texto); };
 
   const subir = async (archivos: File[]) => {
+    const q = qv;
     if (!q) return;
     setAviso(null);
     setSubiendo(true);
@@ -211,6 +276,12 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
 
   const listoArchivos = () => {
     setVentana(false);
+    if (fase === 'platica') {
+      // La IA se entera de lo que pasó en la pantalla y sigue con lo que falta.
+      if (qv && recibidos.length) ia.avisar(`Ya subí ${qv.que ?? 'el archivo'}: ${recibidos.map((a) => a.nombre).join(', ')}`);
+      else if (qv) ia.dejar(qv);
+      return;
+    }
     if (flujo?.estado.leido) return; // primero se revisa lo que leyó (LoQueLei) y luego se sigue
     siguiente();
   };
@@ -220,7 +291,9 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
     ? voz.estado === 'escuchando' ? (voz.oido ? `“${voz.oido}”` : 'Te escucho…') : voz.estado === 'conectando' ? 'Conectando…' : voz.estado === 'hablando' ? '' : 'Pensando…'
     : voz.aviso ?? '';
 
-  const avance = fila.length ? Math.min(1, (fase === 'fin' ? fila.length : i) / fila.length) : 1;
+  const hechas = fila.filter((id) => contestada(estado, id)).length;
+  const avance = fila.length ? Math.min(1, (fase === 'fin' ? fila.length : fase === 'platica' ? hechas : i) / fila.length) : 1;
+  const ayudaIA = ia.estado === 'conectando' ? 'Conectando…' : ia.estado === 'pensando' ? 'Pensando…' : ia.estado === 'escuchando' ? (ia.oido ? `“${ia.oido}”` : 'Te escucho…') : ia.estado === 'hablando' ? '' : 'Toca para hablar';
 
   return (
     <AnimatePresence onExitComplete={onCerrar}>
@@ -242,6 +315,11 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
           <header className="modo-alta__barra">
             <p className="modo-alta__marca">Armemos tu negocio</p>
             <div className="modo-alta__der">
+              {fase === 'platica' && (modo === 'voz' || hayOido()) && (
+                <button type="button" className="modo-alta__cambiar" onClick={() => cambiarModoIA(modo === 'voz' ? 'texto' : 'voz')}>
+                  {modo === 'voz' ? 'Mejor escribo' : 'Mejor hablo'}
+                </button>
+              )}
               {fase === 'pregunta' && (modo === 'voz' || hayOido()) && (
                 // T-053 · Cambiar de modo cierra el otro por completo (corta la voz y suelta el micrófono)
                 <button type="button" className="modo-alta__cambiar" onClick={() => { if (modo === 'voz') { void voz.cerrar(); proponer(null); setModo('texto'); tienda.cambiar((e) => ({ ...e, modo: 'texto' })); } else elegir('voz'); }}>
@@ -281,6 +359,87 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                     Ahora no, después
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
                   </button>
+                </motion.section>
+              )}
+
+              {fase === 'platica' && (
+                <motion.section key="platica" className="modo-alta__paso" aria-labelledby="modo-alta-pregunta" data-ia={ia.estado} exit={{ opacity: 0, transition: { duration: DUR.rapida } }}>
+                  {modo === 'voz' && (
+                    <div className="modo-alta__orbe" data-estado={ia.estado}>
+                      <button type="button" className="modo-alta__bola" aria-label={ia.activa ? 'Pausar la plática' : 'Hablar'} aria-pressed={ia.activa} onClick={() => { if (ia.activa) void ia.cerrar(); else void ia.iniciar('voz').then((ok) => { if (!ok) alRespaldo('voz'); }); }}>
+                        <OrbeParticulas estado={ia.estado} volumen={ia.volumen} />
+                      </button>
+                      <p className="modo-alta__oido" role="status" aria-live="polite">{ayudaIA}</p>
+                    </div>
+                  )}
+                  {actual && <TextoArmado key={`t-${actual.id}`} texto={actual.tema} como="p" className="modo-alta__tema" propio acento={false} />}
+                  {/* Lo que dice la IA, tal cual, armado palabra por palabra */}
+                  <TextoArmado key={`d-${ia.dicho}`} texto={ia.dicho || actual?.texto || '¡Listo!'} como="h1" id="modo-alta-pregunta" className="modo-alta__pregunta" propio acento={false} />
+                  {ia.guardado && (
+                    <p className="modo-alta__entendido" role="status" aria-live="polite" key={ia.guardado.n}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                      <TextoArmado texto={ia.guardado.texto === null ? `${ia.guardado.p.tema}: para después` : `${ia.guardado.p.tema}: ${ia.guardado.texto}`} como="span" propio acento={false} />
+                    </p>
+                  )}
+
+                  {actual?.tipo === 'opciones' && (
+                    <ul className="modo-alta__opciones" aria-label="Respuestas rápidas">
+                      {(actual.opciones ?? []).map((o, k) => (
+                        <motion.li key={`${actual.id}-${o}`} initial={{ opacity: 0, y: quieto ? 0 : 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.4 + k * 0.06, duration: DUR.media, ease: CURVA.entra } }}>
+                          {actual.multiple ? (
+                            <button type="button" className="pregunta__opcion opcion-multiple" aria-pressed={elegidas.includes(o)} onClick={() => setElegidas((l) => (actual.opciones ?? []).filter((x) => (x === o ? !l.includes(o) : l.includes(x))))}>
+                              <svg className="opcion-multiple__palomita" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                              {o}
+                            </button>
+                          ) : (
+                            <button type="button" className="pregunta__opcion" onClick={() => ia.enviar(o)}>{o}</button>
+                          )}
+                        </motion.li>
+                      ))}
+                    </ul>
+                  )}
+                  {actual?.multiple && (
+                    <button type="button" className="boton boton--principal boton--grande opcion-multiple__listo" disabled={!elegidas.length} onClick={() => { if (ia.enviar(elegidas.join(', '))) setElegidas([]); }}>
+                      Listo{elegidas.length ? ` · ${elegidas.length}` : ''}
+                    </button>
+                  )}
+                  {actual?.tipo === 'archivo' && (
+                    <div className="modo-alta__archivo">
+                      <button type="button" className="boton boton--principal boton--grande" onClick={() => { setArchivoIA(actual); setVentana(true); }}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
+                        Subir archivo
+                      </button>
+                    </div>
+                  )}
+                  {modo === 'texto' && (
+                    <form className="pregunta__forma modo-alta__forma" onSubmit={enviarIA}>
+                      <label className="visually-hidden" htmlFor="modo-alta-respuesta">Tu respuesta</label>
+                      <input
+                        ref={campo}
+                        id="modo-alta-respuesta"
+                        className="pregunta__campo"
+                        type="text"
+                        autoComplete="off"
+                        enterKeyHint="send"
+                        placeholder={ia.estado === 'conectando' ? 'Conectando…' : actual?.ejemplo ?? 'Escribe tu respuesta'}
+                        value={texto}
+                        onChange={(e) => setTexto(e.target.value)}
+                        maxLength={500}
+                      />
+                      <button type="submit" className="pregunta__enviar" disabled={!texto.trim() || ia.estado === 'conectando'} aria-label="Contestar">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                      </button>
+                    </form>
+                  )}
+                  {modo === 'texto' && (ia.estado === 'pensando' || ia.estado === 'conectando') && <p className="modo-alta__oido" role="status">{ayudaIA}</p>}
+
+                  {actual && (
+                    <button type="button" className="despues" onClick={() => ia.dejar(actual)}>
+                      Para después
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                    </button>
+                  )}
+                  <p className="modo-alta__cuenta" aria-live="polite">{hechas} de {fila.length}</p>
                 </motion.section>
               )}
 
@@ -380,16 +539,20 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
           </main>
 
           <AnimatePresence>
-            {ventana && q?.tipo === 'archivo' && (
+            {ventana && qv?.tipo === 'archivo' && (
               <VentanaArchivos
-                key={q.id}
-                que={q.que ?? 'tu archivo'}
+                key={qv.id}
+                que={qv.que ?? 'tu archivo'}
                 recibidos={recibidos}
                 ocupado={subiendo}
                 aviso={aviso ?? alta?.aviso ?? null}
                 onArchivos={(f) => void subir(f)}
                 onListo={listoArchivos}
-                onDespues={() => { setVentana(false); if (!recibidos.length) despues(); }}
+                onDespues={() => {
+                  setVentana(false);
+                  if (fase === 'platica') { if (qv && !recibidos.length) ia.dejar(qv); return; }
+                  if (!recibidos.length) despues();
+                }}
               />
             )}
           </AnimatePresence>
