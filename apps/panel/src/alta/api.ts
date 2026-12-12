@@ -10,10 +10,12 @@ import {
   type PedirArchivo, type PlantillaAplicada, type PublicadoAlta, type RevisionAlta, type SiguienteAlta,
 } from '@deskathon/shared';
 import type { z } from 'zod';
+import { API } from '../config';
 
 export type Giro = (typeof GIROS)[number];
 
-export const API_CLIENTES = ((import.meta.env?.VITE_API_CLIENTES as string | undefined) ?? 'https://deskathon-api-clientes.deskathon-clientes.workers.dev').replace(/\/$/, '');
+/** Misma puerta que todo el panel: /api del mismo dominio en la nube, localhost:8787 en la Mac (src/config.ts). */
+export const API_CLIENTES = API;
 
 /** Error de la API en palabras simples. `estado` 409 = otro canal cambió el avance; 401 = sin sesión. */
 export class ErrorAlta extends Error {

@@ -4,6 +4,8 @@
  * - `ejemplo`: todo en el navegador; simula el viaje a Meta (~1.6 s) para la demo y las capturas.
  * Formas copiadas de apps/api-clientes/src/conexiones/esquemas.ts (subirlas a shared pide el sí de los dos).
  */
+import { API, HAY_API } from '../config';
+import { DEMO } from '../app/demo';
 export const APPS = ['whatsapp', 'instagram'] as const;
 export type App = (typeof APPS)[number];
 export type EstadoConexion = 'sin_conectar' | 'conectando' | 'conectado' | 'error';
@@ -61,10 +63,9 @@ export function fuenteEjemplo(inicial: Partial<Record<App, EstadoConexion>> = {}
   };
 }
 
-/** api si hay VITE_API_URL; si no, ejemplo (lee ?inicial=whatsapp:conectado,instagram:error y ?falla=instagram). */
+/** api si hay API (nube o VITE_API) y no es demo; si no, ejemplo (lee ?inicial=whatsapp:conectado,instagram:error y ?falla=instagram). */
 export function fuenteConexiones(): FuenteConexiones {
-  const base = import.meta.env.VITE_API_URL as string | undefined;
-  if (base) return fuenteApi(base.replace(/\/+$/, ''));
+  if (HAY_API && !DEMO) return fuenteApi(API);
   const q = new URLSearchParams(location.search);
   const inicial: Partial<Record<App, EstadoConexion>> = {};
   for (const par of (q.get('inicial') ?? '').split(',')) {

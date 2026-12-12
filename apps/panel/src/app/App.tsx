@@ -39,6 +39,7 @@ import type { RespuestaCompleta } from '../datos/esquemas';
 import { Respuesta } from '../vistas/Respuesta';
 import { entender } from '../voz/entender';
 import { contextoDemo, esDePaga } from './acciones';
+import { HAY_API } from '../config';
 
 const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
   agenda: 'citas.dia',
@@ -88,7 +89,7 @@ export function App() {
 
   useEffect(() => {
     // Sin api-clientes configurada (demo publicada) no se pregunta: el negocio de ejemplo arranca en Gratis.
-    if (DEMO || new URLSearchParams(location.search).get('plan') || !import.meta.env.VITE_API) return;
+    if (DEMO || new URLSearchParams(location.search).get('plan') || !HAY_API) return;
     miPlan().then((e) => setPlan(e.plan), () => {});
   }, []);
 

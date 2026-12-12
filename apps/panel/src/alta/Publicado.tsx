@@ -1,7 +1,7 @@
 /** Publicado (R17): la liga de reservas en grande, copiar y pasar al panel. */
 import { useState } from 'react';
 
-export const RESERVAS = ((import.meta.env.VITE_RESERVAS as string | undefined) ?? 'https://deskathon-reservas.deskathon-clientes.workers.dev').replace(/\/$/, '');
+export const RESERVAS = ((import.meta.env.VITE_RESERVAS as string | undefined) || 'https://deskathon-reservas.deskathon-clientes.workers.dev').replace(/\/$/, '');
 
 export function ligaCompleta(liga: string): string {
   return /^https?:\/\//.test(liga) ? liga : RESERVAS + liga;

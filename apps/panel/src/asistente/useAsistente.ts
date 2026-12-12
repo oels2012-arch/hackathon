@@ -12,7 +12,7 @@ import { preguntar as preguntarLocal } from '../orbe/catalogo';
 import { palabras } from '../palabras';
 import { ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
 
-export const AGENTE_ID = (import.meta.env.VITE_ELEVENLABS_AGENTE as string | undefined) ?? 'agent_2801m9kr7mgheqrvwst1360z4yk8';
+export const AGENTE_ID = (import.meta.env.VITE_ELEVENLABS_AGENTE as string | undefined) || 'agent_2801m9kr7mgheqrvwst1360z4yk8';
 const LIMITE_MS = 12_000;
 
 export type EstadoAsistente = 'reposo' | 'conectando' | 'escuchando' | 'pensando' | 'hablando';
