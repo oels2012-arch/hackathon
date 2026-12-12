@@ -32,7 +32,8 @@ export const PASO = {
 /** Cuándo arranca cada capa dentro de la escena (segundos desde que entra). */
 export const TIEMPO = {
   texto: 0.1,
-  grafico: 0.45,
+  /** T-042: el gráfico se arma antes (0.35 s) para que la escena nueva llene la pantalla mientras la vieja se va. */
+  grafico: 0.35,
   /** La marca de "lo más importante" (estrella, día más lleno) llega al final. */
   remate: 1.6,
   /** Cambio de estado demostrativo (lugar que se libera, cita que se mueve, venta que suma). */
@@ -61,7 +62,7 @@ export const sale = (dur: number = DUR.media * 0.6, delay = 0): Transition =>
  * (remate, detalles) se va primero; lo primero que llegó (la base del protagonista) se va al último.
  * `c` = el mismo retraso de entrada (custom). Todo el desarme cabe en ≈ 0.6 s; luego la persiana se cierra.
  */
-const DESARME_MAX = 0.32;
+const DESARME_MAX = 0.2;
 export const desarme = (c: number = TIEMPO.grafico): number =>
   QUIETO ? 0 : Math.min(DESARME_MAX, Math.max(0, (TIEMPO.remate + 0.4 - c) * 0.2));
 const SALE_PIEZA = DUR.media * 0.7;
@@ -90,19 +91,26 @@ export const ESCENA: Variants = QUIETO
   }
   : {
     oculto: { opacity: 0, clipPath: CERRADO },
+    // T-042: la persiana abre rápido (sin espera) y cierra MIENTRAS se desarman las piezas (no después):
+    // la salida dura ≈ 0.5 s y la escena nueva entra empalmada (EMPALME_MS), sin cuadros vacíos.
     visible: {
       opacity: 1, clipPath: ABIERTO,
-      transition: { opacity: { duration: DUR.rapida }, clipPath: { duration: DUR.lenta, ease: CURVA.viaja, delay: 0.18 } },
+      transition: { opacity: { duration: DUR.rapida }, clipPath: { duration: DUR.media, ease: CURVA.entra } },
     },
     sale: {
       opacity: 0, clipPath: CERRADO,
       transition: {
-        when: 'afterChildren',
-        clipPath: { duration: DUR.media, ease: CURVA.viaja },
-        opacity: { duration: DUR.rapida, delay: DUR.media * 0.85 },
+        clipPath: { duration: DUR.media * 0.8, ease: CURVA.viaja, delay: DESARME_MAX },
+        opacity: { duration: DUR.rapida, delay: DESARME_MAX + DUR.media * 0.8 - DUR.rapida * 0.5 },
       },
     },
   };
+
+/**
+ * T-042 · Empalme entre escenas: la nueva se monta este tiempo después de que la vieja empieza a salir,
+ * ≈ 300 ms antes de que la vieja termine (salida ≈ DESARME_MAX + persiana ≈ 0.5 s). Nunca hay pantalla vacía.
+ */
+export const EMPALME_MS = QUIETO ? 60 : Math.round((DESARME_MAX + DUR.media * 0.8 - 0.3) * 1000);
 
 /** La línea guía de donde nace la escena (y adonde regresa al salir). */
 export const GUIA: Variants = QUIETO

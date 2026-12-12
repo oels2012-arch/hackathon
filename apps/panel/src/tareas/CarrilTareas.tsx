@@ -9,13 +9,13 @@ import { quitarTarea, useTareas, type Tarea } from './tareas';
 function Anillo({ t }: { t: Tarea }) {
   const p = t.progreso;
   return (
-    <span className={`anillo${p === null && t.estado === 'trabajando' ? ' anillo--gira' : ''}`} style={{ '--p': p ?? 0.28 } as CSSProperties} aria-hidden="true">
+    <span className={`carril__anillo${p === null && t.estado === 'trabajando' ? ' carril__anillo--gira' : ''}`} style={{ '--p': p ?? 0.28 } as CSSProperties} aria-hidden="true">
       <svg viewBox="0 0 36 36">
-        <circle className="anillo__base" cx="18" cy="18" r="15.5" pathLength={1} />
-        <circle className="anillo__avance" cx="18" cy="18" r="15.5" pathLength={1} />
+        <circle className="carril__anillo__base" cx="18" cy="18" r="15.5" pathLength={1} />
+        <circle className="carril__anillo__avance" cx="18" cy="18" r="15.5" pathLength={1} />
       </svg>
-      {t.estado === 'lista' && <Icono nombre="palomita" className="anillo__marca" />}
-      {t.estado === 'error' && <Icono nombre="cerrar" className="anillo__marca" />}
+      {t.estado === 'lista' && <Icono nombre="palomita" className="carril__anillo__marca" />}
+      {t.estado === 'error' && <Icono nombre="cerrar" className="carril__anillo__marca" />}
     </span>
   );
 }

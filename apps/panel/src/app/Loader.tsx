@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { Logo } from './Logo';
+import { fuentesListas } from './useCarga';
 
 const DURACION_MS = 2100;
 const LLEGAN_MS = 1250;
@@ -27,12 +28,14 @@ export function Loader({ alTerminar }: { alTerminar: () => void }) {
 
   useEffect(() => {
     // Reducir movimiento: no hay loader animado (CSS lo oculta); el panel aparece con un fundido.
-    if (quieto) { const t = setTimeout(() => fin.current(), 50); return () => clearTimeout(t); }
+    // T-042: además del tiempo del loader, se esperan las letras (tope 1.5 s) para que no cambien de golpe al salir.
+    let vivo = true;
+    const letras = fuentesListas(1500);
+    if (quieto) { void letras.then(() => { if (vivo) fin.current(); }); return () => { vivo = false; }; }
     const salir = () => setSaliendo(true);
-    const total = DURACION_MS;
-    const t = setTimeout(salir, total);
+    const t = setTimeout(() => { void letras.then(() => { if (vivo) salir(); }); }, DURACION_MS);
     addEventListener('keydown', salir, { once: true });
-    return () => { clearTimeout(t); removeEventListener('keydown', salir); };
+    return () => { vivo = false; clearTimeout(t); removeEventListener('keydown', salir); };
   }, [quieto]);
 
   // Por si el navegador no avisa el fin del fundido (pestaña en segundo plano).

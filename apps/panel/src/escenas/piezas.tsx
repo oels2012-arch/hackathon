@@ -38,7 +38,7 @@ export function Escena({ id, tono, frase, clase, children, pie }: MarcoProps) {
  * y se desarma al salir. Ver textoArmado.tsx (T-040). El lector de pantalla lee la frase completa.
  */
 export function Insight({ texto }: { texto: string }) {
-  return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto + 0.3} />;
+  return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto + 0.15} />;
 }
 
 /** Cuenta de `desde` a `hasta` empezando en `retraso` s. Sin movimiento: el valor final directo. */

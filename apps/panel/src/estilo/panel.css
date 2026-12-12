@@ -50,9 +50,10 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .barra__der { display: flex; align-items: center; gap: var(--esp-3); min-width: 0; }
 .barra__negocio { color: var(--color-texto-suave); display: flex; align-items: baseline; gap: var(--esp-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .barra__demo { display: none; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tono-clientes); font-weight: var(--peso-medio); }
+/* T-042: solo el ícono (sin círculo de fondo ni borde); el área táctil sigue siendo de 44 px y el foco se ve */
 .tema {
-  width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--color-linea);
-  background: var(--color-superficie); display: grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; border: 0; background: none; padding: 0; color: var(--color-texto);
+  display: grid; place-items: center; flex: none; border-radius: var(--radio-s);
   transition: transform var(--dur-media) var(--curva-entra);
 }
 .tema:hover { transform: rotate(-20deg); }

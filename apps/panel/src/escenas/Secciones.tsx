@@ -7,7 +7,7 @@ import { Estrella } from '../graficas/Estrella';
 import { APARECE, CRECE_X, DUR, FILA, PASO, REMATE, TIEMPO, TRAZO, entra } from './coreografia';
 import {
   diaLargo, ejemplo, horaTexto, usar, vocabularioEjemplo,
-  type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosRanking, type DatosResumen, type DatosSiguiente, type DatosVentasFoco,
+  type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosPerdidos, type DatosRanking, type DatosResumen, type DatosSiguiente, type DatosVentasFoco,
 } from './datos';
 import { Contador, Escena, colorPersona, useVocabulario } from './piezas';
 import { Anillo, BarrasVivas, ColumnasVivas, Filas } from './vivas';
@@ -171,6 +171,11 @@ const dFrecuentes = (x: unknown) => usar<DatosRanking>(x, ['puntos'], ejemplo.fr
 export const SENALAR_FRECUENTES = 'escena-frecuentes-primero';
 export function fraseFrecuentes(x?: unknown, v?: Vocabulario): string {
   const d = dFrecuentes(x);
+  if ((d as Partial<DatosPerdidos>).perdidos) {
+    const n = (d as DatosPerdidos).total;
+    if (!n) return `Todos tus ${voc(v).clientes} han vuelto este mes.`;
+    return `${numero(n)} ${n === 1 ? voc(v).cliente : voc(v).clientes} llevan más de un mes sin venir.`;
+  }
   const p = d.puntos[0];
   if (!p) return 'Aún no hay visitas.';
   return `${primer(p.etiqueta)} es tu ${voc(v).cliente} más fiel: ${numero(p.valor)} visitas.`;

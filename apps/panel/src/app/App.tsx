@@ -287,6 +287,20 @@ export function App() {
 
   const clicSub = (e: MouseEvent, id: IdEscena) => { e.preventDefault(); irA(id); };
 
+  // T-042 · La pestaña activa cambia cuando la escena nueva EMPIEZA a entrar (no antes de que salga la vieja).
+  const [pestana, setPestana] = useState<IdEscena | null>(escena);
+  const conEscenario = !reposo && !respuesta;
+  useEffect(() => { if (!conEscenario) setPestana(escena); }, [conEscenario, escena]);
+  const alEntrar = useCallback((id: IdEscena) => setPestana(id), []);
+  // En el celular la tira de pestañas se desliza: la activa se trae al centro para que siempre se vea.
+  const tira = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const el = tira.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el) return;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: quieto || cargando ? 'auto' : 'smooth' });
+  }, [pestana, idSeccion, cargando]);
+
   const propsOrbe = {
     estado: usaAgente ? asistente.estado : cerebro.estado,
     modoVoz: usaAgente ? asistente.modoVoz : cerebro.escuchando,
@@ -329,10 +343,10 @@ export function App() {
 
       {!reposo && seccion.subsecciones.length > 1 && (
         <nav className="subsecciones" aria-label={`${seccion.nombre}: subsecciones`} data-seccion={idSeccion}>
-          <ul className="subsecciones__lista">
+          <ul className="subsecciones__lista" ref={tira}>
             {seccion.subsecciones.map((s) => (
               <li key={s.escena}>
-                <a href={rutaDe(s.escena)} className="subsecciones__op" aria-current={s.escena === escena && !respuesta ? 'page' : undefined} onClick={(e) => clicSub(e, s.escena)}>
+                <a href={rutaDe(s.escena)} className="subsecciones__op" aria-current={s.escena === pestana && !respuesta ? 'page' : undefined} onClick={(e) => clicSub(e, s.escena)}>
                   {s.nombre}
                 </a>
               </li>
@@ -348,7 +362,7 @@ export function App() {
           <>
             {respuesta
               ? <section className="escenario-marco" aria-label="Respuesta"><Respuesta respuesta={respuesta.r} pregunta={respuesta.pregunta} onPreguntar={preguntar} /></section>
-              : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} />}
+              : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} alEntrar={alEntrar} />}
             {escena === 'config.inicio' && conexiones && (
               <div className="escenario-conexiones"><Conexiones abiertoAlInicio /></div>
             )}

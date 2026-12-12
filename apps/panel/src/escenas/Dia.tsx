@@ -84,9 +84,10 @@ function masLlena(d: DatosDia): number {
 export function fraseDia(datos?: unknown, vv?: Vocabulario): string {
   const d = datosDia(datos);
   const v = palabras(vv ?? vocabularioEjemplo());
-  if (!d.citas.length) return 'Hoy no hay citas todavía.';
+  const cuando = d.dicho ? d.dicho.charAt(0).toUpperCase() + d.dicho.slice(1) : 'Hoy';
+  if (!d.citas.length) return `${cuando} no hay citas todavía.`;
   const k = masLlena(d);
-  return `Hoy: ${numero(d.citas.length)} citas. ${d.personas[k]?.nombre ?? ''} es el ${v.persona} con más.`;
+  return `${cuando}: ${numero(d.citas.length)} citas. ${d.personas[k]?.nombre ?? ''} es el ${v.persona} con más.`;
 }
 
 export function EscenaDia({ datos }: { datos?: unknown }) {

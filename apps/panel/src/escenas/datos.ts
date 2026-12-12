@@ -22,15 +22,17 @@ export interface DatosSemana {
   abre: number; cierra: number; personas: Persona[];
   dias: { etiqueta: string; numero: number; hoy: boolean; citas: Bloque[] }[];
 }
-export interface DatosDia { abre: number; cierra: number; personas: Persona[]; citas: Bloque[] }
+export interface DatosDia { abre: number; cierra: number; personas: Persona[]; citas: Bloque[]; /** "mañana", "el viernes"… (sin él: hoy). */ dicho?: string }
 export interface DatosAgendar extends DatosDia { nueva: Bloque & { cuando: string } }
 export interface DatosReagendar extends DatosDia { mover: Bloque; a: { persona: number; ini: number } }
 export interface Fila { titulo: string; detalle: string; extra?: string; marca?: 'mal' | 'bien' }
-export interface DatosCancelaciones { total: number; perdido: number; moneda: string; filas: Fila[]; propuesta?: { cliente: string; libre: string } }
+export interface DatosCancelaciones { total: number; canceladas?: number; noVinieron?: number; perdido: number; moneda: string; filas: Fila[]; propuesta?: { cliente: string; libre: string } }
 export interface DatosLista { total: number; filas: Fila[] }
 export interface DatosNuevos { total: number; nombres: string[] }
 export interface Punto { etiqueta: string; valor: number }
 export interface DatosRanking { unidad: 'dinero' | 'numero'; moneda: string; puntos: Punto[] }
+/** Clientes que dejaron de venir (> 30 días): la barra es cuántos días llevan sin venir. */
+export interface DatosPerdidos extends DatosRanking { perdidos: true; total: number }
 /** Ventas por día con un día en foco ("ayer", "el lunes"). */
 export interface DatosVentasFoco extends DatosRanking { foco: number; dicho: string }
 export interface DatosFicha { nombre: string; visitas: number; gastado: number; moneda: string; cadaCuanto: number; ultimo: string; nota?: string }
@@ -196,9 +198,9 @@ export const ejemplo = {
     return { abre: d.abre * 60, cierra: d.cierra * 60, personas: personas(d), dias };
   },
 
-  dia(): DatosDia {
+  dia(fecha?: Date, dicho?: string): DatosDia {
     const { d, ahora } = base();
-    return { abre: d.abre * 60, cierra: d.cierra * 60, personas: personas(d), citas: citasDelDia(d, ahora).map((c) => bloque(d, c)) };
+    return { abre: d.abre * 60, cierra: d.cierra * 60, personas: personas(d), citas: citasDelDia(d, fecha ?? ahora).map((c) => bloque(d, c)), dicho };
   },
 
   agendar(): DatosAgendar {
@@ -235,7 +237,8 @@ export const ejemplo = {
     const cs = d.citas.filter((c) => (c.estado === 'cancelada' || c.estado === 'no_vino') && c.inicio >= desde && c.inicio < hasta).reverse();
     const o = d.ofertas[0];
     return {
-      total: cs.length, perdido: cs.reduce((s, c) => s + precio(d, c), 0), moneda: d.negocio.moneda,
+      total: cs.length, canceladas: cs.filter((c) => c.estado === 'cancelada').length, noVinieron: cs.filter((c) => c.estado === 'no_vino').length,
+      perdido: cs.reduce((s, c) => s + precio(d, c), 0), moneda: d.negocio.moneda,
       filas: cs.slice(0, 6).map((c) => ({
         titulo: nombre(d.clientes, c.cliente_id),
         detalle: `${DIAS[c.inicio.getDay()]} ${horaTexto(minDe(c.inicio))} · ${nombre(d.personas, c.persona_id)}`,
@@ -282,6 +285,19 @@ export const ejemplo = {
       .sort((a, b) => b.valor - a.valor)
       .slice(0, 5);
     return { unidad: 'numero', moneda: d.negocio.moneda, puntos };
+  },
+
+  /** Clientes que vinieron alguna vez y llevan más de 30 días sin venir (los que más tiempo llevan, primero). */
+  perdidos(): DatosPerdidos {
+    const { d, ahora } = base();
+    const visitas = conteoVisitas(d, sumarDias(ahora, -365), ahora);
+    const limite = sumarDias(ahora, -30);
+    const todos = d.clientes
+      .map((c) => ({ c, ultima: visitas.get(c.id)?.ultima ?? null }))
+      .filter((x): x is { c: typeof x.c; ultima: Date } => !!x.ultima && x.ultima < limite)
+      .map(({ c, ultima }) => ({ etiqueta: c.nombre.split(' ').slice(0, 2).join(' '), valor: Math.floor((ahora.getTime() - ultima.getTime()) / 86400000) }))
+      .sort((a, b) => b.valor - a.valor);
+    return { unidad: 'numero', moneda: d.negocio.moneda, puntos: todos.slice(0, 5), perdidos: true, total: todos.length };
   },
 
   ficha(): DatosFicha {

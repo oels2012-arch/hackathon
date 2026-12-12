@@ -128,7 +128,8 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
     case 'citas.cancelaciones': {
       if (x.accion !== 'cancelar') {
         const c = ejemplo.cancelaciones();
-        return consulta(i, id, { total: c.filas.filter((f) => f.extra === 'Canceló').length, noVinieron: c.filas.filter((f) => f.extra === 'No vino').length });
+        // Las mismas cuentas que la escena (toda la semana, no solo las filas que se ven).
+        return consulta(i, id, { total: c.canceladas ?? 0, noVinieron: c.noVinieron ?? 0 }, c);
       }
       return cancelar(i, d, ahora);
     }
@@ -174,7 +175,9 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       const dia = fechaDe(x.dia?.fecha, ahora);
       const p = personaDe(d, x.persona);
       const cs = citasDelDia(d, dia).filter((c) => !p || c.persona_id === p.id);
-      return consulta(i, id, { total: cs.length });
+      // La escena enseña el MISMO día que se preguntó (no siempre hoy).
+      const dicho = mismoDia(dia, ahora) ? undefined : x.dia?.dicho;
+      return consulta(i, id, { total: cs.length }, p ? undefined : ejemplo.dia(dia, dicho));
     }
     case 'clientes.todos': {
       const c = clienteDe(d, x.cliente);
@@ -184,6 +187,11 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
     case 'clientes.nuevos':
       return consulta(i, id, { total: ejemplo.nuevos().total });
     case 'clientes.frecuentes': {
+      // "¿Qué clientes no han regresado?": los que llevan más de 30 días sin venir, no el más fiel.
+      if (x.perdidos) {
+        const p = ejemplo.perdidos();
+        return consulta(i, id, { total: p.total }, p);
+      }
       const top = ejemplo.frecuentes().puntos[0];
       return consulta(i, id, { top: top ? { nombre: top.etiqueta, valor: top.valor } : undefined });
     }

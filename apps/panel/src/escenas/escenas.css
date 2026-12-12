@@ -5,6 +5,8 @@
  */
 
 .escenario { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; overflow-x: clip; }
+/* T-042: la escena que sale y la que entra viven en la MISMA celda (se empalman, nunca hay hueco). */
+.escenario > * { grid-area: 1 / 1; }
 
 .escena {
   --persona-0: var(--tono-agenda);

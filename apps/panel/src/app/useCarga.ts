@@ -13,3 +13,13 @@ export function useCarga<T>(cargar: () => Promise<T>, clave: unknown[]): { datos
   }, clave);
   return { datos, error };
 }
+
+/**
+ * T-042 · Las letras del panel ya cargadas (document.fonts.ready), con tope: si tardan más de `topeMs`, se sigue.
+ * El loader espera esto antes de irse, para que la letra no cambie de golpe al aparecer el panel.
+ */
+export function fuentesListas(topeMs = 1500): Promise<void> {
+  const fuentes = typeof document !== 'undefined' ? document.fonts : undefined;
+  if (!fuentes || fuentes.status === 'loaded') return Promise.resolve();
+  return Promise.race([fuentes.ready.then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, topeMs))]);
+}

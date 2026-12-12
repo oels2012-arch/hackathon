@@ -12,12 +12,14 @@ interface Props {
   datos?: unknown;
   clave: number;
   vocabulario: Vocabulario;
+  /** Cuándo EMPIEZA la entrada de la escena (T-042: las pestañas cambian ahí, no antes). */
+  alEntrar?: (id: IdEscena) => void;
 }
 
-export function Escenario({ escena, seccion, datos, clave, vocabulario }: Props) {
+export function Escenario({ escena, seccion, datos, clave, vocabulario, alEntrar }: Props) {
   return (
     <section className="escenario-marco" data-seccion={seccion.id} aria-label={seccion.nombre}>
-      <EscenarioEscenas id={escena} datos={datos} vocabulario={vocabulario} clave={clave} />
+      <EscenarioEscenas id={escena} datos={datos} vocabulario={vocabulario} clave={clave} alEntrar={alEntrar as ((id: string) => void) | undefined} />
     </section>
   );
 }
