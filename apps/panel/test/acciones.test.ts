@@ -139,6 +139,9 @@ describe('lo de paga', () => {
     expect(esDePaga('¿Por qué bajaron mis ventas el martes?')).toBe(true);
     expect(esDePaga('¿A quién le debo mandar promo? recomiéndame')).toBe(true);
     expect(esDePaga('¿Cuántas citas tengo hoy?')).toBe(false);
+    // Lo que el panel revisa es la frase ya normalizada de entender().
+    expect(esDePaga(entender('¿Por qué bajaron mis ventas el martes?', contextoDemo()).normal)).toBe(true);
+    expect(esDePaga(entender('¿Cuánto vendí esta semana?', contextoDemo()).normal)).toBe(false);
   });
 
   it('Conexiones: en gratis abre el paywall; en Pro abre las conexiones', () => {

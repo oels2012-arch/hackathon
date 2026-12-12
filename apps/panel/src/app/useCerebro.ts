@@ -77,14 +77,15 @@ export function useCerebro(manos: Manos) {
     const t0 = performance.now();
     setSugerencias([]);
 
+    // "¿Por qué…?", "¿qué me recomiendas?": análisis libre = IA de Pro (aunque toque un tema del catálogo).
+    if (esDePaga(e.normal) && m.current.plan === 'gratis') {
+      await decir({ piezas: [], texto: 'Eso lo analiza la IA de Pro.' }, mio);
+      terminar(mio);
+      await pagar('Análisis con IA');
+      return;
+    }
     if (!e.ok) {
       const frase = e.intenciones[0]?.frase ?? '';
-      if (esDePaga(frase)) {
-        await decir({ piezas: [], texto: 'Eso lo analiza la IA de Pro.' }, mio);
-        terminar(mio);
-        await pagar('Análisis con IA');
-        return;
-      }
       setSugerencias(e.sugerencias);
       const texto = frase ? FIJAS.no_entendi : FIJAS.no_te_escuche;
       await decir({ piezas: [{ t: 'f', id: frase ? 'no_entendi' : 'no_te_escuche' }], texto }, mio);

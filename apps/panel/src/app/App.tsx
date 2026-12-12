@@ -145,6 +145,13 @@ export function App() {
 
   const datosEscena = escena === 'config.inicio' ? { plan, onElegir: (id: IdOpcion) => void elegirOpcion(id) } : datos;
 
+  // Al abrir Conexiones, se trae a la vista (no se queda escondida bajo el pie).
+  useEffect(() => {
+    if (!conexiones) return;
+    const t = setTimeout(() => document.querySelector('.escenario-conexiones')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    return () => clearTimeout(t);
+  }, [conexiones]);
+
   // Escape regresa al reposo.
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !reposo && !document.querySelector('[data-paywall]')) irA(null); };
