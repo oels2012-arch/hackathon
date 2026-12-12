@@ -41,3 +41,11 @@
 - Cada tarea con IA SIEMPRE se cobra con margen (≥3× su costo), aunque sea Haiku. 1 crédito ≈ $1 MXN.
   - 10 preguntas escritas (Haiku) = 1 crédito · leer foto/PDF = 1 crédito · 1 min de voz = 5 créditos.
 - Planes: Gratis $0 (sin IA) · Con voz $349 (300 créditos, 3 personas) · Negocio $899 (900 créditos, 10 personas) · Recarga 200 créditos $199.
+
+## Storytelling v2 (Eddy, 11 dic noche)
+- Loader ~1 s: partículas → orbe con ojos (el personaje, como la nube de Genie) → portada.
+- Portada: orbe + "El panel que se adapta a ti." (fuera "Tu {giro} ya quedó" como titular; los giros pasan a una cinta).
+- Íconos tipo sticker (Genie): color plano vivo, borde blanco, inclinados. Fuera el 3D/vinil. Fondos pastel que cambian por momento.
+- Componentes tipo Genie: frase con íconos entre palabras, botón que crece, palabras gigantes, bento con mini pantallas, cinta de giros, orbe asomándose al cierre.
+- **Video de ejemplo dentro del scroll**: reproductor fijo con barra de progreso que avanza al bajar; historia de El Güero Barbería de punta a punta, narrada por el orbe.
+- Efecto carril curvo arrastrable (WebGL) con capturas reales del panel. Efecto colección que se abre al bajar con 14 giros.
