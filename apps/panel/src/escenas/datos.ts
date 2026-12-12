@@ -166,7 +166,7 @@ export const ejemplo = {
       const ahoraMismo = suyas.find((c) => c.inicio <= ahora && c.fin > ahora);
       const prox = suyas.find((c) => c.inicio > ahora);
       const estado: EstadoLugar = ahoraMismo ? 'ocupado' : prox && prox.inicio.getTime() - ahora.getTime() <= MIN_CITA_PRONTO * 60000 ? 'reservado' : 'libre';
-      const detalle = ahoraMismo ? `Hasta las ${horaTexto(minDe(ahoraMismo.fin))}` : prox ? `Cita a las ${horaTexto(minDe(prox.inicio))}` : 'Sin citas';
+      const detalle = ahoraMismo ? `Hasta ${horaTexto(minDe(ahoraMismo.fin))}` : prox ? `Cita ${horaTexto(minDe(prox.inicio))}` : 'Sin citas';
       return { ...l, estado, detalle };
     });
     return { lugares };

@@ -91,7 +91,7 @@
    * Hoy = menta (marca) · Citas = azul · Clientes = ámbar · Ventas = naranja · Equipo = violeta · Configuración = gris morado.
    * -suave: fondo de botones/pastillas · -luz: lo que pinta el fondo del escenario.
    */
-  --seccion-hoy: oklch(60% 0.15 162);
+  --seccion-hoy: #00A76C; /* menta de la marca */
   --seccion-citas: oklch(57% 0.16 252);
   --seccion-clientes: oklch(68% 0.15 75);
   --seccion-ventas: oklch(64% 0.17 48);
@@ -117,6 +117,10 @@
   --seccion-ventas-tinta: var(--tinta-oscura);
   --seccion-equipo-tinta: var(--tinta-clara);
   --seccion-config-tinta: var(--tinta-clara);
+  /* Mapa del local: atendiendo = rojo · cita pronto (≤ 30 min) = amarillo · disponible = verde. Misma luz y fuerza. */
+  --estado-ocupado: oklch(58% 0.2 27);
+  --estado-pronto: oklch(80% 0.17 92);
+  --estado-libre: oklch(62% 0.17 152);
 
   /* Escenario: profundidad del fondo, cambio de toma y orbe vivo */
   --fondo-reja: oklch(24% 0.035 205 / 0.07);
@@ -206,6 +210,9 @@
   --seccion-equipo-tinta: var(--tinta-oscura);
   --seccion-config-tinta: var(--tinta-oscura);
   --tinta-oscura: oklch(17% 0.03 210);
+  --estado-ocupado: oklch(72% 0.17 27);
+  --estado-pronto: oklch(87% 0.16 95);
+  --estado-libre: oklch(78% 0.17 152);
   --fondo-reja: oklch(96% 0.01 175 / 0.06);
   --velo: oklch(17% 0.03 210 / 0.72);
 }
