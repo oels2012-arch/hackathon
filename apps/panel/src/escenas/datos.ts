@@ -31,6 +31,8 @@ export interface DatosLista { total: number; filas: Fila[] }
 export interface DatosNuevos { total: number; nombres: string[] }
 export interface Punto { etiqueta: string; valor: number }
 export interface DatosRanking { unidad: 'dinero' | 'numero'; moneda: string; puntos: Punto[] }
+/** Ventas por día con un día en foco ("ayer", "el lunes"). */
+export interface DatosVentasFoco extends DatosRanking { foco: number; dicho: string }
 export interface DatosFicha { nombre: string; visitas: number; gastado: number; moneda: string; cadaCuanto: number; ultimo: string; nota?: string }
 export interface DatosRegistrar { antes: number; monto: number; moneda: string; cliente: string; persona: string }
 export interface DatosOcupacion { personas: { nombre: string; color: number; pct: number }[] }
@@ -301,6 +303,23 @@ export const ejemplo = {
     finAnt.setHours(23, 59, 0, 0);
     const puntos = ventas(d, 'semana', finAnt).por_dia.map((p) => ({ etiqueta: p.etiqueta[0]!.toUpperCase() + p.etiqueta.slice(1), valor: p.valor }));
     return { unidad: 'dinero', moneda: d.negocio.moneda, puntos };
+  },
+
+  /**
+   * T-038 · Ventas de los últimos días abiertos que terminan en `fecha` (YYYY-MM-DD), con ese día en foco.
+   * Para "las ventas de ayer": la columna de ayer se marca y la cifra es la de ese día (no la de la semana).
+   */
+  ventasRecientes(fecha: string, dicho: string, dias = 6): DatosVentasFoco {
+    const { d } = base();
+    const [y, m, dd] = fecha.split('-').map(Number);
+    let dia = new Date(y!, (m ?? 1) - 1, dd ?? 1);
+    const puntos: Punto[] = [];
+    for (let k = 0; puntos.length < dias && k < 21; k++, dia = sumarDias(dia, -1)) {
+      if (k > 0 && !d.dias.includes(dia.getDay())) continue;
+      const fin = new Date(dia); fin.setHours(23, 59, 0, 0);
+      puntos.unshift({ etiqueta: DIAS[dia.getDay()]!, valor: ventas(d, 'hoy', fin).total });
+    }
+    return { unidad: 'dinero', moneda: d.negocio.moneda, puntos, foco: puntos.length - 1, dicho };
   },
 
   ventasPersona(): DatosRanking {

@@ -202,6 +202,12 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       return consulta(i, id, { ultimoServicio: f.ultimo.split(' · ')[0] }, f);
     }
     case 'ventas.dia': {
+      // "Las ventas de ayer" / "¿cuánto vendí el lunes?": la escena enfoca ese día y la cifra es la de ese día.
+      if (x.dia && x.dia.fecha < isoDe(ahora)) {
+        const r = ejemplo.ventasRecientes(x.dia.fecha, x.dia.dicho);
+        const enFoco = r.puntos[r.foco];
+        return consulta(i, id, { vendido: (enFoco?.valor ?? 0) / 100 }, r);
+      }
       const v = ejemplo.ventasDia();
       const total = v.puntos.reduce((s, p) => s + p.valor, 0);
       const top = [...v.puntos].sort((a, b) => b.valor - a.valor)[0];

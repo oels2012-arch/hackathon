@@ -21,13 +21,22 @@
 .escena[data-tono='config'] { --tono: var(--seccion-config); --tono-suave: var(--seccion-config-suave); }
 .escena__grafico { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--esp-5); }
 
-/* Insight: centrado, palabra por palabra, nunca párrafo */
+/* Insight: centrado, en escalera (línea por línea), nunca párrafo */
 .insight {
   font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.1; letter-spacing: -0.015em; font-weight: var(--peso-normal);
   max-width: 22ch; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.28em;
 }
-.insight__mascara { display: inline-block; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
-.insight__palabra { display: inline-block; }
+.insight:has(.insight__linea) { flex-direction: column; align-items: center; flex-wrap: nowrap; }
+.insight__medida { display: inline-block; }
+.insight__mascara { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.insight__linea { display: block; white-space: nowrap; }
+
+/* Línea guía de donde nace la escena (cambio tipo motion graphics) */
+.escena { position: relative; }
+.escena__guia {
+  position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: var(--radio-total);
+  background: linear-gradient(90deg, transparent, var(--tono), transparent); transform-origin: center; pointer-events: none; z-index: 3;
+}
 
 /* Marcas comunes */
 .marca { display: inline-grid; place-items: center; pointer-events: none; }
@@ -44,7 +53,7 @@
 .leyenda__punto { width: 0.9rem; height: 0.9rem; border-radius: var(--radio-total); background: var(--p); flex: none; }
 
 /* ── Calendario de la semana ─────────────────────────────── */
-.semana { --cabeza: 3.75rem; --alto: clamp(15rem, 40dvh, 28rem); position: relative; width: 100%; max-width: 48rem; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
+.semana { --cabeza: 3.75rem; --alto: clamp(12rem, calc(100dvh - var(--alto-pie, 0px) - 29rem), 26rem); position: relative; width: 100%; max-width: 48rem; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
 .semana__horas { position: relative; margin-top: calc(var(--cabeza) + var(--esp-2)); height: var(--alto); }
 .semana__horas li, .dia__horas li { position: absolute; left: 0; translate: 0 -50%; color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
 .semana__dias { display: grid; grid-template-columns: repeat(var(--dias), minmax(0, 1fr)); gap: var(--esp-1); }
@@ -178,6 +187,9 @@
 .cols__col { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: var(--esp-2); min-width: 0; }
 .cols__cifra { position: relative; width: 0; min-height: 5.5rem; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: var(--esp-1); white-space: nowrap; font-family: var(--letra-titulo); font-size: var(--texto-m); color: var(--tono); }
 .cols__marca { width: 2.5rem; height: 2.5rem; flex: none; }
+/* La cifra de la primera y la última columna no se sale de la pantalla */
+.cols__col:first-child .cols__cifra { width: 100%; align-items: flex-start; }
+.cols__col:last-child .cols__cifra { width: 100%; align-items: flex-end; }
 .cols__pista { width: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .cols__barra { display: block; width: 100%; max-width: 4rem; border-radius: var(--radio-m) var(--radio-m) var(--radio-s) var(--radio-s); background: var(--tono-suave); transform-origin: bottom; }
 .cols__col.es-max .cols__barra { background: var(--tono); }
@@ -213,24 +225,21 @@
 .horarios__franja { position: absolute; top: 0; bottom: 0; border-radius: var(--radio-total); background: var(--p); transform-origin: left; }
 .horarios__horas { grid-area: h; color: var(--color-texto-suave); }
 
-/* Configuración: fondo gris morado, opciones grandes con ícono */
-.escena--config { background: var(--tono-suave); border-radius: var(--radio-l); padding: var(--esp-6) var(--esp-4); }
-.opciones { width: 100%; max-width: 52rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--esp-4); }
+/* Configuración (T-038): nada de cards. Ícono pequeño + texto de acompañamiento, mucho aire. */
+.opciones { width: 100%; max-width: 46rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-5) var(--esp-4); }
 .opcion {
-  position: relative; width: 100%; min-height: 9.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--esp-3);
-  padding: var(--esp-4); border-radius: var(--radio-l); border: 1px solid color-mix(in oklab, var(--tono) 30%, transparent);
-  background: color-mix(in oklab, var(--color-superficie) 70%, transparent);
-  transition: border-color var(--dur-rapida) var(--curva-entra), translate var(--dur-rapida) var(--curva-entra);
+  position: relative; width: 100%; display: flex; align-items: center; gap: var(--esp-3); text-align: left;
+  padding: var(--esp-2); border: 0; border-radius: var(--radio-m); background: none;
 }
-.opcion:hover { border-color: var(--tono); translate: 0 -2px; }
-.opcion:active { translate: 0 0; }
-.opcion__icono { width: 3.5rem; height: 3.5rem; stroke: var(--tono); stroke-width: 2.2; }
-.opcion__texto { font-family: var(--letra-titulo); font-size: var(--texto-m); line-height: 1.15; }
-.opcion__candado { position: absolute; top: var(--esp-3); right: var(--esp-3); width: 1.5rem; height: 1.5rem; stroke: var(--color-texto-suave); }
+.opcion__icono { width: 2.25rem; height: 2.25rem; flex: none; stroke: var(--tono); stroke-width: 2.6; transition: transform var(--dur-media) var(--curva-entra); }
+.opcion:hover .opcion__icono { transform: translateY(-2px) scale(1.08); }
+.opcion__texto { font-weight: var(--peso-fuerte); font-size: var(--texto-m); line-height: 1.2; }
+.opcion:hover .opcion__texto { text-decoration: underline; text-decoration-color: var(--tono); text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+.opcion__candado { position: static; width: 1.25rem; height: 1.25rem; stroke: var(--color-texto-suave); flex: none; }
 
 @media (min-width: 48rem) {
-  .escena { gap: var(--esp-7); }
+  .escena { gap: var(--esp-5); }
   .semana { grid-template-columns: 2.25rem minmax(0, 1fr); }
   .semana__dias { gap: var(--esp-3); }
-  .opciones { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .opciones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-7) var(--esp-6); }
 }

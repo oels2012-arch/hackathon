@@ -33,6 +33,8 @@ interface Manos {
   conVoz?: boolean;
   /** Oír primero con el navegador (Web Speech) y Whisper solo de respaldo. */
   preferirNavegador?: boolean;
+  /** Boca propia (demo /pro): el asistente de ElevenLabs dice la frase con la voz IQUORA. */
+  decir?: (texto: string) => Promise<Hablando>;
 }
 
 /** Sin voz: la frase se queda en pantalla el tiempo de leerla. */
@@ -66,7 +68,7 @@ export function useCerebro(manos: Manos) {
     setDicho(r.texto);
     setEstado('hablando');
     boca.current?.callar();
-    const b = m.current.conVoz === false ? leer(r.texto) : await hablar(r);
+    const b = m.current.decir ? await m.current.decir(r.texto) : m.current.conVoz === false ? leer(r.texto) : await hablar(r);
     boca.current = b;
     await b.termino;
   }, []);
@@ -157,6 +159,19 @@ export function useCerebro(manos: Manos) {
     alEntender: (e) => { void procesar(e, 'voz'); },
   });
 
+  /** Lo que el dueño dijo por voz a otro oído (el asistente de /pro): solo cambia la escena, sin contestar (contesta el asistente). */
+  const mostrarSolo = useCallback((texto: string) => {
+    const e = entender(texto, contextoDemo(m.current.seccion));
+    if (!e.ok || esDePaga(e.normal)) return false;
+    const [p] = planearTodo(e, { plan: m.current.plan });
+    if (!p) return false;
+    m.current.mostrar(p.escena, p.datos);
+    setTimeout(() => senalar(senalarDe(p.escena), 1400), ANTES_DE_SENALAR_MS);
+    if (p.liberado) setTimeout(() => m.current.alLiberar(p.liberado!), MIN_CAMBIO_MS);
+    if (p.cambio) anotarCambio({ ...p.cambio, via: 'voz', deshacer: p.deshacer ? () => { p.deshacer!(); m.current.refrescar(); } : undefined });
+    return true;
+  }, []);
+
   /** Escribir en la caja hace lo mismo que hablar. */
   const escribir = useCallback((texto: string) => {
     void procesar(entender(texto, contextoDemo(m.current.seccion)), 'clic');
@@ -194,6 +209,7 @@ export function useCerebro(manos: Manos) {
     demora,
     volumen,
     escribir,
+    mostrarSolo,
     alternarVoz,
     callar,
     pagar,

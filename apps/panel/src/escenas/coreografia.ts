@@ -22,7 +22,6 @@ export const CURVA = {
 
 /** Escalonados (segundos entre una pieza y la siguiente). */
 export const PASO = {
-  palabra: 0.08,
   fila: 0.07,
   columna: 0.09,
   dia: 0.16,
@@ -46,17 +45,34 @@ export const RESORTE: Transition = { type: 'spring', stiffness: 320, damping: 26
 export const entra = (delay = 0, dur: number = DUR.media): Transition => ({ duration: dur, ease: CURVA.entra, delay });
 export const sale = (dur: number = DUR.media * 0.6): Transition => ({ duration: dur, ease: CURVA.sale });
 
-/** Raíz de cada escena: entra con un leve acercamiento, sale subiendo y desvaneciéndose. */
+/**
+ * Raíz de cada escena (T-038, cambio tipo motion graphics): una línea del color de la sección se traza de lado a
+ * lado (GUIA) y desde ella se abre la escena como una persiana (de la línea hacia arriba y hacia abajo). Luego
+ * las líneas del insight suben en escalera, el gráfico se arma pieza por pieza y la cifra cuenta.
+ * Al salir: la persiana se cierra hacia la línea y la línea se recoge.
+ */
+const ABIERTO = 'inset(-30% -30% -30% -30%)';
+const CERRADO = 'inset(49% 0% 49% 0%)';
 export const ESCENA: Variants = {
-  oculto: { opacity: 0, scale: 0.985, y: 12 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: entra(0, DUR.media) },
-  sale: { opacity: 0, scale: 0.99, y: -16, transition: sale() },
+  oculto: { opacity: 0, clipPath: CERRADO },
+  visible: {
+    opacity: 1, clipPath: ABIERTO,
+    transition: { opacity: { duration: DUR.rapida }, clipPath: { duration: DUR.lenta, ease: CURVA.viaja, delay: 0.18 } },
+  },
+  sale: { opacity: 0, clipPath: CERRADO, transition: { clipPath: { duration: DUR.media, ease: CURVA.sale }, opacity: { duration: DUR.media, delay: DUR.rapida } } },
 };
 
-/** Palabra del insight: sube desde una máscara. */
-export const PALABRA: Variants = {
-  oculto: { opacity: 0, y: '0.6em' },
-  visible: (i: number) => ({ opacity: 1, y: 0, transition: entra(TIEMPO.texto + i * PASO.palabra, DUR.media) }),
+/** La línea guía de donde nace la escena. */
+export const GUIA: Variants = {
+  oculto: { scaleX: 0, opacity: 1 },
+  visible: { scaleX: [0, 1, 1], opacity: [1, 1, 0], transition: { duration: 1.1, times: [0, 0.3, 1], ease: CURVA.entra } },
+  sale: { scaleX: [1, 0], opacity: 1, transition: { duration: DUR.media, ease: CURVA.sale } },
+};
+
+/** Línea del insight: sube desde su máscara, una tras otra (escalera). */
+export const LINEA: Variants = {
+  oculto: { opacity: 0, y: '105%' },
+  visible: (i: number) => ({ opacity: 1, y: 0, transition: entra(TIEMPO.texto + 0.3 + i * 0.14, DUR.lenta) }),
   sale: { opacity: 0, transition: sale(DUR.rapida) },
 };
 
