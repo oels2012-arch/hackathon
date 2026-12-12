@@ -9,7 +9,16 @@
 - ✅ Voz de /gratis y /pro: si /oir da 401, entra con la sesión de ejemplo y reintenta (a8b4b4f).
 - ✅ Llaves OpenRouter (workspace YAKEDO) en la nube. Pasarela probada como ElevenLabs: Haiku (escalera vieja), primer token 1.7 s.
 - ✅ Panel publicado desde main 4b7a58d: pago de DEMOSTRACIÓN sin Stripe, planes gratis|pro|negocio ($349 con 14 días / $899), aviso del tope de voz. /oir en la nube: 401 sin sesión → el panel entra como El Güero → 200 (Whisper 0.5 s).
-- ⏳ En curso: (1) GLM 5.3 principal + Haiku 5.5 respaldo si tarda > 2.5 s (subagente, migración 0702); (2) pago simulado + panel alineado a planes gratis|pro|negocio (subagente); (3) faltan llaves de OpenRouter/ElevenLabs → subirlas, agente ElevenLabs → Custom LLM a la pasarela, publicar panel, prueba de punta a punta en /pro con latencia y gasto real.
+- ✅ Voz → pasarela: agente ElevenLabs `agent_2801m9kr7mgheqrvwst1360z4yk8` usa Custom LLM `…/ia/v1` (secreto `yakedo_pasarela_ia` en ElevenLabs), `custom_llm_extra_body` habilitado (pase del negocio). **Regresar si falla:** versión anterior `agtvrsn_1601m9kyheazf0wtn21tt5jcexm6` (LLM Haiku de ElevenLabs). ELEVENLABS_API_KEY en api-clientes.
+- ✅ GLM 5.3 principal + Haiku 5.5 respaldo (corte 2.5 s solo en voz; texto por `models`), 2 rondas de revisor: APROBADO. GLM con `reasoning.effort=low` (medido en OpenRouter real: 1a palabra 0.35–1.0 s; sin eso 1.25–2.9 s y a veces gasta todo max_tokens pensando; `enabled:false` → 400). Migración 0702 en dev y main; API publicada (eb05078).
+- 📣 **Para la sesión WEB (Eddy):** la web solo enlaza a la raíz del panel; la demo se presenta como Pro → el botón principal debería ir a `https://deskathon-panel.deskathon-clientes.workers.dev/pro` (y uno secundario a `/gratis`). No toqué apps/web porque `~/deskathon-wt/web` tiene 23 archivos sin guardar.
+- ⏳ **Ciclo de auto-mejora (23:05 → 01:05):** verificador E2E en producción · backend T-039 límites por plan (0805) + Lector R11 · auditoría de seguridad · auditoría de carriles de Diego (reservas 404, lista de espera, interno). Lecciones abajo en "Aprendizajes de la noche".
+- ⏳ En curso (viejo): (1) GLM 5.3 principal + Haiku 5.5 respaldo si tarda > 2.5 s (subagente, migración 0702); (2) pago simulado + panel alineado a planes gratis|pro|negocio (subagente); (3) faltan llaves de OpenRouter/ElevenLabs → subirlas, agente ElevenLabs → Custom LLM a la pasarela, publicar panel, prueba de punta a punta en /pro con latencia y gasto real.
+
+### Aprendizajes de la noche (ciclo de auto-mejora)
+1. Medir antes de confiar: GLM "rápido" en papel tardaba hasta 2.9 s por razonar; medirlo en OpenRouter real cambió el diseño (effort low).
+2. Un revisor independiente por ronda en todo lo de dinero encontró 6 bloqueantes reales en T-037 que las pruebas del implementador no veían.
+3. `revisar-carril.sh` marca features.json como "documento de decisión" aunque el cambio sea del orquestador: esperado, no es error.
 
 ## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
 - **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
