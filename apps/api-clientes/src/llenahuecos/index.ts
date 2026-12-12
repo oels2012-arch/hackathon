@@ -21,6 +21,7 @@ import {
 } from '../base';
 import { aAvisos, leerAvisos, leerNoOfrecidos, ligaDemo, proponerPara, proponerSiguiente, vencer } from './flujo';
 import { leerPlanLista } from './plan';
+import { alCrear } from '../reservas/eventos';
 
 type Ctx = Context<Entorno>;
 const TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
@@ -105,9 +106,13 @@ llenahuecos.post('/ofertas/:token', async (c) => {
         monto_centavos: Number(f.precio_centavos ?? 0), moneda: String(f.moneda ?? 'MXN'),
         ocurrio_en: puertosDe(c).reloj.ahora().toISOString(),
         dia: diaLocal(new Date(f.inicio as string), String(f.zona_horaria)), // la venta cuenta el día de la cita
-        rastreo: c.get('rastreo'),
+        // Sin `rastreo` ni nada fuera del contrato: el emisor real tiraría el aviso (T-090). El rastreo va en el log.
       };
       registrarEn(c, 'info', 'llenahuecos_aceptada', { hueco_id: f.hueco_id, cita_id: f.cita_id });
+      // La cita de quien aceptó también es una cita creada (citas_creadas en interno); el hueco llenado lleva el dinero recuperado.
+      enSegundoPlano(c, 'alCrear', () => alCrear(c, {
+        cita_id: String(f.cita_id), negocio_id: negocio, servicio_id: String(f.servicio_id), precio_centavos: Number(f.precio_centavos ?? 0), zona: String(f.zona_horaria),
+      }));
       enSegundoPlano(c, 'hueco_llenado', () => puertosDe(c).avisoInterno.avisar({ tipo: 'hueco_llenado', negocio_id: negocio, datos }));
       return c.json(validarSalida(OfertaRespondidaEsquema, { ok: true, estado: 'aceptada' }));
     }

@@ -11,7 +11,7 @@ import {
   crearBaseLocal, crearPuertosSimulados, RelojFijo, SegundoPlanoSimulado, type BaseLocal, type PuertosSimulados,
 } from '../../src/base/simulados';
 import { alCancelar, type CitaCanceladaEvento } from '../../src/reservas/eventos';
-import { entorno, GUERO, LUPITA } from '../apoyo';
+import { entorno, GUERO, LUPITA, pasaContrato } from '../apoyo';
 
 const G = 'el-guero-barberia';
 const SC = '40000000-0000-4000-8000-000000000001'; // Corte 30 min $150
@@ -191,6 +191,11 @@ describe('demo: Carlos cancela 4 pm → "Luis puede a las 4 pm, ¿le aviso?" →
     expect(luis).toMatchObject({ estado: 'confirmada', origen: 'llenahuecos', persona: { nombre: 'Toño' }, servicio: { nombre: 'Corte' } });
     const ev = puertos.avisoInterno.eventos.find((e) => e.tipo === 'hueco_llenado');
     expect(ev).toMatchObject({ negocio_id: GUERO, datos: { cita_id: luis!.id, servicio_id: SC, monto_centavos: 15000, moneda: 'MXN', dia: D } });
+    expect(await pasaContrato(ev!)).toBe(true); // T-090: el emisor real lo deja pasar (antes llevaba `rastreo` y se tiraba)
+    // La cita de Luis también es una cita creada para interno (citas_creadas), con el mismo precio.
+    const creada = puertos.avisoInterno.eventos.find((e) => e.tipo === 'cita_creada' && e.datos.cita_id === luis!.id);
+    expect(creada?.datos).toMatchObject({ servicio_id: SC, monto_centavos: 15000, moneda: 'MXN' });
+    expect(await pasaContrato(creada!)).toBe(true);
     expect((await delHueco(a('16:00')))[0]!.estado).toBe('aceptada');
     const le = ListaEsperaEsquema.parse(await (await ver('/lista-espera')).json());
     expect(le.lista.some((x) => x.cliente.id === LUIS)).toBe(false); // ya fue atendido

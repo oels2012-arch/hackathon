@@ -27,3 +27,18 @@ export function urlDev(): string | null {
 
 export const GUERO = '10000000-0000-4000-8000-000000000001';
 export const LUPITA = '10000000-0000-4000-8000-000000000002';
+
+/**
+ * ¿Este evento del puerto AvisoInterno lo dejaría pasar el emisor REAL hacia api-interna? (contrato `.strict()` de
+ * shared/avisos.ts: un campo de más —un teléfono, un rastreo— y el aviso no se manda). El simulado en memoria no valida.
+ */
+export async function pasaContrato(e: import('../src/base').EventoInterno): Promise<boolean> {
+  const { EmisorAviso } = await import('../src/base/aviso');
+  let enviado = false;
+  const emisor = new EmisorAviso({
+    secreto: 'secreto-de-prueba-solo-para-el-contrato-0123', reloj: { ahora: () => new Date() }, registrar: () => {},
+    transporte: async () => { enviado = true; return { status: 200 }; },
+  });
+  await emisor.avisar(e);
+  return enviado;
+}

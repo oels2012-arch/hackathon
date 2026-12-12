@@ -9,7 +9,7 @@ import { abrirSesion, type EventoInterno } from '../../src/base';
 import {
   crearBaseLocal, crearPuertosSimulados, RelojFijo, SegundoPlanoSimulado, type BaseLocal, type PuertosSimulados,
 } from '../../src/base/simulados';
-import { entorno, GUERO, LUPITA } from '../apoyo';
+import { entorno, GUERO, LUPITA, pasaContrato } from '../apoyo';
 
 const ZONA = 'America/Mexico_City';
 const G = 'el-guero-barberia';
@@ -124,6 +124,13 @@ describe('crear cita (R7–R11)', () => {
     expect(c.cita.servicio.nombre).toBe('Corte');
     expect(c.cita.fin).toBe(a(D, '11:30'));
     expect(c.cita.precio_centavos).toBe(15000);
+    // T-090: interno se entera de la cita nueva (sin datos personales; el día es el de hoy en la zona del negocio).
+    await ec.esperar();
+    const ev = puertos.avisoInterno.eventos.find((e) => e.tipo === 'cita_creada' && e.datos.cita_id === c.cita.id);
+    expect(ev).toEqual({ tipo: 'cita_creada', negocio_id: GUERO, datos: {
+      cita_id: c.cita.id, servicio_id: SC, monto_centavos: 15000, moneda: 'MXN', ocurrio_en: expect.any(String), dia: dia(0),
+    } });
+    expect(await pasaContrato(ev!)).toBe(true);
     const d = await disponibles(`servicio=${SC}&fecha=${dia(D)}&persona=${TONO}`);
     expect(d.horas.some((h) => h.inicio === a(D, '11:00'))).toBe(false);
     expect(d.horas.some((h) => h.inicio === a(D, '10:45'))).toBe(false); // se enciman 15 min
@@ -284,7 +291,9 @@ describe('cancelar con la liga (R13, R15, R16)', () => {
     const linea = log.mock.calls.map((x) => JSON.parse(String(x[0]))).find((l) => l.evento === 'cita_cancelada');
     expect(linea).toMatchObject({ rastreo: 'rastreo-cancelar-001', cita_id: citaId, cancelada_por: 'cliente' });
     const ev = puertos.avisoInterno.eventos.find((e) => e.tipo === 'cita_cancelada' && e.datos.cita_id === citaId);
-    expect(ev).toMatchObject({ negocio_id: GUERO, datos: { persona_id: TONO, servicio_id: SC, cancelada_por: 'cliente', inicio: a(D, '14:00'), rastreo: 'rastreo-cancelar-001' } });
+    // T-090: al puerto solo va lo del contrato (persona, horas, quién canceló y rastreo se quedan en el log de arriba).
+    expect(ev).toEqual({ tipo: 'cita_cancelada', negocio_id: GUERO, datos: { cita_id: citaId, servicio_id: SC, ocurrio_en: expect.any(String), dia: dia(0) } });
+    expect(await pasaContrato(ev!)).toBe(true);
     const d = await disponibles(`servicio=${SC}&fecha=${dia(D)}&persona=${TONO}`);
     expect(d.horas.some((h) => h.inicio === a(D, '14:00'))).toBe(true);
   });
@@ -376,7 +385,9 @@ describe('dueño: agenda, cancelar y crear a mano (R14, R17, R18)', () => {
     expect(r.status).toBe(200);
     expect(CitaCanceladaEsquema.parse(await r.json()).estado).toBe('cancelada');
     await ec.esperar();
-    expect(puertos.avisoInterno.eventos.find((e) => e.datos.cita_id === c.cita.id)?.datos.cancelada_por).toBe('dueno');
+    const ev = puertos.avisoInterno.eventos.find((e) => e.tipo === 'cita_cancelada' && e.datos.cita_id === c.cita.id);
+    expect(ev?.negocio_id).toBe(GUERO);
+    expect(await pasaContrato(ev!)).toBe(true);
     await error(await pedir(`/citas/${c.cita.id}/cancelar`, post(undefined, cookie)), 409, 'CONFLICTO');
     const d = await disponibles(`servicio=${SC}&fecha=${dia(D)}&persona=${TONO}`);
     expect(d.horas.some((h) => h.inicio === a(D, '15:00'))).toBe(true);
@@ -390,6 +401,10 @@ describe('dueño: agenda, cancelar y crear a mano (R14, R17, R18)', () => {
     expect(c.cita.servicio.nombre).toBe('Corte');
     const ga = AgendaEsquema.parse(await (await pedir(`/citas?${rango()}`, { headers: { cookie } })).json());
     expect(ga.citas.find((x) => x.id === c.cita.id)?.origen).toBe('panel');
+    await ec.esperar();
+    const ev = puertos.avisoInterno.eventos.find((e) => e.tipo === 'cita_creada' && e.datos.cita_id === c.cita.id);
+    expect(ev?.datos).toMatchObject({ servicio_id: SC, monto_centavos: 15000, moneda: 'MXN' });
+    expect(await pasaContrato(ev!)).toBe(true);
     await error(await pedir('/citas', post({ servicio_id: SC, persona_id: MEMO, inicio: a(D, '18:15'), nombre: 'Otro', telefono: '3300000042' }, cookie)), 409, 'CONFLICTO');
     await error(await pedir('/citas', post({ servicio_id: L_SERVICIO, inicio: a(D, '18:00'), nombre: 'X', telefono: '3300000043' }, cookie)), 400, 'DATOS_INVALIDOS');
   });

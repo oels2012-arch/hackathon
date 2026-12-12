@@ -19,7 +19,7 @@ import {
   type Entorno, type Fila,
 } from '../base';
 import { horasLibres } from './horas';
-import { alCancelar, type CitaCanceladaEvento } from './eventos';
+import { alCancelar, alCrear, type CitaCanceladaEvento } from './eventos';
 
 /** R4: lo más pronto que alguien puede reservar desde la liga pública. */
 export const MARGEN_RESERVA_MIN = 30;
@@ -191,6 +191,11 @@ reservas.post('/negocios/:slug/citas', async (c) => {
   const f = filas[1]?.[0] as FilaReserva | undefined;
   if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_publico_llave no devolvió fila' });
   const n = validarSalida(NegocioPublicoEsquema, filas[2]?.[0]?.datos);
+  if (f.repetida !== true) { // un reintento con la misma llave no es una cita nueva: no se avisa dos veces
+    enSegundoPlano(c, 'alCrear', () => alCrear(c, {
+      cita_id: f.cita_id, negocio_id: n.negocio.id, servicio_id: e.servicio_id, precio_centavos: f.precio_centavos, zona: n.negocio.zona_horaria,
+    }));
+  }
   return c.json(citaCreada(f, e, {
     persona: n.personas.find((p) => p.id === f.persona_id)?.nombre ?? '',
     servicio: n.servicios.find((s) => s.id === e.servicio_id)?.nombre ?? '',
@@ -267,6 +272,8 @@ reservas.post('/citas', requiereSesion, async (c) => {
   const f = filas[1]?.[0] as FilaReserva | undefined;
   if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_dueno no devolvió fila' });
   const persona = String(filas[2]?.find((p) => p.id === f.persona_id)?.nombre ?? '');
+  const negocioId = c.get('negocioId');
+  enSegundoPlano(c, 'alCrear', () => alCrear(c, { cita_id: f.cita_id, negocio_id: negocioId, servicio_id: e.servicio_id, precio_centavos: f.precio_centavos }));
   return c.json(citaCreada(f, e, { persona, servicio: String(filas[3]?.[0]?.nombre ?? '') }), 201);
 });
 
