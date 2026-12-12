@@ -460,7 +460,11 @@
   :root { --menu-radio: min(31vw, 9.5rem); }
   .menu-circular::before { width: calc(var(--menu-radio) * 2 + var(--menu-icono) * 3.4); }
   .barra { gap: var(--esp-2); }
-  .barra__marca { font-size: var(--texto-m); }
+  .barra__marca { font-size: var(--texto-s); }
+  .logo__mano { width: 1.2em; }
+  .barra__plan { gap: var(--esp-2); }
+  /* En Pro el contador de gasto y "Ver gratis" ya dicen dónde estás: el distintivo se guarda para que nada se encime */
+  .barra__plan[data-plan='pro'] .barra__distintivo { display: none; }
   /* El aviso: texto y, a su derecha, los dos botones apilados */
   .pie .aviso { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--esp-3); }
   .pie .aviso__botones { flex-direction: column; gap: var(--esp-1); }
