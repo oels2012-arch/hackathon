@@ -3,13 +3,14 @@
  *   GET  /negocios/:slug                      (negocioPublico)
  *   GET  /negocios/:slug/disponibilidad       (disponibilidad)
  *   POST /negocios/:slug/citas                (crearCita)
+ *   GET  /citas/cancelar/:token               (verCitaConLiga)
  *   POST /citas/cancelar/:token               (cancelarCitaConLiga)
  * Toda respuesta se valida con los esquemas zod de @deskathon/shared antes de pintarse.
  * En `npm run dev` (y solo ahí) se usan datos de ejemplo salvo VITE_DATOS=api. El build nunca los incluye.
  */
 import {
-  CitaCanceladaEsquema, CitaCreadaEsquema, DisponibilidadEsquema, ErrorApiEsquema, NegocioPublicoEsquema,
-  type CitaCancelada, type CitaCreada, type CrearCitaEntrada, type Disponibilidad, type NegocioPublico,
+  CitaCanceladaEsquema, CitaCreadaEsquema, CitaPublicaEsquema, DisponibilidadEsquema, ErrorApiEsquema, NegocioPublicoEsquema,
+  type CitaCancelada, type CitaCreada, type CitaPublica, type CrearCitaEntrada, type Disponibilidad, type NegocioPublico,
 } from '@deskathon/shared';
 import type { z } from 'zod';
 
@@ -82,5 +83,6 @@ export const api = {
     pedir(DisponibilidadEsquema, 'GET', `/negocios/${seg(slug)}/disponibilidad?${new URLSearchParams(q)}`),
   crearCita: (slug: string, e: CrearCitaEntrada): Promise<CitaCreada> =>
     pedir(CitaCreadaEsquema, 'POST', `/negocios/${seg(slug)}/citas`, e),
+  verCita: (token: string): Promise<CitaPublica> => pedir(CitaPublicaEsquema, 'GET', `/citas/cancelar/${seg(token)}`),
   cancelar: (token: string): Promise<CitaCancelada> => pedir(CitaCanceladaEsquema, 'POST', `/citas/cancelar/${seg(token)}`),
 };

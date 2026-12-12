@@ -4,6 +4,8 @@
  * con las mismas formas, que api.ts valida con los esquemas de @deskathon/shared igual que en producción.
  * Para las capturas: `?simular=409` (la primera reserva choca), `?simular=sin-red` (todo falla por red) y
  * `?simular=se-cae` (la primera reserva SÍ queda pero la respuesta se pierde: "Intentar de nuevo" recibe la misma).
+ * Liga de ejemplo para ver y cancelar: /cancelar/demo-tono (Corte con Toño, el siguiente día abierto a las 11:15).
+ * `?simular=lleno` deja sin horas hoy y los 2 días siguientes (para ver "siguiente día con lugar").
  */
 import type { Transporte } from './api';
 
@@ -31,11 +33,22 @@ const NEGOCIO = {
     [1, 2, 3, 4, 5, 6].map((dia_semana) => ({ persona_id, dia_semana, abre: '10:00', cierra: '20:00' }))),
 };
 
-const citas: { persona_id: string; inicio: number; fin: number; token: string; estado: string }[] = [];
+const citas: { persona_id: string; servicio_id: string; inicio: number; fin: number; token: string; estado: string }[] = [];
+
+/** Cita de ejemplo para la liga /cancelar/demo-tono: mañana (o el siguiente día abierto) a las 11:15, con Toño. */
+function citaDemo() {
+  const d = new Date(Date.now() - 6 * 3600_000);
+  do { d.setUTCDate(d.getUTCDate() + 1); } while (d.getUTCDay() === 0);
+  const inicio = Date.parse(`${d.toISOString().slice(0, 10)}T11:15:00${ZONA_OFFSET}`);
+  citas.push({ persona_id: P.tono, servicio_id: S.corte, inicio, fin: inicio + 30 * 60_000, token: 'demo-tono', estado: 'confirmada' });
+}
+citaDemo();
 let chocoUnaVez = false;
 let cayoUnaVez = false;
 /** Como 0202: misma llave_intento = misma respuesta (marcada repetida), sin apartar otra. */
 const porLlave = new Map<string, { cita: unknown; token_cancelar: string }>();
+/** 'AAAA-MM-DD' en Ciudad de México dentro de n días. */
+const diaDentroDe = (n: number) => new Date(Date.now() - 6 * 3600_000 + n * 864e5).toISOString().slice(0, 10);
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const simular = () => new URLSearchParams(location.search).get('simular');
 const error = (estado: number, codigo: string, mensaje: string) => ({ estado, json: { error: { codigo, mensaje, rastreo: 'ejemplo-0000' } } });
@@ -54,6 +67,7 @@ function horas(servicio: string, fecha: string, persona: string) {
     const inicio = `${fecha}T${hh}:${mm}:00${ZONA_OFFSET}`;
     const t = Date.parse(inicio);
     if (t <= limite) continue;
+    if (simular() === 'lleno' && fecha < diaDentroDe(3)) continue;
     const libres = hacen.filter((id) => {
       if (!NEGOCIO.horarios.some((h) => h.persona_id === id && h.dia_semana === dia)) return false;
       // Algunas horas "ocupadas" fijas para que la demo se vea real.
@@ -96,7 +110,7 @@ export const transporteEjemplo: Transporte = async (metodo, ruta, cuerpo) => {
       const inicio = Date.parse(e.inicio);
       const fin = inicio + s.duracion_min * 60_000;
       const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
-      citas.push({ persona_id, inicio, fin, token, estado: 'confirmada' });
+      citas.push({ persona_id, servicio_id: s.id, inicio, fin, token, estado: 'confirmada' });
       const json = {
         cita: {
           id: crypto.randomUUID(), inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(),
@@ -110,13 +124,29 @@ export const transporteEjemplo: Transporte = async (metodo, ruta, cuerpo) => {
       return { estado: 201, json };
     }
   }
+  if (metodo === 'GET' && partes[0] === 'citas' && partes[1] === 'cancelar' && partes[2]) {
+    const c = citas.find((x) => x.token === decodeURIComponent(partes[2]!));
+    if (!c) return error(404, 'NO_ENCONTRADO', 'Esa liga no es válida.');
+    return {
+      estado: 200,
+      json: {
+        negocio: { nombre: NEGOCIO.negocio.nombre, zona_horaria: NEGOCIO.negocio.zona_horaria },
+        servicio: NEGOCIO.servicios.find((s) => s.id === c.servicio_id)!.nombre,
+        persona: NEGOCIO.personas.find((p) => p.id === c.persona_id)!.nombre,
+        inicio: new Date(c.inicio).toISOString(),
+        estado: c.estado,
+      },
+    };
+  }
   if (metodo === 'POST' && partes[0] === 'citas' && partes[1] === 'cancelar' && partes[2]) {
     const token = decodeURIComponent(partes[2]);
     if (token === 'ya-cancelada') return error(409, 'CONFLICTO', 'Esa cita ya estaba cancelada.');
     if (token === 'ya-paso') return error(409, 'CONFLICTO', 'Esa cita ya pasó; ya no se puede cancelar.');
     if (token === 'no-existe') return error(404, 'NO_ENCONTRADO', 'Esa liga no es válida.');
     const c = citas.find((x) => x.token === token);
-    if (c) c.estado = 'cancelada';
+    if (!c) return error(404, 'NO_ENCONTRADO', 'Esa liga no es válida.');
+    if (c.estado === 'cancelada') return error(409, 'CONFLICTO', 'Esa cita ya estaba cancelada.');
+    c.estado = 'cancelada';
     return { estado: 200, json: { ok: true, estado: 'cancelada' } };
   }
   return error(404, 'NO_ENCONTRADO', 'No encontramos lo que buscas.');

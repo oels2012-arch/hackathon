@@ -185,6 +185,27 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .cancelar-liga__url { color: var(--color-texto); overflow-wrap: anywhere; word-break: break-all; }
 .acciones { display: grid; gap: var(--esp-3); }
 
+/* ── Ver la cita (cancelar) ──────────────────────────────── */
+.cita-ver {
+  display: grid; gap: var(--esp-1); padding: var(--esp-4) var(--esp-5);
+  border-radius: var(--radio-m); background: var(--color-superficie); border: var(--linea-gruesa) solid var(--color-linea);
+}
+.cita-ver__que { font-weight: var(--peso-fuerte); font-size: var(--texto-l); line-height: 1.2; }
+.cita-ver__cuando { font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.2; color: var(--color-acento); }
+.cita-ver__donde { color: var(--color-texto-suave); }
+
+/* ── Siguiente día con lugar ─────────────────────────────── */
+.sin-horas { display: grid; gap: var(--esp-3); justify-items: start; }
+
+/* ── Tus citas (este navegador) ──────────────────────────── */
+.tus-citas { display: grid; gap: var(--esp-3); padding: var(--esp-4); border-radius: var(--radio-m); background: var(--tono-agenda-suave); }
+.tus-citas__titulo { font-size: var(--texto-m); font-weight: var(--peso-fuerte); }
+.tus-citas__lista { display: grid; gap: var(--esp-2); }
+.tus-citas__cita { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-1) var(--esp-3); }
+.tus-citas__que { font-weight: var(--peso-medio); }
+.tus-citas__que::first-letter { text-transform: uppercase; }
+.tus-citas__cancelar { color: var(--color-mal); font-weight: var(--peso-medio); min-height: 2.75rem; display: inline-flex; align-items: center; }
+
 /* ── Loader (é-reloj) ────────────────────────────────────── */
 .cargador { display: flex; align-items: center; gap: var(--esp-3); padding: var(--esp-5) 0; color: var(--color-texto-suave); }
 .cargador__reloj { width: 3rem; height: 3rem; }
