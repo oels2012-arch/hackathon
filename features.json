@@ -436,6 +436,7 @@
         "apps/api-clientes/src/index.ts",
         "apps/api-clientes/test/",
         "db/clientes/migraciones/0803_planes_finales.sql",
+        "db/clientes/migraciones/0804_prueba_vencida.sql",
         "db/pruebas.mjs",
         "db/clientes/MAPEO.md",
         "apps/panel/worker/",
