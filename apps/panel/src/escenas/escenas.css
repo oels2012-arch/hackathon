@@ -402,3 +402,9 @@ button.jornada__nombre:hover, .jornada__fila.es-elegida .jornada__nombre { text-
   .escena--semana .cec__renglon { grid-template-columns: 4rem minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 0.75fr); column-gap: var(--esp-3); }
   .escena--semana .cec__fila { font-size: var(--texto-m); }
 }
+
+/* 12 dic: en celulares chicos "12:50 → 3:10" se salía por la orilla. La cifra se ajusta al ancho y, si no cabe, baja de renglón. */
+.mueve { flex-wrap: wrap; max-width: 100%; }
+.mueve__despues { font-size: min(var(--cifra-media), 15vw); }
+.mueve__antes { font-size: min(var(--texto-xl), 8vw); }
+@media (max-width: 420px) { .mueve__flecha { width: 2.5rem; height: 2.5rem; } .mueve { gap: var(--esp-2); } }
