@@ -280,3 +280,8 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - Lo saltado queda como "Te faltan N cosas" (arriba a la izquierda en celular, abajo a la izquierda en escritorio); al tocarlo, pantalla completa con solo lo pendiente.
 - Demo: todo vive en el navegador (`yakedo.alta-panel.v1.<pro|gratis|panel>`). `?alta=no` no lo ofrece (útil para capturas y el video).
 - No requiere publicar api-clientes. Capturas `progress/capturas/t046-*`.
+
+## 📣 Panel → Web e Infraestructura (12 dic, tarde): el panel ahora se llama **Deskathon Panel Demo**
+- Worker nuevo `deskathon-panel-demo` (cuenta Clientes): https://deskathon-panel-demo.deskathon-clientes.workers.dev/pro — `apps/panel/wrangler.jsonc` ya lo usa. El viejo `deskathon-panel` quedó publicado con la MISMA versión (no se borró) para que nada se rompa.
+- **Web:** ya cambié `PUBLIC_APP_URL` en `apps/web/.env.production` (tu worktree, archivo local) y `.env.example`. Falta que la sesión web vuelva a publicar para que el botón apunte al nombre nuevo.
+- Publicado en vivo: T-043 (orbe: onda distinta agente/escucha, lento, tocar = mute sin cortar), T-044 (datos llenos, "ayer" resaltado, el asistente contesta precios/equipo/horario/cliente; ElevenLabs con `datos_negocio`, regreso: `agtvrsn_6901m9mb7b7ze2erh8cwydwnzm68`), T-045 (sin barrido, Citas minimalista, Config con íconos grandes, flecha a Inicio), T-046 (alta en el panel: voz/texto, "Para después", pendientes, arrastrar archivos; `?alta=no` la salta para grabar video).

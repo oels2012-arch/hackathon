@@ -231,7 +231,9 @@ export function App() {
     interactuo.current = true;
     if (DEMO !== 'pro') { cerebro.escribir(t); return; }
     const e = entender(t, contextoDemo(idSeccion));
-    if ((e.ok && !esDePaga(e.normal)) || topado) cerebro.escribir(t);
+    // T-044: precios y "este mes" los contesta la IA (con datos_negocio/ventas del mes): la escena local no los explica bien.
+    const libre = /cu[aá]nto (?:cuesta|vale|cobr)|precio|este mes|mes pasado/i.test(t);
+    if (((e.ok && !esDePaga(e.normal)) && !libre) || topado) cerebro.escribir(t);
     else void asistente.preguntarTexto(t);
   }, [cerebro, asistente, idSeccion, topado]);
 
@@ -308,7 +310,7 @@ export function App() {
     oido: usaAgente ? asistente.oido : cerebro.oido,
     volumen: usaAgente ? asistente.volumen : cerebro.volumen,
     onVoz: DEMO === 'pro'
-      ? () => { interactuo.current = true; cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
+      ? () => { interactuo.current = true; if (!asistente.modoVoz) cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
       : () => { interactuo.current = true; cerebro.alternarVoz(); },
     onPreguntar: preguntar,
     preguntas: seccion.preguntas,

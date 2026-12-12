@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   // Cuenta: Deskathon clientes. Nunca otra cuenta (ni TYPEGREEN ni Ariasmichelle).
-  "name": "deskathon-panel",
+  "name": "deskathon-panel-demo",
   "account_id": "b6eb66af2e1bdaddd253ba9609509403",
   "compatibility_date": "2026-12-01",
   // Worker propio solo para /oir (voz gratis: Whisper en Workers AI). Todo lo demás es la pantalla (Vite → ./dist).
