@@ -28,13 +28,13 @@ export function sqlRoles(rol, raiz = RAIZ_DB) {
 /**
  * Aplica migraciones y semillas que falten.
  * @param {{ query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> }} db
- * @param {{ incluirPrueba?: boolean, forzarSemillas?: boolean, log?: (linea: string) => void, raiz?: string, base?: 'clientes' | 'interno' }} [op]
+ * @param {{ semillas?: boolean, incluirPrueba?: boolean, forzarSemillas?: boolean, log?: (linea: string) => void, raiz?: string, base?: 'clientes' | 'interno' }} [op]
  * @returns {Promise<string[]>} nombres aplicados en esta corrida
  */
 export async function aplicarMigraciones(db, op = {}) {
-  const { incluirPrueba = false, forzarSemillas = false, log = () => {}, raiz = RAIZ_DB, base = 'clientes' } = op;
+  const { semillas: conSemillas = true, incluirPrueba = false, forzarSemillas = false, log = () => {}, raiz = RAIZ_DB, base = 'clientes' } = op;
   const migraciones = archivos('migraciones', raiz, base);
-  const semillas = archivos('semilla', raiz, base).filter((s) => incluirPrueba || !/\/9\d{3}_/.test(s.nombre));
+  const semillas = conSemillas ? archivos('semilla', raiz, base).filter((s) => incluirPrueba || !/\/9\d{3}_/.test(s.nombre)) : [];
 
   await db.query(`CREATE TABLE IF NOT EXISTS _migraciones (
     nombre    text PRIMARY KEY,

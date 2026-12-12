@@ -3,6 +3,8 @@ export interface EjecutorSql {
   query(sql: string, params?: unknown[]): Promise<{ rows: any[] }>;
 }
 export interface OpcionesMigrar {
+  /** false = solo migraciones, sin ninguna semilla (base vacía: la demo T-090). Por defecto true. */
+  semillas?: boolean;
   /** Incluye semillas 9xxx (segundo negocio de prueba). Nunca en main. */
   incluirPrueba?: boolean;
   forzarSemillas?: boolean;

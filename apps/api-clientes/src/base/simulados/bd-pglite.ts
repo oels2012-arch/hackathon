@@ -127,6 +127,8 @@ export interface BaseLocal {
 export interface OpcionesBaseLocal {
   /** Semillas 9xxx (segundo negocio "Uñas Lupita" para probar aislamiento). Por defecto sí. */
   prueba?: boolean;
+  /** false = base vacía: solo roles y migraciones, sin semillas (la demo T-090 hace nacer a El Güero desde el alta). Por defecto sí. */
+  semillas?: boolean;
 }
 
 /**
@@ -142,7 +144,7 @@ export async function crearBaseLocal(op: OpcionesBaseLocal = {}): Promise<BaseLo
   const db = ejecutor(pg);
   await db.query(sqlRoles('app_clientes'));
   await db.query(sqlRoles('app_stripe'));
-  const aplicadas = await aplicarMigraciones(db, { incluirPrueba: op.prueba ?? true });
+  const aplicadas = await aplicarMigraciones(db, { incluirPrueba: op.prueba ?? true, semillas: op.semillas ?? true });
   return { sql: sqlLocal(pg), sqlStripe: sqlLocal(pg, { rol: 'app_stripe' }), pg, aplicadas, cerrar: () => pg.close() };
 }
 
