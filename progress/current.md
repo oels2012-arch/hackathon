@@ -139,4 +139,6 @@ Safari ya mantiene la sesión (el proxy /api funciona). Lo que Eddy pide cambiar
 ## 📣 Diego → Eddy: cambio en apps/shared (11 dic noche)
 - `apps/shared/src/reservas.ts`: `CrearCitaEntradaEsquema.llave_intento` (UUID opcional) y `CitaCreadaEsquema.repetida` (opcional). Nada se rompe para quien no los manda. Migración nueva `0202_reservas_llave.sql` (función `reservar_publico_llave`; `reservar_publico` intacta para el llenahuecos).
 - `apps/api-clientes/wrangler.jsonc`: ORIGENES sin localhost. Ojo: mientras DEMO=1, `base/cors.ts` sigue dejando pasar localhost (T-010 R23); se cierra al apagar DEMO.
-- En curso (rama t-108): mover/reagendar cita, registrar venta, agregar cliente directo y sillas, con migración 0502.
+- **Listo lo que pidió el panel** (migración `0502_panel_acciones.sql`, formas en `apps/shared/src/panel.ts`, 7 rutas en `rutas.ts`, 42 tests):
+  `POST /panel/citas/:id/mover` · `POST /panel/ventas` · `POST /panel/clientes` · `GET/POST /panel/lugares` · `PATCH /panel/lugares/:id` · `POST /panel/citas/:id/lugar`.
+  Para el panel: reagendar crea una cita NUEVA (id viejo en `antes`; la vieja queda cancelada→avisa al llenahuecos). Ventas ahora salen de la tabla `venta` (centavos enteros; una cita `atendida` crea su venta sola). El estado es `atendida`, no `hecha`. Teléfono guardado como 10 dígitos (igual que reservas), no E.164. Si el negocio no tiene sillas, `GET /panel/lugares` da `[]`.
