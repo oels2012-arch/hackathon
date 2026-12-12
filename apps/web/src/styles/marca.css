@@ -139,7 +139,7 @@
   --curva: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
   --suavizado: 0.1; /* lerp del scroll (Lenis): más bajo = más suave (v5: un poco más vivo) */
   --dpr-max: 1.5; /* tope de nitidez de los lienzos (rendimiento) */
-  --dpr-carril: 1.5; /* v6: nitidez del carril de mini videos en celular (2x en pantallas medianas y grandes, abajo) */
+  --dpr-carril: 2; /* v7: 2x también en celular; v6: nitidez del carril de mini videos en celular (2x en pantallas medianas y grandes, abajo) */
   --curva-suave: cubic-bezier(0.65, 0, 0.35, 1); /* ida y vuelta suave (manos que bajan, manecilla) */
   --curva-rebote: cubic-bezier(0.34, 1.45, 0.64, 1); /* llega con un rebotito */
 
