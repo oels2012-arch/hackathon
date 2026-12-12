@@ -88,7 +88,7 @@
       "owner": "claude",
       "module": "ia",
       "title": "IA por OpenRouter: escalera de modelos por tarea + bitácora ia_ejecucion (sin texto) + tope de gasto; verificar ElevenLabs con modelo propio",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [
@@ -99,6 +99,24 @@
         "T-010"
       ],
       "spec": "adr/0007-openrouter-escalera-automejora.md"
+    },
+    {
+      "id": "T-013",
+      "owner": "claude",
+      "module": "infra",
+      "title": "Prueba de sesión en navegador real (Chromium + WebKit, móvil y escritorio) contra api-clientes + ejemplo de variables para Diego",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "tests/e2e/",
+        "apps/api-clientes/.dev.vars.example",
+        "docs/llaves-diego.md"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "specs/T-010/"
     },
     {
       "id": "T-020",
