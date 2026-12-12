@@ -22,6 +22,8 @@ export interface Contexto {
   ahora?: Date;
   /** Sección donde está el dueño (hoy, citas, clientes, ventas, equipo, config): cambia las sugerencias. */
   seccion?: string;
+  /** T-054 · Hay un cambio esperando el sí ("¿Cambio el servicio X a $180?"): "sí" confirma y "no" lo descarta. */
+  pendiente?: boolean;
 }
 
 export interface Hora { h: number; m: number; texto: string }
@@ -41,7 +43,27 @@ export interface DatosIntencion {
   /** En pesos. */
   monto?: number;
   nota?: string;
-  accion?: 'consultar' | 'cancelar' | 'anotar' | 'avisar' | 'actualizar' | 'ausencia';
+  accion?: 'consultar' | 'cancelar' | 'anotar' | 'avisar' | 'actualizar' | 'ausencia'
+    // T-054 · Configurar (config.inicio) y contestar el "¿lo cambio?".
+    | 'precio' | 'duracion' | 'agregar_servicio' | 'quitar_servicio' | 'horario' | 'agregar_persona' | 'quitar_persona' | 'turno' | 'negocio'
+    | 'confirmar' | 'descartar';
+  /** T-054 · Varios servicios en una venta ("X y Y"). */
+  servicios?: string[];
+  /** T-054 · Cómo pagó. */
+  metodo?: 'efectivo' | 'tarjeta' | 'transferencia';
+  /** T-054 · Duración en minutos (servicio nuevo o cambio de duración). */
+  minutos?: number;
+  /** T-054 · Día del horario (0 = domingo) o todos. */
+  diaSemana?: number | 'todos';
+  /** T-054 · Horario: abre/cierra (o entra/sale de una persona); `cerrado` = ese día no abre. */
+  abre?: Hora;
+  cierra?: Hora;
+  cerrado?: boolean;
+  /** T-054 · Nombre de algo nuevo (servicio o persona). */
+  nombre?: string;
+  /** T-054 · Dato de Mi negocio y su valor (tal cual lo dijo). */
+  campo?: 'nombre' | 'direccion' | 'telefono';
+  valor?: string;
   opcion?: OpcionConfig;
   /** true si el nombre no estaba en el negocio (cliente nuevo o mal oído). */
   nombreNuevo?: boolean;
@@ -145,6 +167,8 @@ function horaDesde(h: number, m: number, mod?: string): Hora {
 }
 
 const RE_DINERO_PISTA = /\b(?:registra|cobr|pag[oa]|pagaron|venta|dejo|propina)/;
+/** T-054 · "Cambia el servicio X a 180", "agrega un servicio de mascarilla de 120": ahí el número es un precio. */
+const RE_PRECIO_PISTA = /\b(?:precio|cuesta|cueste|vale|valga|sube|subele|baja|bajale|cambia|cambiale|ponle|deja|dejale|tarifa|agrega|agregale|alta|nuevo)\b/;
 
 function etiquetar(texto: string, ctx: Contexto) {
   const ents: Entidad[] = [];
@@ -175,6 +199,9 @@ function etiquetar(texto: string, ctx: Contexto) {
   // Montos.
   t = t.replace(/\$(\d+)(?: pesos)?/g, (_, n: string) => poner({ tipo: 'm', valor: n, monto: Number(n) }));
   t = t.replace(/\b(\d+) (?:pesos|varos|baros|morlacos)\b/g, (_, n: string) => poner({ tipo: 'm', valor: n, monto: Number(n) }));
+  if (RE_PRECIO_PISTA.test(t) && (/@s\d/.test(t) || /\bservicio/.test(t))) {
+    t = t.replace(/(?<![@\w:])(\d{2,6})\b(?!:| ?min)/g, (todo, n: string) => (Number(n) >= 10 ? poner({ tipo: 'm', valor: n, monto: Number(n) }) : todo));
+  }
   if (RE_DINERO_PISTA.test(t)) {
     t = t.replace(/\b(de|por|son|fueron|en|con) (\d{2,6})\b(?!:)/g, (todo, pre: string, n: string) =>
       Number(n) >= 20 ? `${pre} ${poner({ tipo: 'm', valor: n, monto: Number(n) })}` : todo);
@@ -357,7 +384,14 @@ function completarAccion(id: IdIntencion, seg: string, d: DatosIntencion, ents: 
     const nota = seg.match(/\b(?:anota|apunta)(?:le|me)? que (.+)$/) ?? seg.match(/(@c\d+ (?:prefiere|le gusta|es alergic).+)$/);
     if (nota) { d.nota = devolverNombres(nota[1]!, ents); d.accion = 'anotar'; }
   }
-  if (id === 'config.inicio') {
+  if (id === 'ventas.registrar') {
+    const servicios = [...seg.matchAll(/@s(\d+)/g)].map((m) => ents[Number(m[1])]!.valor);
+    if (servicios.length > 1) d.servicios = [...new Set(servicios)];
+    const metodo = seg.match(/\b(efectivo|tarjeta|transferencia|transfer)\b/)?.[1];
+    if (metodo) d.metodo = metodo === 'transfer' ? 'transferencia' : (metodo as DatosIntencion['metodo']);
+  }
+  if (id === 'config.inicio') Object.assign(d, accionConfig(seg, d, ents));
+  if (id === 'config.inicio' && !d.accion) {
     if (/\bplan\b|suscripcion|mensualidad|\bpro\b/.test(seg)) d.opcion = 'plan';
     else if (/conexion|conecta|whatsapp|instagram|google/.test(seg)) d.opcion = 'conexiones';
     else if (/pagina de reservas|liga|link|enlace|\bqr\b/.test(seg)) d.opcion = 'reservas';
@@ -367,6 +401,84 @@ function completarAccion(id: IdIntencion, seg: string, d: DatosIntencion, ents: 
     else if (/negocio|direccion|lugares|horario/.test(seg)) d.opcion = 'negocio';
   }
 }
+
+// ── Configurar (T-054) ─────────────────────────────────────────────────────────────────────────────────────
+const DIA_RE = /\b(?:los |el |cada )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)s?\b/;
+const VERBO_ALTA = '(?:agrega|agregale|agregar|anade|crea|da de alta|dar de alta|suma|mete|contrata|contrate|contratamos)';
+
+/** "9", "9:30" o una hora ya etiquetada (@h) → Hora. Con `abre`: es la de cierre ("de 9 a 3" → 15:00). */
+function horaDicha(x: string, ents: Entidad[], abre?: Hora): Hora | undefined {
+  const e = x.match(/^@h(\d+)$/);
+  if (e) return ents[Number(e[1])]?.hora;
+  const m = x.match(/^(\d{1,2})(?::(\d{2}))?$/);
+  if (!m) return undefined;
+  let h = Number(m[1]);
+  const mm = Number(m[2] ?? 0);
+  if (h > 23 || mm > 59) return undefined;
+  if (abre) { if (h <= abre.h && h < 12) h += 12; } else if (h <= 5) h += 12;
+  return { h, m: mm, texto: `${h}:${String(mm).padStart(2, '0')}` };
+}
+
+const H1 = '(@h\\d+|\\d{1,2}(?::\\d{2})?)';
+const RE_RANGO = new RegExp(`\\b(?:de|desde|entre|abro a|abre a|entra a)(?: las?)? ${H1}(?: (?:am|pm|de la manana|de la tarde))? (?:a|y|hasta)(?: las?)? ${H1}`);
+
+function rango(seg: string, ents: Entidad[]): { abre?: Hora; cierra?: Hora } {
+  const m = seg.match(RE_RANGO);
+  if (!m) return {};
+  const abre = horaDicha(m[1]!, ents);
+  const cierra = abre ? horaDicha(m[2]!, ents, abre) : undefined;
+  return abre && cierra ? { abre, cierra } : {};
+}
+
+const RE_ALTA_SERVICIO = new RegExp(`\\b${VERBO_ALTA}(?:le)? (?:un |el |otro |nuevo |una )*servicios? (?:nuevo )?(?:de |que se llama |llamado )?(.+?)(?= (?:a|de|en|por|que cuesta|cuesta|con precio de|que dura|dura|y dura|y cuesta) (?:@m|\\d)| (?:@m|\\d)|,|$)`);
+const RE_ALTA_PERSONA = new RegExp(`\\b${VERBO_ALTA}(?:le)? (?:a )?(?:una? )?(?:persona |nuev[oa] )*(?:que se llama |llamad[oa] )?(@[cp]\\d+|[a-z]+)`);
+const VERBOS_PRECIO = /\b(?:precio|cuesta|cueste|vale|valga|sube|subele|baja|bajale|cambia|cambiale|pon|ponle|deja|dejale|actualiza|ajusta|modifica|ahora)\b/;
+const VERBOS_HORARIO = /\b(?:horario|abro|abrimos|abre|abrir|cierro|cerramos|cerrar|cerrado|no abro|no abrimos|no trabajamos|descansamos)\b/;
+const VERBOS_CERRAR = /\b(?:cierro|cerramos|cerrado|cerrar|no abro|no abrimos|no trabajamos|descansamos)\b/;
+
+function accionConfig(seg: string, d: DatosIntencion, ents: Entidad[]): Partial<DatosIntencion> {
+  const minutos = Number(seg.match(/\b(\d{1,3}) ?min(?:utos?)?\b/)?.[1] ?? NaN);
+  const conMin = Number.isFinite(minutos) ? { minutos } : {};
+  // Agregar un servicio: el nombre es lo que sigue a "servicio (de)".
+  const alta = seg.match(RE_ALTA_SERVICIO);
+  if (alta?.[1] && !/^@m/.test(alta[1])) {
+    const nombre = devolverNombres(alta[1], ents).replace(/\b(?:a|de|en|por)$/, '').trim();
+    return { accion: 'agregar_servicio', nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), ...conMin };
+  }
+  if (d.servicio && /\b(?:dura|duracion|tarda)\b/.test(seg) && Number.isFinite(minutos)) return { accion: 'duracion', minutos };
+  if (d.servicio && d.monto !== undefined && VERBOS_PRECIO.test(seg)) return { accion: 'precio' };
+  if (d.servicio && (/^(?!.*\bcita).*\b(?:quita|quitale|borra|elimina|da de baja)\b/.test(seg) || /\bya no (?:ofrezco|hago|damos|hacemos|vendo)\b/.test(seg))) return { accion: 'quitar_servicio' };
+  // Equipo.
+  if (/@p\d/.test(seg) && (/\b(?:quita|quitale|saca|da de baja|borra|elimina|despide|despedi|corre|corri)\b/.test(seg) || /\bya no trabaja (?:aqui|con nosotros|conmigo)\b/.test(seg))) return { accion: 'quitar_persona' };
+  const nueva = seg.match(RE_ALTA_PERSONA);
+  if (nueva && /\b(?:al equipo|como persona|de persona|persona nuev|nuev[oa] persona|contrat)/.test(seg) && !['al', 'el', 'la', 'equipo', 'persona'].includes(nueva[1]!)) {
+    const e = nueva[1]!.match(/^@[cp](\d+)$/);
+    const nombre = e ? ents[Number(e[1])]!.valor.split(' ')[0]! : nueva[1]!.charAt(0).toUpperCase() + nueva[1]!.slice(1);
+    return { accion: 'agregar_persona', nombre, ...rango(seg, ents) };
+  }
+  // Horario del negocio por día.
+  const r = rango(seg, ents);
+  const dia = seg.match(DIA_RE)?.[1];
+  const diaSemana = dia ? DIAS.indexOf(dia) : /\b(?:todos los dias|diario|entre semana|siempre)\b/.test(seg) ? ('todos' as const) : undefined;
+  if (!/@p\d/.test(seg) && (r.abre || diaSemana !== undefined) && VERBOS_HORARIO.test(seg)) {
+    const cerrado = !r.abre && VERBOS_CERRAR.test(seg);
+    return { accion: 'horario', ...(diaSemana !== undefined ? { diaSemana } : {}), ...r, ...(cerrado ? { cerrado: true } : {}) };
+  }
+  // Mi negocio.
+  const campo = /\btelefono\b/.test(seg) ? 'telefono' as const : /\bdireccion\b/.test(seg) ? 'direccion' as const
+    : /\b(?:nombre del negocio|(?:el|mi) negocio (?:ahora )?se llama|se llama el negocio)\b/.test(seg) ? 'nombre' as const : undefined;
+  if (campo && /\b(?:a|es|por|sera|ahora es|se llama|cambia|cambiale|pon|ponle)\b/.test(seg)) return { accion: 'negocio', campo };
+  return {};
+}
+
+/** El valor tal cual se dijo (con mayúsculas y acentos): "el teléfono es…", "la dirección es…", "el negocio se llama…". */
+function valorNegocio(texto: string): string | undefined {
+  const m = texto.match(/(?:tel[eé]fono|direcci[oó]n|nombre del negocio|se llama)(?:\s+(?:del negocio|de mi negocio|del local))?\s*(?:\ba\b|\bes\b|\bpor\b|ser[aá]|ahora es|:|=)?\s+(.+?)\s*[.!?]*$/i);
+  return m?.[1]?.replace(/^(?:a|es|por)\s+/i, '').trim() || undefined;
+}
+
+const RE_SI = /^(?:si|sip|simon|claro|dale|va|sale|ok|okay|okey|confirmo|confirmado|hazlo|adelante|andale|correcto|asi es|de acuerdo|perfecto|cambialo|guardalo|registralo|agregalo|quitalo|cierralo)\b/;
+const RE_NO = /^(?:no|nel|mejor no|cancela|cancelalo|olvidalo|dejalo|asi dejalo|ninguno|espera)\b/;
 
 // ── Sugerencias ────────────────────────────────────────────────────────────────────────────────────────────
 function primerNombre(n?: string): string | undefined {
@@ -384,7 +496,19 @@ export function sugerencias(ctx: Contexto = {}, primero?: IdIntencion): string[]
 // ── Entrada principal ──────────────────────────────────────────────────────────────────────────────────────
 export function entender(texto: string, ctx: Contexto = {}): Entendido {
   const ahora = ctx.ahora ?? new Date();
-  const { t, ents } = etiquetar(texto ?? '', ctx);
+  // T-054 · "Sí" / "no" al "¿lo cambio?" pendiente.
+  if (ctx.pendiente) {
+    const n = normalizar(texto ?? '').replace(/[,.!?¡¿]/g, ' ').replace(/\s+/g, ' ').trim();
+    const corta = n.split(' ').length <= 5;
+    const accion = corta && RE_NO.test(n) ? 'descartar' as const : corta && RE_SI.test(n) && !/\bno\b/.test(n) ? 'confirmar' as const : undefined;
+    if (accion) {
+      return { ok: true, intenciones: [{ id: 'config.inicio', datos: { accion }, frase: (texto ?? '').trim(), puntos: UMBRAL + 5 }], sugerencias: sugerencias(ctx, 'config.inicio'), normal: n };
+    }
+  }
+  const etiquetado = etiquetar(texto ?? '', ctx);
+  const ents = etiquetado.ents;
+  // T-054 · "un X y un Y": varios servicios de la misma orden (no son dos órdenes).
+  const t = etiquetado.t.replace(/(@s\d+) (?:y|e|mas|,) (?=(?:un |una |el |la )?@s\d+)/g, '$1 ');
   const partes = t ? partir(t) : [];
 
   type Paso = { seg: string; id?: IdIntencion; puntos: number };
@@ -449,6 +573,7 @@ export function entender(texto: string, ctx: Contexto = {}): Entendido {
       normal: t,
     };
   }
+  for (const i of unicas) if (i.datos.accion === 'negocio') { const v = valorNegocio(texto); if (v) i.datos.valor = v; }
   return { ok: true, intenciones: unicas, sugerencias: sugerencias(ctx, unicas[0]!.id as IdIntencion), normal: t };
 }
 

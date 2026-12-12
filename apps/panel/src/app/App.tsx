@@ -302,6 +302,7 @@ export function App() {
       return 'Listo, ya está en pantalla.';
     },
     alOir: (t) => { if (cerebro.mostrarSolo(t)) ultimaLocal.current = performance.now(); },
+    mostrarEscena: (e, d) => { setDatos(d); setRespuesta(null); setConexiones(false); setPaginaCitas(false); setClave((c) => c + 1); ir(e); ultimaLocal.current = performance.now(); }, // T-054
     // Auditoría 11 dic (prompt injection): la voz NO contesta el aviso. Solo lo enseña; el sí o el no es un toque del
     // dueño en "Sí, dáselo" / "No" (los agentes proponen, el dueño decide). `avisar` se ignora a propósito.
     contestarReagendamiento: async () => {

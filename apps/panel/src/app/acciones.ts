@@ -11,14 +11,17 @@ import type { Contexto, Entendido, Hora, Intencion } from '../voz/entender';
 import type { Hechos } from '../voz/respuestas';
 import { normalizar } from '../voz/normalizar';
 import {
-  base, bloque, buscarLibre, citasDelDia, diaLargo, ejemplo, horaTexto, minDe, mismoDia, personas, precio, ventasExtra,
+  base, bloque, buscarLibre, citasDelDia, diaLargo, ejemplo, horaTexto, minDe, mismoDia, personas, precio,
   type DatosAgendar, type DatosLista, type DatosLocal, type DatosRegistrar, type DatosReagendar, type EstadoLugar,
 } from '../escenas/datos';
 import type { CitaEj, Datos } from '../datos/ejemplo';
-import { inicioDelDia } from '../datos/ejemplo';
+import { inicioDelDia, personasConBajas, serviciosConBajas } from '../datos/ejemplo';
 import { finanzas, rubroPorNombre, ventas, type PeriodoFin } from '../datos/consultas';
 import type { Periodo as PeriodoVentas } from '../datos/esquemas';
 import type { IdEscena, IdSeccion } from './secciones';
+import {
+  confirmarPropuesta, descartarPropuesta, nuevoId, propuestaActual, proponer, queSeCobro, type CambioConfig, type Hecho,
+} from '../datos/almacen';
 
 export type PlanNegocio = 'gratis' | 'pro' | 'negocio';
 
@@ -58,6 +61,8 @@ export function contextoDemo(seccion?: string): Contexto {
     vocabulario: d.negocio.vocabulario,
     ahora,
     seccion,
+    // T-054: hay un cambio esperando el sí ("¿Cambio el servicio X a $180?") → "sí" / "no" se entienden.
+    pendiente: !!propuestaActual(),
   };
 }
 
@@ -261,6 +266,8 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       return consulta(i, id, suya ? { entra: horaTexto24(suya.entra), sale: horaTexto24(suya.sale) } : {});
     }
     case 'config.inicio': {
+      // T-054 · Cambiar la configuración (precio, servicio, horario, equipo, mi negocio) o contestar el "¿lo cambio?".
+      if (x.accion && ACCIONES_CONFIG.has(x.accion)) return pasoConfig(i, d, ahora);
       // T-044: si preguntó por un servicio ("¿cuánto cuesta…?"), la voz dice su precio.
       const serv = x.opcion === 'servicios' || !x.opcion ? servicioDe(d, x.servicio) : undefined;
       const paso = consulta(i, id, serv ? { precio: serv.precio_centavos / 100 } : {});
@@ -322,7 +329,7 @@ function fichaDe(d: Datos, ahora: Date, clienteId: string) {
   const dias = ultima ? Math.floor((inicioDelDia(ahora).getTime() - inicioDelDia(ultima.inicio).getTime()) / 86400000) : 0;
   return {
     nombre: c.nombre, visitas: suyas.length, gastado: suyas.reduce((s, q) => s + precio(d, q), 0), moneda: d.negocio.moneda, cadaCuanto: cada,
-    ultimo: ultima ? `${nombreDe(d.servicios, ultima.servicio_id)} · ${dias <= 0 ? 'Hoy' : dias === 1 ? 'Ayer' : `Hace ${dias} días`}` : '—',
+    ultimo: ultima ? `${nombreDe(serviciosConBajas(d), ultima.servicio_id)} · ${dias <= 0 ? 'Hoy' : dias === 1 ? 'Ayer' : `Hace ${dias} días`}` : '—',
     nota: d.notas?.[c.id],
   };
 }
@@ -334,8 +341,8 @@ function cancelar(i: Intencion, d: Datos, ahora: Date): Paso {
   const cita = citaDe(d, dia, ahora, x.cliente, minutos(x.hora));
   if (!cita) return consulta(i, 'citas.cancelaciones', { total: 0 });
   const cliente = nombreDe(d.clientes, cita.cliente_id);
-  const persona = nombreDe(d.personas, cita.persona_id);
-  const servicio = nombreDe(d.servicios, cita.servicio_id);
+  const persona = nombreDe(personasConBajas(d), cita.persona_id);
+  const servicio = nombreDe(serviciosConBajas(d), cita.servicio_id);
   i.datos = { ...x, cliente, persona, hora: { h: cita.inicio.getHours(), m: cita.inicio.getMinutes(), texto: horaTexto24(minDe(cita.inicio)) } };
 
   const antes = ejemplo.local();
@@ -448,27 +455,137 @@ function reagendar(i: Intencion, d: Datos, ahora: Date): Paso {
   };
 }
 
-// ── Registrar venta: el monto vuela y la cifra del día cuenta hacia arriba ──
+// ── Registrar venta (T-054): primero se propone ("¿Registro $150 de X con Ana?"); con el sí, se guarda ──
 function registrar(i: Intencion, d: Datos, ahora: Date): Paso {
   const x = i.datos;
-  const c = clienteDe(d, x.cliente);
-  const cliente = PRIMER(c?.nombre ?? x.cliente ?? d.negocio.vocabulario.cliente);
-  // Sin monto: lo de su cita de hoy, o el servicio más común.
-  const suya = c ? citasDelDia(d, ahora).find((q) => q.cliente_id === c.id) : undefined;
-  const montoCent = x.monto !== undefined ? Math.round(x.monto * 100) : suya ? precio(d, suya) : (servicioDe(d, x.servicio) ?? d.servicios[0]!).precio_centavos;
-  const persona = personaDe(d, x.persona)?.nombre ?? (suya ? nombreDe(d.personas, suya.persona_id) : d.personas[0]!.nombre);
-  const antes = ejemplo.registrar().antes;
-  const venta = { cliente, persona, monto: montoCent };
-  ventasExtra.push(venta);
-  i.datos = { ...x, monto: montoCent / 100, cliente };
-  const datos: DatosRegistrar = { antes, monto: montoCent, moneda: d.negocio.moneda, cliente, persona };
-  const pesos = (c: number) => `$${new Intl.NumberFormat('es-MX').format(Math.round(c / 100))}`;
+  const cambio = ventaDe(d, ahora, x);
+  const p = proponer(d, cambio, ahora);
+  const cliente = PRIMER(clienteDe(d, x.cliente)?.nombre ?? x.cliente ?? '');
+  i.datos = { ...x, monto: cambio.monto_centavos / 100, ...(cliente ? { cliente } : {}) };
   return {
-    intencion: i, escena: 'ventas.registrar', datos, hechos: { vendido: montoCent / 100 },
-    cambio: { que: `Venta · ${cliente}`, antes: `Hoy ${pesos(antes)}`, despues: `Hoy ${pesos(antes + montoCent)}` },
-    tarea: { trabajando: `Registrando lo de ${cliente}`, lista: `${pesos(montoCent)} de ${cliente}`, seccion: 'ventas' },
-    deshacer: () => { const k = ventasExtra.indexOf(venta); if (k >= 0) ventasExtra.splice(k, 1); },
+    intencion: i, escena: 'ventas.registrar', datos: { borrador: true }, hechos: { dicho: p.pregunta },
+    tarea: { trabajando: 'Preparando la venta', lista: 'Esperando tu sí', seccion: 'ventas' },
   };
+}
+
+/** T-054 · La venta que se dijo: servicios (o el de su cita de hoy, o el más común), persona, monto (sugerido por precio) y cómo pagó. */
+export function ventaDe(d: Datos, ahora: Date, x: Pick<Intencion['datos'], 'cliente' | 'servicio' | 'servicios' | 'persona' | 'monto' | 'metodo'>): Extract<CambioConfig, { tipo: 'venta' }> {
+  const c = clienteDe(d, x.cliente);
+  const suya = c ? citasDelDia(d, ahora).find((q) => q.cliente_id === c.id) : undefined;
+  const servicios = (x.servicios?.length ? x.servicios : x.servicio ? [x.servicio] : [])
+    .map((n) => servicioDe(d, n)).filter((s): s is NonNullable<typeof s> => !!s);
+  if (!servicios.length) servicios.push(suya ? d.servicios.find((s) => s.id === suya.servicio_id) ?? d.servicios[0]! : d.servicios[0]!);
+  const sugerido = servicios.reduce((t, s) => t + s.precio_centavos, 0);
+  const monto = x.monto !== undefined && x.monto > 0 ? Math.round(x.monto * 100) : sugerido;
+  const persona = personaDe(d, x.persona) ?? (suya ? d.personas.find((p) => p.id === suya.persona_id) : undefined) ?? d.personas[0]!;
+  return {
+    tipo: 'venta', id: nuevoId('venta'), servicios: servicios.map((s) => s.id), persona_id: persona.id,
+    monto_centavos: monto, metodo: x.metodo ?? 'efectivo', ...(c ? { cliente_id: c.id } : {}),
+  };
+}
+
+// ── Configuración (T-054): proponer el cambio, y con el sí guardarlo (queda en el histórico con deshacer) ──
+const ACCIONES_CONFIG = new Set(['precio', 'duracion', 'agregar_servicio', 'quitar_servicio', 'horario', 'agregar_persona', 'quitar_persona', 'turno', 'negocio', 'confirmar', 'descartar']);
+const pesosA = (n?: number) => (n === undefined ? undefined : Math.round(n * 100));
+
+/** Lo que se dijo → el cambio concreto (o un "no encuentro…" para decir). */
+export function cambioDe(i: Intencion, d: Datos): CambioConfig | string {
+  const x = i.datos;
+  const serv = servicioDe(d, x.servicio);
+  switch (x.accion) {
+    case 'precio': {
+      if (!serv) return 'No encuentro ese servicio. ¿Cuál quieres cambiar?';
+      const c = pesosA(x.monto);
+      if (!c || c <= 0) return `¿A cuánto dejo ${serv.nombre}?`;
+      return { tipo: 'precio', servicio_id: serv.id, centavos: c };
+    }
+    case 'duracion':
+      if (!serv) return 'No encuentro ese servicio. ¿Cuál quieres cambiar?';
+      if (!x.minutos || x.minutos < 5 || x.minutos > 480) return `¿Cuántos minutos dura ${serv.nombre}?`;
+      return { tipo: 'duracion', servicio_id: serv.id, min: x.minutos };
+    case 'agregar_servicio': {
+      const nombre = (x.nombre ?? '').trim();
+      if (!nombre) return '¿Cómo se llama el servicio nuevo?';
+      if (servicioDe(d, nombre) && normalizar(servicioDe(d, nombre)!.nombre) === normalizar(nombre)) return `${nombre} ya está en tus servicios.`;
+      const c = pesosA(x.monto);
+      if (!c) return `¿Cuánto cuesta ${nombre}?`;
+      return { tipo: 'servicio_nuevo', id: nuevoId('serv'), nombre, centavos: c, duracion_min: x.minutos ?? 30 };
+    }
+    case 'quitar_servicio':
+      if (!serv) return 'No encuentro ese servicio. ¿Cuál quito?';
+      if (d.servicios.length <= 1) return 'Es tu único servicio: no lo puedo quitar.';
+      return { tipo: 'servicio_baja', servicio_id: serv.id };
+    case 'horario': {
+      const dia = x.diaSemana ?? 'todos';
+      if (x.cerrado) {
+        if (dia === 'todos') return '¿Qué día cierras?';
+        return { tipo: 'horario', dia, abre: null, cierra: null };
+      }
+      if (!x.abre || !x.cierra) return '¿De qué hora a qué hora abres?';
+      const abre = x.abre.h + x.abre.m / 60;
+      const cierra = x.cierra.h + x.cierra.m / 60;
+      if (cierra <= abre) return 'La hora de cierre va después de la de abrir. ¿Me la repites?';
+      return { tipo: 'horario', dia, abre, cierra };
+    }
+    case 'agregar_persona': {
+      const nombre = (x.nombre ?? x.persona ?? '').trim();
+      if (!nombre) return '¿Cómo se llama la persona nueva?';
+      if (personaDe(d, nombre) && normalizar(personaDe(d, nombre)!.nombre) === normalizar(nombre)) return `${nombre} ya está en tu equipo.`;
+      const entra = x.abre ? x.abre.h + x.abre.m / 60 : d.abre;
+      const sale = x.cierra ? x.cierra.h + x.cierra.m / 60 : d.cierra;
+      return { tipo: 'persona_nueva', id: nuevoId('pers'), nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), entra, sale: sale > entra ? sale : d.cierra };
+    }
+    case 'quitar_persona': {
+      const p = personaDe(d, x.persona ?? x.nombre);
+      if (!p) return 'No encuentro a esa persona en tu equipo.';
+      if (d.personas.length <= 1) return 'Es la única persona del equipo: no la puedo quitar.';
+      return { tipo: 'persona_baja', persona_id: p.id };
+    }
+    case 'turno': {
+      const p = personaDe(d, x.persona);
+      if (!p) return '¿De quién es el horario?';
+      if (!x.abre || !x.cierra) return `¿A qué hora entra y sale ${p.nombre}?`;
+      return { tipo: 'turno', persona_id: p.id, entra: x.abre.h + x.abre.m / 60, sale: x.cierra.h + x.cierra.m / 60 };
+    }
+    case 'negocio':
+      if (!x.campo || !x.valor?.trim()) return '¿Qué dato de tu negocio cambio?';
+      return { tipo: 'negocio', campo: x.campo, valor: x.valor.trim() };
+    default:
+      return 'No entendí qué cambiar.';
+  }
+}
+
+function pasoConfig(i: Intencion, d: Datos, ahora: Date): Paso {
+  const x = i.datos;
+  const id: IdEscena = 'config.inicio';
+  if (x.accion === 'confirmar') {
+    const h = confirmarPropuesta(d, ahora);
+    if (!h) return { ...consulta(i, id, { dicho: 'No tengo nada pendiente por guardar.' }), tarea: { trabajando: 'Revisando…', lista: 'Nada pendiente', seccion: 'config' } };
+    return pasoHecho(i, d, h);
+  }
+  if (x.accion === 'descartar') {
+    descartarPropuesta();
+    return consulta(i, id, { dicho: 'Va, no cambio nada.' }, undefined, 'Descartando…', 'Sin cambios');
+  }
+  const c = cambioDe(i, d);
+  if (typeof c === 'string') return consulta(i, id, { dicho: c }, undefined, 'Revisando…', 'Falta un dato');
+  const p = proponer(d, c, ahora);
+  return { ...consulta(i, id, { dicho: p.pregunta }), tarea: { trabajando: 'Preparando el cambio', lista: 'Esperando tu sí', seccion: 'config' } };
+}
+
+/** Ya guardado: la escena enseña el resultado y el histórico recibe el cambio con su deshacer. */
+export function pasoHecho(i: Intencion, d: Datos, h: Hecho): Paso {
+  const p = h.propuesta;
+  const comun = { intencion: i, hechos: { dicho: p.listo }, cambio: { que: p.que, antes: p.antes, despues: p.despues }, deshacer: h.deshacer };
+  if (p.cambio.tipo === 'venta') {
+    const v = p.cambio;
+    const persona = d.personas.find((q) => q.id === v.persona_id)?.nombre ?? '';
+    const cliente = v.cliente_id ? PRIMER(d.clientes.find((q) => q.id === v.cliente_id)?.nombre) : '';
+    const despues = ejemplo.registrar().antes;
+    const datos: DatosRegistrar = { antes: despues - v.monto_centavos, monto: v.monto_centavos, moneda: d.negocio.moneda, cliente, persona, que: queSeCobro(d, v.servicios) };
+    return { ...comun, escena: 'ventas.registrar', datos, tarea: { trabajando: 'Registrando…', lista: `${p.despues}`, seccion: 'ventas' } };
+  }
+  return { ...comun, escena: 'config.inicio', tarea: { trabajando: 'Guardando…', lista: p.que, seccion: 'config' } };
 }
 
 // ── Anotar en la lista de espera: la fila nueva entra marcada ──

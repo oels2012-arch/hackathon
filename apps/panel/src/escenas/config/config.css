@@ -1,0 +1,127 @@
+/* T-054 · Configuración editable y registro de venta. Sin cajas: datos grandes con una línea fina debajo.
+   Todo sale de los tokens (tokens.css). --tono = color de la sección (config o ventas). */
+
+/* ── Editor (servicios, negocio, equipo) ─────────────────────── */
+.config-editor { width: 100%; max-width: 52rem; display: flex; flex-direction: column; gap: var(--esp-4); }
+.config-editor__arriba { display: flex; align-items: center; gap: var(--esp-3); }
+.config-editor__volver {
+  width: 2.75rem; height: 2.75rem; border-radius: var(--radio-total); border: 1px solid var(--color-linea);
+  background: transparent; color: var(--color-texto); font-size: var(--texto-l); line-height: 1; flex: none;
+}
+.config-editor__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); font-weight: var(--peso-fuerte); color: var(--tono); }
+
+.editor { width: 100%; display: flex; flex-direction: column; }
+.editor-doble { width: 100%; display: grid; gap: var(--esp-5); }
+.editor__encabezado, .editor__fila {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 1fr) auto; align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+}
+.editor__encabezado { color: var(--color-texto-suave); font-size: var(--texto-s); padding-bottom: var(--esp-1); }
+.editor__encabezado span:not(:first-child) { text-align: end; }
+.editor__fila {
+  min-height: 3.5rem; padding-block: var(--esp-2); border-bottom: 1px solid var(--color-linea);
+  background-image: linear-gradient(var(--tono), var(--tono)); background-repeat: no-repeat; background-position: 0 100%;
+  background-size: 0% 2px; transition: background-size var(--dur-lenta) var(--curva-entra);
+}
+/* Lo recién cambiado: la línea de abajo se llena del color de la sección (sin caja). */
+.editor__fila[data-recien] { background-size: 100% 2px; }
+.editor__fila--cerrado .editor__nombre { color: var(--color-texto-suave); }
+.editor__nombre { justify-self: start; text-align: start; font-size: var(--texto-l); font-weight: var(--peso-medio); overflow-wrap: anywhere; }
+.editor__cerrado { color: var(--color-texto-suave); font-size: var(--texto-l); text-align: end; }
+.editor--horario .editor__fila { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+
+.editor__quitar {
+  border: none; background: transparent; color: var(--color-texto-suave); font-size: var(--texto-m); font-weight: var(--peso-medio);
+  min-height: 2.75rem; padding-inline: var(--esp-2); border-radius: var(--radio-s);
+}
+.editor__quitar:hover { color: var(--tono-alerta); }
+.editor__quitar--abrir:hover { color: var(--tono); }
+.editor__agregar { padding-top: var(--esp-3); }
+.editor__mas {
+  border: none; background: transparent; color: var(--tono); font-size: var(--texto-l); font-weight: var(--peso-fuerte);
+  min-height: 2.75rem; padding: 0;
+}
+.editor__fila--nueva { grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 0.8fr) auto; }
+
+/* El dato que se toca. */
+.campo {
+  justify-self: end; display: inline-flex; align-items: baseline; gap: var(--esp-2); border: none; background: transparent; padding: 0;
+  min-height: 2.75rem; color: var(--color-texto); font-family: var(--letra-dato); font-size: var(--texto-l); font-weight: var(--peso-fuerte);
+  text-align: end; cursor: text;
+}
+.campo:hover .campo__texto { text-decoration: underline dotted var(--tono); text-underline-offset: 0.3em; }
+.campo__valor { display: inline-grid; overflow: hidden; }
+.campo__texto { grid-area: 1 / 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.campo__valor[data-recien] { color: var(--tono); }
+.campo[data-propuesto] .campo__texto { color: var(--color-texto-suave); text-decoration: line-through; }
+.campo__propuesto { color: var(--tono); white-space: nowrap; }
+.editor .campo:has(.campo__texto:only-child) { max-width: 100%; }
+.campo__entrada {
+  justify-self: end; width: 100%; max-width: 8rem; min-height: 2.75rem; border: none; border-bottom: 2px solid var(--tono);
+  background: transparent; color: var(--color-texto); font: inherit; font-family: var(--letra-dato); font-size: var(--texto-l);
+  font-weight: var(--peso-fuerte); text-align: end; padding: 0 var(--esp-1);
+}
+.campo__entrada--largo { max-width: none; text-align: start; justify-self: stretch; }
+.campo__entrada:focus-visible { outline: none; border-bottom-width: 3px; }
+.editor__fila .campo:has(+ *), .editor__fila .campo { overflow-wrap: anywhere; }
+.editor-doble .editor:first-child .editor__fila { grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr); }
+.editor-doble .editor:first-child .campo { justify-self: stretch; justify-content: flex-end; white-space: normal; }
+.editor-doble .editor:first-child .campo__texto { white-space: normal; text-align: end; }
+
+/* ── "¿Lo cambio?" ───────────────────────────────────────────── */
+.confirmar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-3);
+  padding-block: var(--esp-3); border-top: 2px solid var(--tono);
+}
+.confirmar__pregunta { flex: 1 1 16rem; font-size: var(--texto-l); font-weight: var(--peso-fuerte); }
+.confirmar__botones { display: flex; gap: var(--esp-2); flex: none; }
+
+/* ── Registro de venta ───────────────────────────────────────── */
+.registro { width: 100%; max-width: 46rem; display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-4); }
+.registro__grupo { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+.eleccion {
+  display: inline-flex; align-items: baseline; gap: var(--esp-2); min-height: 2.75rem; padding: var(--esp-2) var(--esp-4);
+  border: 1px solid var(--color-linea); border-radius: var(--radio-total); background: transparent; color: var(--color-texto);
+  font-size: var(--texto-m); font-weight: var(--peso-medio);
+  transition: background-color var(--dur-rapida), color var(--dur-rapida), border-color var(--dur-rapida), transform var(--dur-rapida);
+}
+.eleccion:active { transform: scale(0.97); }
+.eleccion[aria-pressed='true'], .eleccion[aria-checked='true'] { background: var(--tono); border-color: var(--tono); color: var(--tinta-oscura); }
+.eleccion__precio { font-family: var(--letra-dato); opacity: 0.8; }
+.registro__monto {
+  display: flex; align-items: baseline; gap: var(--esp-1); border-bottom: 2px solid var(--tono); font-family: var(--letra-titulo);
+  font-size: var(--texto-xl); font-weight: var(--peso-fuerte);
+}
+.registro__monto input {
+  flex: 1; min-width: 0; border: none; background: transparent; color: var(--color-texto); font: inherit; padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.registro__monto input:focus-visible { outline: none; }
+.registro__monto:focus-within { border-bottom-width: 3px; }
+.registro__signo { color: var(--tono); }
+.registro__cliente {
+  min-height: 2.75rem; border: none; border-bottom: 1px solid var(--color-linea); background: transparent; color: var(--color-texto);
+  font: inherit; font-size: var(--texto-l); padding: 0;
+}
+.registro__cliente:focus-visible { outline: none; border-bottom: 2px solid var(--tono); }
+.registro__boton { align-self: flex-start; font-size: var(--texto-l); padding-inline: var(--esp-6); min-height: 3.25rem; }
+.registro__boton:disabled { opacity: 0.45; }
+.registro__hoy { font-size: var(--texto-l); color: var(--color-texto-suave); }
+.registro__hoy strong { color: var(--color-texto); font-family: var(--letra-dato); }
+
+@media (min-width: 900px) {
+  .editor-doble { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--esp-7); align-items: start; }
+}
+@media (max-width: 520px) {
+  .editor__fila, .editor__encabezado { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--esp-1) var(--esp-2); }
+  .editor__fila--nueva { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .editor__fila--nueva .campo__entrada--largo, .editor__fila--nueva .boton { grid-column: 1 / -1; }
+  .editor__fila--nueva .campo__entrada { max-width: none; }
+  .editor__nombre, .campo, .campo__entrada, .editor__cerrado { font-size: var(--texto-m); }
+  .config-editor__titulo { font-size: var(--texto-l); }
+  .confirmar__botones { width: 100%; }
+  .confirmar__botones .boton { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor__fila { transition: none; }
+}

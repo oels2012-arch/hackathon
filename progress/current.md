@@ -1,5 +1,14 @@
 # Estado actual (handoff)
 
+## ✅ T-054 Configurar y registrar desde el panel (12 dic) — rama del subagente, sin publicar
+- **Configuración editable en línea:** Mi negocio (nombre, dirección, teléfono + horario por día, cerrar/abrir un día), Servicios y precios (precio, duración, agregar, quitar) y Equipo (turno, agregar, quitar). Tocar un dato lo vuelve campo → barra "¿Cambio X de $150 a $180?" → Sí/No → queda en el Histórico con deshacer; la fila cambiada se marca con la línea del color de la sección y la cifra entra contando.
+- **Registrar venta de verdad:** servicio(s), quién atendió, monto (sugerido por precios), cómo pagó y cliente opcional → se suma a "¿cuánto llevo hoy?", ventas por persona/servicio y lo que ve el asistente.
+- **Almacén de la demo** `apps/panel/src/datos/almacen.ts`: diario de cambios en sessionStorage, se vuelve a aplicar al armar el negocio. El precio nuevo vale de aquí en adelante (lo cobrado se congela en `cobrado_centavos`). La venta es una "cita atendida" que termina al cobrar.
+- **Voz/texto:** /gratis y /pro entienden "cambia el corte a 180", "agrega un servicio de mascarilla a 120", "el sábado abro de 9 a 3", "los domingos no abrimos", "agrega a Lalo al equipo de 11 a 7", "quita a Memo del equipo", "el teléfono es…", "registra un corte y cejas con Toño en tarjeta"; SIEMPRE preguntan y "sí"/"no" contesta.
+- **ElevenLabs** (agente `agent_2801…`): 5 client tools nuevas (cambiar_precio, agregar_servicio, cambiar_horario, agregar_persona, registrar_venta) en dos tiempos (sin `confirmado` pregunta; con `confirmado: true` guarda). Respaldo y versión anterior en `~/.deskathon-respaldos/elevenlabs/…_2026-12-12_t054_*.json`.
+- 📣 App.tsx: una línea (`mostrarEscena` para que las tools de /pro pongan la escena). Pendiente sugerido: en /pro, `preguntar` manda a la IA lo escrito con "precio"; si la IA no está (429), "sube el precio…" cae al catálogo y no propone el cambio.
+- Capturas `progress/capturas/t054-*`.
+
 ## ✅ T-051 Tu página de citas (12 dic) — panel, Configuración → "Página de reservas"
 - Abre una pantalla con: la liga en grande (copiar / ver), el QR (descarga PNG para el mostrador), el botón HTML para la web del dueño (con vista previa) y 3 pasos (Instagram, Maps, WhatsApp). Gratis y Pro. También se abre por voz/texto ("pásame mi liga", "mi QR").
 - Dependencia nueva en el panel: `uqr` 0.1.3 (QR sin dependencias). Spec `specs/T-051-pagina-de-citas/`; capturas `progress/capturas/t051-*`.

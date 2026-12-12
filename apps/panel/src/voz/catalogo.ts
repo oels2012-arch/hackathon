@@ -225,6 +225,8 @@ export const REGLAS: Record<IdIntencion, Regla[]> = {
     [r(`\\b(?:venta|cobro|pago) de\\b`), 3],
     [r(`\\bme dejo\\b|\\bpropina\\b`), 3],
     [r(`\\b(?:cuanto|cuantos|cuantas|que dia|quien)\\b`), -6],
+    // T-054 · "Cambia el servicio X a 180" es un precio, no una venta.
+    [r(`\\b(?:precio|cuesta|cueste|vale|valga|tarifa|cambia|cambiale|sube|subele|baja|bajale|servicio nuevo)\\b`), -6],
   ],
   'equipo.ocupacion': [
     [r(`\\bocupacion\\b`), 5],
@@ -264,6 +266,23 @@ export const REGLAS: Record<IdIntencion, Regla[]> = {
     [r(`\\bmapa de lugares\\b`), 5],
     [r(`\\bhorario del negocio\\b`), 4],
     [r(`\\bcuanto (?:vale|cuesta|cobro por|sale)\\b`), 4],
+    // T-054 · Cambiar la configuración por voz (siempre se confirma antes de guardar).
+    [r(`\\b(?:cambia|cambiale|sube|subele|baja|bajale|pon|ponle|deja|dejale|actualiza|ajusta|modifica)\\b.*${S}.*${M}`), 9],
+    [r(`\\b(?:pon|ponle|deja|dejale|sube|subele|baja|bajale)\\b.*${M}.*${S}`), 9],
+    [r(`${S}.*\\b(?:a|en|cuesta|vale|cueste|valga) ${M}`), 4],
+    [r(`${S}.*\\b(?:dura|duracion|tarda)\\b|\\b(?:dura|duracion)\\b.*${S}`), 7],
+    [r(`\\b(?:agrega|agregale|agregar|anade|crea|da de alta|dar de alta)(?:le)? (?:un |el |otro |nuevo |una )*servicios?\\b`), 9],
+    [r(`^(?!.*\\bcita).*\\b(?:quita|quitale|borra|elimina|da de baja)\\b.*${S}`), 8],
+    [r(`\\bya no (?:ofrezco|hago|damos|hacemos|vendo)\\b.*${S}`), 8],
+    [r(`\\b(?:agrega|agregale|contrata|contrate|contratamos|da de alta|dar de alta|suma|mete)\\b (?:a )?\\S+ (?:al equipo|como persona|de persona)\\b`), 9],
+    [r(`\\b(?:contrate|contratamos)\\b`), 6],
+    [r(`\\b(?:quita|quitale|saca|da de baja|borra|elimina|despide|despedi|corre|corri)\\b (?:a )?${P}`), 9],
+    [r(`${P} ya no trabaja (?:aqui|con nosotros|conmigo)\\b`), 10],
+    [r(`^(?!.*${P}).*\\b(?:horario|abro|abrimos|abre)\\b.*\\b(?:de|desde) (?:las? )?(?:${H}|\\d{1,2})\\b.*\\b(?:a|hasta) (?:las? )?(?:${H}|\\d{1,2})\\b`), 9],
+    [r(`^(?!.*${P}).*\\b(?:cierro|cerramos|no abro|no abrimos|no trabajamos|descansamos)\\b.*\\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)s?\\b`), 9],
+    [r(`^(?!.*${P}).*\\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)s? (?:cierro|cerramos|no abro|no abrimos|no trabajamos|descansamos)\\b`), 9],
+    [r(`\\b(?:telefono|direccion|nombre del negocio)\\b.*\\b(?:a|es|por|sera)\\b`), 8],
+    [r(`\\b(?:el|mi) negocio (?:ahora )?se llama\\b`), 8],
   ],
 };
 

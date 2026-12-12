@@ -94,6 +94,8 @@ export interface Hechos {
   /** T-050: finanzas del periodo (pesos). `vendido` = ventas, `porcentaje` = margen neto, `top` = el gasto más alto. */
   gastado?: number;
   utilidad?: number;
+  /** T-054: frase ya armada (configurar y registrar: "¿Cambio X de $150 a $180?", "Listo: …"). Gana a todo. */
+  dicho?: string;
 }
 
 export interface Respuesta { piezas: Pieza[]; texto: string }
@@ -115,6 +117,7 @@ const PERIODO: Record<Periodo, IdFija> = {
 const PASADO = new Set<Periodo>(['ayer', 'semana_pasada', 'mes_pasado']);
 
 function piezasDe(i: Intencion, x: Hechos, v: Vocabulario): Pieza[] {
+  if (x.dicho) return [{ t: 'v', palabra: x.dicho }];
   const d = i.datos;
   const per = d.periodo ?? 'semana';
   switch (i.id as IdIntencion | 'no_entendi') {

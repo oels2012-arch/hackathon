@@ -4,7 +4,9 @@
  * Si es de noche o el día no abre, la demo usa la siguiente tarde que abre (así siempre hay algo que ver).
  */
 import type { Vocabulario } from '@deskathon/shared';
-import { crearDatos, esDePaso, inicioDelDia, sumarDias, SLUG_POR_DEFECTO, type CitaEj, type Datos } from '../datos/ejemplo';
+import { crearDatos, esDePaso, inicioDelDia, personasConBajas, serviciosConBajas, sumarDias, SLUG_POR_DEFECTO, type CitaEj, type Datos } from '../datos/ejemplo';
+import { reaplicarCambios } from '../datos/almacen';
+import { precio } from '../datos/consultas';
 import { inicioSemana, ventas } from '../datos/consultas';
 
 export type EstadoLugar = 'ocupado' | 'reservado' | 'libre';
@@ -36,7 +38,7 @@ export interface DatosPerdidos extends DatosRanking { perdidos: true; total: num
 /** Ventas por día con un día en foco ("ayer", "el lunes"). */
 export interface DatosVentasFoco extends DatosRanking { foco: number; dicho: string }
 export interface DatosFicha { nombre: string; visitas: number; gastado: number; moneda: string; cadaCuanto: number; ultimo: string; nota?: string }
-export interface DatosRegistrar { antes: number; monto: number; moneda: string; cliente: string; persona: string }
+export interface DatosRegistrar { antes: number; monto: number; moneda: string; cliente: string; persona: string; /** T-054: qué se cobró (sin cliente se dice esto). */ que?: string }
 export interface DatosOcupacion { personas: { nombre: string; color: number; pct: number }[] }
 export interface DatosHorarios { abre: number; cierra: number; personas: { nombre: string; color: number; entra: number; sale: number }[] }
 
@@ -47,9 +49,6 @@ export const diaLargo = (corto: string) => LARGO[corto.toLowerCase()] ?? corto;
 
 let cache: { d: Datos; ahora: Date; clave: string } | null = null;
 
-/** Ventas registradas a mano hoy (centavos): la demo las suma a lo vendido. */
-export const ventasExtra: { cliente: string; persona: string; monto: number }[] = [];
-const extraHoy = () => ventasExtra.reduce((s, v) => s + v.monto, 0);
 
 /** Pocos minutos antes de una cita, el lugar se marca como "cita pronto" (amarillo). */
 export const MIN_CITA_PRONTO = 30;
@@ -78,7 +77,8 @@ export function base(): { d: Datos; ahora: Date } {
     }
   }
   acomodarDemo(d, ahora);
-  ventasExtra.length = 0;
+  // T-054: lo que el dueño configuró o registró en esta sesión (precios, horario, equipo, ventas) vuelve a aplicarse.
+  reaplicarCambios(d);
   cache = { d, ahora, clave };
   return cache;
 }
@@ -124,7 +124,7 @@ export const minDe = (x: Date) => x.getHours() * 60 + x.getMinutes();
 const vivas = (c: CitaEj) => c.estado !== 'cancelada';
 export const mismoDia = (a: Date, b: Date) => inicioDelDia(a).getTime() === inicioDelDia(b).getTime();
 const nombre = <T extends { id: string; nombre: string }>(l: T[], id: string) => l.find((x) => x.id === id)?.nombre ?? '—';
-export const precio = (d: Datos, c: CitaEj) => d.servicios.find((s) => s.id === c.servicio_id)?.precio_centavos ?? 0;
+export { precio } from '../datos/consultas';
 
 export function horaTexto(min: number): string {
   const h = Math.floor(min / 60);
@@ -142,13 +142,15 @@ export function bloque(d: Datos, c: CitaEj): Bloque {
     ini: minDe(c.inicio), fin: minDe(c.fin),
     // T-044: los de paso (sin cita) no están en la lista de clientes.
     cliente: esDePaso(c.cliente_id) ? 'De paso' : nombre(d.clientes, c.cliente_id).split(' ')[0],
-    servicio: nombre(d.servicios, c.servicio_id),
+    servicio: nombre(serviciosConBajas(d), c.servicio_id),
     ...(c.nueva && c.origen ? { origen: c.origen } : {}),
   };
 }
 
 export function citasDelDia(d: Datos, dia: Date): CitaEj[] {
-  return d.citas.filter((c) => vivas(c) && mismoDia(c.inicio, dia));
+  // T-054: las de alguien que se dio de baja no se pintan en la agenda (su lugar ya no existe).
+  const ids = new Set(d.personas.map((p) => p.id));
+  return d.citas.filter((c) => vivas(c) && mismoDia(c.inicio, dia) && ids.has(c.persona_id));
 }
 
 export const ejemplo = {
@@ -158,7 +160,7 @@ export const ejemplo = {
     const pasadas = hoy.filter((c) => c.fin <= ahora && c.estado !== 'no_vino');
     return {
       citas: hoy.length,
-      vendido: pasadas.reduce((s, c) => s + precio(d, c), 0) + extraHoy(),
+      vendido: pasadas.reduce((s, c) => s + precio(d, c), 0),
       porAtender: hoy.filter((c) => c.inicio > ahora).length,
       moneda: d.negocio.moneda,
     };
@@ -182,7 +184,7 @@ export const ejemplo = {
     const { d, ahora } = base();
     const c = d.citas.find((x) => vivas(x) && x.inicio > ahora) ?? d.citas[d.citas.length - 1]!;
     return {
-      cliente: nombre(d.clientes, c.cliente_id), servicio: nombre(d.servicios, c.servicio_id), persona: nombre(d.personas, c.persona_id),
+      cliente: nombre(d.clientes, c.cliente_id), servicio: nombre(serviciosConBajas(d), c.servicio_id), persona: nombre(personasConBajas(d), c.persona_id),
       ini: minDe(c.inicio), faltan: Math.max(1, Math.round((c.inicio.getTime() - ahora.getTime()) / 60000)),
     };
   },
@@ -242,10 +244,10 @@ export const ejemplo = {
       perdido: cs.reduce((s, c) => s + precio(d, c), 0), moneda: d.negocio.moneda,
       filas: cs.slice(0, 6).map((c) => ({
         titulo: nombre(d.clientes, c.cliente_id),
-        detalle: `${DIAS[c.inicio.getDay()]} ${horaTexto(minDe(c.inicio))} · ${nombre(d.personas, c.persona_id)}`,
+        detalle: `${DIAS[c.inicio.getDay()]} ${horaTexto(minDe(c.inicio))} · ${nombre(personasConBajas(d), c.persona_id)}`,
         extra: c.estado === 'cancelada' ? 'Canceló' : 'No vino', marca: 'mal' as const,
       })),
-      propuesta: o ? { cliente: nombre(d.clientes, o.cliente_id), libre: `${horaTexto(minDe(o.inicio))} con ${nombre(d.personas, o.persona_id)}` } : undefined,
+      propuesta: o ? { cliente: nombre(d.clientes, o.cliente_id), libre: `${horaTexto(minDe(o.inicio))} con ${nombre(personasConBajas(d), o.persona_id)}` } : undefined,
     };
   },
 
@@ -255,7 +257,7 @@ export const ejemplo = {
       total: d.espera.length,
       filas: d.espera.map((e) => {
         const dias = Math.max(0, Math.round((ahora.getTime() - e.desde.getTime()) / 86400000));
-        return { titulo: nombre(d.clientes, e.cliente_id), detalle: `${nombre(d.servicios, e.servicio_id)}${e.preferencia ? ` · ${e.preferencia}` : ''}`, extra: dias === 0 ? 'Hoy' : `Hace ${dias} d` };
+        return { titulo: nombre(d.clientes, e.cliente_id), detalle: `${nombre(serviciosConBajas(d), e.servicio_id)}${e.preferencia ? ` · ${e.preferencia}` : ''}`, extra: dias === 0 ? 'Hoy' : `Hace ${dias} d` };
       }),
     };
   },
@@ -310,7 +312,7 @@ export const ejemplo = {
     const cada = suyas.length > 1 && primera && ultima ? Math.round((ultima.inicio.getTime() - primera.inicio.getTime()) / 86400000 / (suyas.length - 1)) : 0;
     return {
       nombre: c.nombre, visitas: suyas.length, gastado: suyas.reduce((s, x) => s + precio(d, x), 0), moneda: d.negocio.moneda,
-      cadaCuanto: cada, ultimo: ultima ? `${nombre(d.servicios, ultima.servicio_id)} · ${haceTexto(ultima.inicio, ahora)}` : '—', nota: d.notas?.[c.id],
+      cadaCuanto: cada, ultimo: ultima ? `${nombre(serviciosConBajas(d), ultima.servicio_id)} · ${haceTexto(ultima.inicio, ahora)}` : '—', nota: d.notas?.[c.id],
     };
   },
 
@@ -355,7 +357,7 @@ export const ejemplo = {
   registrar(): DatosRegistrar {
     const { d, ahora } = base();
     const v = ventas(d, 'hoy', ahora);
-    return { antes: v.total + extraHoy(), monto: d.servicios[0]!.precio_centavos, moneda: d.negocio.moneda, cliente: d.clientes[1]!.nombre.split(' ')[0]!, persona: d.personas[0]!.nombre };
+    return { antes: v.total, monto: d.servicios[0]!.precio_centavos, moneda: d.negocio.moneda, cliente: d.clientes[1]!.nombre.split(' ')[0]!, persona: d.personas[0]!.nombre };
   },
 
   ocupacion(): DatosOcupacion {

@@ -5,7 +5,7 @@
  * T-044: periodos ayer / semana pasada / mes pasado / un día concreto, y consultas para que el asistente
  * conteste todo (servicios, equipo, horario, un cliente, ticket promedio, mejor día, próximas citas, resumen).
  */
-import { esDePaso, inicioDelDia, NOMBRE_DE_PASO, sumarDias, type CitaEj, type Datos } from './ejemplo';
+import { esDePaso, inicioDelDia, NOMBRE_DE_PASO, personasConBajas, serviciosConBajas, sumarDias, type CitaEj, type Datos } from './ejemplo';
 import type { Periodo, VistaAgenda, VistaClientes, VistaListaEspera, VistaVentas } from './esquemas';
 
 const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -20,7 +20,8 @@ export function nombreCliente(d: Datos, id: string): string {
 }
 
 export function precio(d: Datos, c: CitaEj): number {
-  return d.servicios.find((s) => s.id === c.servicio_id)?.precio_centavos ?? 0;
+  // T-054: lo cobrado de verdad (si se congeló al cambiar el precio o se registró a mano) manda sobre el precio de hoy.
+  return c.cobrado_centavos ?? serviciosConBajas(d).find((s) => s.id === c.servicio_id)?.precio_centavos ?? 0;
 }
 const suma = (d: Datos, cs: CitaEj[]) => cs.reduce((s, c) => s + precio(d, c), 0);
 const sinAcentos = (s: string) => s.toLocaleLowerCase('es-MX').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -111,7 +112,7 @@ export function agenda(d: Datos, dia: Date): VistaAgenda {
           inicio: c.inicio.toISOString(),
           fin: c.fin.toISOString(),
           cliente: nombreCliente(d, c.cliente_id),
-          servicio: nombreDe(d.servicios, c.servicio_id),
+          servicio: nombreDe(serviciosConBajas(d), c.servicio_id),
           estado: c.estado,
         })),
         huecos,
@@ -163,15 +164,15 @@ export function listaEspera(d: Datos): VistaListaEspera {
       .map((o) => ({
         id: o.id,
         cliente: nombreCliente(d, o.cliente_id),
-        persona: nombreDe(d.personas, o.persona_id),
-        servicio: nombreDe(d.servicios, o.servicio_id),
+        persona: nombreDe(personasConBajas(d), o.persona_id),
+        servicio: nombreDe(serviciosConBajas(d), o.servicio_id),
         inicio: o.inicio.toISOString(),
         estado: o.estado,
       })),
     personas: d.espera.map((e) => ({
       id: e.id,
       nombre: nombreCliente(d, e.cliente_id),
-      servicio: nombreDe(d.servicios, e.servicio_id),
+      servicio: nombreDe(serviciosConBajas(d), e.servicio_id),
       desde: e.desde.toISOString(),
       preferencia: e.preferencia,
     })),
@@ -269,7 +270,7 @@ function cancelacionesEntre(d: Datos, desde: Date, hasta: Date, desdeAnt: Date, 
     no_vinieron: actuales.filter((c) => c.estado === 'no_vino').length,
     anterior: en(desdeAnt, hastaAnt).length,
     perdido: suma(d, actuales),
-    filas: [...actuales].reverse().map((c) => ({ cliente: nombreCliente(d, c.cliente_id), cuando: c.inicio, persona: nombreDe(d.personas, c.persona_id), servicio: nombreDe(d.servicios, c.servicio_id), estado: c.estado as 'cancelada' | 'no_vino' })),
+    filas: [...actuales].reverse().map((c) => ({ cliente: nombreCliente(d, c.cliente_id), cuando: c.inicio, persona: nombreDe(personasConBajas(d), c.persona_id), servicio: nombreDe(serviciosConBajas(d), c.servicio_id), estado: c.estado as 'cancelada' | 'no_vino' })),
   };
 }
 
@@ -341,19 +342,31 @@ export function equipo(d: Datos, ahora: Date): PersonaInfo[] {
         servicios: d.servicios.filter((s) => p.servicios.includes(s.id)).map((s) => s.nombre),
         ventas_mes: suma(d, cs), citas_mes: cs.length,
         ocupacion_semana: ocup.find((o) => o.nombre === p.nombre)?.pct ?? 0,
-        ...(prox ? { proxima: { inicio: prox.inicio, cliente: nombreCliente(d, prox.cliente_id), servicio: nombreDe(d.servicios, prox.servicio_id) } } : {}),
+        ...(prox ? { proxima: { inicio: prox.inicio, cliente: nombreCliente(d, prox.cliente_id), servicio: nombreDe(serviciosConBajas(d), prox.servicio_id) } } : {}),
       };
     })
     .sort((a, b) => b.ventas_mes - a.ventas_mes);
 }
 
-export interface Horario { dias: number[]; abre: number; cierra: number; turnos: { nombre: string; entra: number; sale: number }[]; abierto_ahora: boolean }
+/** T-054 · Horas de un día de la semana (0 = domingo): null si ese día no abre. */
+export function horarioDelDia(d: Datos, dow: number): [number, number] | null {
+  if (!d.dias.includes(dow)) return null;
+  return d.horarioDias?.[dow] ?? [d.abre, d.cierra];
+}
+
+export interface Horario {
+  dias: number[]; abre: number; cierra: number; turnos: { nombre: string; entra: number; sale: number }[]; abierto_ahora: boolean;
+  /** T-054 · Los días con horario distinto al de siempre (lunes = 1). */
+  distintos: { dia: number; abre: number; cierra: number }[];
+}
 export function horario(d: Datos, ahora: Date): Horario {
   const h = ahora.getHours() + ahora.getMinutes() / 60;
+  const hoy = horarioDelDia(d, ahora.getDay());
   return {
     dias: d.dias, abre: d.abre, cierra: d.cierra,
     turnos: d.personas.map((p) => { const [entra, sale] = turnoDe(d, p.nombre); return { nombre: p.nombre, entra, sale }; }),
-    abierto_ahora: d.dias.includes(ahora.getDay()) && h >= d.abre && h < d.cierra,
+    abierto_ahora: !!hoy && h >= hoy[0] && h < hoy[1],
+    distintos: d.dias.flatMap((dia) => { const x = d.horarioDias?.[dia]; return x && (x[0] !== d.abre || x[1] !== d.cierra) ? [{ dia, abre: x[0], cierra: x[1] }] : []; }),
   };
 }
 
@@ -396,9 +409,9 @@ export function clienteInfo(d: Datos, id: string, ahora: Date): ClienteInfo | un
   return {
     id, nombre: c.nombre, visitas: hechas.length, gastado: suma(d, hechas), primera, ultima,
     cada_cuanto: hechas.length > 1 && primera && ultima ? Math.round((ultima.getTime() - primera.getTime()) / DIA / (hechas.length - 1)) : undefined,
-    servicio_favorito: sf ? nombreDe(d.servicios, sf) : undefined,
-    persona_favorita: pf ? nombreDe(d.personas, pf) : undefined,
-    proxima: prox ? { inicio: prox.inicio, servicio: nombreDe(d.servicios, prox.servicio_id), persona: nombreDe(d.personas, prox.persona_id) } : undefined,
+    servicio_favorito: sf ? nombreDe(serviciosConBajas(d), sf) : undefined,
+    persona_favorita: pf ? nombreDe(personasConBajas(d), pf) : undefined,
+    proxima: prox ? { inicio: prox.inicio, servicio: nombreDe(serviciosConBajas(d), prox.servicio_id), persona: nombreDe(personasConBajas(d), prox.persona_id) } : undefined,
     cancelo: suyas.filter((x) => x.estado === 'cancelada').length,
     no_vino: suyas.filter((x) => x.estado === 'no_vino').length,
     nota: d.notas?.[id] || undefined,
@@ -454,7 +467,7 @@ export function proximasCitas(d: Datos, ahora: Date, personaId?: string, n = 8) 
   return d.citas
     .filter((c) => c.estado === 'confirmada' && c.inicio > ahora && (!personaId || c.persona_id === personaId))
     .slice(0, n)
-    .map((c) => ({ inicio: c.inicio, cliente: nombreCliente(d, c.cliente_id), servicio: nombreDe(d.servicios, c.servicio_id), persona: nombreDe(d.personas, c.persona_id) }));
+    .map((c) => ({ inicio: c.inicio, cliente: nombreCliente(d, c.cliente_id), servicio: nombreDe(serviciosConBajas(d), c.servicio_id), persona: nombreDe(personasConBajas(d), c.persona_id) }));
 }
 
 /** Clientes que llegaron por primera vez en el periodo. */

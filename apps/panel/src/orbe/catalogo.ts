@@ -447,12 +447,12 @@ function responderSinTono(i: Intencion, d: Datos, ahora: Date): RespuestaComplet
       return {
         tipo: 'lista',
         titulo: `Abres de ${dias}, de ${horas(hz.abre)} a ${horas(hz.cierra)}`,
-        frase: `${hz.abierto_ahora ? 'Ahorita estás abierto.' : 'Ahorita está cerrado.'}${cerrados.length ? ` Descansas el ${cerrados.join(' y el ')}.` : ''}`,
+        frase: `${hz.abierto_ahora ? 'Ahorita estás abierto.' : 'Ahorita está cerrado.'}${cerrados.length ? ` Descansas el ${cerrados.join(' y el ')}.` : ''}${hz.distintos.map((x) => ` El ${DIAS_LARGOS[x.dia]} de ${horas(x.abre)} a ${horas(x.cierra)}.`).join('')}`,
         datos: {
           filas: hz.turnos.map((p) => ({ texto: p.nombre, detalle: `${horas(p.entra)} a ${horas(p.sale)}` })),
           tabla: { encabezados: [mayuscula(v.persona), 'Entra', 'Sale'], filas: hz.turnos.map((p) => [p.nombre, horas(p.entra), horas(p.sale)]) },
         },
-        voz: { dias: dias, abre: horas(hz.abre), cierra: horas(hz.cierra), cerrado: cerrados.join(', ') || 'ninguno', abierto_ahora: hz.abierto_ahora, turnos: hz.turnos.map((p) => `${p.nombre} de ${horas(p.entra)} a ${horas(p.sale)}`) },
+        voz: { dias: dias, abre: horas(hz.abre), cierra: horas(hz.cierra), cerrado: cerrados.join(', ') || 'ninguno', distintos: hz.distintos.map((x) => `${DIAS_LARGOS[x.dia]} de ${horas(x.abre)} a ${horas(x.cierra)}`), abierto_ahora: hz.abierto_ahora, turnos: hz.turnos.map((p) => `${p.nombre} de ${horas(p.entra)} a ${horas(p.sale)}`) },
       };
     }
     case 'cliente': {
@@ -742,7 +742,7 @@ export function resumenNegocio(d: Datos, ahora: Date = new Date()) {
   return {
     negocio: d.negocio.nombre, giro: d.negocio.giro, dueno: d.negocio.dueno,
     ...(d.local ? { direccion: d.local.direccion, telefono_del_local: d.local.telefono } : {}),
-    horario: `${diasAbiertos(hz.dias)}, de ${horas(hz.abre)} a ${horas(hz.cierra)}; cerrado: ${[0, 1, 2, 3, 4, 5, 6].filter((x) => !hz.dias.includes(x)).map((x) => DIAS_LARGOS[x]).join(', ') || 'ningún día'}`,
+    horario: `${diasAbiertos(hz.dias)}, de ${horas(hz.abre)} a ${horas(hz.cierra)}; cerrado: ${[0, 1, 2, 3, 4, 5, 6].filter((x) => !hz.dias.includes(x)).map((x) => DIAS_LARGOS[x]).join(', ') || 'ningún día'}${hz.distintos.length ? `; distinto: ${hz.distintos.map((x) => `${DIAS_LARGOS[x.dia]} de ${horas(x.abre)} a ${horas(x.cierra)}`).join(', ')}` : ''}`,
     abierto_ahora: hz.abierto_ahora,
     equipo: eq.map((p) => `${p.nombre} (${v.persona}): ${horas(p.entra)} a ${horas(p.sale)}; hace ${p.servicios.join(', ')}; este mes vendió ${$(p.ventas_mes)}`),
     servicios: d.servicios.map((s) => `${s.nombre}: ${$(s.precio_centavos)}, ${s.duracion_min} min`),

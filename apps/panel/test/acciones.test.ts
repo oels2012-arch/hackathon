@@ -2,6 +2,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entender } from '../src/voz/entender';
 import { contextoDemo, esDePaga, ocuparLugar, planear, planearTodo, propuestaPara, type Paso } from '../src/app/acciones';
+import { _vaciarAlmacen } from '../src/datos/almacen';
 import { _reiniciarBase, base, ejemplo, type DatosAgendar, type DatosLista, type DatosLocal, type DatosRegistrar, type DatosReagendar } from '../src/escenas/datos';
 
 // Miércoles 9 dic 2026, 3:00 pm: el negocio está abierto.
@@ -11,7 +12,7 @@ afterAll(() => { vi.useRealTimers(); });
 
 const oir = (t: string, plan: 'gratis' | 'pro' = 'gratis'): Paso[] => planearTodo(entender(t, contextoDemo('hoy')), { plan });
 
-beforeEach(() => { _reiniciarBase(); base(); });
+beforeEach(() => { _vaciarAlmacen(); _reiniciarBase(); base(); });
 
 describe('la demo arranca con los tres colores del mapa', () => {
   it('uno atendiendo, uno con cita pronto (≤ 30 min) y uno libre', () => {
@@ -94,9 +95,12 @@ describe('reagendar', () => {
 });
 
 describe('registrar venta', () => {
-  it('suma el monto a lo vendido hoy', () => {
+  it('suma el monto a lo vendido hoy (T-054: después del sí)', () => {
     const antes = ejemplo.resumen().vendido;
-    const [p] = oir('Juan ya pagó 150 pesos');
+    const [propuesta] = oir('Juan ya pagó 150 pesos');
+    expect(propuesta!.escena).toBe('ventas.registrar');
+    expect(ejemplo.resumen().vendido).toBe(antes);
+    const [p] = oir('sí');
     expect(p!.escena).toBe('ventas.registrar');
     expect((p!.datos as DatosRegistrar).monto).toBe(15000);
     expect(ejemplo.resumen().vendido).toBe(antes + 15000);

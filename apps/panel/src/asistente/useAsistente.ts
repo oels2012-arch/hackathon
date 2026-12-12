@@ -19,6 +19,8 @@ import { palabras } from '../palabras';
 import { datosNegocio, ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
 import { conDetalle, ponerMicro } from '../voz/micro';
 import { Fichero } from './ficha';
+import { anotarHecho, ejecutarConfig, HERRAMIENTAS_CONFIG, type ParamsConfig } from './herramientasConfig';
+import type { IdEscena } from '../app/secciones';
 
 /** T-043 · Con el micrófono en mute y el asistente callado tanto tiempo, la plática se cierra sola (no gasta de más). */
 export const CIERRE_EN_MUTE_MS = 25_000;
@@ -45,6 +47,8 @@ export interface Manos {
   contestarReagendamiento: (avisar: boolean) => Promise<string>;
   /** Lo que el asistente oyó decir al dueño por voz (para que el panel cambie la escena al instante). */
   alOir?: (texto: string) => void;
+  /** T-054 · Pone una escena con sus datos (configurar y registrar venta). Sin ella, se abre la configuración por voz. */
+  mostrarEscena?: (escena: IdEscena, datos?: unknown) => void;
 }
 
 /** Mensaje al agente para que lea una frase ya armada por el panel (no es una pregunta del dueño). */
@@ -135,6 +139,18 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       esperando.current?.(true);
       return manosRef.current.contestarReagendamiento(avisar);
     },
+    // T-054 · Configurar y registrar: proponen (pregunta) y, con confirmado, guardan (histórico con deshacer).
+    ...Object.fromEntries(HERRAMIENTAS_CONFIG.map((nombre) => [nombre, async (p: ParamsConfig) => {
+      const r = ejecutarConfig(nombre, p ?? {});
+      if (r.hecho) anotarHecho(r.hecho);
+      const m = manosRef.current;
+      if (r.escena) {
+        if (m.mostrarEscena) m.mostrarEscena(r.escena, r.datos);
+        else if (r.escena === 'config.inicio') m.alOir?.('abre la configuración');
+      }
+      esperando.current?.(true);
+      return r.texto;
+    }])),
   }), [datos]);
 
   const eventos = useCallback((cual: 'voz' | 'texto') => ({

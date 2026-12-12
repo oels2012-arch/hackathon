@@ -3,12 +3,20 @@
  * el texto lo acompaña debajo). Sin cajas.
  * Fondo gris morado. Las de paga llevan candado mientras el plan sea gratis.
  * `datos`: { plan?: 'gratis' | 'pro' | 'negocio'; onElegir?: (id) => void }.
+ *
+ * T-054 · Mi negocio (datos + horario por día), Servicios y precios y Equipo se EDITAN aquí mismo, en línea:
+ * tocar un dato lo vuelve campo, el cambio se propone y la barra "¿Lo cambio?" lo guarda con el sí (al histórico, con
+ * deshacer). La voz abre el mismo editor con su propuesta (datos/almacen.ts).
  */
-import type { ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { APARECE, PASO, TIEMPO, TRAZO } from './coreografia';
 import { Escena } from './piezas';
 import { TextoArmado } from './textoArmado';
+import { abrirPanel, estadoAlmacen, useAlmacen, type PanelConfig } from '../datos/almacen';
+import { Confirmar, ENTRA_SALE } from './config/piezasConfig';
+import { EditorEquipo, EditorNegocio, EditorServicios } from './config/Editores';
+import './config/config.css';
 
 export type IdOpcion = 'negocio' | 'servicios' | 'equipo' | 'reservas' | 'alma' | 'conexiones' | 'plan';
 export interface DatosConfig { plan?: 'gratis' | 'pro' | 'negocio'; onElegir?: (id: IdOpcion) => void }
@@ -51,6 +59,14 @@ const OPCIONES: { id: IdOpcion; texto: string; pro?: boolean }[] = [
   { id: 'plan', texto: 'Mi plan' },
 ];
 
+/** T-054 · Las que se editan aquí mismo (las demás siguen abriendo lo suyo: página de citas, paywall, conexiones). */
+const EDITABLES: Record<PanelConfig, { texto: string; frase: string; editor: () => ReactNode }> = {
+  negocio: { texto: 'Mi negocio', frase: 'Toca un dato o una hora para cambiarla.', editor: () => <EditorNegocio /> },
+  servicios: { texto: 'Servicios y precios', frase: 'Toca un precio o una duración para cambiarlo.', editor: () => <EditorServicios /> },
+  equipo: { texto: 'Equipo', frase: 'Toca una hora para cambiar su turno.', editor: () => <EditorEquipo /> },
+};
+const esEditable = (id: IdOpcion): id is PanelConfig => id in EDITABLES;
+
 function Icono({ id, retraso }: { id: IdOpcion; retraso: number }): ReactNode {
   return (
     <svg className="opcion__icono" viewBox="0 0 48 48" aria-hidden="true">
@@ -68,28 +84,54 @@ function Candado() {
   );
 }
 
+/** Un panel que se abrió hace rato (y no espera un sí) no se queda abierto al volver a Configuración. */
+const VIGENCIA_PANEL_MS = 5000;
+
 export function EscenaConfig({ datos }: { datos?: unknown }) {
   const d = (datos && typeof datos === 'object' ? datos : {}) as DatosConfig;
   const gratis = !d.plan || d.plan === 'gratis';
+  const { panel } = useAlmacen();
+
+  useEffect(() => {
+    const e = estadoAlmacen();
+    if (e.panel && !e.propuesta && Date.now() - e.panelDesde > VIGENCIA_PANEL_MS) abrirPanel(null);
+  }, []);
+
+  const editable = panel ? EDITABLES[panel] : null;
   return (
-    <Escena id="config.inicio" tono="config" clase="config" frase={frase(d)}>
-      <ul className="opciones" id={SENALAR}>
-        {OPCIONES.map((o, i) => {
-          const t = TIEMPO.grafico + i * PASO.icono * 1.5;
-          const cerrado = o.pro && gratis;
-          return (
-            <motion.li key={o.id} variants={APARECE} custom={t}>
-              <button type="button" className="opcion" data-opcion={o.id} onClick={() => d.onElegir?.(o.id)} aria-label={cerrado ? `${o.texto} (de paga)` : o.texto}>
-                <Icono id={o.id} retraso={t + 0.1} />
-                <span className="opcion__texto">
-                  <TextoArmado texto={o.texto} retraso={t + 0.3} acento={false} />
-                  {cerrado && <Candado />}
-                </span>
-              </button>
-            </motion.li>
-          );
-        })}
-      </ul>
+    <Escena id="config.inicio" tono="config" clase="config" frase={editable ? editable.frase : frase(d)}>
+      <AnimatePresence mode="wait">
+        {editable ? (
+          <motion.div key={panel} className="config-editor" id={SENALAR} {...ENTRA_SALE}>
+            <div className="config-editor__arriba">
+              <button type="button" className="config-editor__volver" onClick={() => abrirPanel(null)} aria-label="Volver a las opciones">←</button>
+              <span className="config-editor__titulo">{editable.texto}</span>
+            </div>
+            {editable.editor()}
+            <Confirmar cual={(p) => p.cambio.tipo !== 'venta'} />
+          </motion.div>
+        ) : (
+          <motion.ul key="opciones" className="opciones" id={SENALAR} {...ENTRA_SALE}>
+            {OPCIONES.map((o, i) => {
+              const t = TIEMPO.grafico + i * PASO.icono * 1.5;
+              const cerrado = o.pro && gratis;
+              return (
+                <motion.li key={o.id} variants={APARECE} custom={t}>
+                  <button type="button" className="opcion" data-opcion={o.id}
+                    onClick={() => (esEditable(o.id) ? abrirPanel(o.id) : d.onElegir?.(o.id))}
+                    aria-label={cerrado ? `${o.texto} (de paga)` : o.texto}>
+                    <Icono id={o.id} retraso={t + 0.1} />
+                    <span className="opcion__texto">
+                      <TextoArmado texto={o.texto} retraso={t + 0.3} acento={false} />
+                      {cerrado && <Candado />}
+                    </span>
+                  </button>
+                </motion.li>
+              );
+            })}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </Escena>
   );
 }

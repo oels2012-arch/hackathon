@@ -16,7 +16,15 @@ export type Ritmo = 'consentido' | 'frecuente' | 'normal' | 'ocasional' | 'perdi
 export interface PersonaEj { id: string; nombre: string; servicios: string[]; carga: number }
 export interface ServicioEj { id: string; nombre: string; duracion_min: number; precio_centavos: number; peso: number }
 export interface ClienteEj { id: string; nombre: string; ritmo: Ritmo }
-export interface CitaEj { id: string; persona_id: string; servicio_id: string; cliente_id: string; inicio: Date; fin: Date; estado: 'confirmada' | 'atendida' | 'cancelada' | 'no_vino'; /** T-022: cita real apartada desde la página. */ nueva?: boolean; origen?: string }
+export type MetodoPago = 'efectivo' | 'tarjeta' | 'transferencia';
+export interface CitaEj {
+  id: string; persona_id: string; servicio_id: string; cliente_id: string; inicio: Date; fin: Date; estado: 'confirmada' | 'atendida' | 'cancelada' | 'no_vino';
+  /** T-022: cita real apartada desde la página. */ nueva?: boolean; origen?: string;
+  /** T-054 · Lo que se cobró de verdad (centavos). Si falta, vale el precio actual del servicio. Se congela al cambiar el precio. */
+  cobrado_centavos?: number;
+  /** T-054 · Venta registrada a mano desde el panel (sin cita): con cómo pagó. */
+  venta?: { metodo: MetodoPago };
+}
 export interface EsperaEj { id: string; cliente_id: string; servicio_id: string; desde: Date; preferencia: string | null }
 export interface OfertaEj { id: string; cliente_id: string; persona_id: string; servicio_id: string; inicio: Date; estado: 'pendiente' | 'aprobada' | 'rechazada' }
 
@@ -43,7 +51,14 @@ export interface Datos {
   local?: { direccion: string; telefono: string };
   /** T-050 · Gastos del negocio (lo pagado) y cómo se calculan los que dependen de las ventas. */
   finanzas?: FinanzasEj;
+  /** T-054 · Horario distinto por día de la semana (0 = domingo → [abre, cierra] en horas). Sin él: abre–cierra. */
+  horarioDias?: Partial<Record<number, [number, number]>>;
+  /** T-054 · Servicios y personas dados de baja: ya no se ofrecen, pero su historia conserva el nombre. */
+  bajas?: { servicios: ServicioEj[]; personas: PersonaEj[] };
 }
+/** T-054 · Servicios de hoy y los dados de baja (para nombrar la historia). */
+export const serviciosConBajas = (d: Datos): ServicioEj[] => [...d.servicios, ...(d.bajas?.servicios ?? [])];
+export const personasConBajas = (d: Datos): PersonaEj[] => [...d.personas, ...(d.bajas?.personas ?? [])];
 export interface LugarEj { id: string; nombre: string; persona: string; x: number; y: number }
 
 /** Fijos = se pagan aunque no venga nadie (renta, sueldos/comisiones, IMSS…); operación = lo del día a día (luz, insumos…). */
@@ -73,7 +88,7 @@ interface Plantilla extends Omit<Datos, 'citas' | 'espera' | 'ofertas' | 'nuevos
 function cid(n: number, base = '60000000-0000-4000-8000-') {
   return `${base}${String(n).padStart(12, '0')}`;
 }
-const ID_DE_PASO = '60000000-0000-4000-8000-0000000009ff';
+export const ID_DE_PASO = '60000000-0000-4000-8000-0000000009ff';
 
 // ── Azar con semilla ──────────────────────────────────────────────────────────────────────────────────────
 const SEMILLA = 20261212;
@@ -451,7 +466,14 @@ export function crearDatos(slug: SlugEjemplo = 'el-guero-barberia', ahora: Date 
 
   const { cancelacionHoy: _c, espera: _e, dePaso: _p, finanzas: fin, ...base } = p;
   return {
-    ...base, clientes: p.clientes.map((c) => ({ ...c })), citas, espera, ofertas, nuevos, notas: { ...(p.notas ?? {}) },
+    ...base,
+    // T-054: copias (el dueño edita precios, equipo y horario; la plantilla no debe cambiar).
+    negocio: { ...base.negocio, vocabulario: { ...base.negocio.vocabulario } }, dias: [...base.dias],
+    servicios: base.servicios.map((s) => ({ ...s })), personas: base.personas.map((x) => ({ ...x, servicios: [...x.servicios] })),
+    ...(base.lugares ? { lugares: base.lugares.map((l) => ({ ...l })) } : {}),
+    ...(base.turnos ? { turnos: { ...base.turnos } } : {}),
+    ...(base.local ? { local: { ...base.local } } : {}),
+    clientes: p.clientes.map((c) => ({ ...c })), citas, espera, ofertas, nuevos, notas: { ...(p.notas ?? {}) },
     ...(fin ? { finanzas: { comision: { ...fin.comision }, terminal: { ...fin.terminal }, gastos: crearGastos(fin.reglas, hoy, ahora) } } : {}),
   };
 }
