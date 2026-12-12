@@ -277,3 +277,12 @@
 }
 /* Títulos largos: se acomodan en renglones parejos y nunca se salen */
 .respuesta__titulo, .orbe__saludo, .conexiones__nombre, .historico__titulo { text-wrap: balance; overflow-wrap: anywhere; }
+
+/* 12 dic (iPhone): mientras se ve una escena o respuesta, el aviso de lista de espera queda en UNA franja corta
+   (texto a 2 renglones, botones en fila y chicos) para que la gráfica no se tape. En Inicio sigue como arriba. */
+@media (max-width: 767px) {
+  .panel:not([data-modo='reposo']) .pie .aviso { padding: var(--esp-1) var(--esp-1) var(--esp-1) var(--esp-3); gap: var(--esp-2); }
+  .panel:not([data-modo='reposo']) .pie .aviso__texto { -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--texto-xs, 0.8125rem); }
+  .panel:not([data-modo='reposo']) .pie .aviso__botones { flex-direction: row; }
+  .panel:not([data-modo='reposo']) .pie .aviso .boton { min-height: 2.25rem; padding: 0 var(--esp-3); font-size: var(--texto-s); }
+}
