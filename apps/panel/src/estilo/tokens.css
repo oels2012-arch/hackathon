@@ -19,6 +19,9 @@
   --color-bien: oklch(52% 0.15 158);
   --color-mal: oklch(55% 0.19 25);
   --color-hueco: oklch(90% 0.06 160);
+  /* T-051 · QR que se imprime: tinta del logo sobre papel blanco, igual de día y de noche (no se redefine en oscuro) */
+  --qr-tinta: #062427;
+  --qr-papel: #ffffff;
 
   /* T-040 · Tonos de gráficas un poco más profundos en día: ≥ 3:1 sobre el fondo con luces (WCAG 1.4.11) */
   --tono-agenda: oklch(52% 0.22 255);

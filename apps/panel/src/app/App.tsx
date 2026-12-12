@@ -22,6 +22,7 @@ import { CarrilTareas } from '../tareas/CarrilTareas';
 import { Chispas } from '../tareas/Chispas';
 import { iniciarTarea } from '../tareas/tareas';
 import { Conexiones } from '../conexiones/Conexiones';
+import { PaginaCitas } from '../paginaCitas/PaginaCitas';
 import { abrirPaywall, miPlan, type Plan } from '../plan';
 import type { IdOpcion } from '../escenas/Config';
 import { palabras } from '../palabras';
@@ -102,6 +103,8 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [plan, setPlan] = useState<Plan>(planInicial);
   const [conexiones, setConexiones] = useState(false);
+  /** T-051 · Configuración → Tu página de citas (ocupa el lugar de la escena). */
+  const [paginaCitas, setPaginaCitas] = useState(false);
   /** Demo Pro: la pantalla que arma el asistente de ElevenLabs para una pregunta libre. */
   const [respuesta, setRespuesta] = useState<{ r: RespuestaCompleta; pregunta: string } | null>(null);
   const [creditos, setCreditos] = useState(0);
@@ -152,6 +155,7 @@ export function App() {
     setDatos(undefined);
     setRespuesta(null);
     setConexiones(false);
+    setPaginaCitas(false);
     setClave((c) => c + 1);
     ir(e);
   }, [ir]);
@@ -209,9 +213,10 @@ export function App() {
     conVoz: DEMO !== 'gratis',
     preferirNavegador: DEMO === 'gratis',
     decir: DEMO === 'pro' ? (t: string) => decirPro.current!(t) : undefined,
-    mostrar: (e, d) => { setDatos(d); setRespuesta(null); setConexiones(false); setClave((c) => c + 1); ir(e); },
+    mostrar: (e, d) => { setDatos(d); setRespuesta(null); setConexiones(false); setPaginaCitas(false); setClave((c) => c + 1); ir(e); },
     refrescar: () => { setDatos(undefined); setClave((c) => c + 1); },
     abrirConexiones: () => { if (escena !== 'config.inicio') ir('config.inicio'); setConexiones(true); },
+    abrirPaginaCitas: () => { if (escena !== 'config.inicio') ir('config.inicio'); setRespuesta(null); setConexiones(false); setPaginaCitas(true); },
     alLiberar: (l: Liberado) => { const p = propuestaPara(l); if (p) setOferta(p); },
     alCambiarPlan: setPlan,
   });
@@ -224,7 +229,7 @@ export function App() {
   const topado = DEMO === 'pro' && demoGasto.gasto.agotado;
   const [abrirGasto, setAbrirGasto] = useState(0);
   const asistente = useAsistente(fuente.datos(), {
-    mostrarRespuesta: (r, pregunta) => { setRespuesta({ r, pregunta }); setConexiones(false); if (escena === null) ir(ESCENA_INICIO); },
+    mostrarRespuesta: (r, pregunta) => { setRespuesta({ r, pregunta }); setConexiones(false); setPaginaCitas(false); if (escena === null) ir(ESCENA_INICIO); },
     abrirVista: (vista) => {
       // Si el panel ya armó la escena con lo que oyó (p. ej. "las ventas de ayer"), no se pisa.
       if (performance.now() - ultimaLocal.current > 5000) irA(ESCENA_DE_VISTA[vista]);
@@ -288,7 +293,7 @@ export function App() {
     if (id === 'equipo') irA('equipo.horarios');
     else if (id === 'negocio') irA('hoy.lugares');
     else if (id === 'servicios') irA('ventas.servicio');
-    else cerebro.escribir('¿Cuál es la liga de mis reservas?');
+    else { setConexiones(false); setPaginaCitas(true); } // T-051 · 'reservas': Tu página de citas (Gratis y Pro)
   }, [plan, cerebro, irA, asistente]);
 
   const datosEscena = escena === 'config.inicio' ? { plan, onElegir: (id: IdOpcion) => void elegirOpcion(id) } : datos;
@@ -302,10 +307,10 @@ export function App() {
 
   // Escape regresa al reposo.
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !reposo && !document.querySelector('[data-paywall]')) irA(null); };
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !paginaCitas && !reposo && !document.querySelector('[data-paywall]')) irA(null); };
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
-  }, [reposo, irA]);
+  }, [reposo, irA, paginaCitas]);
 
   // El pie (aviso + tareas + dock) es fijo: su alto se reserva abajo para que nunca tape la escena.
   const pie = useRef<HTMLElement>(null);
@@ -409,7 +414,9 @@ export function App() {
           <>
             {respuesta
               ? <section className="escenario-marco" aria-label="Respuesta"><Respuesta respuesta={respuesta.r} pregunta={respuesta.pregunta} onPreguntar={preguntar} /></section>
-              : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} alEntrar={alEntrar} />}
+              : escena === 'config.inicio' && paginaCitas
+                ? <PaginaCitas slug={slug} onCerrar={() => setPaginaCitas(false)} />
+                : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} alEntrar={alEntrar} />}
             {escena === 'config.inicio' && conexiones && (
               <div className="escenario-conexiones"><Conexiones abiertoAlInicio /></div>
             )}
