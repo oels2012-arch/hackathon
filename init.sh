@@ -16,6 +16,12 @@ mkdir -p progress specs
 node -e "JSON.parse(require('fs').readFileSync('features.json','utf8'))" 2>/dev/null && ok "features.json válido" || bad "features.json no es JSON válido"
 lines=$(wc -l < AGENTS.md); [ "$lines" -lt 200 ] && ok "AGENTS.md $lines líneas (<200)" || bad "AGENTS.md tiene $lines líneas (máx 200)"
 
+echo "-- Al día con main"
+if git fetch -q origin main 2>/dev/null; then
+  atras=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
+  [ "$atras" = "0" ] && ok "al día con main" || warn "faltan $atras cambio(s) de main: git pull --rebase origin main"
+else warn "sin conexión a GitHub, no se revisó main"; fi
+
 echo "-- Herramientas"
 for t in node npm npx git; do command -v $t >/dev/null && ok "$t" || bad "falta $t"; done
 command -v neonctl >/dev/null && ok "neonctl" || warn "neonctl no instalado (npm i -g neonctl)"
