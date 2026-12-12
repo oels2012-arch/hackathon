@@ -21,6 +21,12 @@ import {
   OfertaRespondidaEsquema, QuitadoEsquema, QuitarListaEsperaEntradaEsquema, ResponderOfertaEntradaEsquema,
   RespuestaAccionAvisoEsquema,
 } from './llenahuecos';
+import {
+  AplicarPlantillaEntradaEsquema, ArchivoSubidoEsquema, AvanceAltaEsquema, DecidirPropuestasEntradaEsquema, EmpezarAltaEntradaEsquema,
+  GuardarDatoEntradaEsquema, MoverAltaEntradaEsquema, PedirArchivoEntradaEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
+  PublicadoAltaEsquema, RevisionAltaEsquema, SiguienteAltaEsquema, SubirArchivoEntradaEsquema, VolverAltaEntradaEsquema,
+} from './alta';
+import type { HERRAMIENTAS_ALTA } from './herramientas';
 
 export const PENDIENTE = 'pendiente del dueño' as const;
 type Pendiente = typeof PENDIENTE;
@@ -38,6 +44,8 @@ export interface DefinicionRuta {
   dueno: Dueno;
   acceso: Acceso;
   descripcion: string;
+  /** Herramienta del asistente (HERRAMIENTAS_ALTA) que respalda esta ruta, si la hay. */
+  herramienta?: keyof typeof HERRAMIENTAS_ALTA;
   /** Parámetros de la ruta (":slug", ":id", ":vista"). */
   parametros?: z.ZodType;
   entrada?: z.ZodType | Pendiente;
@@ -79,13 +87,21 @@ export const RUTAS = {
   listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: AgendaEntradaEsquema, salida: AgendaEsquema },
   crearCitaDueno: { metodo: 'POST', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño aparta a mano (mismas reglas que la liga, sin el margen de 30 min).', entrada: CrearCitaEntradaEsquema, salida: CitaCreadaEsquema },
 
-  // ── Alta platicada (Diego, T-021) ──────────────────────────────────────────
-  iniciarAlta: { metodo: 'POST', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Empieza el alta de un negocio nuevo.', entrada: PENDIENTE, salida: PENDIENTE },
-  verAlta: { metodo: 'GET', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Avance del alta.', salida: PENDIENTE },
-  editarAlta: { metodo: 'PATCH', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Guardar respuestas del alta.', entrada: PENDIENTE, salida: PENDIENTE },
-  subirArchivoAlta: { metodo: 'POST', ruta: '/alta/archivos', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Subir foto, PDF o Excel (va a R2).', entrada: PENDIENTE, salida: PENDIENTE },
-  leerAlta: { metodo: 'POST', ruta: '/alta/leer', cajon: 'lector', dueno: 'Diego', acceso: 'dueno', descripcion: 'El lector saca servicios, precios, horarios y clientes de los archivos.', entrada: PENDIENTE, salida: PENDIENTE },
-  faltantesAlta: { metodo: 'GET', ruta: '/alta/faltantes', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Qué falta por preguntar al dueño.', salida: PENDIENTE },
+  // ── Alta platicada (Diego, T-021) · back de las herramientas del asistente (adr/0006) y de la pantalla ─────
+  // `herramienta`: la herramienta de HERRAMIENTAS_ALTA que respalda la ruta (las llama el asistente de voz).
+  iniciarAlta: { metodo: 'POST', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'publico', descripcion: 'Empieza el alta: crea el negocio (sin publicar), su alta y la sesión del dueño.', entrada: EmpezarAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  verAlta: { metodo: 'GET', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Avance completo del alta (voz y pantalla leen lo mismo).', salida: AvanceAltaEsquema },
+  siguientePreguntaAlta: { metodo: 'GET', ruta: '/alta/siguiente', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'siguiente_pregunta', descripcion: 'Qué preguntar ahora (regla, sin IA) y con qué herramienta guardar la respuesta.', salida: SiguienteAltaEsquema },
+  guardarDatoAlta: { metodo: 'POST', ruta: '/alta/datos', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'guardar_dato', descripcion: 'Guarda (confirmado) un dato que dijo el dueño; completa o confirma el que ya existe con el mismo nombre.', entrada: GuardarDatoEntradaEsquema, salida: AvanceAltaEsquema },
+  aplicarPlantillaAlta: { metodo: 'POST', ruta: '/alta/plantilla', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'aplicar_plantilla', descripcion: 'Giro y vocabulario propuesto según la plantilla; devuelve servicios de ejemplo sin guardarlos.', entrada: AplicarPlantillaEntradaEsquema, salida: PlantillaAplicadaEsquema },
+  pedirArchivoAlta: { metodo: 'POST', ruta: '/alta/pedir-archivo', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'pedir_archivo', descripcion: 'Qué decirle al dueño para que suba su lista y adónde se sube.', entrada: PedirArchivoEntradaEsquema, salida: PedirArchivoEsquema },
+  subirArchivoAlta: { metodo: 'POST', ruta: '/alta/archivos', cajon: 'lector', dueno: 'Diego', acceso: 'dueno', descripcion: 'Sube foto, PDF, Excel o CSV (JSON con base64). El Lector lo lee y solo PROPONE datos.', entrada: SubirArchivoEntradaEsquema, salida: ArchivoSubidoEsquema },
+  decidirPropuestasAlta: { metodo: 'POST', ruta: '/alta/propuestas', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Confirma, corrige o descarta lo propuesto.', entrada: DecidirPropuestasEntradaEsquema, salida: AvanceAltaEsquema },
+  avanzarAlta: { metodo: 'POST', ruta: '/alta/avanzar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Pasa al siguiente paso si al actual no le falta nada.', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  saltarAlta: { metodo: 'POST', ruta: '/alta/saltar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Salta el paso de clientes (el único opcional).', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  volverAlta: { metodo: 'POST', ruta: '/alta/volver', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Regresa a un paso anterior.', entrada: VolverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  revisionAlta: { metodo: 'GET', ruta: '/alta/revision', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Resumen completo antes de publicar.', salida: RevisionAltaEsquema },
+  publicarAlta: { metodo: 'POST', ruta: '/alta/publicar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Publica (todo o nada, una sola vez) y devuelve la liga de reservas; avisa a interno sin esperar.', entrada: MoverAltaEntradaEsquema, salida: PublicadoAltaEsquema },
 
   // ── Panel del cliente (Eddy, T-030) ────────────────────────────────────────
   vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Datos de una vista (agenda, clientes, lista_espera, ventas) con periodo y persona opcionales: respalda la herramienta mostrar_vista.', parametros: z.object({ vista: VistaPorRutaEsquema }), entrada: PanelVistaEntradaEsquema, salida: PanelVistaEsquema },

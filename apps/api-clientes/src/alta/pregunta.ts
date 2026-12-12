@@ -33,6 +33,7 @@ function confirmar(f: Faltante, a: AvanceParaPregunta): SiguientePregunta {
   switch (d?.tipo) {
     case 'negocio': texto = `¿Tu negocio se llama "${x.nombre}"${x.giro ? ` y es ${x.giro}` : ''}?`; break;
     case 'persona': texto = `¿Confirmo a ${x.nombre} como ${v.persona}?`; break;
+    case 'lugar': texto = `¿Confirmo "${x.nombre}" como ${v.lugar}?`; break;
     case 'servicio': {
       const partes = [pesos(x.precio_centavos), typeof x.duracion_min === 'number' ? `${x.duracion_min} min` : null].filter(Boolean);
       texto = `¿Confirmo el ${v.servicio} "${x.nombre}"${partes.length ? ` (${partes.join(', ')})` : ''}?`;
@@ -73,9 +74,12 @@ function vacio(f: Faltante, a: AvanceParaPregunta): SiguientePregunta {
   }
 }
 
-/** La siguiente pregunta del alta, o `null` si el paso está completo (toca avanzar o publicar). */
-export function siguientePregunta(avance: AvanceParaPregunta): SiguientePregunta | null {
-  const f = faltantes(avance.paso, avance.datos)[0];
+/**
+ * La siguiente pregunta del alta, o `null` si el paso está completo (toca avanzar o publicar).
+ * `lista`: lo que falta, ya calculado (en revisión, lo que falta para publicar); por defecto, lo del paso actual.
+ */
+export function siguientePregunta(avance: AvanceParaPregunta, lista: Faltante[] = faltantes(avance.paso, avance.datos)): SiguientePregunta | null {
+  const f = lista[0];
   if (!f) return null;
   return f.tipo === 'confirmar' ? confirmar(f, avance) : vacio(f, avance);
 }

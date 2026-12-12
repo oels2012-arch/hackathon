@@ -10,3 +10,4 @@ export * from './avisos';
 export * from './firma';
 export * from './vistas-internas';
 export * from './llenahuecos';
+export * from './alta';
