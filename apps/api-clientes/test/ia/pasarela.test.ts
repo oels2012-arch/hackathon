@@ -9,7 +9,7 @@ import { crearBaseLocal, SegundoPlanoSimulado, type BaseLocal } from '../../src/
 import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
 import { costoEstimadoCorte, FRASES_SIN_IA } from '../../src/base/ia-gasto';
 import { URL_OPENROUTER } from '../../src/base/openrouter';
-import { bearerValido, crearPasarela, cuerpoParaOpenRouter, exentoDeCsrf, FiltroRazonamiento, LectorSse, MAX_TOKENS_TURNO, tipoDeTrozo, type OpcionesPasarela } from '../../src/ia/pasarela';
+import { bearerValido, crearPasarela, cuerpoParaOpenRouter, razonamientoPara, exentoDeCsrf, FiltroRazonamiento, LectorSse, MAX_TOKENS_TURNO, tipoDeTrozo, type OpcionesPasarela } from '../../src/ia/pasarela';
 import { DURACION_PASE_S, firmarPase, verificarPase } from '../../src/ia/pase';
 import { GUERO, LUPITA, SECRETO_PRUEBA } from '../apoyo';
 import { bitacora, RelojFalso } from './apoyo-ia';
@@ -484,8 +484,9 @@ describe('revisión 1: lista blanca de campos y tope de max_tokens', () => {
     const { res } = await pedir(appCon(or), { cuerpo });
     await res.text();
     const enviado = or.pedidos[0]!.cuerpo;
-    expect(Object.keys(enviado).sort()).toEqual(['max_tokens', 'messages', 'model', 'stream', 'temperature', 'tool_choice', 'tools']);
-    expect(enviado).toMatchObject({ tool_choice: 'auto', temperature: 0.3, max_tokens: MAX_TOKENS_TURNO, stream: true, model: 'z-ai/glm-5.3' });
+    expect(Object.keys(enviado).sort()).toEqual(['max_tokens', 'messages', 'model', 'reasoning', 'stream', 'temperature', 'tool_choice', 'tools']);
+    // `reasoning` es el NUESTRO (GLM piensa poco), nunca el que mandó ElevenLabs.
+    expect(enviado).toMatchObject({ tool_choice: 'auto', temperature: 0.3, max_tokens: MAX_TOKENS_TURNO, stream: true, model: 'z-ai/glm-5.3', reasoning: { effort: 'low' } });
     expect(enviado.messages).toEqual(MENSAJES);
     expect(enviado.tools).toEqual(TOOLS);
   });
@@ -862,5 +863,16 @@ describe('revisión: primer contenido real y razonamiento', () => {
     expect(t({ reasoning: 'mmm' })).toBe('razonamiento');
     expect(t({ content: '', reasoning_details: [{ type: 'reasoning.text' }] })).toBe('razonamiento');
     expect(tipoDeTrozo({ usage: { cost: 1 } })).toBe('otro');
+  });
+});
+
+describe('razonamiento de GLM en voz', () => {
+  it('a GLM se le pide pensar poco (habla en < 1 s); a Haiku no se le manda nada', () => {
+    expect(cuerpoParaOpenRouter({ messages: [] }, ['z-ai/glm-5.3']).reasoning).toEqual({ effort: 'low' });
+    expect(cuerpoParaOpenRouter({ messages: [] }, ['anthropic/claude-haiku-5.5']).reasoning).toBeUndefined();
+    expect(razonamientoPara(undefined)).toBeNull();
+  });
+  it('lo que mande ElevenLabs en reasoning se sigue tirando', () => {
+    expect(cuerpoParaOpenRouter({ messages: [], reasoning: { effort: 'high' } }, ['anthropic/claude-haiku-5.5']).reasoning).toBeUndefined();
   });
 });

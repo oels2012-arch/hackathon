@@ -107,7 +107,16 @@ export function cuerpoParaOpenRouter(pedido: Record<string, unknown>, modelos: s
   for (const k of CAMPOS_REENVIADOS) if (pedido[k] !== undefined) cuerpo[k] = pedido[k];
   const pedidos = pedido.max_tokens;
   cuerpo.max_tokens = typeof pedidos === 'number' && Number.isInteger(pedidos) && pedidos > 0 ? Math.min(pedidos, MAX_TOKENS_TURNO) : MAX_TOKENS_TURNO;
-  return { ...cuerpo, model: modelos[0], ...(modelos.length > 1 ? { models: modelos } : {}), stream: true };
+  const razonar = razonamientoPara(modelos[0]);
+  return { ...cuerpo, model: modelos[0], ...(modelos.length > 1 ? { models: modelos } : {}), ...(razonar ? { reasoning: razonar } : {}), stream: true };
+}
+
+/**
+ * GLM 5.3 piensa siempre (no se puede apagar: OpenRouter responde 400). Libre, tarda 1.2–2.9 s en su primera palabra y a veces
+ * gasta todo `max_tokens` pensando; con `effort: 'low'` habla en 0.35–1.0 s (medido el 12 dic en OpenRouter real). Solo para voz.
+ */
+export function razonamientoPara(modelo: string | undefined): { effort: 'low' } | null {
+  return modelo?.startsWith('z-ai/glm') ? { effort: 'low' } : null;
 }
 
 const cod = new TextEncoder();
