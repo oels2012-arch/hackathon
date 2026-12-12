@@ -10,12 +10,14 @@
   // T-037: /oir usa el mismo binding para pedir permiso (POST /voz/consumo) ANTES de Whisper; sin sí, no oye.
   // Auditoría 11 dic: /voz/consumo solo acepta al panel con el secreto VOZ_INTERNA_SECRETO (cabecera x-voz-interna).
   // Es secreto: `npx wrangler secret put VOZ_INTERNA_SECRETO` aquí Y en deskathon-api-clientes (mismo valor). Nunca en este archivo.
+  // T-047: /decir = voz IQUORA del onboarding (ElevenLabs TTS, solo frases del onboarding, cacheadas).
+  // La llave es secreto: `npx wrangler secret put ELEVENLABS_API_KEY` (aquí, en deskathon-panel-demo). Nunca en este archivo.
   "services": [{ "binding": "API", "service": "deskathon-api-clientes" }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/oir", "/api", "/api/*"]
+    "run_worker_first": ["/oir", "/decir", "/api", "/api/*"]
   },
   // Workers AI (Whisper). Sin secretos: el binding usa la cuenta de arriba.
   "ai": { "binding": "AI" },

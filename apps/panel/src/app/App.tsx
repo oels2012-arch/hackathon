@@ -58,6 +58,8 @@ const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
 const CREDITOS_PRO = 180;
 
 const SONDEO_MS = 20_000;
+/** T-048 · Lo que tarda en entrar lo demás alrededor del orbe al irse el loader (escalera + barra + pie). */
+const ENTRADA_RESTO_MS = 1100;
 
 function saludoDelDia(nombre: string) {
   const h = new Date().getHours();
@@ -104,6 +106,25 @@ export function App() {
   const [respuesta, setRespuesta] = useState<{ r: RespuestaCompleta; pregunta: string } | null>(null);
   const [creditos, setCreditos] = useState(0);
   const [cargando, setCargando] = useState(true);
+  /**
+   * T-048 · Entrada: el loader es una capa encima del panel ya montado. El orbe grande es el mismo de la pantalla de
+   * inicio: espera, se arma en su lugar y ahí se queda. Al irse el loader, lo demás entra alrededor (data-entrada) y,
+   * ya asentado todo, se puede ofrecer el onboarding.
+   */
+  const [entradaOrbe, setEntradaOrbe] = useState<'espera' | 'arma' | undefined>('espera');
+  const [entrando, setEntrando] = useState(false);
+  const [asentado, setAsentado] = useState(false);
+  const alArmarOrbe = useCallback(() => setEntradaOrbe((e) => (e === 'espera' ? 'arma' : e)), []);
+  const alTerminarLoader = useCallback((saltado: boolean) => {
+    setCargando(false);
+    if (saltado) setEntradaOrbe(undefined);
+  }, []);
+  useEffect(() => {
+    if (cargando) return;
+    setEntrando(true);
+    const t = setTimeout(() => { setEntrando(false); setAsentado(true); setEntradaOrbe(undefined); }, ENTRADA_RESTO_MS);
+    return () => clearTimeout(t);
+  }, [cargando]);
   /** Demo Pro: la boca del asistente (voz IQUORA). Se llena cuando existe el asistente (más abajo). */
   const decirPro = useRef<((t: string) => Promise<Hablando>) | null>(null);
   /** El dueño ya tocó algo: desde aquí el asistente puede hablar solo (el navegador deja sonar el audio). */
@@ -143,7 +164,9 @@ export function App() {
       if (document.hidden) return;
       fuente.ofertas().then((os) => vivo && setOferta((o) => (o?.id.startsWith('local-') ? o : os[0] ?? null)), () => {});
     };
-    const primera = setTimeout(revisar, 2500);
+    // T-048: la primera revisión va de inmediato (antes 2.5 s): si el aviso llega a media entrada, el pie crece y el
+    // orbe grande (centrado en lo que queda) brincaba ~45 px justo después de armarse. Así ya está desde el loader.
+    const primera = setTimeout(revisar, 0);
     const t = setInterval(revisar, SONDEO_MS);
     document.addEventListener('visibilitychange', revisar);
     return () => { vivo = false; clearTimeout(primera); clearInterval(t); document.removeEventListener('visibilitychange', revisar); };
@@ -325,7 +348,7 @@ export function App() {
   };
 
   return (
-    <div className="panel" data-seccion={idSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
+    <div className="panel" data-seccion={idSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} data-entrada={entrando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
       <Fondo seccion={idSeccion} />
       <a className="saltar" href="#escenario">Saltar al contenido</a>
       <header className="barra">
@@ -371,7 +394,7 @@ export function App() {
 
       <main id="escenario" className="principal" tabIndex={-1}>
         {reposo ? (
-          <Orbe {...propsOrbe} modo="grande" saludo={saludoDelDia(negocio.dueno)} />
+          <Orbe {...propsOrbe} modo="grande" saludo={saludoDelDia(negocio.dueno)} entrada={entradaOrbe} />
         ) : (
           <>
             {respuesta
@@ -392,10 +415,10 @@ export function App() {
         {!reposo && <Orbe {...propsOrbe} modo="dock" />}
       </footer>
       <Historico />
-      <AltaEnPanel vocabulario={negocio.vocabulario} listo={!cargando} />
+      <AltaEnPanel vocabulario={negocio.vocabulario} listo={asentado} />
 
       <Chispas />
-      {cargando && <Loader alTerminar={() => setCargando(false)} />}
+      {cargando && <Loader alOrbe={alArmarOrbe} alTerminar={alTerminarLoader} />}
     </div>
   );
 }

@@ -10,6 +10,9 @@
  *   se funde en ~0.7 s: nada nervioso.
  *   Micrófono abierto → partículas "prendidas" (más grandes y brillantes); silenciado → tenues.
  *   Con reduced motion no hay onda: solo cambia el brillo (CSS por data-micro + nivel de voz).
+ * T-048 · Entrada: con `entrada='espera'` no se dibuja nada; con 'arma' las partículas llegan en espiral desde
+ *   alrededor y forman la esfera en su lugar definitivo (mientras tanto el lienzo se agranda hacia afuera, sin mover
+ *   la caja del orbe), y al final abre los ojos. Es el mismo lienzo de siempre: al terminar no hay cambio de dibujo.
  */
 import { useEffect, useRef } from 'react';
 import type { EstadoAsistente } from '../asistente/useAsistente';
@@ -22,7 +25,14 @@ interface Props {
   chico?: boolean;
   /** Cómo está el micrófono del dueño. Sin esto (alta), el orbe se guía solo por el estado. */
   micro?: EstadoMicro;
+  /** T-048 · Entrada del panel: 'espera' = aún no aparece; 'arma' = se arma. Sin esto, ya está armado. */
+  entrada?: 'espera' | 'arma';
 }
+
+/** Lo que tarda en armarse el orbe en la entrada (ms). */
+export const ARMA_MS = 1100;
+/** Retraso máximo de cada partícula al llegar (fracción del armado). */
+const RETRASO = 0.35;
 
 const N = 900;
 
@@ -42,13 +52,14 @@ export function envolvente(actual: number, crudo: number, dt: number) {
 }
 
 function esfera(n: number) {
-  const pts: { x: number; y: number; z: number; s: number }[] = [];
+  const pts: { x: number; y: number; z: number; s: number; a: number; d: number; r: number }[] = [];
   const ga = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
     const y = 1 - (i / (n - 1)) * 2;
     const r = Math.sqrt(1 - y * y);
     const t = ga * i;
-    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random() });
+    // a/d/r: de dónde llega en la entrada (ángulo, distancia en orbes) y cuánto se tarda en salir.
+    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random(), a: Math.random() * Math.PI * 2, d: 0.62 + Math.random() * 0.42, r: Math.random() * RETRASO });
   }
   return pts;
 }
@@ -58,7 +69,7 @@ function colores(el: Element): [string, string, string] {
   return [cs.getPropertyValue('--orbe-1').trim(), cs.getPropertyValue('--orbe-2').trim(), cs.getPropertyValue('--orbe-3').trim()];
 }
 
-export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
+export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null);
   const ojos = useRef<SVGSVGElement>(null);
   const quieto = useSinMovimiento();
@@ -66,6 +77,10 @@ export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
   estadoRef.current = estado;
   const microRef = useRef(micro);
   microRef.current = micro;
+  const entradaRef = useRef(entrada);
+  entradaRef.current = entrada;
+  /** Cuándo empezó a armarse (performance.now); sobrevive si el efecto se reinicia. */
+  const armaDesde = useRef<number | null>(null);
 
   useEffect(() => {
     const c = lienzo.current!;
@@ -89,14 +104,27 @@ export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
     const boton = c.closest('button');
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
 
+    const caja = c.parentElement as HTMLElement;
     const dibujar = (t: number) => {
       const dpr = Math.min(2, devicePixelRatio || 1);
-      const w = c.clientWidth;
+      // T-048 · Avance del armado de entrada (0 = nada, 1 = armado). Con reduced motion ya está armado (CSS lo funde).
+      const ent = entradaRef.current;
+      if (ent === 'arma' && armaDesde.current === null) armaDesde.current = t;
+      const ka = quieto || ent === undefined ? 1 : ent === 'espera' ? 0 : Math.min(1, (t - (armaDesde.current ?? t)) / ARMA_MS);
+      const armando = ka < 1;
+      if (armando !== ('armando' in caja.dataset)) { if (armando) caja.dataset.armando = ''; else delete caja.dataset.armando; }
+      const w = caja.clientWidth || c.clientWidth;
+      // Mientras se arma, el lienzo es más grande que el orbe (las partículas llegan de afuera); W = lado del lienzo.
+      const W = armando ? c.clientWidth : w;
+      const o = (W - w) / 2;
       // Se revisan los dos lados: un lienzo nuevo mide 300×150 y, si el orbe mide justo 300 px, se quedaba aplastado.
-      const lado = Math.round(w * dpr);
+      const lado = Math.round(W * dpr);
       if (c.width !== lado || c.height !== lado) { c.width = lado; c.height = lado; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, w);
+      ctx.clearRect(0, 0, W, W);
+      // Si el estilo aún no llegaba al montar (Safari puede correr el JS antes que el CSS), los colores salen vacíos
+      // y el lienzo pinta en negro: se vuelven a leer hasta que existan.
+      if (!c1) [c1, c2, c3] = colores(c);
       const e = estadoRef.current;
       const mic = microRef.current;
       const dt = Math.min(0.1, Math.max(0, (t - t0) / 1000));
@@ -126,8 +154,8 @@ export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
       faseYo += dt * (0.3 + yo * 0.16); // ola: un poco más viva, pero lenta
       const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
       const R = w * 0.5 * respira * 1.6; // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
-      const cx = w / 2;
-      const cy = w / 2;
+      const cx = o + w / 2;
+      const cy = o + w / 2;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       const inc = 0.35;
@@ -146,6 +174,12 @@ export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
       if (cursor && cerca) { const rr = c.getBoundingClientRect(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
       const alcance = w * 0.22;
       for (const p of pts) {
+        // Entrada: cada partícula sale a su tiempo y llega con ease-out.
+        let k0 = 1;
+        if (armando) {
+          k0 = Math.min(1, Math.max(0, (ka - p.r) / (1 - p.r)));
+          if (k0 <= 0) continue;
+        }
         // rotación en Y y una inclinación fija en X
         const x = p.x * ca - p.z * sa;
         let z = p.x * sa + p.z * ca;
@@ -172,10 +206,19 @@ export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
           px += (dx / d) * f;
           py += (dy / d) * f;
         }
+        if (armando && k0 < 1) {
+          // Llega en espiral: de su punto de salida (alrededor del orbe) a su lugar en la esfera, girando hacia adentro.
+          const k = 1 - Math.pow(1 - k0, 3);
+          const sx = Math.cos(p.a) * p.d * w, sy = Math.sin(p.a) * p.d * w;
+          const lx = sx + (px - cx - sx) * k, ly = sy + (py - cy - sy) * k;
+          const giro = (1 - k) * 1.1, cg = Math.cos(giro), sg = Math.sin(giro);
+          px = cx + lx * cg - ly * sg;
+          py = cy + lx * sg + ly * cg;
+        }
         const prof = (z + 1) / 2; // 0 atrás, 1 adelante
         // La cresta del anillo se ilumina y engorda (más en la cara de enfrente): así se lee "sale del centro".
         const luzAro = cresta * prof * (0.6 + el * 0.4);
-        ctx.globalAlpha = Math.min(1, (0.18 + prof * 0.82) * alfaK + luzAro * 0.5);
+        ctx.globalAlpha = Math.min(1, (0.18 + prof * 0.82) * alfaK + luzAro * 0.5) * Math.min(1, k0 * 2.5);
         ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
         const r = ((chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 0.4 + vol * 0.25 + abre * 0.5) * tamK * (1 + luzAro * 0.9);
         ctx.beginPath();
@@ -201,7 +244,10 @@ export function OrbeParticulas({ estado, volumen, chico, micro }: Props) {
         mirX += (mx - mirX) * 0.12;
         mirY += (my - mirY) * 0.12;
         abre += ((cerca ? 1 : 0) - abre) * 0.1;
-        ojos.current.style.transform = `translate(${mirX.toFixed(2)}px,${mirY.toFixed(2)}px) scale(${(1 + energia * 0.12 + abre * 0.08).toFixed(3)}, ${(1 + energia * 0.12 + abre * 0.28).toFixed(3)})`;
+        // Entrada: los ojos se abren al final del armado (de una rayita a abiertos).
+        const ojosK = Math.min(1, Math.max(0, (ka - 0.78) / 0.22));
+        ojos.current.style.opacity = ojosK < 1 ? String(Math.min(1, ojosK * 3)) : '';
+        ojos.current.style.transform = `translate(${mirX.toFixed(2)}px,${mirY.toFixed(2)}px) scale(${(1 + energia * 0.12 + abre * 0.08).toFixed(3)}, ${((1 + energia * 0.12 + abre * 0.28) * Math.max(0.08, 1 - Math.pow(1 - ojosK, 3))).toFixed(3)})`;
       }
       if (!quieto) raf = requestAnimationFrame(dibujar);
     };

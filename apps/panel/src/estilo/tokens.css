@@ -196,6 +196,10 @@
   --lado-icono-grande: 3rem;
   --orbe-escenario-grande: min(26rem, 46dvh);
   --paso-escalera: 160ms;
+
+  /* T-048 · Entrada del panel: logo reveal al centro y vuelo a la barra */
+  --texto-logo-entrada: clamp(2.25rem, 1.5rem + 4.5vw, 4.25rem);
+  --dur-vuelo-logo: 620ms;
 }
 
 /* Noche: tinta profunda; las luces brillan más */

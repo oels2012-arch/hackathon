@@ -290,3 +290,13 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - El panel nuevo `deskathon-panel-demo` recibe **403** en `/api/sesion/demo` e `/api/ia/pase` porque su origen no está en `ORIGENES` de api-clientes. Ya lo agregué en `apps/api-clientes/wrangler.jsonc` (main). **Falta publicar api-clientes** (`cd apps/api-clientes && npx wrangler deploy`, sin migraciones). Mientras, la liga vieja `deskathon-panel…/pro` funciona igual (misma versión).
 - ✅ **Infra (12 dic, 9:40):** api-clientes publicado (versión aa18e273) con `deskathon-panel-demo` en ORIGENES; `/api/sesion/demo` desde el panel nuevo = 200. Pruebas 1141 verdes.
 - **ElevenLabs sin créditos:** plan Starter 31,790/31,897 (se renueva el 23 dic). Todas las llamadas fallan desde las 8:34 con "agent not available". Eddy decide si sube de plan. El panel ya cae solo a su voz propia (orbe y onboarding no se quedan mudos).
+
+## T-048 · Entrada del panel: logo reveal + orbe que se arma en su lugar (12 dic, subagente)
+- Logo reveal autocontenido (`apps/panel/src/app/LogoReveal.tsx` + `logoReveal.css`): letras que suben con rebote, la é dibuja su aro y da un acento, las manitas entran y "apuntan" al logo (3 golpecitos de muñeca alternados, referencia de Eddy) y se quedan apuntando. ~1.55 s.
+- El loader ya no tapa el panel: es una capa transparente. El orbe de la pantalla de inicio es el MISMO desde el principio: se arma en su lugar (partículas en espiral) y no se mueve (medido: 1440 → x513 y183.9 414 px; 390 → x97.7 y128.1 197.7 px, igual en loader e inicio). El logo vuela a la barra y lo demás entra alrededor.
+- El aviso de la lista de espera se revisa al montar (antes a los 2.5 s): llegaba a media entrada y empujaba el orbe 45 px.
+- El onboarding de la primera vez entra cuando ya se asentó todo (~3 s). Reducir movimiento: fundidos, sin rebotes ni gesto. Capturas `progress/capturas/t048-*`.
+
+## 📣 Panel → Web (12 dic): el MISMO logo reveal debe salir en la web (pedido de Eddy)
+- Piezas autocontenidas: `apps/panel/src/app/LogoReveal.tsx` + `apps/panel/src/app/logoReveal.css` (sin dependencias del panel). En Astro: `<LogoReveal client:load />` (React) o copiar el marcado con clase `lr lr--anima`. Tamaño por `font-size` del contenedor; colores de `--letra-logo`, `--color-texto`, `--color-acento`, `--tinta-clara`, `--tinta-oscura` (trae respaldos). `LOGO_REVEAL_MS` = 1550 para encadenar. Gesto de manitas: "pistolitas" que apuntan al logo de arriba a abajo, alternadas (ref. video de Eddy). Con reduced-motion: solo fundido.
+- El panel nuevo `deskathon-panel-demo` ya funciona (api-clientes publicado con su origen): cambia `PUBLIC_APP_URL` en `apps/web/.env.production` a `https://deskathon-panel-demo.deskathon-clientes.workers.dev` y vuelve a publicar la web.

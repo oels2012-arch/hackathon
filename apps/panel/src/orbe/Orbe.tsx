@@ -40,6 +40,8 @@ interface Props {
    */
   modo?: 'grande' | 'chico' | 'dock';
   sugeridas?: string[];
+  /** T-048 · Entrada del panel (solo el grande): 'espera' = aún no aparece; 'arma' = sus partículas llegan. */
+  entrada?: 'espera' | 'arma';
 }
 
 const AYUDA: Record<EstadoAsistente, string> = {
@@ -53,7 +55,7 @@ const AYUDA: Record<EstadoAsistente, string> = {
 const ESCALA_VUELO = 0.42;
 const TAM_VUELO = 64;
 
-export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas }: Props) {
+export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas, entrada }: Props) {
   const conMenu = !!secciones?.length;
   const grande = modo === 'grande';
   const dock = modo === 'dock';
@@ -122,7 +124,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   const subtitulo = estado === 'hablando' || (estado === 'reposo' && dicho) ? dicho : estado === 'escuchando' && oido ? `“${oido}”` : AYUDA[estado];
 
   return (
-    <div className={`orbe orbe--${modo}${menu ? ' orbe--menu' : ''}`} data-estado={estado}>
+    <div className={`orbe orbe--${modo}${menu ? ' orbe--menu' : ''}`} data-estado={estado} data-entrada={grande ? entrada : undefined}>
       {grande && saludo && <p className="orbe__saludo escalon" style={{ '--i': 0 } as CSSProperties}>{saludo}</p>}
       <div className="orbe__escena">
         <button
@@ -135,7 +137,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
           onClick={tocar}
         >
           <span ref={cuerpo} className="orbe__cuerpo">
-            <OrbeParticulas estado={estado} volumen={volumen} chico={!grande} micro={micro} />
+            <OrbeParticulas estado={estado} volumen={volumen} chico={!grande} micro={micro} entrada={grande ? entrada : undefined} />
           </span>
         </button>
         {menu && secciones && (

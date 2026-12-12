@@ -351,7 +351,6 @@
   .orbe__cuerpo, .particulas { transition: none; }
   .escalon { animation: aparece var(--dur-media) linear both !important; }
   .menu-circular, .menu-circular::before { animation: aparece var(--dur-media) linear both !important; }
-  .loader { display: none; }
 }
 
 .sugeridas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-2); }
@@ -461,13 +460,38 @@
   .pie::before { display: none; }
 }
 
-/* ── Loader de inicio ── */
-.loader { position: fixed; inset: 0; z-index: 90; background: var(--color-fondo); display: grid; justify-items: center; align-content: start; cursor: progress; }
-.loader--sale { animation: desvanece var(--dur-lenta) var(--curva-sale) both; pointer-events: none; }
-.loader__logo { margin-top: max(12dvh, calc(env(safe-area-inset-top) + var(--esp-7))); font-size: var(--texto-xl); animation: aparece var(--dur-media) var(--curva-entra) both; position: relative; z-index: 2; }
-.loader__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; }
-.loader__ojos { position: absolute; fill: var(--orbe-ojos); --abre: 0; }
-.loader__ojos ellipse { transform-box: fill-box; transform-origin: center; scale: 1 var(--abre); }
+/* ── T-048 · Entrada: capa transparente encima del panel ya montado (el panel esconde lo suyo con data-cargando) ── */
+.loader { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; cursor: progress; pointer-events: auto; }
+.loader__logo { display: flex; font-size: var(--texto-logo-entrada); transform-origin: center; }
+.loader[data-fase='vuela'] .loader__logo {
+  transform: translate(var(--vuelo-x, 0px), var(--vuelo-y, 0px)) scale(var(--vuelo-s, 1));
+  transition: transform var(--dur-vuelo-logo) var(--curva-entra);
+}
+.loader[data-fase='sale'] { animation: desvanece var(--dur-media) var(--curva-sale) both; pointer-events: none; }
+
+/* El logo reveal vive aparte y autocontenido: app/LogoReveal.tsx + app/logoReveal.css */
+
+/* ── T-048 · Mientras carga: solo se ve el orbe (que se arma solo); lo demás espera para entrar alrededor ── */
+.panel[data-cargando] :is(.barra__marca, .barra__der, .lados, .lado, .pie, .historico, .subsecciones),
+.panel[data-cargando] .principal > :not(.orbe) { opacity: 0; pointer-events: none; }
+.orbe[data-entrada='espera'] .orbe__bola::before { opacity: 0; }
+.orbe[data-entrada='arma'] .orbe__bola::before { transition: opacity var(--dur-lenta) var(--curva-entra) var(--dur-media); }
+/* Mientras se arma, el lienzo crece hacia afuera (las partículas llegan de alrededor); la caja del orbe no cambia */
+.particulas[data-armando] .particulas__lienzo { position: absolute; left: -60%; top: -60%; width: 220%; height: 220%; pointer-events: none; }
+/* Al irse el loader: la barra baja, los lados y el pie suben, la escena (si hay) aparece. El saludo y la caja usan la escalera. */
+.panel[data-entrada] .barra__der { animation: entra-arriba var(--dur-lenta) var(--curva-entra) 80ms both; }
+.panel[data-entrada] :is(.lados, .pie) { animation: entra-abajo var(--dur-lenta) var(--curva-entra) 240ms both; }
+@media (min-width: 768px) { .panel[data-entrada] .lado { animation: entra-abajo var(--dur-lenta) var(--curva-entra) 240ms both; } }
+.panel[data-entrada] .historico, .panel[data-entrada] .principal > :not(.orbe) { animation: aparece var(--dur-lenta) var(--curva-entra) 320ms both; }
+@keyframes entra-arriba { from { opacity: 0; transform: translateY(calc(var(--esp-4) * -1)); } }
+@keyframes entra-abajo { from { opacity: 0; transform: translateY(var(--esp-4)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel[data-cargando] .orbe--grande .orbe__escena { opacity: 0; }
+  .panel[data-cargando] .escalon { animation-play-state: paused !important; }
+  .panel[data-entrada] :is(.barra__der, .lados, .lado, .pie, .historico, .orbe__escena),
+  .panel[data-entrada] .principal > :not(.orbe) { animation: aparece var(--dur-media) linear both !important; }
+}
 
 /* ── T-038 · Safari / iPhone: alto real y zonas seguras ── */
 .barra { padding-top: max(var(--esp-4), env(safe-area-inset-top)); padding-inline: max(var(--margen-lado), env(safe-area-inset-left)) max(var(--margen-lado), env(safe-area-inset-right)); }
