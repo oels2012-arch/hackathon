@@ -74,7 +74,15 @@ export const AvisoHuecoEsquema = z.object({
   liga_demo: z.string().optional(),
 });
 export type AvisoHueco = z.infer<typeof AvisoHuecoEsquema>;
-export const AvisosHuecosEsquema = z.object({ avisos: z.array(AvisoHuecoEsquema) });
+export const AvisosHuecosEsquema = z.object({
+  avisos: z.array(AvisoHuecoEsquema),
+  /**
+   * T-111: SOLO viene si el plan NO trae la lista de espera automática (Gratis, o plan ilegible). Huecos liberados
+   * desde que el negocio está en ese plan a los que no se les buscó candidato. El panel pinta candado/paywall.
+   * Ausente = plan de paga (Pro, Negocio, Prueba Pro). Puede venir vacío ([]): igual es Gratis.
+   */
+  no_ofrecido_por_plan: z.array(z.object({ inicio: InstanteEsquema, fin: InstanteEsquema, persona: z.string() })).optional(),
+});
 export type AvisosHuecos = z.infer<typeof AvisosHuecosEsquema>;
 
 // POST /llenahuecos/ofertas/:id/{avisar,otro,dejar-libre}: el aviso que cambió y, con "otro", el siguiente (o null).
