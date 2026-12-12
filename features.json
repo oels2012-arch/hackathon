@@ -594,6 +594,24 @@
         "apps/panel/test/",
         "progress/capturas/"
       ]
+    },
+    {
+      "id": "T-041",
+      "title": "Onboarding con IA (alta platicada Pro): de lo general a lo particular, ~8 preguntas que se acortan, cobro, sucursales, dolores indirectos, funciones Pro al final; guion fijo de respaldo",
+      "status": "in_progress",
+      "owner": "claude",
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "spec": "specs/T-041-onboarding-ia/",
+      "approved_by": "eddy (12 dic, por adelantado: arma todo ya)",
+      "lane": [
+        "apps/api-clientes/src/alta/",
+        "apps/api-clientes/test/alta/",
+        "apps/shared/src/alta-platica.ts",
+        "apps/panel/src/alta/",
+        "apps/panel/test/",
+        "progress/capturas/"
+      ]
     }
   ]
 }

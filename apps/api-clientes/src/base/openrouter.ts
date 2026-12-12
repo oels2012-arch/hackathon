@@ -83,6 +83,8 @@ export interface RespuestaOpenRouter {
   modelo: string | null;
   generacionId: string | null;
   uso: UsoOpenRouter;
+  /** T-041: llamadas a herramientas (tool calls) si el modelo las pidió. Solo viene cuando hay alguna. */
+  llamadas?: { nombre: string; argumentos: string }[];
 }
 
 /** Lee `usage` y el resto de la respuesta de chat/completions. Tolera lo que falte. */
@@ -91,13 +93,19 @@ export function leerRespuesta(j: unknown): RespuestaOpenRouter {
   const u = (o.usage && typeof o.usage === 'object' ? o.usage : {}) as Record<string, unknown>;
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
   const choices = Array.isArray(o.choices) ? o.choices : [];
-  const msg = (choices[0] as { message?: { content?: unknown } } | undefined)?.message;
+  const msg = (choices[0] as { message?: { content?: unknown; tool_calls?: unknown } } | undefined)?.message;
   const contenido = typeof msg?.content === 'string' ? msg.content : '';
+  const llamadas = (Array.isArray(msg?.tool_calls) ? msg.tool_calls : [])
+    .map((t) => (t && typeof t === 'object' ? (t as { function?: { name?: unknown; arguments?: unknown } }).function : undefined))
+    .filter((f): f is { name: string; arguments?: unknown } => typeof f?.name === 'string')
+    .slice(0, 20)
+    .map((f) => ({ nombre: f.name, argumentos: typeof f.arguments === 'string' ? f.arguments : JSON.stringify(f.arguments ?? {}) }));
   return {
     contenido,
     modelo: typeof o.model === 'string' ? o.model : null,
     generacionId: typeof o.id === 'string' ? o.id : null,
     uso: { tokensEntrada: num(u.prompt_tokens), tokensSalida: num(u.completion_tokens), costoUsd: num(u.cost) },
+    ...(llamadas.length ? { llamadas } : {}),
   };
 }
 

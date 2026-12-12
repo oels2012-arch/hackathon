@@ -30,6 +30,13 @@ import { aceptacionLector, normalizarTelefono } from './propuestas';
 import { slugDe } from './slug';
 import type { PasoAlta } from './tipos';
 import { vocabularioPorGiro } from './vocabulario';
+import {
+  AcomodarEntradaEsquema, AvanceYGuionEsquema, GuionAltaEsquema, PASOS_ALTA, PerfilEntradaEsquema, PlaticaAltaEsquema, PlaticaEntradaEsquema,
+  TEMAS_PERFIL, type TemaPerfil,
+} from '@deskathon/shared';
+import { guionDe, moverHacia, pasoObjetivo, temasPendientes } from './guion';
+import { combinarPerfil, perfilDe } from './perfil';
+import { cerebroDe, HERRAMIENTAS_PLATICA, mensajesPlatica, negocioDelPlan, pensarConLimite, planDeLlamadas, preguntaFinal } from './platica';
 
 type Ctx = Context<Entorno>;
 export const alta = new Hono<Entorno>();
@@ -268,4 +275,94 @@ alta.post('/alta/publicar', requiereSesion, async (c) => {
       puertosDe(c).avisoInterno.avisar({ tipo: 'negocio_nuevo', negocio_id: fila.negocio_id, datos: { negocio } }));
   }
   return c.json(validarSalida(PublicadoAltaEsquema, { slug: fila.slug, liga: ligaDe(fila.slug), avance: armarAvance(filas) }));
+});
+
+// ── T-041 · Plática con IA (Eddy) ───────────────────────────────────────────────────────────────────────────────
+// La IA entiende y propone; las reglas de siempre validan y guardan; el guion (sin IA) decide qué sigue.
+// Nunca se publica desde aquí: publicar sigue siendo POST /alta/publicar con el sí del dueño (R16–R18 de T-021).
+
+/** Lleva el paso a donde va la plática: solo hacia adelante, nunca a publicado. Saltar clientes sin lista = clientes_saltado. */
+async function acomodar(c: Ctx, a: AvanceAlta): Promise<AvanceAlta> {
+  const destino = moverHacia(a.paso, pasoObjetivo(a.datos));
+  if (!destino) return a;
+  const pasaClientes = PASOS_ALTA.indexOf(destino) > PASOS_ALTA.indexOf('clientes');
+  const sinClientes = !a.datos.some((d) => d.tipo === 'cliente' && d.estado === 'confirmado');
+  const marcar = pasaClientes && sinClientes;
+  // El candado de la base (0602) solo deja avanzar de uno en uno: un UPDATE por paso, en el mismo lote.
+  const desde = PASOS_ALTA.indexOf(a.paso);
+  const pasos = PASOS_ALTA.slice(desde, PASOS_ALTA.indexOf(destino) + 1);
+  const { avance } = await escribir(c, a.version, (sql) => [
+    ...pasos.slice(1).map((p, i) => sql`update alta set paso = ${p} where paso = ${pasos[i]!}`),
+    ...(marcar ? [sql`update alta set clientes_saltado = true`] : []),
+  ]);
+  return avance;
+}
+
+const conGuion = (avance: AvanceAlta) => validarSalida(AvanceYGuionEsquema, { avance, guion: guionDe(avance) });
+
+alta.get('/alta/guion', requiereSesion, async (c) => c.json(validarSalida(GuionAltaEsquema, guionDe(await leerAvance(c)))));
+
+alta.post('/alta/acomodar', requiereSesion, async (c) => {
+  const e = await validarCuerpo(c, AcomodarEntradaEsquema);
+  const a = await leerAvance(c);
+  exigirEnAlta(a);
+  if (e.version !== undefined && e.version !== a.version) throw new FalloApi('CONFLICTO', { mensaje: 'El avance cambió; vuelve a leerlo.' });
+  return c.json(conGuion(await acomodar(c, a)));
+});
+
+// Perfil sin IA (botones o respaldo por escritura): valida, combina y marca el tema como platicado.
+alta.post('/alta/perfil', requiereSesion, async (c) => {
+  const e = await validarCuerpo(c, PerfilEntradaEsquema);
+  const a = await leerAvance(c);
+  exigirEnAlta(a);
+  const perfil = combinarPerfil(perfilDe(a.datos), {
+    tema: e.tema, cobro: e.cobro, sucursales: e.sucursales, dolores: e.dolores, deseos: e.deseos, nota: e.nota,
+  });
+  const { avance } = await escribir(c, e.version ?? a.version, (sql) => [
+    sql`select alta_guardar('negocio', ${json({ perfil })}::jsonb, 'formulario') as id`,
+  ]);
+  registrarEn(c, 'info', 'alta_perfil', { tema: e.tema });
+  return c.json(conGuion(await acomodar(c, avance)));
+});
+
+// La plática con IA: una llamada por respuesta. Sin IA (sin llave, tope, falla, tiempo) → modo sin_ia, sin guardar nada.
+alta.post('/alta/platica', requiereSesion, async (c) => {
+  const e = await validarCuerpo(c, PlaticaEntradaEsquema);
+  const a = await leerAvance(c);
+  exigirEnAlta(a);
+  if (e.version !== undefined && e.version !== a.version) throw new FalloApi('CONFLICTO', { mensaje: 'El avance cambió; vuelve a leerlo.' });
+  const g = guionDe(a);
+  const sinIA = () => c.json(validarSalida(PlaticaAltaEsquema, { modo: 'sin_ia', dicho: null, guardados: 0, avance: a, guion: g }));
+  // Confirmar lo del Lector o publicar no necesita IA (se contesta con botones o "sí/no").
+  if (g.accion !== 'preguntar') return sinIA();
+  const cerebro = cerebroDe(c);
+  if (!cerebro) return sinIA();
+
+  const pendientes = temasPendientes(a.datos, perfilDe(a.datos));
+  const llamadas = await pensarConLimite(cerebro, { mensajes: mensajesPlatica(a, g, pendientes, e.texto), herramientas: [...HERRAMIENTAS_PLATICA] });
+  if (llamadas === null) {
+    registrarEn(c, 'aviso', 'alta_platica_sin_ia', { tema: g.tema });
+    return sinIA();
+  }
+  const plan = planDeLlamadas(llamadas, a);
+  const temaPerfil = g.tema && (TEMAS_PERFIL as readonly string[]).includes(g.tema) ? (g.tema as TemaPerfil) : undefined;
+  const negocio = negocioDelPlan(plan, a, temaPerfil);
+  const yaHayVocabulario = a.datos.some((d) => d.tipo === 'vocabulario' && d.estado === 'confirmado');
+  const vocabulario = plan.giro && !yaHayVocabulario ? plan.giro.vocabulario : null;
+  const guardados = plan.escrituras.length + (negocio ? 1 : 0) + (vocabulario ? 1 : 0);
+
+  let avance = a;
+  if (guardados) {
+    ({ avance } = await escribir(c, e.version ?? a.version, (sql) => [
+      ...(negocio ? [sql`select alta_guardar('negocio', ${json(negocio)}::jsonb, 'respuesta') as id`] : []),
+      ...(vocabulario ? [sql`select alta_guardar('vocabulario', ${json(vocabulario)}::jsonb, 'sistema') as id`] : []),
+      ...plan.escrituras.map((w) => sql`select alta_guardar(${w.tipo}, ${json(w.datos)}::jsonb, 'respuesta') as id`),
+    ]));
+  }
+  avance = await acomodar(c, avance);
+  const g2 = guionDe(avance);
+  const { pregunta, dicho } = preguntaFinal(plan, g2);
+  // Sin texto del dueño ni de la IA en el registro: solo cuántos.
+  registrarEn(c, 'info', 'alta_platica', { tema: g.tema, guardados, omitidos: plan.omitidos });
+  return c.json(validarSalida(PlaticaAltaEsquema, { modo: 'ia', dicho, guardados, avance, guion: { ...g2, pregunta } }));
 });
