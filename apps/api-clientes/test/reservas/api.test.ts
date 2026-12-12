@@ -184,6 +184,88 @@ describe('crear cita (R7–R11)', () => {
   });
 });
 
+describe('llave de intento (reintentar no aparta dos citas)', () => {
+  // Otro día distinto de D (y no domingo) para no chocar con las pruebas de arriba.
+  const D2 = esDomingo(D + 1) ? D + 2 : D + 1;
+  const citasA = async (inicio: string) =>
+    (await b.pg.query<{ n: number }>(`SELECT count(*)::int n FROM cita WHERE negocio_id = $1 AND inicio = $2 AND estado = 'confirmada'`, [GUERO, inicio])).rows[0]!.n;
+
+  it('misma llave 2 veces seguidas: 1 sola cita, misma respuesta (201) y la liga sigue sirviendo', async () => {
+    const llave_intento = crypto.randomUUID();
+    const t = a(D2, '10:00');
+    const r1 = await reservar({ persona_id: TONO, inicio: t, telefono: '3300000301', llave_intento });
+    const r2 = await reservar({ persona_id: TONO, inicio: t, telefono: '3300000301', llave_intento });
+    expect([r1.status, r2.status]).toEqual([201, 201]);
+    const j1 = await r1.json() as Record<string, unknown>;
+    const j2 = await r2.json() as Record<string, unknown>;
+    expect(j1).not.toHaveProperty('repetida'); // la primera respuesta queda igual que antes
+    expect(j2.repetida).toBe(true);
+    const c1 = CitaCreadaEsquema.parse(j1), c2 = CitaCreadaEsquema.parse(j2);
+    expect(c2.cita).toEqual(c1.cita);
+    expect(c2.token_cancelar).toBe(c1.token_cancelar);
+    expect(await citasA(t)).toBe(1);
+    // La liga del reintento cancela la cita.
+    const can = await pedir(`/citas/cancelar/${c2.token_cancelar}`, post());
+    expect(can.status).toBe(200);
+  });
+  it('misma llave 2 veces a la vez: 1 sola cita', async () => {
+    const llave_intento = crypto.randomUUID();
+    const t = a(D2, '11:00');
+    const [x, y] = await Promise.all([
+      reservar({ inicio: t, telefono: '3300000302', llave_intento }),
+      reservar({ inicio: t, telefono: '3300000302', llave_intento }),
+    ]);
+    expect([x.status, y.status]).toEqual([201, 201]);
+    const [cx, cy] = [CitaCreadaEsquema.parse(await x.json()), CitaCreadaEsquema.parse(await y.json())];
+    expect(cx.cita.id).toBe(cy.cita.id);
+    expect(cx.token_cancelar).toBe(cy.token_cancelar);
+    expect(await citasA(t)).toBe(1);
+  });
+  it('"con quien sea" reintentado con la misma llave no aparta con otro barbero', async () => {
+    const llave_intento = crypto.randomUUID();
+    const t = a(D2, '12:00');
+    const c1 = CitaCreadaEsquema.parse(await (await reservar({ inicio: t, persona_id: 'cualquiera', telefono: '3300000303', llave_intento })).json());
+    const c2 = CitaCreadaEsquema.parse(await (await reservar({ inicio: t, persona_id: 'cualquiera', telefono: '3300000303', llave_intento })).json());
+    expect(c1.cita.persona.id).toBe(BETO);
+    expect(c2.cita.persona.id).toBe(BETO);
+    expect(c2.cita.id).toBe(c1.cita.id);
+    expect(c2.repetida).toBe(true);
+    expect(await citasA(t)).toBe(1);
+  });
+  it('llaves distintas a la misma hora y persona siguen dando 409', async () => {
+    const t = a(D2, '13:00');
+    expect((await reservar({ persona_id: MEMO, inicio: t, telefono: '3300000304', llave_intento: crypto.randomUUID() })).status).toBe(201);
+    await error(await reservar({ persona_id: MEMO, inicio: t, telefono: '3300000305', llave_intento: crypto.randomUUID() }), 409, 'CONFLICTO');
+  });
+  it('la misma llave en otro negocio no choca', async () => {
+    const llave_intento = crypto.randomUUID();
+    // Lupita abre de martes a sábado: un día después de D2 que caiga ahí.
+    let DL = D2 + 1;
+    while (![2, 3, 4, 5, 6].includes(new Date(`${dia(DL)}T12:00:00Z`).getUTCDay())) DL++;
+    const g = await reservar({ persona_id: TONO, inicio: a(DL, '14:00'), telefono: '3300000306', llave_intento });
+    const l = await reservar({ servicio_id: L_SERVICIO, inicio: a(DL, '14:00'), telefono: '3300000306', llave_intento }, 'unas-lupita');
+    expect([g.status, l.status]).toEqual([201, 201]);
+    const [cg, cl] = [CitaCreadaEsquema.parse(await g.json()), CitaCreadaEsquema.parse(await l.json())];
+    expect(cl.cita.id).not.toBe(cg.cita.id);
+    expect(cl.repetida).toBeUndefined();
+  });
+  it('sin llave: como hoy (la segunda a la misma hora y persona da 409)', async () => {
+    const t = a(D2, '15:00');
+    const r = await reservar({ persona_id: TONO, inicio: t, telefono: '3300000307' });
+    expect(r.status).toBe(201);
+    expect(await r.json()).not.toHaveProperty('repetida');
+    await error(await reservar({ persona_id: TONO, inicio: t, telefono: '3300000307' }), 409, 'CONFLICTO');
+  });
+  it('la llave usada para otra hora → 409; llave que no es UUID → 400 con campo', async () => {
+    const llave_intento = crypto.randomUUID();
+    expect((await reservar({ persona_id: MEMO, inicio: a(D2, '16:00'), telefono: '3300000308', llave_intento })).status).toBe(201);
+    const e = await error(await reservar({ persona_id: MEMO, inicio: a(D2, '17:00'), telefono: '3300000308', llave_intento }), 409, 'CONFLICTO');
+    expect(e.mensaje).toMatch(/intento/);
+    const m = await error(await reservar({ persona_id: MEMO, inicio: a(D2, '18:00'), llave_intento: 'abc' }), 400, 'DATOS_INVALIDOS');
+    expect(m.campos?.[0]?.campo).toBe('llave_intento');
+  });
+});
+
 describe('cancelar con la liga (R13, R15, R16)', () => {
   let token: string;
   let citaId: string;
