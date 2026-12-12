@@ -1,6 +1,8 @@
 ---
 // Cierre: lema + el botón; abajo, el wordmark ¡YAKéDO! gigante de borde a borde que se arma letra por letra
-// con el scroll (estilo Savor) y el orbe asomándose por detrás. Pie con línea fina, mismo fondo.
+// con el scroll (estilo Savor) y el orbe asomándose por detrás. Pie mismo fondo.
+// v6 (Eddy): el pie ya no lleva línea arriba; la manecilla de la é gigante da vueltas (barrido suave, CSS);
+// el pie lleva el logo chico con sus manitas nuevas.
 import Logo from "./Logo.astro";
 import Boton from "./Boton.astro";
 import Orbe from "./Orbe.astro";
@@ -19,7 +21,7 @@ import { marca } from "../contenido";
   </div>
 </section>
 <footer class="pie">
-  <span>© 2026 {marca.nombre}</span>
+  <span class="pie__marca"><Logo manos etiqueta={false} /> <span>© 2026 {marca.nombre}</span></span>
   <span>Citas que se manejan hablando.</span>
 </footer>
 
@@ -35,7 +37,17 @@ import { marca } from "../contenido";
   .pie {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e-2);
     padding: var(--e-5) var(--orilla);
-    border-top: var(--grosor) solid var(--linea);
+    align-items: center;
     color: var(--tinta-suave); font-size: var(--t-chico);
   }
+  .pie__marca { display: inline-flex; align-items: center; gap: var(--e-3); }
+  .pie__marca :global(.logo) { font-size: 1rem; gap: 0.25em; }
+  .pie__marca :global(.logo__mano) { width: 1.3em; }
+  /* la manecilla de la é gigante barre su vuelta, se detiene un momento y vuelve a barrer (como un reloj vivo) */
+  :global(html.mov) .cierre__logo :global(.erelo__min) { animation: manecilla-barre 5s var(--curva-suave) infinite; }
+  @keyframes manecilla-barre {
+    0%, 12% { transform: rotate(0deg); }
+    62%, 100% { transform: rotate(360deg); }
+  }
+
 </style>

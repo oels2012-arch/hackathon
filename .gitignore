@@ -10,3 +10,6 @@ out/
 # videos pesados: solo locales
 referencias/video/*.mp4
 referencias/video/*.mov
+
+# Llaves locales de Eddy (nunca a GitHub)
+.llaves.env

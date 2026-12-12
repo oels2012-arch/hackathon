@@ -75,7 +75,7 @@ export function causaSinIA(e: unknown): string {
   return 'otro';
 }
 
-async function leer(c: Context<Entorno>, tipo: TipoArchivo, bytes: Uint8Array, a: AvanceAlta): Promise<Lectura> {
+async function leer(c: Context<Entorno>, tipo: TipoArchivo, bytes: Uint8Array, a: AvanceAlta, archivoId: string): Promise<Lectura> {
   try {
     if (tipo === 'excel' || tipo === 'csv') {
       const t = tipo === 'excel' ? await xlsxACsv(bytes) : csvATexto(bytes);
@@ -84,7 +84,7 @@ async function leer(c: Context<Entorno>, tipo: TipoArchivo, bytes: Uint8Array, a
     }
     const ia = iaDelLector(c);
     const crudo = await llamarIA(
-      (senal) => ia.extraer({ tipo, contenido: aBase64(bytes), vocabulario: a.vocabulario }, senal),
+      (senal) => ia.extraer({ tipo, contenido: aBase64(bytes), vocabulario: a.vocabulario, archivoId }, senal),
       { timeoutMs: TIEMPO_LECTURA_MS, reintentos: 1, baseMs: 200, corte: corteLector, reintentable: reintentableIA },
     );
     // A45: forma fija. Lo que el modelo agregue de más (órdenes, estados, "publicar") se descarta aquí.
@@ -115,7 +115,7 @@ lector.post('/alta/archivos', requiereSesion, async (c) => {
   const llave = `${a.negocio.id}/${a.alta_id}/${id}`;
   await puertosDe(c).archivos.guardar(llave, bytes, t.mime);
 
-  const lectura = await leer(c, t.tipo, bytes, a);
+  const lectura = await leer(c, t.tipo, bytes, a, id); // R11: la bitácora de IA lleva este id
   const nombre = e.nombre.replace(/[\\/\u0000-\u001f]/g, '_');
   let nuevos: NuevoDato[] = [];
   let omitidas: { total: number; motivo: string | null } = { total: 0, motivo: null };

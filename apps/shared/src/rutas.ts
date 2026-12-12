@@ -30,6 +30,7 @@ import {
   GuardarDatoEntradaEsquema, MoverAltaEntradaEsquema, PedirArchivoEntradaEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
   PublicadoAltaEsquema, RevisionAltaEsquema, SiguienteAltaEsquema, SubirArchivoEntradaEsquema, VolverAltaEntradaEsquema,
 } from './alta';
+import { AcomodarEntradaEsquema, AvanceYGuionEsquema, GuionAltaEsquema, PerfilEntradaEsquema, PlaticaAltaEsquema, PlaticaEntradaEsquema } from './alta-platica';
 import type { HERRAMIENTAS_ALTA } from './herramientas';
 
 export const PENDIENTE = 'pendiente del dueño' as const;
@@ -109,6 +110,11 @@ export const RUTAS = {
   revisionAlta: { metodo: 'GET', ruta: '/alta/revision', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Resumen completo antes de publicar.', salida: RevisionAltaEsquema },
   publicarAlta: { metodo: 'POST', ruta: '/alta/publicar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Publica (todo o nada, una sola vez) y devuelve la liga de reservas; avisa a interno sin esperar.', entrada: MoverAltaEntradaEsquema, salida: PublicadoAltaEsquema },
   publicarConfirmadoAlta: { metodo: 'POST', ruta: '/alta/publicar/confirmado', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'publicar', descripcion: 'Herramienta publicar: solo con confirmacion "si" y la huella del resumen vigente; si no, pide confirmación y no publica.', entrada: PublicarConfirmadoEntradaEsquema, salida: PublicarConfirmadoEsquema },
+  // T-041 · onboarding con IA (Eddy): la IA entiende y guarda con las mismas reglas; el guion (sin IA) es la red de seguridad.
+  guionAlta: { metodo: 'GET', ruta: '/alta/guion', cajon: 'alta', dueno: 'Eddy', acceso: 'dueno', descripcion: 'Qué platicar ahora (de lo general a lo particular), perfil y funciones Pro a resaltar. Regla, sin IA.', salida: GuionAltaEsquema },
+  platicaAlta: { metodo: 'POST', ruta: '/alta/platica', cajon: 'alta', dueno: 'Eddy', acceso: 'dueno', descripcion: 'La IA entiende la respuesta, guarda lo que trae (herramientas validadas) y propone la siguiente pregunta. Sin IA: modo sin_ia y no guarda nada.', entrada: PlaticaEntradaEsquema, salida: PlaticaAltaEsquema },
+  perfilAlta: { metodo: 'POST', ruta: '/alta/perfil', cajon: 'alta', dueno: 'Eddy', acceso: 'dueno', descripcion: 'Guarda cobro, sucursales, dolores, deseos o una nota (sin IA) y marca el tema como platicado.', entrada: PerfilEntradaEsquema, salida: AvanceYGuionEsquema },
+  acomodarAlta: { metodo: 'POST', ruta: '/alta/acomodar', cajon: 'alta', dueno: 'Eddy', acceso: 'dueno', descripcion: 'Lleva el paso del alta a donde va la plática (solo hacia adelante; nunca publica).', entrada: AcomodarEntradaEsquema, salida: AvanceYGuionEsquema },
 
   // ── Panel del cliente (Eddy, T-030) ────────────────────────────────────────
   vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Datos de una vista (agenda, clientes, lista_espera, ventas) con periodo y persona opcionales: respalda la herramienta mostrar_vista.', parametros: z.object({ vista: VistaPorRutaEsquema }), entrada: PanelVistaEntradaEsquema, salida: PanelVistaEsquema },

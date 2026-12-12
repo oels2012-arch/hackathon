@@ -1,6 +1,7 @@
 /**
  * El orbe: el asistente del dueño (T-031).
- * - Tocarlo abre el menú circular con las secciones (y "Hablar" al centro). Si ya está hablando, lo calla.
+ * - T-039: tocarlo (clic, Enter o Espacio) = hablar de inmediato. Otro toque termina la plática.
+ *   Las secciones se abren con el botón de cuadritos a la izquierda de la caja (menú circular).
  * - Debajo, lo que dijo y las preguntas de ejemplo de la sección, pasando de una en una.
  * - Obedece los vuelos de vuelo.ts: va hasta algo de la pantalla, lo señala y regresa.
  */
@@ -13,6 +14,7 @@ import { OrbeParticulas } from './OrbeParticulas';
 import { MenuCircular } from './MenuCircular';
 import { PreguntasRotan } from './PreguntasRotan';
 import { alPedirVuelo } from './vuelo';
+import { desbloquearAudio } from '../voz/desbloquear';
 
 interface Props {
   estado: EstadoAsistente;
@@ -25,7 +27,7 @@ interface Props {
   saludo?: string;
   /** Preguntas de ejemplo que pasan de una en una (panel). */
   preguntas?: string[];
-  /** Con secciones, tocar el orbe abre el menú circular; sin ellas, tocarlo habla (como en el alta). */
+  /** Con secciones aparece el botón que abre el menú circular. Tocar el orbe SIEMPRE habla. */
   secciones?: Seccion[];
   seccion?: IdSeccion;
   onSeccion?: (s: Seccion) => void;
@@ -57,6 +59,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   const [menu, setMenu] = useState(false);
   const [senal, setSenal] = useState<DOMRect | null>(null);
   const bola = useRef<HTMLButtonElement>(null);
+  const botonMenu = useRef<HTMLButtonElement>(null);
   const cuerpo = useRef<HTMLSpanElement>(null);
   const quieto = useSinMovimiento();
   const ocupado = estado === 'pensando' || estado === 'conectando';
@@ -88,37 +91,42 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
 
   const cerrarMenu = useCallback((devolverFoco: boolean) => {
     setMenu(false);
-    if (devolverFoco) bola.current?.focus();
+    if (devolverFoco) botonMenu.current?.focus();
   }, []);
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     const t = texto.trim();
     if (!t || ocupado) return;
+    desbloquearAudio(); // Pro contesta hablando también lo escrito: Safari necesita el toque.
     setTexto('');
     onPreguntar(t);
   };
 
   const tocar = () => {
-    if (modoVoz || !conMenu) { onVoz(); return; }
-    setMenu((m) => !m);
+    // Vibración corta donde exista (Android/Chrome). iOS Safari no tiene API web de vibración: ahí no se hace nada.
+    try { navigator.vibrate?.(12); } catch { /* sin vibración */ }
+    // Safari: el audio (y el medidor del micrófono) se desbloquea aquí, dentro del toque, antes de cualquier await.
+    desbloquearAudio();
+    setMenu(false);
+    onVoz();
   };
+  const hablarDesde = () => { desbloquearAudio(); onVoz(); };
 
   const enEscucha = estado === 'escuchando';
-  const etiqueta = modoVoz ? 'Terminar la plática por voz' : !conMenu ? 'Hablar con tu asistente' : menu ? 'Cerrar el menú de secciones' : 'Abrir el menú: secciones y hablar';
+  const etiqueta = modoVoz ? 'Terminar la plática por voz' : 'Hablar con tu asistente';
   const subtitulo = estado === 'hablando' || (estado === 'reposo' && dicho) ? dicho : estado === 'escuchando' && oido ? `“${oido}”` : AYUDA[estado];
 
   return (
     <div className={`orbe orbe--${modo}${menu ? ' orbe--menu' : ''}`} data-estado={estado}>
-      {grande && saludo && <p className="orbe__saludo">{saludo}</p>}
+      {grande && saludo && <p className="orbe__saludo escalon" style={{ '--i': 0 } as CSSProperties}>{saludo}</p>}
       <div className="orbe__escena">
         <button
           ref={bola}
           type="button"
           className="orbe__bola"
           aria-label={etiqueta}
-          aria-expanded={modoVoz || !conMenu ? undefined : menu}
-          aria-pressed={modoVoz || undefined}
+          aria-pressed={modoVoz}
           disabled={estado === 'conectando'}
           onClick={tocar}
         >
@@ -132,7 +140,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             secciones={secciones}
             actual={seccion ?? secciones[0]!.id}
             onElegir={(s) => { setMenu(false); onSeccion?.(s); }}
-            onHablar={() => { setMenu(false); onVoz(); }}
+            onHablar={() => { setMenu(false); hablarDesde(); }}
             onCerrar={cerrarMenu}
           />
         )}
@@ -145,14 +153,26 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             ))}
           </ul>
         ) : conLinea ? (
-          <div className="orbe__linea">
+          <div className="orbe__linea escalon" style={{ '--i': 1 } as CSSProperties}>
             {subtitulo
               ? <p key={subtitulo} className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>
               : preguntas ? <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} /> : null}
             {!subtitulo && <p className="visually-hidden" role="status" aria-live="polite" />}
           </div>
         ) : null}
-        <form className="orbe__forma" onSubmit={enviar} role="search">
+        <form className="orbe__forma escalon" style={{ '--i': 2 } as CSSProperties} onSubmit={enviar} role="search">
+          {conMenu && (
+            <button
+              ref={botonMenu}
+              type="button"
+              className="orbe__enviar orbe__secciones"
+              aria-expanded={menu}
+              aria-label={menu ? 'Cerrar las secciones' : 'Ver las secciones'}
+              onClick={() => setMenu((m) => !m)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5" /><rect x="14" y="4" width="6" height="6" rx="1.5" /><rect x="4" y="14" width="6" height="6" rx="1.5" /><rect x="14" y="14" width="6" height="6" rx="1.5" /></svg>
+            </button>
+          )}
           <label className="visually-hidden" htmlFor={`pregunta-${modo}`}>Pregúntale a tu asistente</label>
           <input
             id={`pregunta-${modo}`}
@@ -160,14 +180,14 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             type="text"
             autoComplete="off"
             enterKeyHint="send"
-            placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Pregúntale algo…'}
+            placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Escribe aquí…'}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             disabled={ocupado}
             maxLength={500}
           />
           {conMenu && !texto.trim() ? (
-            <button type="button" className="orbe__enviar orbe__micro" aria-pressed={enEscucha} aria-label={enEscucha ? 'Dejar de escuchar' : 'Hablar'} onClick={onVoz}>
+            <button type="button" className="orbe__enviar orbe__micro" aria-pressed={enEscucha} aria-label={enEscucha ? 'Dejar de escuchar' : 'Hablar'} onClick={hablarDesde}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
             </button>
           ) : (

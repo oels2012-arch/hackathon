@@ -11,3 +11,4 @@ export * from './firma';
 export * from './vistas-internas';
 export * from './llenahuecos';
 export * from './alta';
+export * from './alta-platica';

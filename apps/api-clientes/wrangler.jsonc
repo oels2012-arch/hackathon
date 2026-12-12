@@ -14,6 +14,10 @@
   // en local los orígenes salen de .dev.vars. Ojo: mientras DEMO="1", base/cors.ts aún deja pasar localhost (T-010 R23).
   "vars": {
     "DEMO": "1",
+    "DEMO_TOPE_USD": "20",
+    "DEMO_DESDE": "2026-12-12T04:30:00Z",
+    "VOZ_USD_MINUTO": "0.10",
+    "ELEVENLABS_AGENTE": "agent_2801m9kr7mgheqrvwst1360z4yk8",
     "PANEL_URL": "https://deskathon-panel.deskathon-clientes.workers.dev",
     "ORIGENES": "https://deskathon-web.deskathon-clientes.workers.dev,https://deskathon-reservas.deskathon-clientes.workers.dev,https://deskathon-panel.deskathon-clientes.workers.dev"
   }

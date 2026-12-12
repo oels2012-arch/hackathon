@@ -16,7 +16,7 @@ import {
   type AvisoHueco,
 } from '@deskathon/shared';
 import {
-  enSegundoPlano, FalloApi, porNegocio, puertosDe, registrarEn, requiereSesion, sinSesion, validar, validarCuerpo,
+  contactoDemo, enSegundoPlano, esSesionDemo, FalloApi, porNegocio, puertosDe, registrarEn, requiereSesion, sinSesion, validar, validarCuerpo,
   validarSalida, type Entorno, type Fila, type SqlTx,
 } from '../base';
 import { aAvisos, leerAvisos, ligaDemo, proponerPara, proponerSiguiente, vencer } from './flujo';
@@ -151,7 +151,8 @@ async function avisar(c: Ctx, id: string) {
     throw new FalloApi('DATOS_INVALIDOS', { mensaje: 'Ese cliente no tiene teléfono.' });
   }
   try {
-    // Sin WhatsApp real en el hackathon: el puerto simulado lo guarda y la liga se muestra en el panel.
+    // Sin WhatsApp real en el hackathon: en la nube va el envío de demo (no manda nada, solo lo anota en el log sin
+    // datos personales; base/puertos.ts mensajesDemo); en pruebas, el puerto simulado. La liga se muestra en el panel.
     await puertosDe(c).mensajes.enviar({ a: String(hecho.telefono), texto: `${hecho.texto_cliente} ${ligaDemo(String(hecho.token))}`, canal: 'whatsapp' });
   } catch (e) {
     await deshacer(); // no queda "enviada" sin mensaje: el dueño puede volver a intentar
@@ -225,11 +226,12 @@ llenahuecos.get('/lista-espera', requiereSesion, async (c) => {
          where l.estado = 'activa'
          order by l.creado, l.id`,
   ]);
+  const demo = await esSesionDemo(c); // la sesión de demostración no recibe teléfonos
   return c.json(validarSalida(ListaEsperaEsquema, {
     lista: filas.map((f) => ({
       id: f.id, dias_semana: (f.dias_semana as unknown[]).map(Number), hora_desde: f.hora_desde, hora_hasta: f.hora_hasta,
       hasta_fecha: f.hasta_fecha ?? null, estado: f.estado, creado: iso(f.creado),
-      cliente: { id: f.k_id, nombre: f.k_nombre, telefono: f.k_tel ?? null },
+      cliente: { id: f.k_id, nombre: f.k_nombre, telefono: contactoDemo(demo, f.k_tel) },
       servicio: { id: f.s_id, nombre: f.s_nombre },
       persona: f.p_id ? { id: f.p_id, nombre: f.p_nombre } : null,
     })),

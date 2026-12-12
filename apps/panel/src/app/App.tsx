@@ -14,7 +14,7 @@ import type { Oferta } from '../datos/esquemas';
 import { base } from '../escenas/datos';
 import { Orbe } from '../orbe/Orbe';
 import { regresarOrbe, senalar, volarOrbeA } from '../orbe/vuelo';
-import { Aviso } from '../aviso/Aviso';
+import { Aviso, textoAviso } from '../aviso/Aviso';
 import { Historico } from '../historico/Historico';
 import { anotarCambio } from '../historico/registro';
 import { CarrilTareas } from '../tareas/CarrilTareas';
@@ -25,6 +25,9 @@ import { miPlan, type Plan } from '../plan';
 import type { IdOpcion } from '../escenas/Config';
 import { palabras } from '../palabras';
 import { Tema } from './Tema';
+import { Logo } from './Logo';
+import { Loader } from './Loader';
+import type { Hablando } from '../voz/hablar';
 import { Fondo } from './Fondo';
 import { Barrido } from './Barrido';
 import { Lados } from './Lados';
@@ -43,6 +46,7 @@ import { Respuesta } from '../vistas/Respuesta';
 import { entender } from '../voz/entender';
 import { contextoDemo, esDePaga } from './acciones';
 import { HAY_API } from '../config';
+import { traerCitasReales } from '../datos/citasReales';
 
 const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
   agenda: 'citas.dia',
@@ -64,7 +68,17 @@ function saludoDelDia(nombre: string) {
 function planInicial(): Plan {
   if (DEMO) return DEMO;
   const q = new URLSearchParams(location.search).get('plan');
-  return q === 'pro' || q === 'pro_recepcionista' ? q : 'gratis';
+  return q === 'pro' || q === 'negocio' ? q : 'gratis';
+}
+
+/**
+ * Lo que la herramienta de voz `contestar_reagendamiento` le regresa a la IA. Nunca aprueba ni rechaza: el aviso queda
+ * en pantalla esperando el toque del dueño. Pura (la prueba test/reagendamiento-dueno.test.ts).
+ */
+export function respuestaReagendamiento(o: Oferta | null): string {
+  if (!o) return 'No hay ningún aviso pendiente.';
+  return `El aviso está en pantalla: ${textoAviso(o)} Espera la confirmación del dueño: él toca "Sí, dáselo" o "No". `
+    + 'Tú no lo apruebas ni lo rechazas; dile que lo tiene en pantalla.';
 }
 
 export function App() {
@@ -89,12 +103,28 @@ export function App() {
   /** Demo Pro: la pantalla que arma el asistente de ElevenLabs para una pregunta libre. */
   const [respuesta, setRespuesta] = useState<{ r: RespuestaCompleta; pregunta: string } | null>(null);
   const [creditos, setCreditos] = useState(0);
+  const [cargando, setCargando] = useState(true);
+  /** Demo Pro: la boca del asistente (voz IQUORA). Se llena cuando existe el asistente (más abajo). */
+  const decirPro = useRef<((t: string) => Promise<Hablando>) | null>(null);
+  /** El dueño ya tocó algo: desde aquí el asistente puede hablar solo (el navegador deja sonar el audio). */
+  const interactuo = useRef(false);
+  /** Cuándo el panel cambió la escena por su cuenta con lo que oyó (para no pisarla con mostrar_vista). */
+  const ultimaLocal = useRef(0);
 
   useEffect(() => {
     // Sin api-clientes configurada (demo publicada) no se pregunta: el negocio de ejemplo arranca en Gratis.
     if (DEMO || new URLSearchParams(location.search).get('plan') || !HAY_API) return;
     miPlan().then((e) => setPlan(e.plan), () => {});
   }, []);
+
+  // T-022: en la demo, las citas reales que se apartaron desde la página se suman al ejemplo (si la API falla o tarda >4 s, solo ejemplo).
+  useEffect(() => {
+    if (!DEMO || !HAY_API || slug !== SLUG_POR_DEFECTO) return;
+    let vivo = true;
+    // Solo `version` (no `clave`): la escena abierta no se reinicia; la siguiente que se abra ya trae las citas.
+    traerCitasReales(fuente.datos()).then((n) => { if (vivo && n) setVersion((x) => x + 1); }, () => {});
+    return () => { vivo = false; };
+  }, [fuente, slug]);
 
   /** Cambiar de escena con un clic: sin datos (la escena usa el negocio de ejemplo). */
   const irA = useCallback((e: IdEscena | null) => {
@@ -145,6 +175,7 @@ export function App() {
     plan,
     conVoz: DEMO !== 'gratis',
     preferirNavegador: DEMO === 'gratis',
+    decir: DEMO === 'pro' ? (t: string) => decirPro.current!(t) : undefined,
     mostrar: (e, d) => { setDatos(d); setRespuesta(null); setConexiones(false); setClave((c) => c + 1); ir(e); },
     refrescar: () => { setDatos(undefined); setClave((c) => c + 1); },
     abrirConexiones: () => { if (escena !== 'config.inicio') ir('config.inicio'); setConexiones(true); },
@@ -161,14 +192,32 @@ export function App() {
   const [abrirGasto, setAbrirGasto] = useState(0);
   const asistente = useAsistente(fuente.datos(), {
     mostrarRespuesta: (r, pregunta) => { setRespuesta({ r, pregunta }); setConexiones(false); if (escena === null) ir(ESCENA_INICIO); },
-    abrirVista: (vista) => { irA(ESCENA_DE_VISTA[vista]); return 'Listo, ya está en pantalla.'; },
-    contestarReagendamiento: async (avisar) => {
-      const o = ofertaRef.current;
-      if (!o) return 'No hay ningún aviso pendiente.';
-      await contestar(o, avisar, 'voz');
-      return avisar ? `Listo, se le avisó a ${o.cliente.split(' ')[0]}.` : 'Va, no se le avisa.';
+    abrirVista: (vista) => {
+      // Si el panel ya armó la escena con lo que oyó (p. ej. "las ventas de ayer"), no se pisa.
+      if (performance.now() - ultimaLocal.current > 5000) irA(ESCENA_DE_VISTA[vista]);
+      return 'Listo, ya está en pantalla.';
     },
-  }, DEMO === 'pro' ? { pase: () => pedirPase(), bloqueado: topado, alGastarVoz: (s) => demoGasto.sumar({ vozSegundos: s }) } : {});
+    alOir: (t) => { if (cerebro.mostrarSolo(t)) ultimaLocal.current = performance.now(); },
+    // Auditoría 11 dic (prompt injection): la voz NO contesta el aviso. Solo lo enseña; el sí o el no es un toque del
+    // dueño en "Sí, dáselo" / "No" (los agentes proponen, el dueño decide). `avisar` se ignora a propósito.
+    contestarReagendamiento: async () => {
+      const o = ofertaRef.current;
+      if (o) {
+        if (escena === 'citas.espera') ir(ESCENA_INICIO); // ahí el aviso no se pinta
+        requestAnimationFrame(() => document.querySelector('.aviso')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+      }
+      return respuestaReagendamiento(o);
+    },
+  }, DEMO === 'pro' ? { conVoz: true, pase: () => pedirPase(), bloqueado: topado, alGastarVoz: (s) => demoGasto.sumar({ vozSegundos: s }) } : {});
+  decirPro.current = asistente.decir;
+
+  // Pro: el aviso de la lista de espera también se DICE (en /gratis solo se ve escrito).
+  const avisoDicho = useRef<string | null>(null);
+  useEffect(() => {
+    if (DEMO !== 'pro' || !oferta || !interactuo.current || avisoDicho.current === oferta.id) return;
+    avisoDicho.current = oferta.id;
+    void asistente.decir(textoAviso(oferta));
+  }, [oferta, asistente]);
   // Cada respuesta del asistente con IA gasta un crédito (en la demo se cuenta aquí).
   useEffect(() => {
     if (DEMO !== 'pro' || !asistente.dicho || topado) return;
@@ -179,6 +228,7 @@ export function App() {
   const usaAgente = DEMO === 'pro' && (asistente.modoVoz || asistente.estado !== 'reposo');
   /** Pro: lo del catálogo lo hace el panel al instante; lo libre lo contesta la IA. */
   const preguntar = useCallback((t: string) => {
+    interactuo.current = true;
     if (DEMO !== 'pro') { cerebro.escribir(t); return; }
     const e = entender(t, contextoDemo(idSeccion));
     if ((e.ok && !esDePaga(e.normal)) || topado) cerebro.escribir(t);
@@ -192,7 +242,7 @@ export function App() {
     if (id === 'alma') { if (gratis) await cerebro.pagar('El alma de tu asistente'); else void asistente.preguntarTexto('¿Qué sabes de mi negocio?'); return; }
     if (id === 'conexiones') {
       if (!gratis) { setConexiones(true); return; }
-      const p = await cerebro.pagar('Conectar tu WhatsApp e Instagram', 'pro_recepcionista');
+      const p = await cerebro.pagar('Conectar tu WhatsApp e Instagram', 'negocio');
       if (p) setConexiones(true);
       return;
     }
@@ -237,15 +287,29 @@ export function App() {
 
   const clicSub = (e: MouseEvent, id: IdEscena) => { e.preventDefault(); irA(id); };
 
+  // T-042 · La pestaña activa cambia cuando la escena nueva EMPIEZA a entrar (no antes de que salga la vieja).
+  const [pestana, setPestana] = useState<IdEscena | null>(escena);
+  const conEscenario = !reposo && !respuesta;
+  useEffect(() => { if (!conEscenario) setPestana(escena); }, [conEscenario, escena]);
+  const alEntrar = useCallback((id: IdEscena) => setPestana(id), []);
+  // En el celular la tira de pestañas se desliza: la activa se trae al centro para que siempre se vea.
+  const tira = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const el = tira.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el) return;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: quieto || cargando ? 'auto' : 'smooth' });
+  }, [pestana, idSeccion, cargando]);
+
   const propsOrbe = {
     estado: usaAgente ? asistente.estado : cerebro.estado,
     modoVoz: usaAgente ? asistente.modoVoz : cerebro.escuchando,
-    dicho: usaAgente ? asistente.dicho : cerebro.dicho || (respuesta ? asistente.dicho : ''),
+    dicho: usaAgente ? asistente.dicho || cerebro.dicho : cerebro.dicho || (respuesta ? asistente.dicho : ''),
     oido: usaAgente ? asistente.oido : cerebro.oido,
     volumen: usaAgente ? asistente.volumen : cerebro.volumen,
     onVoz: DEMO === 'pro'
-      ? () => { cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
-      : cerebro.alternarVoz,
+      ? () => { interactuo.current = true; cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
+      : () => { interactuo.current = true; cerebro.alternarVoz(); },
     onPreguntar: preguntar,
     preguntas: seccion.preguntas,
     sugeridas: cerebro.sugerencias,
@@ -255,21 +319,21 @@ export function App() {
   };
 
   return (
-    <div className="panel" data-seccion={idSeccion} data-modo={reposo ? 'reposo' : 'escena'} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
+    <div className="panel" data-seccion={idSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
       <Fondo seccion={idSeccion} />
       <a className="saltar" href="#escenario">Saltar al contenido</a>
       <header className="barra">
         <a href="/" className="barra__marca" onClick={(e) => { e.preventDefault(); irA(null); }} aria-label="¡YAKéDO!, regresar al inicio">
-          ¡YAK<span className="barra__e">é</span>DO!
+          <Logo />
         </a>
         <div className="barra__der">
           {DEMO ? (
-            <p className="barra__plan" data-plan={DEMO}>
+            <div className="barra__plan" data-plan={DEMO}>
               <span className="barra__distintivo"><span className="barra__largo">Demo</span>{DEMO === 'pro' ? 'Pro' : 'gratis'}</span>
               {DEMO === 'pro' && <span className="barra__creditos" aria-label={`${creditos} de ${CREDITOS_PRO} créditos de IA usados`}>{creditos}/{CREDITOS_PRO} créditos IA</span>}
               {DEMO === 'pro' && <ContadorGasto gasto={demoGasto.gasto} abrir={abrirGasto} />}
               <a className="barra__saltar" href={DEMO === 'pro' ? '/gratis' : '/pro'}>{DEMO === 'pro' ? 'Ver gratis' : 'Ver Pro'}</a>
-            </p>
+            </div>
           ) : (
             <p className="barra__negocio">{negocio.nombre}<span className="barra__demo">ejemplo</span></p>
           )}
@@ -279,10 +343,10 @@ export function App() {
 
       {!reposo && seccion.subsecciones.length > 1 && (
         <nav className="subsecciones" aria-label={`${seccion.nombre}: subsecciones`} data-seccion={idSeccion}>
-          <ul className="subsecciones__lista">
+          <ul className="subsecciones__lista" ref={tira}>
             {seccion.subsecciones.map((s) => (
               <li key={s.escena}>
-                <a href={rutaDe(s.escena)} className="subsecciones__op" aria-current={s.escena === escena && !respuesta ? 'page' : undefined} onClick={(e) => clicSub(e, s.escena)}>
+                <a href={rutaDe(s.escena)} className="subsecciones__op" aria-current={s.escena === pestana && !respuesta ? 'page' : undefined} onClick={(e) => clicSub(e, s.escena)}>
                   {s.nombre}
                 </a>
               </li>
@@ -298,7 +362,7 @@ export function App() {
           <>
             {respuesta
               ? <section className="escenario-marco" aria-label="Respuesta"><Respuesta respuesta={respuesta.r} pregunta={respuesta.pregunta} onPreguntar={preguntar} /></section>
-              : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} />}
+              : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} alEntrar={alEntrar} />}
             {escena === 'config.inicio' && conexiones && (
               <div className="escenario-conexiones"><Conexiones abiertoAlInicio /></div>
             )}
@@ -317,6 +381,7 @@ export function App() {
 
       <Chispas />
       <Barrido seccion={idSeccion} />
+      {cargando && <Loader alTerminar={() => setCargando(false)} />}
     </div>
   );
 }

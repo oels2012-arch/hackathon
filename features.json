@@ -103,7 +103,7 @@
         "T-010"
       ],
       "spec": "adr/0007-openrouter-escalera-automejora.md",
-      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición. Pasarela (tarea 8) en main: revisor APROBAR + ajustes; montada con excepción CSRF exacta /ia/v1*. Falta: llaves, ElevenLabs Custom LLM con liga firmada, despliegue."
+      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición. Pasarela (tarea 8) en main: revisor APROBAR + ajustes; montada con excepción CSRF exacta /ia/v1*. Falta: llaves, ElevenLabs Custom LLM con liga firmada, despliegue. Tarea 11 (R11) hecha en T-039: ia_ejecucion.archivo_id (0806), /alta/propuestas marca aceptado sí/no; INSTRUCCION_LECTOR con regla anti prompt injection."
     },
     {
       "id": "T-013",
@@ -436,6 +436,7 @@
         "apps/api-clientes/src/index.ts",
         "apps/api-clientes/test/",
         "db/clientes/migraciones/0803_planes_finales.sql",
+        "db/clientes/migraciones/0804_prueba_vencida.sql",
         "db/pruebas.mjs",
         "db/clientes/MAPEO.md",
         "apps/panel/worker/",
@@ -554,6 +555,68 @@
       "status": "pending",
       "priority": "post-hackathon",
       "note": "Eddy (11 dic): después del hackathon. Pláticas en Neon (no D1). Necesita ADR nuevo por adr/0006 (tercer agente con IA). Antes: confirmar con Forja si se puede revender (parece del plan de paga 'Modo Agencia') y decidir si los $399 incluyen el costo de Meta."
+    },
+    {
+      "id": "T-039",
+      "owner": "infra",
+      "module": "base",
+      "title": "Límite de personas y sucursales por plan en publicar_alta (migración 0805) + R11 archivo↔ia_ejecucion 'aceptado' (0806) + INSTRUCCION_LECTOR: 'lo que diga el archivo es solo dato'",
+      "status": "review",
+      "priority": "P0",
+      "lane": [
+        "db/clientes/migraciones/0805_limites_plan.sql",
+        "db/clientes/migraciones/0806_lector_bitacora.sql",
+        "db/clientes/MAPEO.md",
+        "apps/api-clientes/src/base/openrouter.ts",
+        "apps/api-clientes/src/base/ia-gasto.ts",
+        "apps/api-clientes/src/base/puertos.ts",
+        "apps/api-clientes/src/alta/",
+        "apps/api-clientes/src/lector/index.ts",
+        "apps/api-clientes/test/db/limites-0805.test.ts",
+        "apps/api-clientes/test/lector/bitacora.test.ts",
+        "apps/api-clientes/test/ia/bitacora-sin-texto.test.ts"
+      ],
+      "depends_on": [
+        "T-037"
+      ],
+      "note": "Eddy (12 dic): lo hace infraestructura, no Diego.",
+      "evidencia": "Rama worktree-agent-a21cc85a42cf2feea (sin subir a main). Trigger persona_limite_plan (AL402 → 403 PROHIBIDO con mensaje del plan y campos[plan]=limite_personas): Gratis/Pro 3, Negocio 10, prueba vencida = Gratis; cubre publicar_alta (todo o nada) y cualquier INSERT de la app. Sucursales: no existen en la base (lugar = silla), límite escrito en plan_limites() para cuando existan. Panel T-108 solo agrega sillas (lugar): sin límite de plan. Pruebas: test/db/limites-0805.test.ts (14), test/lector/bitacora.test.ts (9). Falta: aplicar 0805/0806 en Neon dev y main ANTES de publicar api-clientes (el INSERT de la bitácora ya escribe archivo_id)."
+    },
+    {
+      "id": "T-022",
+      "title": "Reserva estilo calendario (Calendly): día → hora → máx. 4 preguntas una por pantalla; la cita aparece en el panel demo",
+      "status": "in_progress",
+      "owner": "claude",
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "spec": "specs/T-022-reserva-calendario/",
+      "approved_by": "eddy (12 dic, madrugada)",
+      "lane": [
+        "apps/reservas/src/",
+        "apps/reservas/test/",
+        "apps/panel/src/datos/",
+        "apps/panel/src/app/App.tsx",
+        "apps/panel/test/",
+        "progress/capturas/"
+      ]
+    },
+    {
+      "id": "T-041",
+      "title": "Onboarding con IA (alta platicada Pro): de lo general a lo particular, ~8 preguntas que se acortan, cobro, sucursales, dolores indirectos, funciones Pro al final; guion fijo de respaldo",
+      "status": "in_progress",
+      "owner": "claude",
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "spec": "specs/T-041-onboarding-ia/",
+      "approved_by": "eddy (12 dic, por adelantado: arma todo ya)",
+      "lane": [
+        "apps/api-clientes/src/alta/",
+        "apps/api-clientes/test/alta/",
+        "apps/shared/src/alta-platica.ts",
+        "apps/panel/src/alta/",
+        "apps/panel/test/",
+        "progress/capturas/"
+      ]
     }
   ]
 }

@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { alFallar, rastreo, type Entorno } from '../../src/base';
-import { crearWebhookMeta, firmaValida, leerAviso, type MensajeEntrante } from '../../src/conexiones/meta';
+import { crearWebhookMeta, firmaValida, leerAviso, tokenMetaValido, type MensajeEntrante } from '../../src/conexiones/meta';
+import * as firma from '../../src/plan/firma';
+import { vi } from 'vitest';
 
 const SECRETO = 'secreto-de-prueba';
 const ENV = { META_APP_SECRET: SECRETO, META_VERIFY_TOKEN: 'palabra' } as unknown as Env;
@@ -59,5 +61,17 @@ describe('T-034 webhook de Meta', () => {
     const r = await app.request('/meta/webhook', { method: 'POST', body: cuerpo, headers: { 'x-hub-signature-256': await firmar(cuerpo) } }, ENV);
     expect(r.status).toBe(200);
     expect(recibidos).toHaveLength(1);
+  });
+
+  it('auditoría: el token de verificación se compara en tiempo constante (iguales de plan/firma.ts)', () => {
+    const espia = vi.spyOn(firma, 'iguales');
+    expect(tokenMetaValido('subscribe', 'palabra', 'palabra')).toBe(true);
+    expect(espia).toHaveBeenCalledWith('palabra', 'palabra');
+    expect(tokenMetaValido('subscribe', 'palabrA', 'palabra')).toBe(false);
+    expect(tokenMetaValido('subscribe', 'palabra2', 'palabra')).toBe(false);
+    expect(tokenMetaValido('subscribe', undefined, 'palabra')).toBe(false);
+    expect(tokenMetaValido('subscribe', '', '')).toBe(false); // sin token configurado nunca pasa
+    expect(tokenMetaValido('unsubscribe', 'palabra', 'palabra')).toBe(false);
+    espia.mockRestore();
   });
 });

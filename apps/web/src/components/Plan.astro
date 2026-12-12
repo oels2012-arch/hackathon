@@ -3,6 +3,8 @@
 // Sin cajas de color detrás del texto: el color vive en la raya de arriba, los anillos, el precio y las palomitas.
 // Anillos = cuánto incluye (1, 2, 3). Con el scroll las columnas llegan desde el fondo (profundidad),
 // los anillos se dibujan y el precio cuenta hasta su valor. Máximo 3 cosas por plan.
+// v6 (Eddy: "más interactivo"): con mouse, cada columna se inclina hacia el puntero (capa .plan__tilt, para no chocar
+// con la entrada), se levanta, su raya engorda y sus anillos giran. En táctil o con reduced motion: quieta.
 import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
 import { plan } from "../contenido";
@@ -14,6 +16,7 @@ const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negoc
     <ul class="plan__columnas">
       {plan.planes.map((p, i) => (
         <li class:list={["plan__col", `plan__col--${p.color}`, p.destacado && "plan__col--destacado"]} data-plan-col>
+         <div class="plan__tilt" data-plan-tilt>
           <span class="plan__raya" data-plan-raya aria-hidden="true" />
           <svg class="plan__anillos" viewBox="0 0 100 100" aria-hidden="true">
             {Array.from({ length: i + 1 }, (_, k) => (
@@ -25,6 +28,7 @@ const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negoc
           <ul class="plan__incluye">
             {p.incluye.map((x) => <li data-plan-item><Icono nombre="check" color={colorIcono[p.color]} /> {x}</li>)}
           </ul>
+         </div>
         </li>
       ))}
     </ul>
@@ -45,12 +49,24 @@ const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negoc
     --c: var(--tinta);
     --c-texto: var(--tinta);
     position: relative;
+    transform-origin: 50% 100%;
+    perspective: 900px;
+  }
+  .plan__tilt {
+    position: relative;
     display: grid;
     align-content: start;
     gap: var(--e-4);
+    height: 100%;
     padding: var(--e-7) var(--e-5);
-    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
   }
+  .plan__raya { transition: height var(--dur-media) var(--curva); }
+  .plan__anillos { transition: rotate var(--dur-lenta) var(--curva); }
+  .plan__col:hover .plan__raya { height: 8px; }
+  .plan__col:hover .plan__anillos { rotate: 30deg; }
+  .plan__col:hover .plan__monto { scale: 1.04; }
+  .plan__monto { display: inline-block; transform-origin: 0 100%; transition: scale var(--dur-media) var(--curva); }
   .plan__col--gratis { --c: var(--plan-gratis); --c-texto: var(--plan-gratis-texto); }
   .plan__col--voz { --c: var(--plan-voz); --c-texto: var(--plan-voz-texto); }
   .plan__col--negocio { --c: var(--plan-negocio); --c-texto: var(--plan-negocio-texto); }
@@ -83,12 +99,12 @@ const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negoc
   .plan__linea { text-align: center; color: var(--tinta-suave); }
   @media (min-width: 60rem) {
     .plan__columnas { grid-template-columns: repeat(3, 1fr); }
-    .plan__col { padding: var(--e-8) var(--e-6); }
+    .plan__tilt { padding: var(--e-8) var(--e-6); }
     .plan__col + .plan__col { border-top: 0; border-left: var(--grosor) solid var(--linea); }
   }
   :global(html.mov) .plan { min-height: 100svh; display: grid; align-content: center; padding-block: var(--e-6); }
   @media (max-width: 59.99rem) {
-    :global(html.mov) .plan__col { padding-block: var(--e-5); gap: var(--e-2); }
+    :global(html.mov) .plan__tilt { padding-block: var(--e-5); gap: var(--e-2); }
     :global(html.mov) .plan__caja { gap: var(--e-5); }
     :global(html.mov) .plan__monto { font-size: 2.8rem; }
     :global(html.mov) .plan__incluye { gap: var(--e-1); }

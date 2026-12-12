@@ -1,5 +1,7 @@
 ---
 // El único botón de la web: "Pruébalo gratis" → producto en versión gratis. Vive en la portada y en el cierre.
+// v5 (Eddy): ámbar encendido (familia miel del logo) con texto tinta (8.7:1), halo que late, y responde:
+// se acerca al puntero (magnético, en lib/movimiento.ts), se hunde al presionar y la flecha avanza.
 import { boton } from "../contenido";
 interface Props {
   class?: string;
@@ -7,47 +9,67 @@ interface Props {
 const { class: clase = "" } = Astro.props;
 ---
 <a class:list={["boton", clase]} href={boton.url} data-boton>
-  <span>{boton.texto}</span>
+  <span class="boton__texto" data-boton-texto>{boton.texto}</span>
   <svg class="boton__flecha" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
   </svg>
 </a>
 
 <style>
   .boton {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
-    gap: var(--e-2);
-    min-height: 3.25rem;
-    padding: 0.85em 1.5em;
-    background: var(--tinta);
-    color: var(--blanco);
+    gap: var(--e-3);
+    min-height: 3.6rem;
+    padding: 0.9em 1.7em;
+    background: var(--ambar);
+    color: var(--tinta);
     font-family: var(--letra);
-    font-weight: var(--peso-medio);
-    font-size: clamp(1rem, 2vw, 1.125rem);
-    letter-spacing: -0.01em;
+    font-weight: var(--peso-portada);
+    font-size: clamp(1.1rem, 2.2vw, 1.3rem);
+    letter-spacing: -0.015em;
     text-decoration: none;
     border-radius: var(--r-pastilla);
-    transition: background-color var(--dur-media) var(--curva), transform var(--dur-media) var(--curva);
+    box-shadow: 0 0.5rem 1.6rem -0.4rem var(--ambar-brillo), inset 0 -3px 0 color-mix(in oklch, var(--miel) 35%, transparent);
+    transition: background-color var(--dur-rapida) var(--curva), box-shadow var(--dur-media) var(--curva), scale var(--dur-rapida) var(--curva);
     white-space: nowrap;
+    touch-action: manipulation;
   }
+  .boton__texto { position: relative; }
   .boton__flecha {
-    width: 1.1em;
-    height: 1.1em;
+    position: relative;
+    width: 1.15em;
+    height: 1.15em;
     transition: transform var(--dur-media) var(--curva);
   }
   .boton:hover {
-    background: var(--verde-texto);
+    background: var(--ambar-fuerte);
+    box-shadow: 0 0.9rem 2.4rem -0.4rem var(--ambar-brillo), inset 0 -3px 0 color-mix(in oklch, var(--miel) 45%, transparent);
   }
-  .boton:hover .boton__flecha {
-    transform: translateX(0.25em);
-  }
-  .boton:active {
-    transform: scale(0.97);
-  }
+  .boton:hover .boton__flecha,
+  .boton:focus-visible .boton__flecha { transform: translateX(0.3em); }
+  .boton:active { scale: 0.95; background: var(--ambar-fuerte); }
   .boton:focus-visible {
+    outline: 3px solid var(--tinta);
     outline-offset: 4px;
     border-radius: var(--r-pastilla);
+  }
+  /* halo que late (solo con movimiento): un aro que sale del botón cada tanto */
+  :global(html.mov) .boton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    border: 2px solid var(--ambar);
+    animation: boton-halo 2.8s 1s var(--curva) infinite;
+    pointer-events: none;
+  }
+  @keyframes boton-halo {
+    from { transform: scale(1); opacity: 0.9; }
+    70%, to { transform: scale(1.25, 1.6); opacity: 0; }
   }
 </style>

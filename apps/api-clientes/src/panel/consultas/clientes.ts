@@ -1,7 +1,7 @@
 // R5: lista de clientes con última visita y número de visitas (atendidas). Búsqueda por nombre o teléfono;
 // 50 por página con cursor (lower(nombre), id). UNA consulta.
 import { PanelClientesEsquema, type PanelClientes } from '@deskathon/shared';
-import { porNegocio, validarSalida } from '../../base';
+import { contactoDemo, esSesionDemo, porNegocio, validarSalida } from '../../base';
 import { cursor, iso, leerCursor, negocioDe, num, type Ctx } from '../comun';
 import { fraseClientes } from '../frases';
 
@@ -25,7 +25,9 @@ const CONSULTA = `
 
 export async function verClientes(c: Ctx, q: { q?: string; despues?: string }): Promise<PanelClientes> {
   const texto = q.q?.trim() || undefined;
-  const digitos = texto?.replace(/\D/g, '') ?? '';
+  const demo = await esSesionDemo(c);
+  // En la demo no se busca por teléfono (dejaría adivinar números): solo por nombre.
+  const digitos = demo ? '' : texto?.replace(/\D/g, '') ?? '';
   const desde = leerCursor(q.despues, 2);
   const [filas = []] = await porNegocio(c, (sql) => [sql.query(CONSULTA, [
     negocioDe(c), texto ? `%${escaparLike(texto)}%` : null, digitos.length >= 3 ? `%${digitos}%` : null,
@@ -38,7 +40,7 @@ export async function verClientes(c: Ctx, q: { q?: string; despues?: string }): 
     frase_resumen: fraseClientes({ total: pagina.length, q: texto, hayMas }),
     filtros: texto ? { q: texto } : {},
     clientes: pagina.map((f) => ({
-      id: f.id, nombre: f.nombre, telefono: f.telefono ?? null, ultima_visita: f.ultima ? iso(f.ultima) : null, visitas: num(f.visitas),
+      id: f.id, nombre: f.nombre, telefono: contactoDemo(demo, f.telefono), ultima_visita: f.ultima ? iso(f.ultima) : null, visitas: num(f.visitas),
     })),
     ...(hayMas && ultimo ? { siguiente: cursor([ultimo.orden, ultimo.id]) } : {}),
   });

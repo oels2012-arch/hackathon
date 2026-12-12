@@ -29,6 +29,13 @@
   --miel-texto: #8c5c14; /* 5.36:1 */
   /* azul 4.02 · rosa 3.44 · miel 3.77 · uva 5.46 → los puros sirven para títulos grandes; el verde puro (2.93) no */
 
+  /* v5 (Eddy): botón ámbar. Familia de la miel del logo, pero encendida. Texto tinta encima: 8.72:1 (AAA). */
+  --ambar: #f5b62e;
+  --ambar-fuerte: #eea316; /* hover/press: 7.43:1 con tinta */
+  --ambar-brillo: color-mix(in oklch, var(--ambar) 45%, transparent); /* resplandor del botón */
+  /* acento único de "fácil." (verde del reloj, versión título) */
+  --acento-facil: var(--verde-titulo);
+
   /* Velos de color para gráficos (nunca detrás de palabras) */
   --verde-velo: color-mix(in oklch, var(--verde) 16%, transparent);
   --azul-velo: color-mix(in oklch, var(--azul) 16%, transparent);
@@ -52,7 +59,10 @@
   --linea-fuerte: color-mix(in oklch, var(--tinta) 28%, var(--fondo));
   --grosor: 1px;
   --trazo: 1.75px; /* trazo de los íconos de línea, a cualquier tamaño */
-  --trazo-grueso: 2.4px; /* íconos que flotan en la portada y los grandes */
+  --trazo-grueso: 2.4px; /* íconos grandes */
+  --trazo-portada: 3px; /* v5: íconos que flotan en la portada */
+  --trazo-mano: 4.8; /* v6: contorno de la mano en pistolita (unidades del dibujo, crece con la mano) */
+  --trazo-ruta: 2.5px; /* v6: línea que une Hablas → Apartan → ¡Ya quedó! */
 
   /* Orbe (el personaje): mismos tonos que el orbe del panel */
   --orbe-1: var(--verde);
@@ -68,6 +78,8 @@
   --peso-medio: 500;
   --tracking-titulo: -0.042em;
   --tracking-gigante: -0.05em;
+  --tracking-escalera: -0.022em; /* v5: "Manejar tus citas…" un poco más suelto */
+  --espacio-palabra: 0.08em;
 
   /* Tamaños (móvil primero, crecen con la pantalla) */
   --t-gigante: clamp(3.2rem, 13vw, 12rem);
@@ -76,7 +88,7 @@
   --t-insight: clamp(1.125rem, 2.6vw, 1.5rem);
   --t-texto: 1rem;
   --t-portada: clamp(3rem, 11.5vw, 8.4rem);
-  --t-gigante-medio: clamp(2.6rem, 10vw, 8.5rem); /* Hablas. / Apartan. / ¡Ya quedó! */
+  --t-parada: clamp(2.7rem, 11vw, 8.5rem); /* v6: Hablas. / Apartan. / ¡Ya quedó! en el recorrido */
   /* Regla "sin texto chico": nada por debajo de 16 px */
   --t-chico: 1rem;
   --t-mini: 1rem;
@@ -92,6 +104,7 @@
   --e-8: 5rem;
   --e-9: 8rem;
   --e-10: 11rem;
+  --aire-seccion: clamp(3rem, 8vw, 6rem); /* v5: menos hueco entre momentos */
   --orilla: 1rem; /* margen lateral móvil */
   --ancho: 76rem;
 
@@ -106,7 +119,11 @@
   --dur-media: 0.6s;
   --dur-lenta: 1.1s;
   --curva: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
-  --suavizado: 0.075; /* lerp del scroll (Lenis): más bajo = más suave */
+  --suavizado: 0.1; /* lerp del scroll (Lenis): más bajo = más suave (v5: un poco más vivo) */
+  --dpr-max: 1.5; /* tope de nitidez de los lienzos (rendimiento) */
+  --dpr-carril: 1.5; /* v6: nitidez del carril de mini videos en celular (2x en pantallas medianas y grandes, abajo) */
+  --curva-suave: cubic-bezier(0.65, 0, 0.35, 1); /* ida y vuelta suave (manos que bajan, manecilla) */
+  --curva-rebote: cubic-bezier(0.34, 1.45, 0.64, 1); /* llega con un rebotito */
 
   /* Foco */
   --foco: 2px solid var(--uva);
@@ -114,6 +131,7 @@
 
 @media (min-width: 48rem) {
   :root {
+    --dpr-carril: 2; /* v6: carril nítido hasta 2x */
     --orilla: 2rem;
   }
 }

@@ -102,7 +102,7 @@ describe('redactar (asistente)', () => {
     const { ia, sp } = puerto(or);
     expect(await ia.redactar({ tarea: 'alta_pregunta', prompt: 'hola' }, senal())).toBe('¡Listo!');
     expect(or.pedidos[0]!.llave).toBe('Bearer sk-or-prueba-asistente');
-    expect(or.pedidos[0]!.cuerpo).toMatchObject({ model: 'anthropic/claude-haiku-5.5', models: ['anthropic/claude-haiku-5.5', 'openai/gpt-6-luna', 'anthropic/claude-sonnet-5.5'] });
+    expect(or.pedidos[0]!.cuerpo).toMatchObject({ model: 'z-ai/glm-5.3', models: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'] });
     await sp.esperar();
     expect((await bitacora(b.pg))[0]).toMatchObject({ producto: 'asistente', tarea: 'alta_pregunta', escalon: 'medio' });
   });
@@ -328,5 +328,65 @@ describe('llaves (R3, R4)', () => {
   });
   it('todavía sin conectar: el puerto por defecto sigue siendo "IA sin conectar"', () => {
     expect(PUERTOS_POR_DEFECTO.ia).toBe(iaSinConectar);
+  });
+});
+
+// ── Texto del asistente (sin streaming): GLM → Haiku solo por error, dentro del MISMO pedido (revisión 11 dic) ──
+// Cortar un pedido sin streaming no detiene el cobro de OpenRouter: aquí NO hay corte de 2.5 s (eso es solo de la voz).
+
+describe('texto del asistente: sin corte por tiempo; el respaldo lo hace OpenRouter con `models` si hay error', () => {
+  it('un solo pedido con model = GLM y models = [GLM, Haiku]; si OpenRouter contestó con Haiku, se anota Haiku', async () => {
+    const or = new OpenRouterSimulado().programar({ json: respuestaOk('hola', { modelo: 'anthropic/claude-haiku-5.5', costo: 0.0002 }) });
+    const { ia, sp } = puerto(or);
+    expect(await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal())).toBe('hola');
+    expect(or.pedidos).toHaveLength(1);
+    expect(or.pedidos[0]!.cuerpo).toMatchObject({ model: 'z-ai/glm-5.3', models: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'] });
+    await sp.esperar();
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({
+      modelo_pedido: 'z-ai/glm-5.3', modelo_respondio: 'anthropic/claude-haiku-5.5', resultado: 'ok', costo_usd: '0.00020000',
+    })]);
+  });
+
+  it('una respuesta lenta (3 s) NO se corta ni se repite: un pedido, una fila', async () => {
+    const or = new OpenRouterSimulado();
+    let pedidos = 0;
+    const lento = async (u: string, i: RequestInit) => {
+      pedidos++;
+      await new Promise((r) => setTimeout(r, 30)); // "lento" respecto a un corte de prueba; aquí no hay corte
+      expect(i.signal?.aborted).toBe(false);
+      return or.fetch(u, i);
+    };
+    const { ia, sp } = puerto(or, { fetch: lento });
+    await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal());
+    await sp.esperar();
+    expect(pedidos).toBe(1);
+    expect((await bitacora(b.pg)).map((f) => f.resultado)).toEqual(['ok']);
+  });
+
+  it('se corta la señal de quien llama: `tiempo`, costo NULL, y el reintento de llamarIA NO vuelve a pedir (pudo cobrar)', async () => {
+    let pedidos = 0;
+    const colgado = (_u: string, init: RequestInit) => {
+      pedidos++;
+      return new Promise<Response>((_, mal) => init.signal?.addEventListener('abort', () => mal(new Error('abortado'))));
+    };
+    const { ia, sp } = puerto(new OpenRouterSimulado(), { fetch: colgado });
+    const e = await llamarIA((s) => ia.redactar({ tarea: 'asistente', prompt: 'hola' }, s), {
+      timeoutMs: 20, reintentos: 2, corte: new Interruptor(), dormir: async () => {},
+    }).catch((x) => x);
+    expect((e as FalloApi).codigo).toBe('IA_NO_DISPONIBLE');
+    expect(pedidos).toBe(1);
+    await sp.esperar();
+    const filas = (await bitacora(b.pg)).map((f) => [f.resultado, f.costo_usd]);
+    expect(filas.filter(([r]) => r === 'tiempo')).toEqual([['tiempo', null]]);
+    expect(filas.filter(([r]) => r !== 'tiempo').every(([r, c]) => r === 'sin_reintento' && c === '0.00000000')).toBe(true);
+  });
+
+  it('si GLM y Haiku fallan (5xx de OpenRouter, no cobra), cada intento es UN pedido (no GLM→Haiku→GLM→Haiku por nuestra cuenta)', async () => {
+    const or = new OpenRouterSimulado().programar({ estado: 502, texto: 'bad gateway' });
+    const { ia, sp } = puerto(or);
+    await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal()).catch(() => {});
+    await sp.esperar();
+    expect(or.pedidos).toHaveLength(1);
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ resultado: 'error', costo_usd: '0.00000000' })]);
   });
 });

@@ -5,7 +5,7 @@
  * 5. cada parte se compara con el catálogo (reglas con peso)  6. si nada pasa el umbral → "no_entendi" + 3 sugerencias.
  */
 import type { Vocabulario } from '@deskathon/shared';
-import { EJEMPLOS, INTENCIONES, PRIORIDAD, REGLAS, SUGERENCIAS_POR_SECCION, UMBRAL, type IdIntencion } from './catalogo';
+import { EJEMPLOS, INTENCIONES, PERDIDOS, PRIORIDAD, REGLAS, SUGERENCIAS_POR_SECCION, UMBRAL, type IdIntencion } from './catalogo';
 import { distancia, normalizar } from './normalizar';
 
 export type { IdIntencion } from './catalogo';
@@ -45,6 +45,8 @@ export interface DatosIntencion {
   opcion?: OpcionConfig;
   /** true si el nombre no estaba en el negocio (cliente nuevo o mal oído). */
   nombreNuevo?: boolean;
+  /** clientes.frecuentes: pregunta por los que dejaron de venir (no por el más fiel). */
+  perdidos?: boolean;
 }
 
 export interface Intencion {
@@ -323,6 +325,7 @@ function completarAccion(id: IdIntencion, seg: string, d: DatosIntencion, ents: 
   if (id === 'citas.cancelaciones') d.accion = /\b(?:cancela(?:le|la|r|las)?|quita|quitale|borra|borrale|elimina|tumba|anula)\b|\bya no (?:va a venir|viene|puede venir)\b/.test(seg) && !/\bcuant|\bquien/.test(seg) ? 'cancelar' : 'consultar';
   if (id === 'citas.espera') d.accion = /\bactualiza/.test(seg) ? 'actualizar' : /\b(?:anota|apunta|agrega)/.test(seg) ? 'anotar' : /\b(?:pasale|dale|daselo|pasaselo) (?:el|ese) lugar/.test(seg) ? 'avisar' : /\b(?:avisa|llama|marca|ofrece|escribe)/.test(seg) ? 'avisar' : 'consultar';
   if (id === 'equipo.horarios' && /\bno (?:viene|va a venir|trabaja|va a trabajar|puede|va a estar|esta|llega)\b|descans|vacacion|dia libre|permiso|incapacidad/.test(seg)) d.accion = 'ausencia';
+  if (id === 'clientes.frecuentes' && PERDIDOS.test(seg)) d.perdidos = true;
   if (id === 'clientes.ficha') {
     const nota = seg.match(/\b(?:anota|apunta)(?:le|me)? que (.+)$/) ?? seg.match(/(@c\d+ (?:prefiere|le gusta|es alergic).+)$/);
     if (nota) { d.nota = devolverNombres(nota[1]!, ents); d.accion = 'anotar'; }

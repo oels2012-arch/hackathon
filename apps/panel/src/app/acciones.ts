@@ -18,7 +18,7 @@ import type { CitaEj, Datos } from '../datos/ejemplo';
 import { inicioDelDia } from '../datos/ejemplo';
 import type { IdEscena, IdSeccion } from './secciones';
 
-export type PlanNegocio = 'gratis' | 'pro' | 'pro_recepcionista';
+export type PlanNegocio = 'gratis' | 'pro' | 'negocio';
 
 export interface CambioDatos { que: string; antes?: string; despues?: string }
 
@@ -37,7 +37,7 @@ export interface Paso {
   /** Texto de la línea en el carril de tareas mientras trabaja y al terminar. */
   tarea: { trabajando: string; lista: string; seccion: IdSeccion };
   /** Es de paga: se abre el paywall con este motivo. */
-  paga?: { motivo: string; recomendado?: 'pro' | 'pro_recepcionista' };
+  paga?: { motivo: string; recomendado?: 'pro' | 'negocio' };
   /** Abre algo de Configuración. */
   abrir?: 'conexiones';
   liberado?: Liberado;
@@ -128,7 +128,8 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
     case 'citas.cancelaciones': {
       if (x.accion !== 'cancelar') {
         const c = ejemplo.cancelaciones();
-        return consulta(i, id, { total: c.filas.filter((f) => f.extra === 'Canceló').length, noVinieron: c.filas.filter((f) => f.extra === 'No vino').length });
+        // Las mismas cuentas que la escena (toda la semana, no solo las filas que se ven).
+        return consulta(i, id, { total: c.canceladas ?? 0, noVinieron: c.noVinieron ?? 0 }, c);
       }
       return cancelar(i, d, ahora);
     }
@@ -174,7 +175,9 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       const dia = fechaDe(x.dia?.fecha, ahora);
       const p = personaDe(d, x.persona);
       const cs = citasDelDia(d, dia).filter((c) => !p || c.persona_id === p.id);
-      return consulta(i, id, { total: cs.length });
+      // La escena enseña el MISMO día que se preguntó (no siempre hoy).
+      const dicho = mismoDia(dia, ahora) ? undefined : x.dia?.dicho;
+      return consulta(i, id, { total: cs.length }, p ? undefined : ejemplo.dia(dia, dicho));
     }
     case 'clientes.todos': {
       const c = clienteDe(d, x.cliente);
@@ -184,6 +187,11 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
     case 'clientes.nuevos':
       return consulta(i, id, { total: ejemplo.nuevos().total });
     case 'clientes.frecuentes': {
+      // "¿Qué clientes no han regresado?": los que llevan más de 30 días sin venir, no el más fiel.
+      if (x.perdidos) {
+        const p = ejemplo.perdidos();
+        return consulta(i, id, { total: p.total }, p);
+      }
       const top = ejemplo.frecuentes().puntos[0];
       return consulta(i, id, { top: top ? { nombre: top.etiqueta, valor: top.valor } : undefined });
     }
@@ -202,6 +210,12 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       return consulta(i, id, { ultimoServicio: f.ultimo.split(' · ')[0] }, f);
     }
     case 'ventas.dia': {
+      // "Las ventas de ayer" / "¿cuánto vendí el lunes?": la escena enfoca ese día y la cifra es la de ese día.
+      if (x.dia && x.dia.fecha < isoDe(ahora)) {
+        const r = ejemplo.ventasRecientes(x.dia.fecha, x.dia.dicho);
+        const enFoco = r.puntos[r.foco];
+        return consulta(i, id, { vendido: (enFoco?.valor ?? 0) / 100 }, r);
+      }
       const v = ejemplo.ventasDia();
       const total = v.puntos.reduce((s, p) => s + p.valor, 0);
       const top = [...v.puntos].sort((a, b) => b.valor - a.valor)[0];
@@ -237,7 +251,7 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       if (x.opcion === 'plan') return { ...paso, paga: { motivo: 'Tu plan' } };
       if (x.opcion === 'alma') return { ...paso, paga: { motivo: 'El alma de tu asistente' } };
       if (x.opcion === 'conexiones') {
-        return op.plan === 'gratis' ? { ...paso, paga: { motivo: 'Conectar tu WhatsApp e Instagram', recomendado: 'pro_recepcionista' } } : { ...paso, abrir: 'conexiones' };
+        return op.plan === 'gratis' ? { ...paso, paga: { motivo: 'Conectar tu WhatsApp e Instagram', recomendado: 'negocio' } } : { ...paso, abrir: 'conexiones' };
       }
       return paso;
     }

@@ -1,24 +1,62 @@
 ---
 // Justo después de la portada: la frase y el carrusel de negocios que corre solo.
+// v6 (Eddy, ref. Genie Studio): íconos de línea METIDOS entre las palabras ("Manejar tus [agenda] citas nunca había [voz]
+// sido tan [palomita] fácil."). Con el scroll, cada letra se "crea" (sube desde abajo de su línea, crece y se endereza) y
+// cada ícono se dibuja trazo por trazo; al seguir bajando, todo sale hacia arriba (lib/movimiento.ts → frase()).
+// Lectores de pantalla: leen la frase completa (sr-only); lo visual va aria-hidden. Sin JS / reduced motion: la frase quieta.
 import Cinta from "./Cinta.astro";
-import Titulo from "./Titulo.astro";
+import Icono from "./Icono.astro";
 import { cintaGiros } from "../contenido";
 ---
 <section class="momento cinta-giros" aria-labelledby="t-cinta-giros">
-  <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" resaltes={cintaGiros.resaltes} data-salida />
+  <h2 class="titulo frase" id="t-cinta-giros" data-frase>
+    <span class="sr-only">{cintaGiros.titulo}</span>
+    <span class="frase__vista" aria-hidden="true">
+      {cintaGiros.partes.map((p) =>
+        p.ico ? (
+          <span class:list={["frase__ico", `c-${p.color}`]} data-frase-ico><Icono nombre={p.ico} dibujo /></span>
+        ) : (
+          <span class:list={["frase__palabra", p.color && `t-${p.color}`]}>
+            {[...(p.t ?? "")].map((c) => <span class="frase__l" data-frase-l>{c}</span>)}
+          </span>
+        ),
+      ).flatMap((n, i, a) => (i < a.length - 1 ? [n, " "] : [n]))}
+    </span>
+  </h2>
   <Cinta />
 </section>
 
 <style>
   /* minmax(0, 1fr): sin esto la cinta (miles de px de ancho) estiraba la columna y el título se iba a ~5,500 px */
-  .cinta-giros { padding-inline: 0; padding-block: var(--e-7) var(--e-8); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); }
-  .cinta-giros :global(.cinta-giros__titulo) {
+  .cinta-giros { padding-inline: 0; padding-block: var(--aire-seccion); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); }
+  .frase {
     text-align: center;
     justify-self: center;
-    max-width: 15ch;
+    max-width: 17ch;
     padding-inline: var(--orilla);
-    font-size: clamp(2.4rem, 7.2vw, 6rem);
+    font-size: clamp(2.3rem, 6.8vw, 5.8rem);
     font-weight: var(--peso-portada);
-    letter-spacing: var(--tracking-gigante);
+    letter-spacing: var(--tracking-escalera);
+    word-spacing: var(--espacio-palabra);
+    line-height: 1.08;
   }
+  .frase__vista { display: inline; }
+  /* cada palabra no se parte; sus letras se arman dentro de una máscara (nunca se ven debajo de su línea) */
+  .frase__palabra {
+    display: inline-block;
+    white-space: nowrap;
+    overflow: clip;
+    overflow-clip-margin: 0.12em;
+    padding-block: 0.04em 0.1em;
+    vertical-align: bottom;
+  }
+  .frase__l { display: inline-block; transform-origin: 50% 100%; }
+  .frase__ico {
+    display: inline-block;
+    width: 0.86em;
+    height: 0.86em;
+    vertical-align: -0.04em;
+    margin-inline: 0.02em;
+  }
+  .frase__ico :global(.ico) { width: 100%; height: 100%; stroke-width: 2.4; }
 </style>

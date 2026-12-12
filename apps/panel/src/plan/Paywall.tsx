@@ -1,8 +1,10 @@
 /**
  * Paywall (T-032). Tres escenas como motion graphics:
  *   planes → el fondo cambia, la frase del motivo, los planes entran uno por uno (Pro con estrella)
- *   pago   → Stripe Embedded Checkout DENTRO de nuestra pantalla (modo prueba, tarjeta 4242)
- *   listo  → la estrella se abre y "¡Ya eres Pro!"
+ *   pago   → Stripe Embedded Checkout DENTRO de nuestra pantalla (modo prueba, tarjeta 4242);
+ *            sin llave de Stripe, pago de DEMOSTRACIÓN: no cobra ni llama al servidor (pagoDemo.ts)
+ *   listo  → la estrella se abre y "¡Ya eres Pro!" (o Negocio)
+ * Planes finales (PRODUCT.md): Gratis · Pro $349 con 14 días de prueba (una por negocio) · Negocio $899.
  *   tope   → se acabaron los créditos de IA: lo de IA en pausa, paquete extra que se suma a la siguiente factura
  * Accesible: diálogo modal, foco atrapado, Esc cierra, foco visible; sin movimiento si el sistema lo pide.
  */
@@ -10,16 +12,17 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as KE } fr
 import { loadStripe, type StripeEmbeddedCheckout } from '@stripe/stripe-js';
 import { Estrella } from '../graficas/Estrella';
 import { useSinMovimiento } from '../graficas/movimiento';
-import { comprarCreditos, confirmarPago, crearPago, LLAVE_PUBLICA, miPlan, type Compra, type Creditos, type EstadoPlan, type Plan } from './api';
+import { confirmarPago, crearPago, ErrorApi, LLAVE_PUBLICA, miPlan, PLAN_DE_COMPRA, type Compra, type Creditos, type EstadoPlan, type Plan, type PlanPaga } from './api';
 import { Icono } from './iconos';
-import { NOMBRE_COMPRA, PAQUETE, TARJETAS } from './planes';
+import { comprarCreditosSegun, modoPago, pagarDemo } from './pagoDemo';
+import { PAQUETE, RESUMEN_COMPRA, TARJETAS, type TarjetaPlan } from './planes';
 import './plan.css';
 
 export type Escena = 'planes' | 'pago' | 'listo' | 'tope';
 
 export interface PropsPaywall {
   motivo: string;
-  recomendado?: Compra;
+  recomendado?: PlanPaga;
   alCerrar: (plan: Plan | null) => void;
   /** Solo vista previa / capturas. */
   escenaInicial?: Escena;
@@ -31,9 +34,9 @@ export interface PropsPaywall {
 const SALIDA_MS = 380; // = --dur-media
 
 /** Recomendado primero, Gratis al final (móvil y orden de Tab). En escritorio el CSS pone Gratis a la izquierda. */
-const ordenar = (recomendado: Compra) =>
+const ordenar = (recomendado: PlanPaga) =>
   [...TARJETAS].sort((a, b) => peso(a.id, recomendado) - peso(b.id, recomendado));
-const peso = (id: Plan, recomendado: Compra) => (id === recomendado ? 0 : id === 'gratis' ? 2 : 1);
+const peso = (id: Plan, recomendado: PlanPaga) => (id === recomendado ? 0 : id === 'gratis' ? 2 : 1);
 
 export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial = 'planes', compraInicial = 'pro', estadoInicial }: PropsPaywall) {
   const quieto = useSinMovimiento();
@@ -52,10 +55,13 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
     return () => { vivo = false; };
   }, [estadoInicial]);
   const planActual = estado?.plan ?? 'gratis';
-  // Si ya es Pro, lo que se recomienda es Recepcionista.
-  const reco: Compra = planActual === 'pro' ? 'pro_recepcionista' : recomendado;
+  // Si ya es Pro, lo que se recomienda es Negocio.
+  const reco: PlanPaga = planActual === 'pro' ? 'negocio' : recomendado;
+  // La prueba de 14 días: una por negocio y solo desde Gratis. Sin servidor (demo), se ofrece.
+  const conPrueba = planActual === 'gratis' && (estado?.pruebaDisponible ?? true);
+  const compraDe = (t: TarjetaPlan): Compra | null => (t.prueba && conPrueba ? 'prueba_pro' : t.compra);
   const [compra, setCompra] = useState<Compra>(compraInicial);
-  const [planFinal, setPlanFinal] = useState<Plan | null>(escenaInicial === 'listo' ? compraInicial : null);
+  const [planFinal, setPlanFinal] = useState<Plan | null>(escenaInicial === 'listo' ? PLAN_DE_COMPRA[compraInicial] : null);
   const [saliendo, setSaliendo] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
 
@@ -96,12 +102,14 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
         <section className="pw-planes">
           <header className="pw-planes__encabezado">
             <p className="pw-motivo"><Icono nombre="candado" /> {motivo}</p>
-            <h2 id="pw-titulo" className="pw-titulo" tabIndex={-1} data-enfocar>{planActual === 'gratis' ? 'Eso es de Pro' : 'Súbele a Recepcionista'}</h2>
+            <h2 id="pw-titulo" className="pw-titulo" tabIndex={-1} data-enfocar>{planActual === 'gratis' ? 'Eso es de Pro' : 'Súbele a Negocio'}</h2>
             {estado?.creditos && <Medidor creditos={estado.creditos} />}
           </header>
           <ul className="pw-tarjetas">
             {ordenar(reco).map((t, i) => {
               const estrella = t.compra === reco;
+              const compraT = compraDe(t);
+              const prueba = compraT === 'prueba_pro' ? t.prueba : undefined;
               return (
                 <li key={t.id} className={`pw-tarjeta pw-tarjeta--${t.id}${estrella ? ' pw-tarjeta--recomendada' : ''}`} style={{ '--i': i, '--tono': `var(--tono-${t.tono})`, '--tono-suave': `var(--tono-${t.tono}-suave)` } as React.CSSProperties}>
                   {estrella && <Estrella className="pw-tarjeta__estrella" />}
@@ -109,6 +117,7 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
                   <h3 className="pw-tarjeta__nombre">{t.nombre}</h3>
                   <p className="pw-tarjeta__precio"><span className="pw-tarjeta__cifra">{t.precio}</span> <span className="pw-tarjeta__periodo">{t.periodo}</span></p>
                   {t.compra && <p className="pw-tarjeta__iva">IVA incluido</p>}
+                  {prueba && <p className="pw-tarjeta__prueba"><Icono nombre="agenda" /> {prueba.sello}</p>}
                   {t.incluye && <p className="pw-tarjeta__incluye"><Icono nombre={t.incluye.icono} /> {t.incluye.texto}</p>}
                   <ul className="pw-beneficios">
                     {t.beneficios.map((b, j) => (
@@ -124,9 +133,9 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
                     <button
                       type="button"
                       className={`pw-boton${t.compra ? '' : ' pw-boton--suave'}`}
-                      onClick={() => { if (!t.compra) { cerrar(); return; } setCompra(t.compra); setEscena('pago'); }}
+                      onClick={() => { if (!compraT) { cerrar(); return; } setCompra(compraT); setEscena('pago'); }}
                     >
-                      {t.boton}
+                      {prueba ? prueba.boton : t.boton}
                     </button>
                   )}
                 </li>
@@ -144,21 +153,63 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
         />
       )}
 
-      {escena === 'listo' && <Listo plan={planFinal ?? compra} alEmpezar={cerrar} />}
+      {escena === 'listo' && <Listo plan={planFinal ?? PLAN_DE_COMPRA[compra]} alEmpezar={cerrar} />}
 
       {escena === 'tope' && estado?.creditos && (
-        <Tope creditos={estado.creditos} alComprar={setEstado} alVerPlanes={() => setEscena('planes')} alCerrar={cerrar} />
+        <Tope estado={estado} creditos={estado.creditos} alComprar={setEstado} alVerPlanes={() => setEscena('planes')} alCerrar={cerrar} />
       )}
     </div>
   );
 }
 
-type EstadoPago = 'cargando' | 'listo' | 'confirmando' | 'tarda' | 'sin-llave' | 'error';
+type EstadoPago = 'cargando' | 'listo' | 'confirmando' | 'tarda' | 'sin-llave' | 'error' | 'ya-usada';
 
-function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => void; alPagar: (p: Plan) => void }) {
+interface PropsPago { compra: Compra; alVolver: () => void; alPagar: (p: Plan) => void }
+
+/** Con llave de Stripe, el pago de verdad; sin llave, el de demostración. */
+function Pago(props: PropsPago) {
+  return modoPago(LLAVE_PUBLICA) === 'stripe' ? <PagoStripe {...props} /> : <PagoDemo {...props} />;
+}
+
+/** Pago de demostración: resumen, aviso y un botón. Sin campos de tarjeta, sin datos, sin red. */
+function PagoDemo({ compra, alVolver, alPagar }: PropsPago) {
+  const r = RESUMEN_COMPRA[compra];
+  const [procesando, setProcesando] = useState(false);
+  const pagado = useRef(alPagar);
+  pagado.current = alPagar;
+  const vivo = useRef(true);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+
+  const pagar = async () => {
+    if (procesando) return;
+    setProcesando(true);
+    const plan = await pagarDemo(compra);
+    if (vivo.current) pagado.current(plan);
+  };
+
+  return (
+    <section className="pw-pago pw-pago--demo">
+      <header className="pw-pago__encabezado">
+        <button type="button" className="pw-volver" onClick={alVolver}><Icono nombre="volver" /> Planes</button>
+        <h2 id="pw-titulo" className="pw-titulo pw-titulo--chico" tabIndex={-1} data-enfocar>{r.plan}</h2>
+        <p className="pw-pago__total">{r.precio}</p>
+      </header>
+      <div className="pw-pago__marco pw-demo">
+        {r.prueba && <p className="pw-demo__prueba"><Icono nombre="agenda" /> {r.prueba}</p>}
+        <p className="pw-demo__aviso"><Icono nombre="cobro" /> Pago de demostración: no se cobra nada</p>
+        <button type="button" className="pw-boton pw-demo__boton" onClick={pagar} aria-disabled={procesando} aria-describedby="pw-demo-estado">
+          {procesando ? <><span className="pw-girando" aria-hidden="true" /> Procesando…</> : 'Pagar (demostración)'}
+        </button>
+        <p id="pw-demo-estado" className="pw-demo__estado" role="status">{procesando ? 'Procesando tu pago de demostración' : ''}</p>
+      </div>
+    </section>
+  );
+}
+
+function PagoStripe({ compra, alVolver, alPagar }: PropsPago) {
   const lugar = useRef<HTMLDivElement>(null);
   const [estado, setEstado] = useState<EstadoPago>(LLAVE_PUBLICA ? 'cargando' : 'sin-llave');
-  const info = NOMBRE_COMPRA[compra];
+  const info = RESUMEN_COMPRA[compra];
   const pagado = useRef(alPagar); // estable: que un re-render no reinicie el pago
   pagado.current = alPagar;
 
@@ -167,6 +218,7 @@ function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => v
     let vivo = true;
     let checkout: StripeEmbeddedCheckout | null = null;
     let sesionId = '';
+    let fallo: unknown = null;
 
     // Stripe confirma con el webhook; si tarda, preguntamos al servidor unas veces (él revisa con Stripe).
     const confirmar = async () => {
@@ -186,7 +238,7 @@ function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => v
       if (!stripe || !vivo) return;
       checkout = await stripe.createEmbeddedCheckoutPage({
         fetchClientSecret: async () => {
-          const r = await crearPago(compra);
+          const r = await crearPago(compra).catch((e: unknown) => { fallo = e; throw e; });
           sesionId = r.sesion_id;
           return r.client_secret;
         },
@@ -195,7 +247,12 @@ function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => v
       if (!vivo) { checkout.destroy(); return; }
       checkout.mount(lugar.current!);
       setEstado('listo');
-    })().catch(() => vivo && setEstado('error'));
+    })().catch((e: unknown) => {
+      if (!vivo) return;
+      // 409: ya usó su prueba de 14 días (o ya tiene plan de paga). El servidor decide; aquí solo se explica.
+      const f = fallo ?? e;
+      setEstado(f instanceof ErrorApi && f.estado === 409 ? 'ya-usada' : 'error');
+    });
 
     return () => { vivo = false; checkout?.destroy(); };
   }, [compra]);
@@ -204,8 +261,8 @@ function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => v
     <section className="pw-pago">
       <header className="pw-pago__encabezado">
         <button type="button" className="pw-volver" onClick={alVolver}><Icono nombre="volver" /> Planes</button>
-        <h2 id="pw-titulo" className="pw-titulo pw-titulo--chico" tabIndex={-1} data-enfocar>{info.nombre}</h2>
-        <p className="pw-pago__total">{info.total}</p>
+        <h2 id="pw-titulo" className="pw-titulo pw-titulo--chico" tabIndex={-1} data-enfocar>{info.plan}</h2>
+        <p className="pw-pago__total">{info.prueba ? `${info.prueba} · luego ${info.precio}` : info.precio}</p>
       </header>
       <div className="pw-pago__marco">
         {estado === 'cargando' && <p className="pw-pago__estado" role="status"><span className="pw-girando" aria-hidden="true" /> Abriendo el pago seguro…</p>}
@@ -213,6 +270,7 @@ function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => v
         {estado === 'tarda' && <p className="pw-pago__estado" role="status">Tu pago entró. Lo confirmamos en un momento.</p>}
         {estado === 'sin-llave' && <p className="pw-pago__estado" role="status">Falta conectar Stripe en este panel.</p>}
         {estado === 'error' && <p className="pw-pago__estado" role="alert">No pudimos abrir el pago. Intenta otra vez.</p>}
+        {estado === 'ya-usada' && <p className="pw-pago__estado" role="alert">{compra === 'prueba_pro' ? 'Ya usaste tu prueba de 14 días.' : 'Ya tienes un plan de paga.'}</p>}
         <div ref={lugar} className="pw-pago__stripe" hidden={estado !== 'listo'} />
       </div>
       <p className="pw-pago__prueba">Modo prueba · tarjeta 4242 4242 4242 4242</p>
@@ -220,21 +278,22 @@ function Pago({ compra, alVolver, alPagar }: { compra: Compra; alVolver: () => v
   );
 }
 
-const DESBLOQUEADO = TARJETAS.find((t) => t.id === 'pro')!.beneficios;
+const beneficiosDe = (id: Plan) => TARJETAS.find((t) => t.id === id)!.beneficios;
 const CHISPAS = Array.from({ length: 12 }, (_, i) => i * 30);
 
 function Listo({ plan, alEmpezar }: { plan: Plan; alEmpezar: () => void }) {
-  const extra = plan === 'pro_recepcionista' ? TARJETAS.find((t) => t.id === 'pro_recepcionista')!.beneficios : [];
+  // Negocio: "Todo Pro" + lo suyo (sin repetir la lista de Pro, que trae otros límites de personas).
+  const desbloqueado = beneficiosDe(plan === 'negocio' ? 'negocio' : 'pro');
   return (
     <section className="pw-listo">
       <div className="pw-listo__escena" aria-hidden="true">
         {CHISPAS.map((a) => <span key={a} className="pw-chispa" style={{ '--ang': `${a}deg` } as React.CSSProperties} />)}
         <Estrella className="pw-listo__estrella" />
       </div>
-      <h2 id="pw-titulo" className="pw-titulo pw-titulo--listo" tabIndex={-1} data-enfocar>¡Ya eres Pro!</h2>
+      <h2 id="pw-titulo" className="pw-titulo pw-titulo--listo" tabIndex={-1} data-enfocar>{plan === 'negocio' ? '¡Ya eres Negocio!' : '¡Ya eres Pro!'}</h2>
       <ul className="pw-desbloqueado">
-        {[...DESBLOQUEADO, ...extra].map((b, j) => (
-          <li key={b.icono} className="pw-beneficio pw-beneficio--listo" style={{ '--j': j } as React.CSSProperties}>
+        {desbloqueado.map((b, j) => (
+          <li key={b.texto} className="pw-beneficio pw-beneficio--listo" style={{ '--j': j } as React.CSSProperties}>
             <span className="pw-beneficio__icono"><Icono nombre={b.icono} /></span>{b.texto}
           </li>
         ))}
@@ -262,12 +321,13 @@ function Medidor({ creditos }: { creditos: Creditos }) {
 }
 
 /** Tope de gasto: lo de IA en pausa (lo gratis sigue). Paquete extra que se suma a la siguiente factura. */
-function Tope({ creditos, alComprar, alVerPlanes, alCerrar }: { creditos: Creditos; alComprar: (e: EstadoPlan) => void; alVerPlanes: () => void; alCerrar: () => void }) {
+function Tope({ estado, creditos, alComprar, alVerPlanes, alCerrar }: { estado: EstadoPlan; creditos: Creditos; alComprar: (e: EstadoPlan) => void; alVerPlanes: () => void; alCerrar: () => void }) {
   const clave = useRef(crypto.randomUUID()); // una por oferta: dos clics = una compra
   const [paso, setPaso] = useState<'ofrece' | 'comprando' | 'listo' | 'error'>(creditos.pausado ? 'ofrece' : 'listo');
   const comprar = async () => {
     setPaso('comprando');
-    try { alComprar(await comprarCreditos(clave.current)); setPaso('listo'); } catch { setPaso('error'); }
+    // Sin llave de Stripe, los créditos se suman de demostración (sin cobro ni servidor).
+    try { alComprar(await comprarCreditosSegun(LLAVE_PUBLICA, clave.current, estado)); setPaso('listo'); } catch { setPaso('error'); }
   };
   return (
     <section className="pw-tope">
@@ -275,7 +335,10 @@ function Tope({ creditos, alComprar, alVerPlanes, alCerrar }: { creditos: Credit
       <h2 id="pw-titulo" className="pw-titulo" tabIndex={-1} data-enfocar>{paso === 'listo' ? `+${PAQUETE.creditos} créditos listos` : 'Llegaste a tu tope'}</h2>
       <Medidor creditos={creditos} />
       <p className="pw-tope__sigue"><Icono nombre="agenda" /> Tu agenda y tus citas siguen igual</p>
-      {paso !== 'listo' ? (
+      {estado.estado === 'prueba' && paso !== 'listo' ? (
+        // En la prueba de 14 días no se suman paquetes (el servidor lo rechaza: subirían el gasto sobre el tope).
+        <p className="pw-tope__sigue"><Icono nombre="ia" /> En tu prueba no hay créditos extra</p>
+      ) : paso !== 'listo' ? (
         <div className="pw-paquete">
           <p className="pw-paquete__titulo"><span className="pw-tarjeta__cifra">+{PAQUETE.creditos}</span> créditos</p>
           <p className="pw-paquete__precio">{PAQUETE.precio} · se suma a tu siguiente factura</p>

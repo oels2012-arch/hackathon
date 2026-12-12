@@ -5,7 +5,8 @@ export type ColorIcono = "verde" | "azul" | "uva" | "rosa" | "miel";
 
 export const APP_URL: string = import.meta.env.PUBLIC_APP_URL ?? "#";
 
-export const boton = { texto: "Pruébalo gratis", url: APP_URL };
+// La demo se presenta como Pro (decisión de Eddy, 12 dic): el botón lleva a /pro del panel.
+export const boton = { texto: "Pruébalo gratis", url: APP_URL === "#" ? "#" : `${APP_URL.replace(/\/+$/, "")}/pro` };
 
 export const marca = { nombre: "¡YAKéDO!", lema: "¿Ya quedó? ¡YAKéDO!" };
 
@@ -37,88 +38,68 @@ export const giros: { nombre: string; icono: string; color: ColorIcono }[] = [
   { nombre: "peluquería canina", icono: "dog", color: "miel" },
 ];
 
+// v6 (Eddy, ref. Genie Studio): la frase lleva íconos METIDOS entre las palabras; letras e íconos se arman con el scroll.
+// `t` = palabra (con `color` opcional), `ico` = ícono Lucide que va en ese hueco. El texto para lectores de pantalla es `titulo`.
 export const cintaGiros = {
   titulo: "Manejar tus citas nunca había sido tan fácil.",
-  // palabras que se pintan con un color del logo (índice de palabra → color)
-  resaltes: { 2: "azul", 7: "arcoiris" } as Record<number, ColorIcono | "arcoiris">,
+  partes: [
+    { t: "Manejar" },
+    { t: "tus" },
+    { ico: "calendar-check", color: "azul" as ColorIcono },
+    { t: "citas", color: "azul" as ColorIcono },
+    { t: "nunca" },
+    { t: "había" },
+    { ico: "mic", color: "rosa" as ColorIcono },
+    { t: "sido" },
+    { t: "tan" },
+    { ico: "check", color: "verde" as ColorIcono },
+    { t: "fácil.", color: "verde" as ColorIcono },
+  ] as { t?: string; ico?: string; color?: ColorIcono }[],
 };
 
 export const portada = {
   titulo: "El panel que se adapta a ti.",
   sub: "Le hablas a tu negocio y la pantalla te responde.",
-  // íconos de línea que flotan alrededor del orbe (el color de cada uno sale del logo)
+  // v5: más íconos de línea (trazo 3px) alrededor del orbe; cada uno es algo que hace ¡YAKéDO!.
+  // `movil: false` = se esconde en pantallas chicas para no tapar el titular.
   iconos: [
-    { icono: "calendar", color: "azul" as ColorIcono },
-    { icono: "mic", color: "verde" as ColorIcono },
-    { icono: "scissors", color: "rosa" as ColorIcono },
-    { icono: "bell", color: "miel" as ColorIcono },
-    { icono: "chart-column", color: "uva" as ColorIcono },
-    { icono: "star", color: "miel" as ColorIcono },
+    { icono: "calendar", color: "azul" as ColorIcono, que: "agenda" },
+    { icono: "mic", color: "verde" as ColorIcono, que: "voz" },
+    { icono: "bell-ring", color: "miel" as ColorIcono, que: "recordatorio" },
+    { icono: "calendar-sync", color: "uva" as ColorIcono, que: "reagendar" },
+    { icono: "credit-card", color: "rosa" as ColorIcono, que: "cobro" },
+    { icono: "user-check", color: "azul" as ColorIcono, que: "cliente" },
+    { icono: "message-circle-more", color: "verde" as ColorIcono, que: "chat" },
+    { icono: "chart-column", color: "uva" as ColorIcono, que: "cómo nos fue" },
+    { icono: "scissors", color: "rosa" as ColorIcono, que: "servicio" },
+    { icono: "clock", color: "miel" as ColorIcono, que: "hora" },
   ],
 };
 
-// Video de ejemplo: la historia de punta a punta de El Güero Barbería, animada en código y llevada por el scroll.
-// Cada escena: quién habla, qué dice (se transcribe palabra por palabra) y qué pasa en la pantalla.
-export const video = {
-  etiqueta: "Ejemplo · El Güero Barbería",
-  dueno: "Don Beto",
-  orbe: "¡YAKéDO!",
-  negocio: { nombre: "El Güero Barbería", barberos: "3 barberos", horario: "Abre de 10:00 a 20:00" },
-  servicios: [
-    { nombre: "Corte", precio: "$150" },
-    { nombre: "Barba", precio: "$100" },
-    { nombre: "Corte + barba", precio: "$220" },
-  ],
-  lista: ["Corte ....... 150", "Barba ...... 100", "Corte+barba . 220"],
-  escenas: [
-    { sub: "Don Beto le cuenta su negocio.", habla: "dueno", dice: "Tengo una barbería con 3 barberos, abro de 10 a 8." },
-    { sub: "Sube la foto de sus precios.", habla: "dueno", dice: "Aquí está mi lista de precios." },
-    { sub: "Su página ya quedó.", habla: "orbe", dice: "Listo, tu página ya quedó." },
-    { sub: "Carlos aparta su cita.", habla: "orbe", dice: "Carlos apartó el jueves a las 4." },
-    { sub: "Carlos cancela: queda un hueco.", habla: "orbe", dice: "Carlos canceló. Quedó libre a las 4." },
-    { sub: "La lista de espera lo llena.", habla: "orbe", dice: "Luis está en lista de espera y puede a las 4. ¿Le aviso?", responde: "Sí" },
-    { sub: "Y le pregunta cómo le fue.", habla: "dueno", dice: "¿Cómo nos fue esta semana?" },
-  ],
-  pagina: "yakedo.mx/el-guero",
-  cta: "Apartar cita",
-  cita: "Corte con Toño",
-  cuando: "Jueves · 4:00 p.\u00a0m.",
-  quien: "Carlos",
-  calendarios: ["Agregar a Google Calendar", "Agregar a Apple Calendar"],
-  agenda: [
-    { hora: "2:00", quien: "Ana" },
-    { hora: "3:00", quien: "Pedro" },
-    { hora: "4:00", quien: "Carlos", hueco: true, entra: "Luis" },
-    { hora: "5:00", quien: "Memo" },
-  ],
-  libre: "Libre",
-  grafica: "Ventas por barbero · esta semana",
-  total: "$19,200",
-  barras: [
-    { quien: "Toño", valor: 8400, color: "verde" as ColorIcono },
-    { quien: "Memo", valor: 6100, color: "azul" as ColorIcono },
-    { quien: "Beto", valor: 4700, color: "uva" as ColorIcono },
+// v6 (Eddy: "que se digiera como un recorrido"): Hablas → Apartan → ¡Ya quedó! en zigzag por la página,
+// unidos por una línea que se dibuja con el scroll. Cada parada = una palabra + su ícono + UNA línea de El Güero Barbería.
+// PROPUESTA de copy (las 3 líneas y la presentación), falta el sí de Eddy.
+export const recorrido = {
+  negocio: "El Güero Barbería",
+  paradas: [
+    { palabra: "Hablas.", icono: "mic", color: "verde" as ColorIcono, ejemplo: "“Aquí está mi lista de precios.”" },
+    { palabra: "Apartan.", icono: "calendar-check", color: "azul" as ColorIcono, ejemplo: "Carlos apartó el jueves a las 4." },
+    { palabra: "¡Ya quedó!", icono: "star", color: "rosa" as ColorIcono, ejemplo: "Si Carlos cancela, Luis toma el lugar." },
   ],
 };
-
-// Palabras gigantes (Create / Like / Magic de Genie): una entra por cada lado y sus letras se arman.
-export const gigantes: { palabra: string; icono: string; color: ColorIcono }[] = [
-  { palabra: "Hablas.", icono: "mic", color: "verde" },
-  { palabra: "Apartan.", icono: "calendar-check", color: "azul" },
-  { palabra: "¡Ya quedó!", icono: "star", color: "rosa" },
-];
 
 export const panel = {
   titulo: "Pregúntale. La pantalla responde.",
   sub: "El panel se adapta a ti.",
-  // Cada pantalla que pasa = UNA acción del producto. Dibujadas en código (no son capturas reales: el panel va a cambiar).
-  // `accion` se muestra debajo del carril mientras esa pantalla está al centro (PROPUESTA de copy, falta el sí de Eddy).
+  // v5: cada pantalla es un mini "video" que se arma solo como respuesta a una pregunta dicha en voz alta.
+  // Dibujadas en código (no son capturas reales). `pregunta` sale dentro de la pantalla; `accion` debajo del carril.
+  // PROPUESTA de copy, falta el sí de Eddy.
   pantallas: [
-    { id: "alta", accion: "Sube la foto de tus precios.", color: "rosa" as ColorIcono, alt: "Alta: la foto de la lista de precios se convierte en servicios con precio" },
-    { id: "reserva", accion: "Tus clientes apartan en 3 toques.", color: "azul" as ColorIcono, alt: "Reserva en 3 toques: servicio, hora y listo" },
-    { id: "recordatorio", accion: "Les recuerda un día antes.", color: "miel" as ColorIcono, alt: "Recordatorio en el teléfono del cliente un día antes de su cita" },
-    { id: "reagenda", accion: "Si alguien cancela, se reagenda solo.", color: "uva" as ColorIcono, alt: "Carlos canceló y Luis, de la lista de espera, toma su lugar" },
-    { id: "pregunta", accion: "¿Cómo nos fue? Te contesta al instante.", color: "verde" as ColorIcono, alt: "Respuesta del orbe: anillos de colores con las ventas de cada barbero" },
+    { id: "hoy", pregunta: "¿Quién viene hoy?", accion: "Tu agenda, en un segundo.", color: "azul" as ColorIcono, alt: "Le preguntas quién viene hoy y la agenda del día se arma sola" },
+    { id: "fue", pregunta: "¿Cómo nos fue?", accion: "Tu semana, de un vistazo.", color: "verde" as ColorIcono, alt: "Le preguntas cómo les fue y aparece el total de la semana, 8,450 pesos, con una barra por día; el sábado fue el mejor" },
+    { id: "mueve", pregunta: "Mueve a Carlos al jueves.", accion: "Se mueve con decirlo.", color: "uva" as ColorIcono, alt: "Le pides mover a Carlos al jueves y su cita brinca del miércoles al jueves; el jueves se ilumina y dice listo" },
+    { id: "precios", pregunta: "Sube tu lista de precios.", accion: "Tu lista se llena sola.", color: "rosa" as ColorIcono, alt: "Subes tu lista de precios y los servicios se llenan con su precio" },
+    { id: "recuerda", pregunta: "Recuérdales.", accion: "Les llega el aviso.", color: "miel" as ColorIcono, alt: "Le pides recordarles y a cada cliente le llega un aviso en su teléfono" },
   ],
 };
 
@@ -129,10 +110,11 @@ export const plan = {
   esPropuesta: true,
   titulo: "Empieza gratis.",
   moneda: "MXN al mes",
+  // Planes finales de Eddy (fuente: PRODUCT.md "Cómo gana dinero").
   planes: [
-    { nombre: "Gratis", precio: "$0", color: "gratis", destacado: false, incluye: ["Página de reservas", "Agenda y recordatorios", "Reagendamiento automático"] },
-    { nombre: "Con voz", precio: "$349", color: "voz", destacado: true, incluye: ["Le hablas al panel", "Lee tu lista de precios", "300 créditos · 3 personas"] },
-    { nombre: "Negocio", precio: "$899", color: "negocio", destacado: false, incluye: ["Todo lo de Con voz", "1,200 créditos", "Hasta 10 personas"] },
+    { nombre: "Gratis", precio: "$0", color: "gratis", destacado: false, incluye: ["Agenda y reservas", "Recordatorios por correo", "1 sucursal, 3 personas"] },
+    { nombre: "Pro", precio: "$349", color: "voz", destacado: true, incluye: ["Le hablas al panel", "Cobra en línea y avisa por WhatsApp", "Prueba 14 días gratis"] },
+    { nombre: "Negocio", precio: "$899", color: "negocio", destacado: false, incluye: ["Todo lo de Pro", "Chatbot de WhatsApp e Instagram", "Hasta 3 sucursales y 10 personas"] },
   ],
   linea: "Recargas de créditos cuando las necesites.",
 };

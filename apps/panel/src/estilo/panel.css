@@ -4,6 +4,7 @@
 html { -webkit-text-size-adjust: 100%; background: var(--color-fondo); }
 body {
   margin: 0;
+  min-height: 100vh; /* Safari < 15.4 */
   min-height: 100dvh;
   color: var(--color-texto);
   font-family: var(--letra-texto);
@@ -34,6 +35,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 
 /* ── Estructura ─────────────────────────────────────────────── */
 .panel {
+  min-height: 100vh; /* Safari < 15.4 */
   min-height: 100dvh;
   overflow-x: clip;
   display: grid;
@@ -43,14 +45,15 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   padding-bottom: calc(var(--barra-movil) + env(safe-area-inset-bottom));
 }
 .barra { grid-area: barra; display: flex; align-items: center; justify-content: space-between; gap: var(--esp-4); padding: var(--esp-4) var(--margen-lado); }
-.barra__marca { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: -0.01em; color: var(--color-texto); text-decoration: none; }
+.barra__marca { font-family: var(--letra-logo); font-size: var(--texto-l); letter-spacing: -0.01em; color: var(--color-texto); text-decoration: none; }
 .barra__e { color: var(--color-acento); font-size: 0.9em; }
 .barra__der { display: flex; align-items: center; gap: var(--esp-3); min-width: 0; }
 .barra__negocio { color: var(--color-texto-suave); display: flex; align-items: baseline; gap: var(--esp-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .barra__demo { display: none; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tono-clientes); font-weight: var(--peso-medio); }
+/* T-042: solo el ícono (sin círculo de fondo ni borde); el área táctil sigue siendo de 44 px y el foco se ve */
 .tema {
-  width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--color-linea);
-  background: var(--color-superficie); display: grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; border: 0; background: none; padding: 0; color: var(--color-texto);
+  display: grid; place-items: center; flex: none; border-radius: var(--radio-s);
   transition: transform var(--dur-media) var(--curva-entra);
 }
 .tema:hover { transform: rotate(-20deg); }
@@ -60,7 +63,8 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* ── Orbe de partículas con ojos ────────────────────────────── */
 .orbe { display: flex; flex-direction: column; align-items: center; gap: var(--esp-4); }
 .orbe--grande { margin: auto; width: min(100%, 44rem); padding: var(--esp-2) 0; text-align: center; gap: var(--esp-3); }
-.orbe__saludo { font-family: var(--letra-titulo); font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -0.015em; line-height: 1.1; animation: entra var(--dur-lenta) var(--curva-entra) both; }
+.orbe--grande .orbe__entrada { text-align: center; padding-left: calc(var(--esp-7) + var(--esp-1)); }
+.orbe__saludo { font-family: var(--letra-titulo); font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: var(--tracking-titulo); line-height: 1.1; }
 .orbe__bola {
   position: relative; border: 0; padding: 0; border-radius: 50%; background: transparent;
   width: var(--orbe-grande); aspect-ratio: 1; view-transition-name: orbe;
@@ -78,20 +82,23 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .orbe__dicho { min-height: 1.3em; max-width: 30ch; font-size: var(--texto-l); color: var(--color-texto); line-height: 1.3; }
 
 .orbe__forma { position: relative; width: 100%; display: flex; }
+/* T-038 · Caja minimalista: una sola línea, sin caja pesada. Al enfocar, la línea toma el color de la sección. */
 .orbe__entrada {
-  width: 100%; border: 1px solid var(--color-linea); background: var(--color-superficie);
-  border-radius: var(--radio-total); padding: var(--esp-3) calc(var(--esp-7) + var(--esp-2)) var(--esp-3) var(--esp-5);
-  font-size: var(--texto-m); min-height: 3.5rem; box-shadow: var(--sombra-flota);
-  transition: border-color var(--dur-rapida);
+  width: 100%; border: 0; border-bottom: 2px solid var(--color-linea); background: transparent; border-radius: 0;
+  padding: var(--esp-3) calc(var(--esp-7) + var(--esp-1)) var(--esp-3) 0;
+  font-size: var(--texto-m); min-height: 3.25rem;
+  transition: border-color var(--dur-media) var(--curva-entra);
 }
 .orbe__entrada::placeholder { color: var(--color-texto-suave); }
-.orbe__entrada:focus-visible { outline: none; border-color: var(--color-foco); box-shadow: 0 0 0 3px var(--tono-ventas-suave), var(--sombra-flota); }
+.orbe__entrada:focus-visible { outline: none; border-bottom-color: var(--sec, var(--color-foco)); }
 .orbe__enviar {
-  position: absolute; right: var(--esp-2); top: 50%; translate: 0 -50%;
+  position: absolute; right: 0; top: 50%; translate: 0 -50%;
   width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 0;
-  background: var(--color-acento); color: var(--color-acento-texto); display: grid; place-items: center;
-  transition: opacity var(--dur-rapida);
+  background: transparent; color: var(--sec, var(--color-acento)); display: grid; place-items: center;
+  transition: opacity var(--dur-rapida), transform var(--dur-rapida);
 }
+.orbe__enviar svg { width: 1.5rem; height: 1.5rem; stroke-width: 2; }
+.orbe__enviar:not(:disabled):hover { transform: scale(1.1); }
 .orbe__enviar:disabled { opacity: 0.35; }
 
 .orbe--chico { flex-direction: row; flex: 1; min-width: 0; gap: var(--esp-3); }
@@ -102,13 +109,12 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* ── Aviso de reagendamiento ────────────────────────────────── */
 .aviso {
   --tono: var(--tono-espera); --tono-suave: var(--tono-espera-suave);
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3) var(--esp-4);
-  background: var(--tono-suave); border: 1px solid var(--tono); border-radius: var(--radio-l); padding: var(--esp-3) var(--esp-4);
-  margin-bottom: var(--esp-3); box-shadow: var(--sombra-flota);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-2) 0; margin-bottom: var(--esp-3);
   animation: baja var(--dur-media) var(--curva-entra) both;
 }
 .aviso__icono { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--tono); flex: none; animation: late 1.6s ease-in-out infinite; }
-.aviso__texto { flex: 1 1 14rem; }
+.aviso__texto { flex: 1 1 14rem; font-weight: var(--peso-medio); }
 .aviso__etiqueta { color: var(--tono); font-weight: var(--peso-fuerte); }
 .aviso__botones { display: flex; gap: var(--esp-2); }
 .aviso--hecho { --tono: var(--tono-ventas); --tono-suave: var(--tono-ventas-suave); }
@@ -131,7 +137,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .regresar span { display: none; }
 .vista { view-transition-name: vista; display: flex; flex-direction: column; gap: var(--esp-5); width: min(100%, 64rem); margin: 0 auto; }
 .vista__encabezado { display: flex; flex-direction: column; gap: var(--esp-2); animation: entra var(--dur-media) var(--curva-entra) both; }
-.vista__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); letter-spacing: -0.015em; line-height: 1.05; }
+.vista__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); letter-spacing: var(--tracking-titulo); line-height: 1.05; }
 .vista__titulo::after { content: ''; display: block; width: 2.5rem; height: 0.3rem; border-radius: var(--radio-total); background: var(--tono, var(--color-acento)); margin-top: var(--esp-3); }
 .vista__titulo:focus, .respuesta__titulo:focus { outline: none; }
 .vista__frase { color: var(--color-texto-suave); font-size: var(--texto-l); max-width: 40ch; line-height: 1.35; }
@@ -148,7 +154,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .vista--respuesta { align-items: center; text-align: center; gap: var(--esp-5); }
 .respuesta__pregunta { color: var(--color-texto-suave); font-style: italic; }
 .respuesta__encabezado { display: flex; flex-direction: column; align-items: center; gap: var(--esp-3); animation: entra var(--dur-media) var(--curva-entra) both; }
-.respuesta__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.05; letter-spacing: -0.015em; max-width: 22ch; }
+.respuesta__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.05; letter-spacing: var(--tracking-titulo); max-width: 22ch; }
 .respuesta__frase { font-size: var(--texto-l); max-width: 34ch; color: var(--color-texto); }
 .respuesta__frase::before { content: ''; display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--tono); margin-right: var(--esp-2); vertical-align: 0.05em; }
 .respuesta__cifra { position: relative; display: grid; place-items: center; padding: var(--esp-7) var(--esp-4); width: 100%; animation: entra var(--dur-lenta) var(--curva-entra) both 80ms; }
@@ -160,18 +166,18 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .estrella { animation: gira-lento 40s linear infinite; }
 
 /* Tabla (huecos, citas, clientes) */
-.tabla__marco { width: 100%; overflow-x: auto; background: var(--color-superficie); border-radius: var(--radio-l); box-shadow: var(--sombra-flota); border-top: 0.35rem solid var(--tono); }
+.tabla__marco { width: 100%; overflow-x: auto; }
 .tabla { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--texto-m); }
 .tabla th { font-weight: var(--peso-fuerte); color: var(--tono); padding: var(--esp-4) var(--esp-4) var(--esp-3); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
 .tabla td { padding: var(--esp-3) var(--esp-4); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
 .tabla tr:last-child td { border-bottom: 0; }
-.tabla td:first-child { font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla td:first-child { font-family: var(--letra-dato); font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tabla tbody tr { animation: entra var(--dur-media) var(--curva-entra) both; }
 .tabla tbody tr:hover { background: var(--tono-suave); }
 
 /* Cifra protagonista */
 .cifra { display: flex; flex-direction: column; gap: var(--esp-2); }
-.cifra__valor { font-family: var(--letra-titulo); font-size: var(--texto-cifra); letter-spacing: -0.03em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.cifra__valor { font-family: var(--letra-titulo); font-size: var(--texto-cifra); letter-spacing: var(--tracking-cifra); line-height: 0.95; font-variant-numeric: tabular-nums; }
 .cifra__comparacion { color: var(--color-texto-suave); }
 .cifra__pie { color: var(--color-texto-suave); margin-top: calc(var(--esp-5) * -1); }
 .sube { color: var(--color-bien); }
@@ -201,7 +207,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   animation: crece-x var(--dur-lenta) var(--curva-entra) both; animation-delay: calc(var(--i) * 80ms);
 }
 .barras__fila:first-child .barras__barra { opacity: 1; }
-.barras__valor { font-variant-numeric: tabular-nums; color: var(--color-texto-suave); }
+.barras__valor { font-family: var(--letra-dato); font-variant-numeric: tabular-nums; color: var(--color-texto-suave); }
 .barras--grande .barras__lista { gap: var(--esp-5); }
 .barras--grande .barras__fila { grid-template-columns: 1fr auto; grid-template-areas: 'e v' 'p p'; row-gap: var(--esp-2); }
 .barras--grande .barras__etiqueta { grid-area: e; font-family: var(--letra-titulo); font-size: var(--texto-l); }
@@ -219,7 +225,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   animation: crece-y var(--dur-lenta) var(--curva-entra) both; animation-delay: calc(var(--i) * 45ms);
 }
 .columnas__col.es-max .columnas__barra { background: var(--tono, var(--color-acento)); }
-.columnas__valor { font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
+.columnas__valor { font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
 .columnas__col.es-max .columnas__valor { opacity: 1; color: var(--color-texto); font-weight: var(--peso-fuerte); font-size: var(--texto-m); }
 .columnas__etiqueta { color: var(--color-texto-suave); }
 
@@ -233,14 +239,14 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .lista__num { font-family: var(--letra-titulo); color: var(--tono, var(--color-texto-suave)); width: 1.75rem; }
 .lista--grande .lista__fila { padding: var(--esp-4) 0; font-size: var(--texto-l); animation: entra var(--dur-media) var(--curva-entra) both; }
 
-.propuesta { display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-5); border-radius: var(--radio-l); background: var(--tono-suave); border: 1px solid var(--tono); }
+.propuesta { display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4) 0; }
 .propuesta__texto { font-size: var(--texto-l); }
 .propuesta__botones { display: flex; gap: var(--esp-2); }
 
 /* Agenda: columnas por persona, de arriba (abre) a abajo (cierra) */
 .agenda { position: relative; display: grid; grid-template-columns: 2rem repeat(var(--n), minmax(0, 1fr)); gap: var(--esp-2); }
 .agenda__horas { position: relative; margin-top: 2.5rem; height: 44rem; }
-.agenda__horas span { position: absolute; top: calc(var(--y) * 1%); translate: 0 -50%; font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
+.agenda__horas span { position: absolute; top: calc(var(--y) * 1%); translate: 0 -50%; font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
 .agenda__persona { min-width: 0; }
 .agenda__nombre { font-weight: var(--peso-fuerte); height: 2.5rem; display: flex; align-items: center; }
 .agenda__pista { position: relative; height: 44rem; border-left: 1px solid var(--color-linea); }
@@ -296,3 +302,17 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 }
 @keyframes desvanece { to { opacity: 0; } }
 @keyframes aparece { from { opacity: 0; } }
+
+/* ── T-039 · Tocar el orbe = hablar. Las secciones se abren con el botón de cuadritos, a la izquierda de la caja ── */
+.orbe__secciones { right: auto; left: 0; color: var(--color-texto-suave); }
+.orbe__secciones[aria-expanded='true'], .orbe__secciones:hover { color: var(--sec, var(--color-acento)); }
+.orbe__secciones svg { stroke-width: 1.9; }
+.orbe__forma:has(.orbe__secciones) .orbe__entrada { padding-left: calc(var(--esp-7) + var(--esp-1)); }
+.orbe--dock .orbe__secciones { left: 0; right: auto; }
+/* Reducir movimiento: el orbe no se mueve con la voz; solo sube un poco su brillo (lo pone OrbeParticulas). */
+.particulas__lienzo { transition: filter var(--dur-rapida) linear; }
+/* T-039 · Safari iOS: sin destello gris al tocar el orbe y sin zoom (salto) al enfocar la caja (iOS hace zoom si la letra < 16px). */
+.orbe__bola, .orbe__enviar { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@supports (-webkit-touch-callout: none) { .orbe__entrada { font-size: max(var(--texto-m), 1rem); } }
+/* Lo oído o dicho nunca empuja el layout: máximo 3 líneas. */
+.orbe__dicho { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }

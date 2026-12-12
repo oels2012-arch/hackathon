@@ -1,0 +1,15 @@
+/* Texto armado (T-040). Solo variables de tokens.css. Sin cajas ni subrayados detrás de las palabras. */
+.armado__piezas { display: inline; }
+/* Ventana por palabra: la palabra sube desde detrás de ella. El padding deja respirar acentos y descendentes. */
+.armado__mascara {
+  display: inline-block; overflow: hidden; vertical-align: top;
+  padding: 0.08em 0.04em 0.14em; margin: -0.08em -0.04em -0.14em;
+}
+.armado__palabra { display: inline-block; transform-origin: 0% 100%; will-change: transform, opacity; }
+/* El dato (cifra, dinero, %) toma el color de su sección */
+.armado__palabra--dato { color: var(--tono, var(--color-texto)); }
+.armado__letra { display: inline-block; transform-origin: 50% 100%; }
+.armado__mascara--cifra { padding-top: 0; margin-top: 0; }
+
+/* El insight deja de medir líneas: las palabras fluyen y se centran solas */
+.insight.armado { display: block; text-wrap: balance; }

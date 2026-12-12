@@ -44,8 +44,8 @@ describe('webhook de Stripe con la base', () => {
     expect(await procesados()).toBe(2); // sesion: + evento:
   });
 
-  it('metadata dice Recepcionista pero el cobro es de Pro → queda Pro', async () => {
-    await avisar(evento('evt_n2', sesion({ metadata: { negocio_id: GUERO, compra: 'pro_recepcionista' } })));
+  it('metadata dice Negocio pero el cobro es de Pro → queda Pro', async () => {
+    await avisar(evento('evt_n2', sesion({ metadata: { negocio_id: GUERO, compra: 'negocio' } })));
     expect(await plan()).toBe('pro');
   });
 

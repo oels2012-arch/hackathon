@@ -1,21 +1,24 @@
 /**
- * R19–R21: servicio → persona ("con quien sea" primero) → día y hora → nombre y teléfono → listo (+ liga para cancelar).
- * Todo con el vocabulario del negocio. Cada cambio de paso mueve el foco al título del paso y se anuncia (aria-live).
+ * T-022 · Reserva estilo calendario: calendario del mes (días con lugar resaltados) → horas libres de ese día →
+ * preguntas UNA POR PANTALLA (servicio, con quién, nombre, WhatsApp; se saltan las que no hacen falta) →
+ * confirmar → ¡Listo! (+ liga para cancelar). Todo con el vocabulario del negocio.
+ * La lógica de pasos y saltos vive en datos/pasos.ts. Cada cambio de paso mueve el foco al título y se anuncia.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CrearCitaEntradaEsquema, type CitaCreada, type Disponibilidad, type NegocioPublico } from '@deskathon/shared';
 import { api, FalloReserva } from '../datos/api';
-import { llaveDelIntento, type Intento, type LlavesIntento } from '../datos/llave';
-import { almacenDelNavegador, guardarCita, leerCitas, type CitaGuardada } from '../datos/misCitas';
-import { siguienteDiaConLugar } from '../datos/siguienteDia';
-import { cuando, diaSemana, diaYHora, dinero, hora, mesCorto, nombreDiaCorto, numeroDia, proximosDias, fechaLarga } from '../datos/tiempo';
+import { llaveDelIntento, type LlavesIntento } from '../datos/llave';
+import { cuando, diaSemana, dinero, fechaLarga, hora, proximosDias } from '../datos/tiempo';
+import {
+  anterior, celdasDelMes, CUALQUIERA, DIAS_VENTANA, estadoDeDia, mesesDe, mesInicial, nombreValido, pasosDe, pendiente,
+  personasLibres, preguntasDe, respuestasIniciales, servicioBase, serviciosQueCaben, telefonoValido, trasContestar,
+  type EstadoDia, type Paso, type Pregunta, type Respuestas,
+} from '../datos/pasos';
 import { Aviso, Cargador, Marco, Problema } from './comunes';
 
-type Paso = 'servicio' | 'persona' | 'hora' | 'datos' | 'listo';
-const PASOS: Paso[] = ['servicio', 'persona', 'hora', 'datos'];
-const CUALQUIERA = 'cualquiera';
-
 const mensajeDe = (e: unknown) => (e instanceof FalloReserva ? e.message : 'Algo salió mal. Intenta de nuevo.');
+const comoFallo = (e: unknown) => (e instanceof FalloReserva ? e : new FalloReserva(500, 'INTERNO', mensajeDe(e)));
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function Reservar({ slug }: { slug: string }) {
   const [negocio, setNegocio] = useState<NegocioPublico | null>(null);
@@ -27,7 +30,7 @@ export function Reservar({ slug }: { slug: string }) {
     setFalloCarga(null);
     api.negocio(slug).then(
       (n) => { if (vivo) setNegocio(n); },
-      (e: unknown) => { if (vivo) setFalloCarga(e instanceof FalloReserva ? e : new FalloReserva(500, 'INTERNO', mensajeDe(e))); },
+      (e: unknown) => { if (vivo) setFalloCarga(comoFallo(e)); },
     );
     return () => { vivo = false; };
   }, [slug, intentoCarga]);
@@ -49,6 +52,9 @@ export function Reservar({ slug }: { slug: string }) {
     );
   }
   if (!negocio) return <Marco><Cargador texto="Abriendo la agenda…" /></Marco>;
+  if (!negocio.servicios.length) {
+    return <Marco negocio={negocio.negocio}><Problema titulo="Aún no hay citas aquí" texto="Este negocio todavía no abre su agenda." /></Marco>;
+  }
   return (
     <Marco negocio={negocio.negocio}>
       <Flujo slug={slug} n={negocio} />
@@ -56,51 +62,202 @@ export function Reservar({ slug }: { slug: string }) {
   );
 }
 
+type AvisoFlujo = { texto: string; accion?: { texto: string; hacer: () => void } } | null;
+
+/** Consulta de disponibilidad con caché (una promesa por servicio y día; se olvida el día si hubo choque). */
+function useDisponibilidad(slug: string) {
+  const cache = useRef(new Map<string, Promise<Disponibilidad>>());
+  const pedir = useCallback((servicio: string, fecha: string) => {
+    const k = `${servicio}|${fecha}`;
+    let p = cache.current.get(k);
+    if (!p) {
+      p = api.disponibilidad(slug, { servicio, fecha, persona: CUALQUIERA });
+      p.catch(() => cache.current.delete(k)); // si falla, el siguiente intento vuelve a preguntar
+      cache.current.set(k, p);
+    }
+    return p;
+  }, [slug]);
+  const olvidarDia = useCallback((fecha: string) => {
+    for (const k of [...cache.current.keys()]) if (k.endsWith(`|${fecha}`)) cache.current.delete(k);
+  }, []);
+  return { pedir, olvidarDia };
+}
+
 function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
   const v = n.negocio.vocabulario;
   const zona = n.negocio.zona_horaria;
-  const [paso, setPaso] = useState<Paso>('servicio');
-  const [servicioId, setServicioId] = useState<string | null>(null);
-  const [personaId, setPersonaId] = useState<string>(CUALQUIERA);
+  const pasos = useMemo(() => pasosDe(n), [n]);
+  const preguntas = useMemo(() => preguntasDe(n), [n]);
+  const base = useMemo(() => servicioBase(n)!, [n]);
+  const { pedir, olvidarDia } = useDisponibilidad(slug);
+
+  const [paso, setPaso] = useState<Paso>('calendario');
   const [fecha, setFecha] = useState<string | null>(null);
   const [inicio, setInicio] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; accion?: { texto: string; hacer: () => void } } | null>(null);
+  const [r, setR] = useState<Respuestas>(() => respuestasIniciales(n));
+  /** Disponibilidad del día elegido, por servicio (para saber qué cabe y quién está libre). */
+  const [disps, setDisps] = useState<Record<string, Disponibilidad | undefined>>({});
+  const [aviso, setAviso] = useState<AvisoFlujo>(null);
   const [anuncio, setAnuncio] = useState('');
   const [hecha, setHecha] = useState<CitaCreada | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [errores, setErrores] = useState<{ nombre?: string; telefono?: string }>({});
+  const [recarga, setRecarga] = useState(0);
   const titulo = useRef<HTMLHeadingElement>(null);
-  const pasoAnterior = useRef<Paso>('servicio');
-  // Llaves de intento: viven aquí (no en Datos) para sobrevivir si el cliente va "Atrás" y regresa.
+  const pasoAnterior = useRef<Paso>('calendario');
+  // Llaves de intento: misma llave en cada reintento del mismo servicio + persona + hora (datos/llave.ts).
   const llaves = useRef<LlavesIntento>(new Map());
-  const llaveDe = useCallback((i: Intento) => llaveDelIntento(llaves.current, i), []);
-  // "Tus citas": las apartadas desde este navegador (solo id, liga, servicio y hora). Las pasadas se borran al leer.
-  const [misCitas, setMisCitas] = useState<CitaGuardada[]>(() => {
-    const alm = almacenDelNavegador();
-    return alm ? leerCitas(alm, slug) : [];
-  });
 
-  const servicio = n.servicios.find((s) => s.id === servicioId) ?? null;
-  const personasDelServicio = n.personas.filter((p) => n.persona_servicio.some((ps) => ps.persona_id === p.id && ps.servicio_id === servicioId));
-  const persona = n.personas.find((p) => p.id === personaId) ?? null;
+  // ── Calendario: días con lugar (servicio más común, con quien sea) ──
+  const dias = useMemo(() => proximosDias(zona, DIAS_VENTANA), [zona]);
+  const abre = useCallback((f: string) => n.horarios.some((h) => h.dia_semana === diaSemana(f)), [n]);
+  const [dispDias, setDispDias] = useState<Record<string, Disponibilidad | 'error'>>({});
+  useEffect(() => {
+    let vivo = true;
+    for (const f of dias) {
+      if (!abre(f)) continue;
+      pedir(base, f).then(
+        (d) => { if (vivo) setDispDias((x) => ({ ...x, [f]: d })); },
+        () => { if (vivo) setDispDias((x) => ({ ...x, [f]: 'error' })); },
+      );
+    }
+    return () => { vivo = false; };
+  }, [dias, base, abre, pedir, recarga]);
+  const estado = useMemo(() => {
+    const e: Record<string, EstadoDia> = {};
+    for (const f of dias) e[f] = estadoDeDia(true, dispDias[f], abre(f));
+    return e;
+  }, [dias, dispDias, abre]);
 
-  const ir = useCallback((p: Paso) => { setPaso(p); }, []);
+  // ── Día elegido: disponibilidad de todos los servicios ese día ──
+  const cargarDia = useCallback(async (f: string) => {
+    const res = await Promise.allSettled(n.servicios.map((s) => pedir(s.id, f)));
+    const out: Record<string, Disponibilidad | undefined> = {};
+    n.servicios.forEach((s, i) => { const x = res[i]!; out[s.id] = x.status === 'fulfilled' ? x.value : undefined; });
+    return out;
+  }, [n, pedir]);
+  useEffect(() => {
+    if (!fecha) return;
+    let vivo = true;
+    setDisps({});
+    cargarDia(fecha).then((d) => { if (vivo) setDisps(d); });
+    return () => { vivo = false; };
+  }, [fecha, cargarDia, recarga]);
+
+  const contexto = useCallback((rr: Respuestas, ds = disps, ini = inicio) => {
+    if (!ini) return { caben: [], libres: [] };
+    return {
+      caben: serviciosQueCaben(n, ds, ini).map((s) => s.id),
+      libres: personasLibres(n, rr.servicioId ? ds[rr.servicioId] : undefined, ini).map((p) => p.id),
+    };
+  }, [n, disps, inicio]);
 
   // Al cambiar de paso: foco al título y aviso para lectores de pantalla.
   useEffect(() => {
     if (pasoAnterior.current === paso) return; // al abrir la página no se roba el foco
     pasoAnterior.current = paso;
     titulo.current?.focus();
-    const i = PASOS.indexOf(paso);
-    setAnuncio(i >= 0 ? `Paso ${i + 1} de ${PASOS.length}: ${titulo.current?.textContent ?? ''}` : (titulo.current?.textContent ?? ''));
+    const i = pasos.indexOf(paso);
+    const t = titulo.current?.textContent ?? '';
+    setAnuncio(i >= 0 ? `Paso ${i + 1} de ${pasos.length}: ${t}` : t);
     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }, [paso]);
+  }, [paso, pasos]);
 
   const atras = () => {
+    vuelta.current++;
     setAviso(null);
-    const i = PASOS.indexOf(paso);
-    if (i > 0) ir(PASOS[i - 1]!);
+    const a = anterior(pasos, paso);
+    if (a) setPaso(a);
   };
 
-  const indice = PASOS.indexOf(paso);
+  /** Cuenta cada elección de día u hora: si la persona se movió mientras cargaba, el resultado viejo se ignora. */
+  const vuelta = useRef(0);
+  const pasoActual = useRef(paso);
+  pasoActual.current = paso;
+
+  const elegirDia = (f: string) => { vuelta.current++; setAviso(null); setFecha(f); setInicio(null); setPaso('horas'); };
+
+  const elegirHora = async (h: string) => {
+    const mia = ++vuelta.current;
+    setAviso(null);
+    setInicio(h);
+    const ds = fecha ? await cargarDia(fecha) : disps;
+    if (mia !== vuelta.current || pasoActual.current !== 'horas') return; // tocó Atrás u otra hora mientras cargaba
+    setDisps(ds);
+    setPaso(pendiente(preguntas, r, contexto(r, ds, h)));
+  };
+
+  /** La hora elegida ya no tiene ningún servicio que quepa: de vuelta a las horas con una frase. */
+  const horaPerdida = useCallback(() => {
+    if (fecha) olvidarDia(fecha);
+    setDispDias((x) => { const y = { ...x }; if (fecha) delete y[fecha]; return y; });
+    setInicio(null);
+    setRecarga((x) => x + 1);
+    setAviso({ texto: 'Esa hora ya no está; elige otra.' });
+    setPaso('horas');
+  }, [fecha, olvidarDia]);
+
+  const contestar = (q: Pregunta, cambio: Partial<Respuestas>) => {
+    const nuevas = { ...r, ...cambio };
+    // Si cambia el servicio, la persona elegida puede ya no estar libre: se vuelve a preguntar.
+    if (cambio.servicioId && cambio.servicioId !== r.servicioId && preguntas.includes('persona')) {
+      const libres = contexto(nuevas).libres;
+      if (nuevas.personaId && nuevas.personaId !== CUALQUIERA && !libres.includes(nuevas.personaId)) nuevas.personaId = null;
+    }
+    setR(nuevas);
+    setErrores({});
+    setPaso(trasContestar(preguntas, q, nuevas, contexto(nuevas)));
+  };
+
+  const apartar = async () => {
+    if (enviando || !inicio || !r.servicioId) return;
+    const entrada = { servicio_id: r.servicioId, persona_id: r.personaId === CUALQUIERA ? null : r.personaId, inicio };
+    const datos = CrearCitaEntradaEsquema.safeParse({
+      ...entrada, nombre: r.nombre, telefono: r.telefono, llave_intento: llaveDelIntento(llaves.current, entrada),
+    });
+    if (!datos.success) { setPaso(pendiente(preguntas, r, contexto(r))); return; }
+    setAviso(null);
+    setEnviando(true);
+    try {
+      const c = await api.crearCita(slug, datos.data);
+      llaves.current.clear();
+      setHecha(c);
+      setPaso('listo');
+    } catch (e) {
+      const f = e instanceof FalloReserva ? e : null;
+      if (f?.estado === 409) {
+        // R6: una frase y de vuelta a las horas, sin perder las respuestas.
+        if (fecha) olvidarDia(fecha);
+        setDispDias((x) => { const y = { ...x }; if (fecha) delete y[fecha]; return y; });
+        setInicio(null);
+        setRecarga((x) => x + 1);
+        setAviso({ texto: 'Esa hora se acaba de ocupar. Elige otra; tus respuestas siguen aquí.' });
+        setPaso('horas');
+      } else if (f?.sinRed) {
+        setAviso({ texto: 'No hay conexión y tu cita no se apartó.', accion: { texto: 'Intentar de nuevo', hacer: () => void apartar() } });
+      } else if (f?.estado === 400 && f.campos.length) {
+        const e2: { nombre?: string; telefono?: string } = {};
+        for (const c of f.campos) if (c.campo === 'nombre' || c.campo === 'telefono') e2[c.campo] = c.mensaje;
+        setErrores(e2);
+        if (e2.nombre) setPaso('nombre'); else if (e2.telefono) setPaso('whatsapp'); else setAviso({ texto: f.message });
+      } else setAviso({ texto: mensajeDe(e) });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const cabenAhora = paso === 'servicio' && inicio ? serviciosQueCaben(n, disps, inicio) : null;
+  useEffect(() => { if (cabenAhora && cabenAhora.length === 0) horaPerdida(); }, [cabenAhora, horaPerdida]);
+
+  const indice = pasos.indexOf(paso);
+  const servicio = n.servicios.find((s) => s.id === r.servicioId) ?? null;
+  const persona = n.personas.find((p) => p.id === r.personaId) ?? null;
+  const conQuien = persona ? persona.nombre : 'Quien esté libre';
+  // Función (no componente) para que el título no se vuelva a montar en cada render y no pierda el foco.
+  const T = (texto: string, grande = false) => (
+    <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className={grande ? 'titulo titulo--grande' : 'titulo'}>{texto}</h1>
+  );
+  const resumenHora = inicio ? <p className="bajada resumen"><b>{mayuscula(cuando(inicio, zona))}</b></p> : null;
 
   return (
     <div className="flujo">
@@ -113,23 +270,39 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
               Atrás
             </button>
           ) : <span />}
-          <span className="pasos__cuenta">Paso {indice + 1} de {PASOS.length}</span>
-          <span className="pasos__barra" aria-hidden="true"><span style={{ width: `${((indice + 1) / PASOS.length) * 100}%` }} /></span>
+          <span className="pasos__cuenta">Paso {indice + 1} de {pasos.length}</span>
+          <span className="pasos__barra" aria-hidden="true"><span style={{ width: `${((indice + 1) / pasos.length) * 100}%` }} /></span>
         </nav>
       )}
 
       {aviso && <Aviso texto={aviso.texto} accion={aviso.accion} />}
 
       <section className="paso" key={paso} aria-labelledby="titulo-paso">
-        {paso === 'servicio' && (
+        {paso === 'calendario' && (
           <>
-            <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="titulo">¿Qué {v.servicio} quieres?</h1>
-            {misCitas.length > 0 && <TusCitas citas={misCitas} zona={zona} />}
+            {T('¿Qué día te queda?')}
+            <Calendario dias={dias} estado={estado} elegido={fecha} onDia={elegirDia} onReintentar={() => setRecarga((x) => x + 1)} />
+          </>
+        )}
+
+        {paso === 'horas' && fecha && (
+          <>
+            {T('¿A qué hora?')}
+            <p className="bajada resumen"><b>{mayuscula(fechaLarga(fecha))}</b></p>
+            <Horas disp={dispDias[fecha]} zona={zona} elegida={inicio} onHora={(h) => void elegirHora(h)}
+              onReintentar={() => { olvidarDia(fecha); setDispDias((x) => { const y = { ...x }; delete y[fecha]; return y; }); setRecarga((x) => x + 1); }}
+              onOtroDia={() => setPaso('calendario')} />
+          </>
+        )}
+
+        {paso === 'servicio' && inicio && (
+          <>
+            {T('¿Qué te vas a hacer?')}
+            {resumenHora}
             <ul className="opciones">
-              {n.servicios.map((s) => (
+              {(cabenAhora ?? []).map((s) => (
                 <li key={s.id}>
-                  <button type="button" className="opcion" aria-pressed={s.id === servicioId}
-                    onClick={() => { setServicioId(s.id); setPersonaId(CUALQUIERA); setInicio(null); ir('persona'); }}>
+                  <button type="button" className="opcion" aria-pressed={s.id === r.servicioId} onClick={() => contestar('servicio', { servicioId: s.id })}>
                     <span className="opcion__nombre">{s.nombre}</span>
                     <span className="opcion__detalle">{s.duracion_min} min</span>
                     <span className="opcion__precio">{dinero(s.precio_centavos, s.moneda)}</span>
@@ -140,22 +313,21 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
           </>
         )}
 
-        {paso === 'persona' && servicio && (
+        {paso === 'persona' && inicio && (
           <>
-            <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="titulo">¿Con qué {v.persona}?</h1>
-            <p className="bajada">{servicio.nombre} · {servicio.duracion_min} min</p>
+            {T('¿Con quién?')}
+            {resumenHora}
             <ul className="opciones">
               <li>
-                <button type="button" className="opcion opcion--destacada" aria-pressed={personaId === CUALQUIERA}
-                  onClick={() => { setPersonaId(CUALQUIERA); setInicio(null); ir('hora'); }}>
-                  <span className="opcion__nombre">Con quien sea</span>
-                  <span className="opcion__detalle">Más horas libres</span>
+                <button type="button" className="opcion opcion--destacada" aria-pressed={r.personaId === CUALQUIERA}
+                  onClick={() => contestar('persona', { personaId: CUALQUIERA })}>
+                  <span className="opcion__nombre">Con quien esté libre</span>
+                  <span className="opcion__detalle">Cualquier {v.persona} disponible</span>
                 </button>
               </li>
-              {personasDelServicio.map((p) => (
+              {personasLibres(n, r.servicioId ? disps[r.servicioId] : undefined, inicio).map((p) => (
                 <li key={p.id}>
-                  <button type="button" className="opcion" aria-pressed={p.id === personaId}
-                    onClick={() => { setPersonaId(p.id); setInicio(null); ir('hora'); }}>
+                  <button type="button" className="opcion" aria-pressed={p.id === r.personaId} onClick={() => contestar('persona', { personaId: p.id })}>
                     <span className="opcion__inicial" aria-hidden="true">{p.nombre.slice(0, 1)}</span>
                     <span className="opcion__nombre">{p.nombre}</span>
                   </button>
@@ -165,267 +337,178 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
           </>
         )}
 
-        {paso === 'hora' && servicio && (
+        {paso === 'nombre' && (
           <>
-            <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="titulo">¿Qué día y a qué hora?</h1>
-            <p className="bajada">{servicio.nombre} · {persona ? `con ${persona.nombre}` : `con quien sea`}</p>
-            <ElegirHora
-              slug={slug} n={n} servicioId={servicio.id} personaId={personaId} fecha={fecha} setFecha={setFecha}
-              onHora={(h) => { setInicio(h); setAviso(null); ir('datos'); }}
-            />
+            {T('¿Cómo te llamas?')}
+            <Campo id="nombre" etiqueta="Tu nombre" inicial={r.nombre} autoComplete="name" maxLength={120}
+              error={errores.nombre} validar={(t) => (nombreValido(t) ? null : 'Escribe tu nombre.')}
+              onListo={(t) => contestar('nombre', { nombre: t.trim() })} />
           </>
         )}
 
-        {paso === 'datos' && servicio && inicio && (
+        {paso === 'whatsapp' && (
           <>
-            <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="titulo">¿A nombre de quién?</h1>
-            <p className="bajada resumen">
-              <b>{servicio.nombre}</b> {persona ? `con ${persona.nombre}` : 'con quien sea'}
-              <br />{cuando(inicio, zona)}
-            </p>
-            <Datos
-              slug={slug}
-              entrada={{ servicio_id: servicio.id, persona_id: personaId === CUALQUIERA ? null : personaId, inicio }}
-              llaveDe={llaveDe}
-              onAviso={setAviso}
-              onChoque={(texto) => {
-                setInicio(null);
-                setAviso({ texto });
-                ir('hora');
-              }}
-              onLista={(c) => {
-                llaves.current.clear();
-                const alm = almacenDelNavegador();
-                if (alm) setMisCitas(guardarCita(alm, slug, c));
-                setHecha(c); setAviso(null); ir('listo');
-              }}
-            />
+            {T('¿Tu WhatsApp?')}
+            <p className="bajada">Para recordarte tu cita.</p>
+            <Campo id="telefono" etiqueta="Tu WhatsApp" inicial={r.telefono} tipo="tel" autoComplete="tel-national" placeholder="33 1234 5678"
+              error={errores.telefono} validar={(t) => (telefonoValido(t) ? null : 'Son 10 dígitos.')}
+              onListo={(t) => contestar('whatsapp', { telefono: t })} />
           </>
         )}
 
-        {paso === 'listo' && hecha && <Listo c={hecha} zona={zona} tituloRef={titulo} vocabPersona={v.persona} />}
+        {paso === 'confirmar' && inicio && servicio && (
+          <>
+            {T('¿Te la apartamos?')}
+            <dl className="ficha">
+              <div><dt>Cuándo</dt><dd>{cuando(inicio, zona)}</dd></div>
+              <div><dt>Qué</dt><dd>{servicio.nombre} · {dinero(servicio.precio_centavos, servicio.moneda)}</dd></div>
+              <div><dt>Con quién</dt><dd>{conQuien}</dd></div>
+              <div><dt>A nombre de</dt><dd>{r.nombre}</dd></div>
+            </dl>
+            <button type="button" className="boton boton--principal boton--ancho" onClick={() => void apartar()} disabled={enviando} aria-busy={enviando}>
+              {enviando ? 'Apartando…' : 'Apartar mi cita'}
+            </button>
+          </>
+        )}
+
+        {paso === 'listo' && hecha && <Listo c={hecha} zona={zona} titulo={T('¡Listo!', true)} vocabPersona={v.persona} />}
       </section>
     </div>
   );
 }
 
-function ElegirHora(props: {
-  slug: string; n: NegocioPublico; servicioId: string; personaId: string;
-  fecha: string | null; setFecha: (f: string) => void; onHora: (inicio: string) => void;
+const DIAS_SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const DIAS_SEMANA_LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const nombreMes = (mes: string) =>
+  new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`));
+
+function Calendario(props: {
+  dias: string[]; estado: Record<string, EstadoDia>; elegido: string | null; onDia: (f: string) => void; onReintentar: () => void;
 }) {
-  const { slug, n, servicioId, personaId, fecha, setFecha, onHora } = props;
-  const zona = n.negocio.zona_horaria;
-  const quienes = personaId === CUALQUIERA
-    ? n.persona_servicio.filter((ps) => ps.servicio_id === servicioId).map((ps) => ps.persona_id)
-    : [personaId];
-  // Se buscan hasta 14 días para "siguiente día con lugar"; la tira muestra 7 (o hasta el día elegido).
-  const todos = proximosDias(zona, 14);
-  const duracion = n.servicios.find((s) => s.id === servicioId)?.duracion_min ?? 0;
-  // Minuto del día de "ahora + 30 min" en la zona: hoy cuenta como cerrado si ya no cabe ninguna cita.
-  const [hh = 0, mm = 0] = new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .format(new Date()).split(':').map(Number);
-  const minutoLimiteHoy = hh * 60 + mm + 30;
-  const aMin = (t: string) => { const [h = 0, m = 0] = t.split(':').map(Number); return h * 60 + m; };
-  const abre = (f: string) => n.horarios.some((h) => h.dia_semana === diaSemana(f) && quienes.includes(h.persona_id)
-    && (f !== todos[0] || minutoLimiteHoy + duracion <= aMin(h.cierra)));
-  const elegido = fecha && todos.includes(fecha) && abre(fecha) ? fecha : (todos.slice(0, 7).find(abre) ?? null);
-  // Si el elegido cae después del día 7, la tira se recorre para que siga visible (siempre 7 días).
-  const finTira = Math.max(7, elegido ? todos.indexOf(elegido) + 1 : 7);
-  const dias = todos.slice(finTira - 7, finTira);
-
-  const [disp, setDisp] = useState<Disponibilidad | null>(null);
-  const [fallo, setFallo] = useState<FalloReserva | null>(null);
-  const [intento, setIntento] = useState(0);
-
-  useEffect(() => {
-    if (!elegido) return;
-    let vivo = true;
-    setDisp(null);
-    setFallo(null);
-    api.disponibilidad(slug, { servicio: servicioId, fecha: elegido, persona: personaId }).then(
-      (d) => { if (vivo) setDisp(d); },
-      (e: unknown) => { if (vivo) setFallo(e instanceof FalloReserva ? e : new FalloReserva(500, 'INTERNO', mensajeDe(e))); },
-    );
-    return () => { vivo = false; };
-  }, [slug, servicioId, personaId, elegido, intento]);
-
-  const manana = disp?.horas.filter((h) => Number(hora24(h.inicio, zona)) < 12) ?? [];
-  const tarde = disp?.horas.filter((h) => Number(hora24(h.inicio, zona)) >= 12) ?? [];
+  const { dias, estado, elegido, onDia, onReintentar } = props;
+  const meses = mesesDe(dias);
+  const cargando = dias.some((d) => estado[d] === 'cargando');
+  const [mes, setMes] = useState<string | null>(null);
+  // El mes se decide cuando ya se sabe qué días tienen lugar (y no se mueve después).
+  const visto = mes ?? (cargando ? meses[0]! : mesInicial(dias, estado));
+  const i = meses.indexOf(visto);
+  const hayLugar = dias.some((d) => estado[d] === 'libre' || estado[d] === 'error');
+  const huboError = dias.some((d) => estado[d] === 'error');
 
   return (
-    <>
-      <fieldset className="dias">
-        <legend className="visually-hidden">Día</legend>
-        {dias.map((f) => {
-          const abierto = abre(f);
+    <div className="calendario">
+      <div className="calendario__cabeza">
+        <h2 className="calendario__mes" aria-live="polite">{mayuscula(nombreMes(visto))}</h2>
+        {meses.length > 1 && (
+          <div className="calendario__flechas">
+            <button type="button" className="boton boton--claro calendario__flecha" disabled={i <= 0} onClick={() => setMes(meses[i - 1]!)} aria-label="Mes anterior">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+            </button>
+            <button type="button" className="boton boton--claro calendario__flecha" disabled={i >= meses.length - 1} onClick={() => setMes(meses[i + 1]!)} aria-label="Mes siguiente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="calendario__rejilla" role="group" aria-label={`Días de ${nombreMes(visto)}`}>
+        {DIAS_SEMANA.map((d, k) => <span key={k} className="calendario__semana" aria-hidden="true">{d}</span>)}
+        {celdasDelMes(visto).map((f, k) => {
+          if (!f) return <span key={`h${k}`} aria-hidden="true" />;
+          const e: EstadoDia = estado[f] ?? 'fuera';
+          const tocable = e === 'libre' || e === 'error';
+          const dia = Number(f.slice(8));
+          const hoy = f === dias[0];
+          const semana = DIAS_SEMANA_LARGO[(new Date(`${f}T12:00:00Z`).getUTCDay() + 6) % 7];
           return (
-            <button key={f} type="button" className="dia" aria-pressed={f === elegido} disabled={!abierto}
-              aria-label={`${f === todos[0] ? 'Hoy, ' : f === todos[1] ? 'Mañana, ' : ''}${fechaLarga(f)}${abierto ? '' : ', cerrado'}`}
-              onClick={() => setFecha(f)}>
-              <span className="dia__semana">{f === todos[0] ? 'Hoy' : nombreDiaCorto(f)}</span>
-              <span className="dia__numero">{numeroDia(f)}</span>
-              <span className="dia__mes">{mesCorto(f)}</span>
+            <button key={f} type="button" className={`cal-dia cal-dia--${e}${hoy ? ' cal-dia--hoy' : ''}`}
+              disabled={!tocable} aria-pressed={f === elegido}
+              aria-label={`${hoy ? 'Hoy, ' : ''}${semana} ${dia}${e === 'libre' ? ', con lugar' : e === 'cargando' ? ', revisando' : e === 'error' ? ', no pudimos revisarlo; tócalo para intentar de nuevo' : ', sin lugar'}`}
+              onClick={() => onDia(f)}>
+              {dia}
             </button>
           );
         })}
-      </fieldset>
-
-      {!elegido && <p className="vacio">No hay días abiertos esta semana.</p>}
-      {elegido && fallo && (
-        <Aviso texto={fallo.sinRed ? 'No hay conexión. Revisa tu internet.' : fallo.message}
-          accion={{ texto: 'Intentar de nuevo', hacer: () => setIntento((x) => x + 1) }} />
-      )}
-      {elegido && !fallo && !disp && <Cargador texto="Buscando horas libres…" />}
-      {elegido && disp && disp.horas.length === 0 && (
-        <SinHoras
-          key={`${elegido}|${servicioId}|${personaId}`}
-          buscar={() => siguienteDiaConLugar(todos, elegido, abre, async (f) =>
-            (await api.disponibilidad(slug, { servicio: servicioId, fecha: f, persona: personaId })).horas.length > 0)}
-          ir={setFecha}
-        />
-      )}
-      {elegido && disp && disp.horas.length > 0 && (
-        <div className="horas" role="group" aria-label={`Horas libres del ${fechaLarga(elegido)}`}>
-          {[['Mañana', manana], ['Tarde', tarde]].map(([nombre, lista]) =>
-            (lista as Disponibilidad['horas']).length > 0 && (
-              <div key={nombre as string} className="horas__grupo">
-                <h2 className="horas__titulo">{nombre as string}</h2>
-                <ul className="horas__lista">
-                  {(lista as Disponibilidad['horas']).map((h) => (
-                    <li key={h.inicio}>
-                      <button type="button" className="chip" onClick={() => onHora(h.inicio)}>{hora(h.inicio, zona)}</button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-        </div>
-      )}
-    </>
-  );
-}
-
-/** El día elegido ya no tiene horas: busca el siguiente día con lugar y ofrece un botón para ir. */
-function SinHoras({ buscar, ir }: { buscar: () => Promise<string | null>; ir: (f: string) => void }) {
-  const [siguiente, setSiguiente] = useState<string | null | undefined>(undefined);
-  const buscarRef = useRef(buscar);
-  useEffect(() => {
-    let vivo = true;
-    buscarRef.current().then((f) => { if (vivo) setSiguiente(f); }, () => { if (vivo) setSiguiente(null); });
-    return () => { vivo = false; };
-  }, []);
-  return (
-    <div className="sin-horas" role="status">
-      <p className="vacio">Ya no quedan horas este día.</p>
-      {siguiente === undefined && <Cargador texto="Buscando el siguiente día con lugar…" />}
-      {siguiente === null && <p className="vacio">Tampoco hay lugar en las próximas dos semanas.</p>}
-      {siguiente && (
-        <button type="button" className="boton boton--principal" onClick={() => ir(siguiente)}>
-          Ver el siguiente día con lugar: {fechaLarga(siguiente)}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
+      </div>
+      {cargando && <Cargador texto="Buscando días con lugar…" />}
+      {!cargando && !hayLugar && <p className="vacio" role="status">No quedan lugares en las próximas dos semanas.</p>}
+      {!cargando && huboError && <Aviso texto="Algunos días no cargaron." accion={{ texto: 'Revisar otra vez', hacer: onReintentar }} />}
+      {!cargando && hayLugar && (
+        <p className="calendario__guia" aria-hidden="true"><span className="calendario__punto" /> Con lugar</p>
       )}
     </div>
   );
 }
 
-/** Citas apartadas desde este navegador, cada una con su liga para cancelar. */
-function TusCitas({ citas, zona }: { citas: CitaGuardada[]; zona: string }) {
+function Horas(props: {
+  disp: Disponibilidad | 'error' | undefined; zona: string; elegida: string | null;
+  onHora: (inicio: string) => void; onReintentar: () => void; onOtroDia: () => void;
+}) {
+  const { disp, zona, elegida, onHora, onReintentar, onOtroDia } = props;
+  if (disp === 'error') return <Aviso texto="No pudimos ver las horas de este día." accion={{ texto: 'Intentar de nuevo', hacer: onReintentar }} />;
+  if (!disp) return <Cargador texto="Buscando horas libres…" />;
+  if (!disp.horas.length) {
+    return (
+      <div className="acciones">
+        <p className="vacio" role="status">Ya no quedan horas este día.</p>
+        <button type="button" className="boton" onClick={onOtroDia}>Elegir otro día</button>
+      </div>
+    );
+  }
+  const h24 = (i: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', hourCycle: 'h23' }).format(new Date(i)));
+  const grupos: [string, Disponibilidad['horas']][] = [
+    ['Mañana', disp.horas.filter((h) => h24(h.inicio) < 12)],
+    ['Tarde', disp.horas.filter((h) => h24(h.inicio) >= 12)],
+  ];
   return (
-    <section className="tus-citas" aria-labelledby="tus-citas-titulo">
-      <h2 id="tus-citas-titulo" className="tus-citas__titulo">Tus citas</h2>
-      <ul className="tus-citas__lista">
-        {citas.map((c) => (
-          <li key={c.id} className="tus-citas__cita">
-            <span className="tus-citas__que">{c.servicio}, {diaYHora(c.inicio, zona)}</span>
-            <a className="tus-citas__cancelar" href={`/cancelar/${encodeURIComponent(c.token)}`}
-              aria-label={`Ver o cancelar: ${c.servicio}, ${diaYHora(c.inicio, zona)}`}>Ver o cancelar</a>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="horas" role="group" aria-label="Horas libres">
+      {grupos.map(([nombre, lista]) => lista.length > 0 && (
+        <div key={nombre} className="horas__grupo">
+          <h2 className="horas__titulo">{nombre}</h2>
+          <ul className="horas__lista">
+            {lista.map((h) => (
+              <li key={h.inicio}>
+                <button type="button" className="chip" aria-pressed={elegida !== null && Date.parse(elegida) === Date.parse(h.inicio)} onClick={() => onHora(h.inicio)}>
+                  {hora(h.inicio, zona)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
-function hora24(instante: string, zona: string): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', hourCycle: 'h23' }).format(new Date(instante));
-}
-
-function Datos(props: {
-  slug: string;
-  entrada: Intento;
-  /** Misma llave mientras no cambien servicio, persona u hora; nueva si cambian. */
-  llaveDe: (i: Intento) => string;
-  onAviso: (a: { texto: string; accion?: { texto: string; hacer: () => void } } | null) => void;
-  onChoque: (texto: string) => void;
-  onLista: (c: CitaCreada) => void;
+/** Una pregunta de texto: un campo grande y "Siguiente". Enter también avanza. */
+function Campo(props: {
+  id: string; etiqueta: string; inicial: string; tipo?: 'text' | 'tel'; autoComplete: string; placeholder?: string; maxLength?: number;
+  error?: string; validar: (t: string) => string | null; onListo: (t: string) => void;
 }) {
-  const { slug, entrada, llaveDe, onAviso, onChoque, onLista } = props;
-  const [nombre, setNombre] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [errores, setErrores] = useState<{ nombre?: string; telefono?: string }>({});
-  const [enviando, setEnviando] = useState(false);
-  const refNombre = useRef<HTMLInputElement>(null);
-  const refTel = useRef<HTMLInputElement>(null);
-
-  const enviar = async (ev?: FormEvent) => {
-    ev?.preventDefault();
-    if (enviando) return;
-    const r = CrearCitaEntradaEsquema.safeParse({ ...entrada, nombre, telefono, llave_intento: llaveDe(entrada) });
-    if (!r.success) {
-      const e: { nombre?: string; telefono?: string } = {};
-      for (const i of r.error.issues) {
-        const campo = i.path[0];
-        if ((campo === 'nombre' || campo === 'telefono') && !e[campo]) e[campo] = i.message;
-      }
-      setErrores(e);
-      (e.nombre ? refNombre : refTel).current?.focus();
-      return;
-    }
-    setErrores({});
-    onAviso(null);
-    setEnviando(true);
-    try {
-      onLista(await api.crearCita(slug, r.data));
-    } catch (e) {
-      const f = e instanceof FalloReserva ? e : null;
-      if (f?.estado === 409) onChoque('Esa hora ya se ocupó mientras elegías. Escoge otra, porfa.');
-      else if (f?.sinRed) onAviso({ texto: 'No hay conexión y tu cita no se apartó. Revisa tu internet.', accion: { texto: 'Intentar de nuevo', hacer: () => void enviar() } });
-      else if (f?.estado === 400 && f.campos.length) {
-        const e2: { nombre?: string; telefono?: string } = {};
-        for (const c of f.campos) if (c.campo === 'nombre' || c.campo === 'telefono') e2[c.campo] = c.mensaje;
-        setErrores(e2);
-        onAviso({ texto: f.message });
-      } else onAviso({ texto: mensajeDe(e) });
-    } finally {
-      setEnviando(false);
-    }
+  const { id, etiqueta, inicial, tipo = 'text', autoComplete, placeholder, maxLength, validar, onListo } = props;
+  const [valor, setValor] = useState(inicial);
+  const [error, setError] = useState<string | null>(props.error ?? null);
+  const ref = useRef<HTMLInputElement>(null);
+  const enviar = (ev: FormEvent) => {
+    ev.preventDefault();
+    const e = validar(valor);
+    if (e) { setError(e); ref.current?.focus(); return; }
+    onListo(valor);
   };
-
   return (
     <form className="formulario" onSubmit={enviar} noValidate>
       <div className="campo">
-        <label htmlFor="nombre">Tu nombre</label>
-        <input id="nombre" ref={refNombre} name="nombre" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)}
-          aria-invalid={!!errores.nombre} aria-describedby={errores.nombre ? 'nombre-error' : undefined} maxLength={120} />
-        {errores.nombre && <p id="nombre-error" className="campo__error">{errores.nombre}</p>}
+        <label htmlFor={id} className="visually-hidden">{etiqueta}</label>
+        <input id={id} ref={ref} name={id} type={tipo} inputMode={tipo === 'tel' ? 'tel' : undefined} autoComplete={autoComplete}
+          value={valor} onChange={(e) => { setValor(e.target.value); if (error) setError(null); }} placeholder={placeholder} maxLength={maxLength}
+          aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
+        {error && <p id={`${id}-error`} className="campo__error" role="alert">{error}</p>}
       </div>
-      <div className="campo">
-        <label htmlFor="telefono">Tu celular</label>
-        <input id="telefono" ref={refTel} name="telefono" type="tel" inputMode="tel" autoComplete="tel-national" value={telefono}
-          onChange={(e) => setTelefono(e.target.value)} placeholder="33 1234 5678"
-          aria-invalid={!!errores.telefono} aria-describedby={errores.telefono ? 'telefono-error telefono-ayuda' : 'telefono-ayuda'} />
-        <p id="telefono-ayuda" className="campo__ayuda">10 dígitos. Solo para tu cita.</p>
-        {errores.telefono && <p id="telefono-error" className="campo__error">{errores.telefono}</p>}
-      </div>
-      <button type="submit" className="boton boton--principal boton--ancho" disabled={enviando} aria-busy={enviando}>
-        {enviando ? 'Apartando…' : 'Apartar mi cita'}
-      </button>
+      <button type="submit" className="boton boton--principal boton--ancho">Siguiente</button>
     </form>
   );
 }
 
-function Listo({ c, zona, tituloRef, vocabPersona }: { c: CitaCreada; zona: string; tituloRef: React.RefObject<HTMLHeadingElement | null>; vocabPersona: string }) {
+function Listo({ c, zona, titulo, vocabPersona }: { c: CitaCreada; zona: string; titulo: ReactNode; vocabPersona: string }) {
   const liga = `${location.origin}/cancelar/${encodeURIComponent(c.token_cancelar)}`;
   const [copiada, setCopiada] = useState(false);
   const copiar = async () => {
@@ -433,16 +516,15 @@ function Listo({ c, zona, tituloRef, vocabPersona }: { c: CitaCreada; zona: stri
   };
   return (
     <div className="listo">
-      <h1 id="titulo-paso" ref={tituloRef} tabIndex={-1} className="titulo titulo--grande">¡Ya quedó!</h1>
+      {titulo}
       <dl className="ficha">
         <div><dt>Cuándo</dt><dd>{cuando(c.cita.inicio, zona)}</dd></div>
         <div><dt>Qué</dt><dd>{c.cita.servicio.nombre}</dd></div>
-        <div><dt>{vocabPersona.charAt(0).toUpperCase() + vocabPersona.slice(1)}</dt><dd>{c.cita.persona.nombre}</dd></div>
-        <div><dt>Precio</dt><dd>{dinero(c.cita.precio_centavos)}</dd></div>
+        <div><dt>{mayuscula(vocabPersona)}</dt><dd>{c.cita.persona.nombre}</dd></div>
       </dl>
       <div className="cancelar-liga">
         <p className="cancelar-liga__titulo">¿Se te complica? Cancela aquí</p>
-        <p className="cancelar-liga__nota">Guarda esta liga. En este celular también queda en «Tus citas».</p>
+        <p className="cancelar-liga__nota">Guarda esta liga: solo la verás ahora.</p>
         <a className="cancelar-liga__url" href={liga}>{liga}</a>
         <button type="button" className="boton boton--chico" onClick={copiar}>{copiada ? 'Liga copiada' : 'Copiar liga'}</button>
         <p className="visually-hidden" aria-live="polite">{copiada ? 'Liga copiada' : ''}</p>

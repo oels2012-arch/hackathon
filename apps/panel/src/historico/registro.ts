@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-export type Via = 'voz' | 'clic';
+export type Via = 'voz' | 'clic' | 'pagina';
 
 export interface Cambio {
   id: number;

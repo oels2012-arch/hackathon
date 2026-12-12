@@ -18,11 +18,11 @@ const marcas = (id: string) => m.comoDueno<{ de_estado: string; a_estado: string
   `SELECT de_estado, a_estado, por FROM cita_marca WHERE cita_id = '${id}' ORDER BY creado, id`);
 /** Una cita confirmada que ya empezó (para los casos de repetir). */
 async function citaPasada(id: string, horasAtras: number, persona = TONO) {
+  // El reloj de la API es fijo (2026-12-11 12:00 local): la cita se crea directo relativa a ESE reloj.
+  // (Antes se insertaba con now() y luego se movía: según la hora real chocaba con la semilla → cita_sin_traslape.)
+  const reloj = `timestamptz '2026-12-11T12:00:00-06:00' - interval '${horasAtras} hours'`;
   await m.comoDueno(`INSERT INTO cita (id, negocio_id, persona_id, servicio_id, cliente_id, inicio, fin, estado, precio_centavos)
-    VALUES ('${id}', '${A}', '${persona}', '${CORTE}', '${LUIS}', now() - interval '${horasAtras} hours', now() - interval '${horasAtras} hours' + interval '30 minutes', 'confirmada', 15000)`);
-  // El reloj de la API es fijo (2026-12-11 12:00 local): la cita se pone relativa a ESE reloj.
-  await m.comoDueno(`UPDATE cita SET inicio = timestamptz '2026-12-11T12:00:00-06:00' - interval '${horasAtras} hours',
-                                      fin = timestamptz '2026-12-11T12:00:00-06:00' - interval '${horasAtras} hours' + interval '30 minutes' WHERE id = '${id}'`);
+    VALUES ('${id}', '${A}', '${persona}', '${CORTE}', '${LUIS}', ${reloj}, ${reloj} + interval '30 minutes', 'confirmada', 15000)`);
 }
 
 describe('marcar cita', () => {

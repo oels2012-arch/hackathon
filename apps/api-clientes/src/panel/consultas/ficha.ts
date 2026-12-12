@@ -1,6 +1,6 @@
 // R6: ficha del cliente (datos, resumen, historial 50 por página y notas). UN lote de 3 consultas.
 import { PanelFichaEsquema, type PanelFicha } from '@deskathon/shared';
-import { FalloApi, porNegocio, validarSalida } from '../../base';
+import { contactoDemo, esSesionDemo, FalloApi, porNegocio, validarSalida } from '../../base';
 import { aCita, ahoraDe, COLUMNAS_CITA, cursor, iso, JOINS_CITA, leerCursor, negocioDe, num, type Ctx } from '../comun';
 import { fechaBonita, fraseFicha } from '../frases';
 import { POR_PAGINA } from './clientes';
@@ -46,6 +46,7 @@ export async function verFicha(c: Ctx, clienteId: string, despues?: string): Pro
   ]);
   const f = datos?.[0];
   if (!f) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese cliente no existe.' });
+  const demo = await esSesionDemo(c);
 
   const hayMas = citas.length > POR_PAGINA;
   const pagina = citas.slice(0, POR_PAGINA).map(aCita);
@@ -56,7 +57,7 @@ export async function verFicha(c: Ctx, clienteId: string, despues?: string): Pro
       ultima: f.ultima_local ? fechaBonita(f.ultima_local as string) : null,
     }),
     filtros: { cliente_id: clienteId },
-    cliente: { id: f.id, nombre: f.nombre, telefono: f.telefono ?? null, email: f.email ?? null, creado: iso(f.creado) },
+    cliente: { id: f.id, nombre: f.nombre, telefono: contactoDemo(demo, f.telefono), email: contactoDemo(demo, f.email), creado: iso(f.creado) },
     resumen: {
       atendidas: num(f.atendidas), no_vino: num(f.no_vino), canceladas: num(f.canceladas), gastado_centavos: num(f.gastado),
       ultima_visita: f.ultima ? iso(f.ultima) : null, proxima_cita: f.proxima ? iso(f.proxima) : null,

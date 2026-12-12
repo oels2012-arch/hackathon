@@ -5,6 +5,9 @@
   --ancho-cabeza: 22rem;
   --alto-toque: 3rem;
   --linea-gruesa: 2px;
+  /* Lo que no se puede tocar (días sin lugar, flechas al tope) y lo que se aprieta al tocar. */
+  --apagado: 0.45;
+  --apriete: 0.97;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -150,6 +153,35 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   white-space: nowrap; transition: border-color var(--dur-rapida), background-color var(--dur-rapida);
 }
 .chip:hover { border-color: var(--color-acento); background: var(--color-hueco); }
+
+/* ── Calendario del mes (T-022) ───────────────────────────── */
+.calendario { display: grid; gap: var(--esp-4); }
+.calendario__cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); }
+.calendario__mes { font-family: var(--letra-titulo); font-weight: normal; font-size: var(--texto-l); }
+.calendario__flechas { display: flex; gap: var(--esp-1); }
+.calendario__flecha { width: var(--alto-toque); padding: 0; border-color: var(--color-linea); }
+.calendario__flecha:disabled { opacity: var(--apagado); }
+.calendario__rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--esp-2); }
+.calendario__semana { text-align: center; color: var(--color-texto-suave); font-weight: var(--peso-medio); padding-bottom: var(--esp-1); }
+.cal-dia {
+  aspect-ratio: 1; display: grid; place-items: center;
+  border-radius: var(--radio-total); border: var(--linea-gruesa) solid transparent; background: transparent;
+  font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1;
+  transition: background-color var(--dur-rapida), transform var(--dur-rapida), border-color var(--dur-rapida);
+}
+.cal-dia--libre { background: var(--color-hueco); color: var(--color-texto); }
+/* Día que no se pudo revisar: punteado en rojo, se puede tocar para intentar de nuevo. */
+.cal-dia--error { background: var(--color-superficie-2); color: var(--color-texto); border-style: dashed; border-color: var(--color-mal); }
+.cal-dia--libre:hover, .cal-dia--error:hover { border-color: var(--color-acento); }
+.cal-dia--libre:active, .cal-dia--error:active { transform: scale(var(--apriete)); }
+.cal-dia--lleno, .cal-dia--fuera { color: var(--color-texto-suave); opacity: var(--apagado); }
+.cal-dia--cargando { color: var(--color-texto-suave); background: var(--color-superficie-2); animation: late calc(var(--dur-lenta) * 2) var(--curva-entra) infinite alternate; }
+.cal-dia--hoy { border-color: var(--color-linea); }
+.cal-dia[aria-pressed='true'] { background: var(--color-texto); color: var(--color-fondo); }
+@keyframes late { from { opacity: var(--apagado); } to { opacity: 1; } }
+.calendario__guia { display: flex; align-items: center; gap: var(--esp-2); color: var(--color-texto-suave); }
+.calendario__punto { width: var(--esp-4); height: var(--esp-4); border-radius: var(--radio-total); background: var(--color-hueco); border: var(--linea-gruesa) solid var(--color-acento); }
+.chip[aria-pressed='true'] { background: var(--color-texto); color: var(--color-fondo); border-color: var(--color-texto); }
 
 /* ── Formulario ──────────────────────────────────────────── */
 .formulario { display: grid; gap: var(--esp-5); }

@@ -18,6 +18,12 @@ export type IdIntencion = (typeof INTENCIONES)[number];
 
 export const UMBRAL = 3;
 
+/**
+ * "¿Qué clientes no han regresado?" usa la escena de frecuentes, pero NO pregunta por el más fiel:
+ * pregunta por los que dejaron de venir. Estas frases marcan la intención como "perdidos".
+ */
+export const PERDIDOS = /\bno (?:ha|han) (?:venido|vuelto|regresado)\b|\b(?:dejaron|dejo) de venir\b|\bhace (?:mucho|un mes|rato|tiempo) que no\b|\b(?:perdidos|se perdieron|se fueron)\b|\bquien(?:es)? (?:casi )?no (?:viene|vienen)\b|\bya no (?:vienen|regresan|vuelven)\b/;
+
 type Regla = [RegExp, number];
 
 const CITA = '(?:citas?|turnos?|reservas?|reservaciones?|chambas?|trabajos?|pendientes)';
@@ -145,7 +151,7 @@ export const REGLAS: Record<IdIntencion, Regla[]> = {
     [r(`\\b(?:mis|los|todos los|todos mis|lista de|la lista de) clientes\\b`), 4],
     [r(`\\bclientes\\b`), 1],
     [r(`\\btengo registrad`), 3],
-    [r(`\\bnuev[oa]s\\b|\\bfrecuent|\\bseguido\\b|\\bfieles\\b|\\bmas veces\\b|\\bno (?:han|ha) venido\\b`), -4],
+    [r(`\\bnuev[oa]s\\b|\\bfrecuent|\\bseguido\\b|\\bfieles\\b|\\bmas veces\\b|\\bno (?:han|ha) (?:venido|vuelto|regresado)\\b|\\bdej(?:aron|o) de venir\\b`), -4],
   ],
   'clientes.nuevos': [
     [r(`\\bclientes? nuev[oa]s?\\b|\\bnuev[oa]s? clientes?\\b`), 5],

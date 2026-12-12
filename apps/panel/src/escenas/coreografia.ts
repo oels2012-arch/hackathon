@@ -22,7 +22,6 @@ export const CURVA = {
 
 /** Escalonados (segundos entre una pieza y la siguiente). */
 export const PASO = {
-  palabra: 0.08,
   fila: 0.07,
   columna: 0.09,
   dia: 0.16,
@@ -33,7 +32,8 @@ export const PASO = {
 /** Cuándo arranca cada capa dentro de la escena (segundos desde que entra). */
 export const TIEMPO = {
   texto: 0.1,
-  grafico: 0.45,
+  /** T-042: el gráfico se arma antes (0.35 s) para que la escena nueva llene la pantalla mientras la vieja se va. */
+  grafico: 0.35,
   /** La marca de "lo más importante" (estrella, día más lleno) llega al final. */
   remate: 1.6,
   /** Cambio de estado demostrativo (lugar que se libera, cita que se mueve, venta que suma). */
@@ -43,68 +43,155 @@ export const TIEMPO = {
 /** Asentarse: resorte sin rebote exagerado (algo pesado que llega a su lugar). */
 export const RESORTE: Transition = { type: 'spring', stiffness: 320, damping: 26, mass: 0.9 };
 
-export const entra = (delay = 0, dur: number = DUR.media): Transition => ({ duration: dur, ease: CURVA.entra, delay });
-export const sale = (dur: number = DUR.media * 0.6): Transition => ({ duration: dur, ease: CURVA.sale });
+/**
+ * Movimiento reducido (prefers-reduced-motion): sin armado, solo fundido. Se lee una vez al cargar.
+ * `MotionConfig reducedMotion="user"` ya quita transformaciones, pero no el trazo (pathLength) ni la persiana
+ * (clipPath): por eso aquí cada variante tiene su versión de solo fundido.
+ */
+export const QUIETO = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Raíz de cada escena: entra con un leve acercamiento, sale subiendo y desvaneciéndose. */
-export const ESCENA: Variants = {
-  oculto: { opacity: 0, scale: 0.985, y: 12 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: entra(0, DUR.media) },
-  sale: { opacity: 0, scale: 0.99, y: -16, transition: sale() },
+const fundido = (delay = 0, dur: number = DUR.media): Transition => ({ duration: dur, ease: 'linear', delay: delay * 0.4 });
+
+export const entra = (delay = 0, dur: number = DUR.media): Transition =>
+  QUIETO ? fundido(delay, DUR.rapida) : { duration: dur, ease: CURVA.entra, delay };
+export const sale = (dur: number = DUR.media * 0.6, delay = 0): Transition =>
+  QUIETO ? fundido(0, DUR.rapida) : { duration: dur, ease: CURVA.sale, delay };
+
+/**
+ * DESARME (T-040): al salir, el gráfico se desarma en el orden inverso al que se armó. Lo que llegó al final
+ * (remate, detalles) se va primero; lo primero que llegó (la base del protagonista) se va al último.
+ * `c` = el mismo retraso de entrada (custom). Todo el desarme cabe en ≈ 0.6 s; luego la persiana se cierra.
+ */
+const DESARME_MAX = 0.2;
+export const desarme = (c: number = TIEMPO.grafico): number =>
+  QUIETO ? 0 : Math.min(DESARME_MAX, Math.max(0, (TIEMPO.remate + 0.4 - c) * 0.2));
+const SALE_PIEZA = DUR.media * 0.7;
+
+/** Solo fundido (movimiento reducido): misma estructura de etapas, sin desplazamientos. */
+const FUNDE: Variants = {
+  oculto: { opacity: 0 },
+  visible: (delay: number = TIEMPO.grafico) => ({ opacity: 1, transition: fundido(delay, DUR.rapida) }),
+  sale: { opacity: 0, transition: fundido(0, DUR.rapida) },
 };
 
-/** Palabra del insight: sube desde una máscara. */
-export const PALABRA: Variants = {
-  oculto: { opacity: 0, y: '0.6em' },
-  visible: (i: number) => ({ opacity: 1, y: 0, transition: entra(TIEMPO.texto + i * PASO.palabra, DUR.media) }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+/**
+ * Raíz de cada escena (T-038, cambio tipo motion graphics): una línea del color de la sección se traza de lado a
+ * lado (GUIA) y desde ella se abre la escena como una persiana (de la línea hacia arriba y hacia abajo). Luego
+ * las líneas del insight suben en escalera, el gráfico se arma pieza por pieza y la cifra cuenta.
+ * Al salir (T-040): primero se desarman las piezas (afterChildren) mientras la línea vuelve a trazarse; luego la
+ * persiana se cierra hacia la línea y todo se funde. Así la siguiente sección entra con el escenario limpio.
+ */
+const ABIERTO = 'inset(-30% -30% -30% -30%)';
+const CERRADO = 'inset(49% 0% 49% 0%)';
+export const ESCENA: Variants = QUIETO
+  ? {
+    oculto: { opacity: 0 },
+    visible: { opacity: 1, transition: fundido(0, DUR.media) },
+    sale: { opacity: 0, transition: fundido(0, DUR.rapida) },
+  }
+  : {
+    oculto: { opacity: 0, clipPath: CERRADO },
+    // T-042: la persiana abre rápido (sin espera) y cierra MIENTRAS se desarman las piezas (no después):
+    // la salida dura ≈ 0.5 s y la escena nueva entra empalmada (EMPALME_MS), sin cuadros vacíos.
+    visible: {
+      opacity: 1, clipPath: ABIERTO,
+      transition: { opacity: { duration: DUR.rapida }, clipPath: { duration: DUR.media, ease: CURVA.entra } },
+    },
+    sale: {
+      opacity: 0, clipPath: CERRADO,
+      transition: {
+        clipPath: { duration: DUR.media * 0.8, ease: CURVA.viaja, delay: DESARME_MAX },
+        opacity: { duration: DUR.rapida, delay: DESARME_MAX + DUR.media * 0.8 - DUR.rapida * 0.5 },
+      },
+    },
+  };
+
+/**
+ * T-042 · Empalme entre escenas: la nueva se monta este tiempo después de que la vieja empieza a salir,
+ * ≈ 300 ms antes de que la vieja termine (salida ≈ DESARME_MAX + persiana ≈ 0.5 s). Nunca hay pantalla vacía.
+ */
+export const EMPALME_MS = QUIETO ? 60 : Math.round((DESARME_MAX + DUR.media * 0.8 - 0.3) * 1000);
+
+/** La línea guía de donde nace la escena (y adonde regresa al salir). */
+export const GUIA: Variants = QUIETO
+  ? { oculto: { opacity: 0 }, visible: { opacity: 0 }, sale: { opacity: 0 } }
+  : {
+    oculto: { scaleX: 0, opacity: 1 },
+    visible: { scaleX: [0, 1, 1], opacity: [1, 1, 0], transition: { duration: 1.1, times: [0, 0.3, 1], ease: CURVA.entra } },
+    sale: { scaleX: [0, 1], opacity: 1, transition: { duration: DUR.media, ease: CURVA.entra, delay: DESARME_MAX * 0.5 } },
+  };
+
+/** Línea del insight: sube desde su máscara, una tras otra (escalera); al salir sigue subiendo y se va. */
+export const LINEA: Variants = QUIETO ? FUNDE : {
+  oculto: { opacity: 0, y: '105%' },
+  visible: (i: number) => ({ opacity: 1, y: 0, transition: entra(TIEMPO.texto + 0.3 + i * 0.14, DUR.lenta) }),
+  sale: (i: number = 0) => ({ opacity: 0, y: '-105%', transition: sale(SALE_PIEZA, i * 0.05) }),
 };
 
-/** Fila de tabla o lista: entra de izquierda a derecha, una por una. */
-export const FILA: Variants = {
+/** Fila de tabla o lista: entra de izquierda a derecha, una por una; sale hacia la derecha de abajo hacia arriba. */
+const tFila = (i: number) => TIEMPO.grafico + Math.min(i, 8) * PASO.fila;
+export const FILA: Variants = QUIETO ? { ...FUNDE, visible: (i: number) => ({ opacity: 1, transition: fundido(tFila(i), DUR.rapida) }) } : {
   oculto: { opacity: 0, x: -16 },
-  visible: (i: number) => ({ opacity: 1, x: 0, transition: entra(TIEMPO.grafico + Math.min(i, 8) * PASO.fila) }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+  visible: (i: number) => ({ opacity: 1, x: 0, transition: entra(tFila(i)) }),
+  sale: (i: number = 0) => ({ opacity: 0, x: 24, transition: sale(SALE_PIEZA, desarme(tFila(i))) }),
 };
 
-/** Aparece en su lugar (cifras, piezas sueltas). */
-export const APARECE: Variants = {
+/** Aparece en su lugar (cifras, piezas sueltas); al salir sube un poco y se desvanece. */
+export const APARECE: Variants = QUIETO ? FUNDE : {
   oculto: { opacity: 0, y: 10 },
   visible: (delay: number = TIEMPO.grafico) => ({ opacity: 1, y: 0, transition: entra(delay) }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+  sale: (delay: number = TIEMPO.grafico) => ({ opacity: 0, y: -10, transition: sale(SALE_PIEZA, desarme(delay)) }),
 };
 
-/** Cae desde arriba y se asienta (citas en el calendario). `custom` = retraso. */
-export const CAE: Variants = {
+/** Cae desde arriba y se asienta (citas en el calendario); al salir se recoge hacia arriba. `custom` = retraso. */
+export const CAE: Variants = QUIETO ? FUNDE : {
   oculto: { opacity: 0, y: -28 },
   visible: (delay: number) => ({ opacity: 1, y: 0, transition: entra(delay, DUR.media) }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+  sale: (delay: number = TIEMPO.grafico) => ({ opacity: 0, y: -18, transition: sale(SALE_PIEZA, desarme(delay)) }),
 };
 
-/** Crece desde su base (columnas: abajo; barras: izquierda). `custom` = retraso. */
-export const CRECE_Y: Variants = {
+/**
+ * Crece desde su base (columnas: abajo; barras: izquierda) y al salir se encoge hacia la misma base, en escalera
+ * inversa. La opacidad llega rápido para que la barra se vea sólida mientras crece. `custom` = retraso.
+ */
+export const CRECE_Y: Variants = QUIETO ? FUNDE : {
   oculto: { scaleY: 0, opacity: 0 },
-  visible: (delay: number) => ({ scaleY: 1, opacity: 1, transition: entra(delay, DUR.lenta) }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+  visible: (delay: number) => ({ scaleY: 1, opacity: 1, transition: { scaleY: entra(delay, DUR.lenta), opacity: entra(delay, DUR.rapida) } }),
+  sale: (delay: number = TIEMPO.grafico) => ({
+    scaleY: 0, opacity: 0,
+    transition: { scaleY: sale(SALE_PIEZA, desarme(delay)), opacity: sale(DUR.rapida, desarme(delay) + SALE_PIEZA - DUR.rapida) },
+  }),
 };
-export const CRECE_X: Variants = {
+export const CRECE_X: Variants = QUIETO ? FUNDE : {
   oculto: { scaleX: 0, opacity: 0 },
-  visible: (delay: number) => ({ scaleX: 1, opacity: 1, transition: entra(delay, DUR.lenta) }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+  visible: (delay: number) => ({ scaleX: 1, opacity: 1, transition: { scaleX: entra(delay, DUR.lenta), opacity: entra(delay, DUR.rapida) } }),
+  sale: (delay: number = TIEMPO.grafico) => ({
+    scaleX: 0, opacity: 0,
+    transition: { scaleX: sale(SALE_PIEZA, desarme(delay)), opacity: sale(DUR.rapida, desarme(delay) + SALE_PIEZA - DUR.rapida) },
+  }),
 };
 
-/** Gesto firma: la línea se traza. `custom` = retraso. */
-export const TRAZO: Variants = {
-  oculto: { pathLength: 0, opacity: 0 },
-  visible: (delay: number) => ({ pathLength: 1, opacity: 1, transition: { pathLength: entra(delay, DUR.lenta), opacity: entra(delay, DUR.rapida) } }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
-};
+/** Gesto firma: la línea se traza y al salir se destraza. Movimiento reducido: el trazo ya está, solo funde. */
+export const TRAZO: Variants = QUIETO
+  ? {
+    oculto: { pathLength: 1, opacity: 0 },
+    visible: (delay: number) => ({ pathLength: 1, opacity: 1, transition: fundido(delay, DUR.rapida) }),
+    sale: { opacity: 0, transition: fundido(0, DUR.rapida) },
+  }
+  : {
+    oculto: { pathLength: 0, opacity: 0 },
+    visible: (delay: number) => ({ pathLength: 1, opacity: 1, transition: { pathLength: entra(delay, DUR.lenta), opacity: entra(delay, DUR.rapida) } }),
+    sale: (delay: number = TIEMPO.grafico) => ({
+      pathLength: 0, opacity: 0,
+      transition: { pathLength: sale(SALE_PIEZA, desarme(delay)), opacity: sale(DUR.rapida, desarme(delay) + SALE_PIEZA - DUR.rapida) },
+    }),
+  };
 
-/** La marca de lo más importante: aparece creciendo con un giro corto. `custom` = retraso. */
-export const REMATE: Variants = {
+/** La marca de lo más importante: aparece creciendo con un giro corto; es lo primero que se va. `custom` = retraso. */
+export const REMATE: Variants = QUIETO ? FUNDE : {
   oculto: { opacity: 0, scale: 0.6, rotate: -20 },
   visible: (delay: number = TIEMPO.remate) => ({ opacity: 1, scale: 1, rotate: 0, transition: { ...RESORTE, delay } }),
-  sale: { opacity: 0, transition: sale(DUR.rapida) },
+  sale: { opacity: 0, scale: 0.4, rotate: 25, transition: sale(DUR.media * 0.6) },
 };
 
 /** Para pasar a los hijos: oculto → visible → sale. */

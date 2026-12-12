@@ -73,7 +73,7 @@ export function Historico() {
                     </p>
                   )}
                   <p className="historico__meta">
-                    <time dateTime={c.hora.toISOString()}>{hora(c.hora)}</time> · {c.via === 'voz' ? 'con la voz' : 'con un clic'}
+                    <time dateTime={c.hora.toISOString()}>{hora(c.hora)}</time> · {c.via === 'voz' ? 'con la voz' : c.via === 'pagina' ? 'desde tu página' : 'con un clic'}
                   </p>
                   {i === 0 && c.deshacer && (
                     <button type="button" className="historico__deshacer" onClick={() => deshacer(c)}>

@@ -80,7 +80,7 @@ button {
 /* Cada momento de la historia: mismo fondo, mucho aire */
 .momento {
   position: relative;
-  padding: var(--e-9) var(--orilla);
+  padding: var(--aire-seccion) var(--orilla);
   overflow: clip;
 }
 .contenedor {
@@ -127,6 +127,15 @@ button {
 .ico * {
   vector-effect: non-scaling-stroke;
 }
+/* Íconos protagonistas que se dibujan: trazo en unidades del dibujo (24 = ancho del ícono) */
+.ico--dibujo {
+  stroke-width: 1.7;
+}
+.ico--dibujo * {
+  vector-effect: none;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+}
 .c-verde {
   color: var(--verde);
 }
@@ -161,14 +170,6 @@ button {
 .t-miel {
   color: var(--miel);
 }
-/* Degradado del logo dentro de la letra (no es una caja detrás: el color vive en el trazo) */
-.t-arcoiris {
-  background: linear-gradient(100deg, var(--verde-titulo) 5%, var(--azul) 40%, var(--uva) 70%, var(--rosa) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .etiqueta-ejemplo {
   font-size: var(--t-mini);
   font-weight: 500;
@@ -187,3 +188,29 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+/* v6: líneas de velocidad (fijas, detrás del contenido, solo con movimiento) */
+.velocidad { display: none; }
+html.mov .velocidad {
+  display: block;
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.velocidad__raya {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--g);
+  height: 100px; /* se estira con scaleY desde lib/velocidad.ts */
+  border-radius: var(--r-pastilla);
+  background: var(--c);
+  transform-origin: 50% 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+html.mov main,
+html.mov .pie { position: relative; z-index: 1; }

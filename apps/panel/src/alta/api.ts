@@ -4,10 +4,11 @@
  * Misma cookie de sesión que el panel (`credentials: 'include'`).
  */
 import {
-  ArchivoSubidoEsquema, AvanceAltaEsquema, ErrorApiEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
+  ArchivoSubidoEsquema, AvanceAltaEsquema, AvanceYGuionEsquema, ErrorApiEsquema, GuionAltaEsquema, PlaticaAltaEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
   PublicadoAltaEsquema, RevisionAltaEsquema, SiguienteAltaEsquema,
   type ArchivoSubido, type AvanceAlta, type DecidirPropuestasEntrada, type GuardarDatoEntrada, type GIROS,
-  type PedirArchivo, type PlantillaAplicada, type PublicadoAlta, type RevisionAlta, type SiguienteAlta,
+  type PasoAlta, type PedirArchivo, type PlantillaAplicada, type PublicadoAlta, type RevisionAlta, type SiguienteAlta,
+  type AvanceYGuion, type GuionAlta, type PerfilEntrada, type PlaticaAlta,
 } from '@deskathon/shared';
 import type { z } from 'zod';
 import { API } from '../config';
@@ -40,7 +41,14 @@ export interface ApiAlta {
   decidir(e: Partial<DecidirPropuestasEntrada>): Promise<AvanceAlta>;
   avanzar(version?: number): Promise<AvanceAlta>;
   saltar(version?: number): Promise<AvanceAlta>;
+  /** Regresa a un paso anterior (p. ej. al equipo para quitar personas). */
+  volver(paso: PasoAlta, version?: number): Promise<AvanceAlta>;
   publicar(version?: number): Promise<PublicadoAlta>;
+  /** T-041 (opcionales: una API vieja no las tiene y el alta sigue como antes). */
+  guion?(): Promise<GuionAlta>;
+  platica?(texto: string, version?: number): Promise<PlaticaAlta>;
+  perfil?(e: PerfilEntrada): Promise<AvanceYGuion>;
+  acomodar?(version?: number): Promise<AvanceYGuion>;
 }
 
 export function crearApiAlta(base = API_CLIENTES, pedir: Pedir = (u, i) => fetch(u, i)): ApiAlta {
@@ -79,6 +87,11 @@ export function crearApiAlta(base = API_CLIENTES, pedir: Pedir = (u, i) => fetch
     decidir: (e) => llamar(AvanceAltaEsquema, '/alta/propuestas', { confirmar: [], corregir: [], descartar: [], ...e }),
     avanzar: (version) => llamar(AvanceAltaEsquema, '/alta/avanzar', v(version)),
     saltar: (version) => llamar(AvanceAltaEsquema, '/alta/saltar', v(version)),
+    volver: (paso, version) => llamar(AvanceAltaEsquema, '/alta/volver', { paso, ...v(version) }),
     publicar: (version) => llamar(PublicadoAltaEsquema, '/alta/publicar', v(version)),
+    guion: () => llamar(GuionAltaEsquema, '/alta/guion'),
+    platica: (texto, version) => llamar(PlaticaAltaEsquema, '/alta/platica', { texto, ...v(version) }),
+    perfil: (e) => llamar(AvanceYGuionEsquema, '/alta/perfil', e),
+    acomodar: (version) => llamar(AvanceYGuionEsquema, '/alta/acomodar', v(version)),
   };
 }

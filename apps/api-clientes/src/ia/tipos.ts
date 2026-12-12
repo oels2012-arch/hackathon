@@ -11,4 +11,6 @@ export interface EnvPasarela {
   PASARELA_IA_SECRETO?: string;
   /** Firma de los pases del negocio (HMAC, ver pase.ts). Mínimo 32 caracteres. */
   PASE_IA_SECRETO?: string;
+  /** Opcional (no es secreto): ms de espera al primer trozo del modelo principal antes del respaldo. Por defecto 2500. */
+  IA_ESPERA_MS?: string;
 }

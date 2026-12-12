@@ -64,7 +64,7 @@ export function EscenaSemana({ datos }: { datos?: unknown }) {
                   {dia.citas.map((b, j) => (
                     <motion.span
                       key={j}
-                      className="semana__bloque"
+                      className={`semana__bloque${b.origen ? ' semana__bloque--web' : ''}`}
                       aria-hidden="true"
                       variants={CAE}
                       custom={t + 0.25 + j * PASO.bloque}

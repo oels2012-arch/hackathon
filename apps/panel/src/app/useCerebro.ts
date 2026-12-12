@@ -8,13 +8,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useVozGratis } from '../voz/useVozGratis';
 import { entender, type Entendido } from '../voz/entender';
 import { responder, FIJAS, type Respuesta } from '../voz/respuestas';
-import { hablar, type Hablando } from '../voz/hablar';
+import { hablar, nivelSalida, type Hablando } from '../voz/hablar';
 import { senalarDe } from '../escenas';
 import { senalar } from '../orbe/vuelo';
 import { iniciarTarea } from '../tareas/tareas';
 import { anotarCambio } from '../historico/registro';
 import { abrirPaywall, type Plan } from '../plan';
 import { contextoDemo, esDePaga, planearTodo, type Liberado } from './acciones';
+import { entrarDemo } from '../asistente/gastoDemo';
 import type { IdEscena, IdSeccion } from './secciones';
 
 export type EstadoCerebro = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
@@ -33,6 +34,8 @@ interface Manos {
   conVoz?: boolean;
   /** Oír primero con el navegador (Web Speech) y Whisper solo de respaldo. */
   preferirNavegador?: boolean;
+  /** Boca propia (demo /pro): el asistente de ElevenLabs dice la frase con la voz IQUORA. */
+  decir?: (texto: string) => Promise<Hablando>;
 }
 
 /** Sin voz: la frase se queda en pantalla el tiempo de leerla. */
@@ -66,7 +69,7 @@ export function useCerebro(manos: Manos) {
     setDicho(r.texto);
     setEstado('hablando');
     boca.current?.callar();
-    const b = m.current.conVoz === false ? leer(r.texto) : await hablar(r);
+    const b = m.current.decir ? await m.current.decir(r.texto) : m.current.conVoz === false ? leer(r.texto) : await hablar(r);
     boca.current = b;
     await b.termino;
   }, []);
@@ -78,7 +81,7 @@ export function useCerebro(manos: Manos) {
     setTimeout(() => { if (mio === turno.current) setDicho(''); }, 6000);
   }, []);
 
-  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'pro_recepcionista') => {
+  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'negocio') => {
     const p = await abrirPaywall(motivo, recomendado ? { recomendado } : {});
     if (p) m.current.alCambiarPlan(p);
     return p;
@@ -155,7 +158,24 @@ export function useCerebro(manos: Manos) {
     conVoz: false,
     preferirNavegador: manos.preferirNavegador,
     alEntender: (e) => { void procesar(e, 'voz'); },
+    alSinSesion: () => entrarDemo(),
   });
+
+  // Tope de voz del día: el aviso amable queda en la línea del asistente.
+  useEffect(() => { if (voz.aviso) { turno.current++; setDicho(voz.aviso); setEstado('reposo'); } }, [voz.aviso]);
+
+  /** Lo que el dueño dijo por voz a otro oído (el asistente de /pro): solo cambia la escena, sin contestar (contesta el asistente). */
+  const mostrarSolo = useCallback((texto: string) => {
+    const e = entender(texto, contextoDemo(m.current.seccion));
+    if (!e.ok || esDePaga(e.normal)) return false;
+    const [p] = planearTodo(e, { plan: m.current.plan });
+    if (!p) return false;
+    m.current.mostrar(p.escena, p.datos);
+    setTimeout(() => senalar(senalarDe(p.escena), 1400), ANTES_DE_SENALAR_MS);
+    if (p.liberado) setTimeout(() => m.current.alLiberar(p.liberado!), MIN_CAMBIO_MS);
+    if (p.cambio) anotarCambio({ ...p.cambio, via: 'voz', deshacer: p.deshacer ? () => { p.deshacer!(); m.current.refrescar(); } : undefined });
+    return true;
+  }, []);
 
   /** Escribir en la caja hace lo mismo que hablar. */
   const escribir = useCallback((texto: string) => {
@@ -176,9 +196,8 @@ export function useCerebro(manos: Manos) {
   }, [voz, callar]);
 
   // Volumen del micrófono para el orbe (0..1), sin re-render por cuadro.
-  const nivel = useRef(0);
-  nivel.current = voz.nivel;
-  const volumen = useCallback(() => nivel.current, []);
+  const leerMicro = voz.leerNivel;
+  const volumen = useCallback(() => Math.max(leerMicro(), nivelSalida()), [leerMicro]);
 
   useEffect(() => () => { boca.current?.callar(); }, []);
 
@@ -194,6 +213,7 @@ export function useCerebro(manos: Manos) {
     demora,
     volumen,
     escribir,
+    mostrarSolo,
     alternarVoz,
     callar,
     pagar,

@@ -1,11 +1,12 @@
-/** Piezas comunes de las escenas: marco, insight palabra por palabra, contador, marcas. */
+/** Piezas comunes de las escenas: marco, insight en escalera (línea por línea), contador, marcas. */
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import type { Vocabulario } from '@deskathon/shared';
 import { palabras } from '../palabras';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { Estrella } from '../graficas/Estrella';
-import { APARECE, ESCENA, ETAPAS, PALABRA, REMATE, TIEMPO, TRAZO } from './coreografia';
+import { APARECE, ESCENA, ETAPAS, GUIA, REMATE, TIEMPO, TRAZO } from './coreografia';
+import { Sube, TextoArmado } from './textoArmado';
 import { vocabularioEjemplo } from './datos';
 
 /** Vocabulario del negocio (persona, lugar…). Por defecto, el del negocio de ejemplo. */
@@ -23,6 +24,7 @@ export function Escena({ id, tono, frase, clase, children, pie }: MarcoProps) {
   return (
     <MotionConfig reducedMotion="user">
       <motion.section className={`escena escena--${clase}`} data-tono={tono} data-escena={id} variants={ESCENA} {...ETAPAS}>
+        <motion.span className="escena__guia" variants={GUIA} aria-hidden="true" />
         <Insight texto={frase} />
         <div className="escena__grafico">{children}</div>
         {pie}
@@ -31,18 +33,12 @@ export function Escena({ id, tono, frase, clase, children, pie }: MarcoProps) {
   );
 }
 
-/** Texto corto centrado que entra palabra por palabra (el lector de pantalla lee la frase completa). */
+/**
+ * Insight: texto corto centrado que se ARMA palabra por palabra (el dato, por letra y en el color de la sección)
+ * y se desarma al salir. Ver textoArmado.tsx (T-040). El lector de pantalla lee la frase completa.
+ */
 export function Insight({ texto }: { texto: string }) {
-  const piezas = texto.split(/\s+/).filter(Boolean);
-  return (
-    <h2 className="insight" aria-label={texto}>
-      {piezas.map((p, i) => (
-        <span key={`${p}-${i}`} className="insight__mascara" aria-hidden="true">
-          <motion.span className="insight__palabra" variants={PALABRA} custom={i}>{p}</motion.span>
-        </span>
-      ))}
-    </h2>
-  );
+  return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto + 0.15} />;
 }
 
 /** Cuenta de `desde` a `hasta` empezando en `retraso` s. Sin movimiento: el valor final directo. */
@@ -69,10 +65,12 @@ export function useCuenta(hasta: number, desde = 0, retraso: number = TIEMPO.gra
 
 /** Número protagonista que cuenta. `formato` convierte el valor en texto. */
 export function Contador({ valor, desde = 0, retraso, formato, clase = '' }: { valor: number; desde?: number; retraso?: number; formato: (n: number) => string; clase?: string }) {
-  const x = useCuenta(valor, desde, retraso);
+  const cuenta = useCuenta(valor, desde, retraso);
+  // Si el dato es entero (citas, personas), nunca se ven decimales mientras cuenta.
+  const x = Number.isInteger(valor) ? Math.round(cuenta) : cuenta;
   return (
     <span className={`contador ${clase}`} aria-label={formato(valor)}>
-      <span aria-hidden="true">{formato(x)}</span>
+      <Sube retraso={retraso}>{formato(x)}</Sube>
     </span>
   );
 }

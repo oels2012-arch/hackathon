@@ -1,14 +1,15 @@
 ---
-// Loader (~3.2 s): partículas de colores llegan de todos lados y se arman en YAK + é-reloj + DO,
-// las manos entran señalando, la manecilla da su vuelta y el logo remata con un rebote "¡listo!".
-// Luego el logo se deshace en partículas que forman el orbe de la portada.
+// Loader v6 (Eddy: "mejora drásticamente"). Coreografía de ~3 s, TODO en CSS (no se traba mientras el JS prepara la página):
+//   1) 0.15–1.2 s  cada mano se DIBUJA sola arriba (contorno con stroke-dashoffset, luego se rellena y salen los pliegues)
+//   2) 1.1–2.0 s   las manos bajan suave de arriba hacia la frase, señalándola, y se enderezan
+//   3) 1.6–2.5 s   las letras de ¡YAKéDO! se arman una por una
+//   4) 2.0–3.0 s   la manecilla de la é-reloj da su vuelta; las manos señalan dos veces
+//   5) salida      el fondo se desvanece y el logo VUELA a su lugar en la barra (lib/loader.ts calcula a dónde)
 // Solo existe con movimiento (html.mov). Saltable con cualquier tecla o toque. Si el JS falla, se quita solo por CSS.
 import Logo from "./Logo.astro";
 ---
 <div class="loader" data-loader aria-hidden="true">
-  <canvas class="loader__lienzo" data-loader-lienzo />
   <div class="loader__logo" data-loader-logo><Logo manos etiqueta={false} /></div>
-  <p class="loader__listo" data-loader-listo>¡listo!</p>
 </div>
 
 <style>
@@ -19,29 +20,83 @@ import Logo from "./Logo.astro";
     z-index: 200;
     display: grid;
     place-items: center;
-    background: var(--fondo);
-    animation: loader-sale 0.3s 3.6s var(--curva) forwards;
+    pointer-events: auto;
+    /* red de seguridad: si el JS no llega, se va solo */
+    animation: loader-fuera 0.6s 6s var(--curva) forwards;
   }
-  :global(html.mov.cargado) .loader { display: none; }
-  .loader__lienzo {
+  /* el fondo vive en su propia capa: se desvanece mientras el logo sigue entero y vuela a la barra */
+  .loader::before {
+    content: "";
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
+    background: var(--fondo);
   }
+  :global(html.mov) .loader.sale { animation: none; pointer-events: none; }
+  :global(html.mov) .loader.sale::before { animation: fondo-fuera 0.75s var(--curva-suave) forwards; }
+  :global(html.mov.cargado) .loader { display: none; }
   .loader__logo {
     position: relative;
-    font-size: clamp(1.8rem, 8.4vw, 7rem);
+    /* el logo con manos mide ~9em: llena el ancho del celular sin salirse */
+    font-size: clamp(1.8rem, 9.4vw, 7rem);
+    transform-origin: 50% 50%;
   }
-  .loader__listo {
-    position: absolute;
-    left: 50%;
-    top: calc(50% + clamp(2.2rem, 9vw, 5.5rem));
-    translate: -50% 0;
-    font-weight: var(--peso-titulo);
-    font-size: clamp(1.1rem, 3.6vw, 1.6rem);
-    color: var(--verde-texto);
-    opacity: 0;
+  :global(html.mov) .loader.sale .loader__logo { animation: logo-va 0.95s var(--curva) forwards; }
+
+  /* 1) la mano se dibuja: contorno → relleno → pliegues */
+  .loader :global(.mano__contorno) {
+    stroke-dasharray: 1 1;
+    animation:
+      trazo 1s 0.15s var(--curva-suave) both,
+      relleno 0.4s 0.85s ease-out both;
   }
-  @keyframes loader-sale { to { opacity: 0; visibility: hidden; } }
+  .loader :global(.mano__pliegue) {
+    stroke-dasharray: 1 1;
+    animation: trazo 0.35s calc(0.95s + var(--k, 0) * 0.07s) var(--curva-suave) both;
+  }
+  .loader :global(.mano__pliegue:nth-of-type(3)) { --k: 1; }
+  .loader :global(.mano__pliegue:nth-of-type(4)) { --k: 2; }
+  .loader :global(.mano__pliegue:nth-of-type(5)) { --k: 3; }
+  /* 2) bajan señalando la frase; 4) señalan dos veces. La mano derecha va en espejo (su giro se refleja solo). */
+  .loader :global(.logo__mano) {
+    animation:
+      mano-baja 0.95s 1.1s var(--curva-suave) both,
+      mano-senala 0.32s 2.45s ease-in-out 2 alternate;
+    will-change: transform;
+  }
+  .loader :global(.logo__mano--der) { --senala: -1; }
+  /* 3) letras: suben, crecen y se enderezan en cascada */
+  .loader :global(.logo__letra) {
+    animation: letra-arma 0.8s var(--curva-rebote) both;
+    animation-delay: calc(1.6s + var(--i) * 0.08s);
+    transform-origin: 50% 90%;
+    will-change: transform, opacity;
+  }
+  /* 4) la manecilla da su vuelta completa y se asienta */
+  .loader :global(.erelo__min) { animation: manecilla 1.05s 1.95s var(--curva-suave) both; }
+
+  /* el trazo arranca invisible: la punta redonda no deja un puntito antes de empezar */
+  @keyframes trazo {
+    from { stroke-dashoffset: 1; stroke-opacity: 0; }
+    3% { stroke-opacity: 1; }
+    to { stroke-dashoffset: 0; stroke-opacity: 1; }
+  }
+  @keyframes relleno { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+  @keyframes mano-baja {
+    from { transform: translateY(-34vh) rotate(16deg); }
+    70% { transform: translateY(0.06em) rotate(-3deg); }
+    to { transform: none; }
+  }
+  @keyframes mano-senala { to { translate: calc(var(--senala, 1) * 0.16em) 0; } }
+  @keyframes letra-arma {
+    from { transform: translateY(0.7em) scale(0.4) rotate(-10deg); opacity: 0; }
+    45% { opacity: 1; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes manecilla { from { transform: rotate(-360deg); } to { transform: rotate(0deg); } }
+  @keyframes loader-fuera { to { opacity: 0; visibility: hidden; } }
+  @keyframes fondo-fuera { to { opacity: 0; } }
+  /* el logo viaja a la barra (lib/loader.ts pone --dx, --dy, --s) */
+  @keyframes logo-va {
+    to { transform: translate(var(--dx, 0px), var(--dy, -40vh)) scale(var(--s, 0.3)); }
+  }
 </style>

@@ -86,7 +86,7 @@
   font-weight: var(--peso-normal);
   font-size: var(--texto-xl);
   line-height: 1.05;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-titulo);
   animation: pw-sube var(--dur-lenta) var(--curva-entra) both;
   animation-delay: 380ms;
 }
@@ -229,6 +229,21 @@
 .pw-boton--listo { --tono: var(--tono-ventas); min-width: 12rem; animation: entra var(--dur-media) var(--curva-entra) 1.5s both; }
 
 /* ── Salida ──────────────────────────────────────────────────────────────── */
+/* Pago de demostración (sin llave de Stripe): resumen, aviso y un botón; sin campos de tarjeta. */
+.pw-demo { min-height: 0; justify-items: center; gap: var(--esp-5); padding: var(--esp-6) var(--esp-5); text-align: center; }
+.pw-demo__prueba, .pw-demo__aviso { margin: 0; display: inline-flex; align-items: center; gap: var(--esp-2); font-size: var(--texto-m); font-weight: var(--peso-medio); }
+.pw-demo__prueba { color: var(--color-texto); }
+.pw-demo__prueba .pw-icono { color: var(--tono-agenda); }
+.pw-demo__aviso { display: block; color: var(--color-texto); text-wrap: balance; }
+.pw-demo__aviso .pw-icono { vertical-align: -0.3em; margin-inline-end: var(--esp-2); }
+.pw-demo__aviso .pw-icono { color: var(--tono-ventas); }
+.pw-demo__prueba .pw-icono, .pw-demo__aviso .pw-icono { width: 1.5rem; height: 1.5rem; flex: none; }
+.pw-demo__boton { --tono: var(--tono-ventas); margin-top: 0; min-width: 16rem; display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-3); }
+.pw-demo__boton .pw-girando { border-color: var(--color-acento-texto); border-top-color: transparent; }
+.pw-boton[aria-disabled="true"] { cursor: progress; }
+.pw-boton[aria-disabled="true"]:hover { transform: none; box-shadow: none; }
+.pw-demo__estado { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* solo lector de pantalla */
+
 .paywall--sale .pw-planes, .paywall--sale .pw-pago, .paywall--sale .pw-listo, .paywall--sale .paywall__cerrar { animation: sale var(--dur-media) var(--curva-sale) both; }
 .paywall--sale .paywall__fondo { animation: pw-cierra var(--dur-media) var(--curva-sale) both; }
 
@@ -269,6 +284,8 @@
   font-size: var(--texto-s);
 }
 .pw-tarjeta__incluye .pw-icono { color: var(--tono); width: 1.25rem; height: 1.25rem; }
+.pw-tarjeta__prueba { margin: 0; display: inline-flex; align-items: center; gap: var(--esp-2); color: var(--tono); font-weight: var(--peso-fuerte); font-size: var(--texto-m); }
+.pw-tarjeta__prueba .pw-icono { width: 1.25rem; height: 1.25rem; }
 .pw-boton--actual { display: grid; place-items: center; background: var(--color-superficie-2); color: var(--color-texto-suave); cursor: default; }
 .pw-boton--actual:hover { transform: none; box-shadow: none; }
 .pw-boton:disabled { opacity: 0.7; cursor: progress; }

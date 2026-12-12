@@ -3,7 +3,7 @@
 // "+52 33 1234 5601" y "3312345601" son el mismo cliente y nunca se duplica (ni con dos clics a la vez).
 // Si ya existía, se regresa tal cual (no se le cambia el nombre ni el formato del teléfono).
 import { ClienteAgregadoEsquema, type AgregarClienteEntrada, type ClienteAgregado } from '@deskathon/shared';
-import { FalloApi, porNegocio, validarSalida } from '../../base';
+import { esSesionDemo, FalloApi, porNegocio, validarSalida } from '../../base';
 import { negocioDe, type Ctx } from '../comun';
 
 const AGREGAR = `
@@ -17,6 +17,10 @@ export async function agregarCliente(c: Ctx, e: AgregarClienteEntrada): Promise<
   const [filas] = await porNegocio(c, (sql) => [sql.query(AGREGAR, [negocioDe(c), e.nombre, e.telefono])]);
   const f = filas?.[0];
   if (!f) throw new FalloApi('INTERNO', { causa: 'agregar cliente no devolvió fila' });
+  // En la demo, si el teléfono ya existía no se revela de quién es: se responde con el nombre que mandaron, sin teléfono.
+  if (await esSesionDemo(c)) {
+    return validarSalida(ClienteAgregadoEsquema, { cliente: { id: f.id, nombre: e.nombre, telefono: null }, nuevo: true });
+  }
   return validarSalida(ClienteAgregadoEsquema, {
     cliente: { id: f.id, nombre: f.nombre, telefono: f.telefono ?? null },
     nuevo: f.nuevo === true,

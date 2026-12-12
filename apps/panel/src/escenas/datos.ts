@@ -9,7 +9,7 @@ import { inicioSemana, ventas } from '../datos/consultas';
 
 export type EstadoLugar = 'ocupado' | 'reservado' | 'libre';
 export interface Persona { nombre: string; color: number }
-export interface Bloque { persona: number; ini: number; fin: number; cliente?: string; servicio?: string }
+export interface Bloque { persona: number; ini: number; fin: number; cliente?: string; servicio?: string; /** T-022: apartada desde la página. */ origen?: string }
 
 export interface DatosResumen { citas: number; vendido: number; porAtender: number; moneda: string }
 export interface DatosLocal {
@@ -22,15 +22,19 @@ export interface DatosSemana {
   abre: number; cierra: number; personas: Persona[];
   dias: { etiqueta: string; numero: number; hoy: boolean; citas: Bloque[] }[];
 }
-export interface DatosDia { abre: number; cierra: number; personas: Persona[]; citas: Bloque[] }
+export interface DatosDia { abre: number; cierra: number; personas: Persona[]; citas: Bloque[]; /** "mañana", "el viernes"… (sin él: hoy). */ dicho?: string }
 export interface DatosAgendar extends DatosDia { nueva: Bloque & { cuando: string } }
 export interface DatosReagendar extends DatosDia { mover: Bloque; a: { persona: number; ini: number } }
 export interface Fila { titulo: string; detalle: string; extra?: string; marca?: 'mal' | 'bien' }
-export interface DatosCancelaciones { total: number; perdido: number; moneda: string; filas: Fila[]; propuesta?: { cliente: string; libre: string } }
+export interface DatosCancelaciones { total: number; canceladas?: number; noVinieron?: number; perdido: number; moneda: string; filas: Fila[]; propuesta?: { cliente: string; libre: string } }
 export interface DatosLista { total: number; filas: Fila[] }
 export interface DatosNuevos { total: number; nombres: string[] }
 export interface Punto { etiqueta: string; valor: number }
 export interface DatosRanking { unidad: 'dinero' | 'numero'; moneda: string; puntos: Punto[] }
+/** Clientes que dejaron de venir (> 30 días): la barra es cuántos días llevan sin venir. */
+export interface DatosPerdidos extends DatosRanking { perdidos: true; total: number }
+/** Ventas por día con un día en foco ("ayer", "el lunes"). */
+export interface DatosVentasFoco extends DatosRanking { foco: number; dicho: string }
 export interface DatosFicha { nombre: string; visitas: number; gastado: number; moneda: string; cadaCuanto: number; ultimo: string; nota?: string }
 export interface DatosRegistrar { antes: number; monto: number; moneda: string; cliente: string; persona: string }
 export interface DatosOcupacion { personas: { nombre: string; color: number; pct: number }[] }
@@ -138,6 +142,7 @@ export function bloque(d: Datos, c: CitaEj): Bloque {
     ini: minDe(c.inicio), fin: minDe(c.fin),
     cliente: nombre(d.clientes, c.cliente_id).split(' ')[0],
     servicio: nombre(d.servicios, c.servicio_id),
+    ...(c.nueva && c.origen ? { origen: c.origen } : {}),
   };
 }
 
@@ -193,9 +198,9 @@ export const ejemplo = {
     return { abre: d.abre * 60, cierra: d.cierra * 60, personas: personas(d), dias };
   },
 
-  dia(): DatosDia {
+  dia(fecha?: Date, dicho?: string): DatosDia {
     const { d, ahora } = base();
-    return { abre: d.abre * 60, cierra: d.cierra * 60, personas: personas(d), citas: citasDelDia(d, ahora).map((c) => bloque(d, c)) };
+    return { abre: d.abre * 60, cierra: d.cierra * 60, personas: personas(d), citas: citasDelDia(d, fecha ?? ahora).map((c) => bloque(d, c)), dicho };
   },
 
   agendar(): DatosAgendar {
@@ -232,7 +237,8 @@ export const ejemplo = {
     const cs = d.citas.filter((c) => (c.estado === 'cancelada' || c.estado === 'no_vino') && c.inicio >= desde && c.inicio < hasta).reverse();
     const o = d.ofertas[0];
     return {
-      total: cs.length, perdido: cs.reduce((s, c) => s + precio(d, c), 0), moneda: d.negocio.moneda,
+      total: cs.length, canceladas: cs.filter((c) => c.estado === 'cancelada').length, noVinieron: cs.filter((c) => c.estado === 'no_vino').length,
+      perdido: cs.reduce((s, c) => s + precio(d, c), 0), moneda: d.negocio.moneda,
       filas: cs.slice(0, 6).map((c) => ({
         titulo: nombre(d.clientes, c.cliente_id),
         detalle: `${DIAS[c.inicio.getDay()]} ${horaTexto(minDe(c.inicio))} · ${nombre(d.personas, c.persona_id)}`,
@@ -281,6 +287,19 @@ export const ejemplo = {
     return { unidad: 'numero', moneda: d.negocio.moneda, puntos };
   },
 
+  /** Clientes que vinieron alguna vez y llevan más de 30 días sin venir (los que más tiempo llevan, primero). */
+  perdidos(): DatosPerdidos {
+    const { d, ahora } = base();
+    const visitas = conteoVisitas(d, sumarDias(ahora, -365), ahora);
+    const limite = sumarDias(ahora, -30);
+    const todos = d.clientes
+      .map((c) => ({ c, ultima: visitas.get(c.id)?.ultima ?? null }))
+      .filter((x): x is { c: typeof x.c; ultima: Date } => !!x.ultima && x.ultima < limite)
+      .map(({ c, ultima }) => ({ etiqueta: c.nombre.split(' ').slice(0, 2).join(' '), valor: Math.floor((ahora.getTime() - ultima.getTime()) / 86400000) }))
+      .sort((a, b) => b.valor - a.valor);
+    return { unidad: 'numero', moneda: d.negocio.moneda, puntos: todos.slice(0, 5), perdidos: true, total: todos.length };
+  },
+
   ficha(): DatosFicha {
     const { d, ahora } = base();
     const c = d.clientes[0]!;
@@ -301,6 +320,23 @@ export const ejemplo = {
     finAnt.setHours(23, 59, 0, 0);
     const puntos = ventas(d, 'semana', finAnt).por_dia.map((p) => ({ etiqueta: p.etiqueta[0]!.toUpperCase() + p.etiqueta.slice(1), valor: p.valor }));
     return { unidad: 'dinero', moneda: d.negocio.moneda, puntos };
+  },
+
+  /**
+   * T-038 · Ventas de los últimos días abiertos que terminan en `fecha` (YYYY-MM-DD), con ese día en foco.
+   * Para "las ventas de ayer": la columna de ayer se marca y la cifra es la de ese día (no la de la semana).
+   */
+  ventasRecientes(fecha: string, dicho: string, dias = 6): DatosVentasFoco {
+    const { d } = base();
+    const [y, m, dd] = fecha.split('-').map(Number);
+    let dia = new Date(y!, (m ?? 1) - 1, dd ?? 1);
+    const puntos: Punto[] = [];
+    for (let k = 0; puntos.length < dias && k < 21; k++, dia = sumarDias(dia, -1)) {
+      if (k > 0 && !d.dias.includes(dia.getDay())) continue;
+      const fin = new Date(dia); fin.setHours(23, 59, 0, 0);
+      puntos.unshift({ etiqueta: DIAS[dia.getDay()]!, valor: ventas(d, 'hoy', fin).total });
+    }
+    return { unidad: 'dinero', moneda: d.negocio.moneda, puntos, foco: puntos.length - 1, dicho };
   },
 
   ventasPersona(): DatosRanking {

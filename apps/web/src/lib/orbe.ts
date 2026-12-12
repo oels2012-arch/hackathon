@@ -2,21 +2,67 @@
 // - Respira suave, gira un poco con el scroll.
 // - Las partículas se apartan del puntero (fuerza con caída por distancia) y regresan con resorte. En táctil, con el dedo.
 // - Los ojos se dibujan en el mismo lienzo y tienen expresión: parpadeo, sorpresa (crecen), pensando (se encogen y miran arriba),
-//   feliz (arco ^ ^) y mirar a los lados. En reposo cambian solos, suave; en el video se fijan según la escena.
+//   feliz (arco ^ ^) y mirar a los lados (+ las de v6, abajo). En reposo cambian solos, suave.
 // Colores desde los tokens --orbe-1…3 y --orbe-ojos (nada suelto).
+// v5 (rendimiento): corre en el bucle único (gsap.ticker), solo si se ve Y si su escena lo permite; nitidez tope --dpr-max;
+// en móvil usa ~55% de las partículas.
+import gsap from "gsap";
 
 interface Punto { x: number; y: number; z: number; s: number }
+const NIVELES = 4; // niveles de profundidad (transparencia) para dibujar por grupos
 
-export type Expresion = "normal" | "sorpresa" | "pensando" | "feliz" | "lados";
-interface Ojos { abre: number; tam: number; feliz: number; lx: number; ly: number }
-
-const EXPRESIONES: Record<Expresion, Ojos & { mira: boolean }> = {
-  normal: { abre: 1, tam: 1, feliz: 0, lx: 0, ly: 0, mira: false },
-  sorpresa: { abre: 1.16, tam: 1.32, feliz: 0, lx: 0, ly: -0.15, mira: false },
-  pensando: { abre: 0.5, tam: 0.8, feliz: 0, lx: -0.6, ly: -0.75, mira: true },
-  feliz: { abre: 1, tam: 1.06, feliz: 1, lx: 0, ly: 0, mira: false },
-  lados: { abre: 1, tam: 1, feliz: 0, lx: 0, ly: 0.1, mira: true },
+// v6 (Eddy: "más expresiones"): guiño, sorpresa redonda, sueño, curioso (ladea), mira arriba/abajo, sonrisa entrecerrada,
+// enamorado (ojos de corazón) y doble parpadeo. Cambian solos con naturalidad y reaccionan al cursor:
+// cerca → feliz / guiño / corazón / sonrisa; un movimiento brusco del mouse → sorpresa.
+export type Expresion =
+  | "normal" | "sorpresa" | "pensando" | "feliz" | "lados"
+  | "guino" | "sueno" | "curioso" | "arriba" | "abajo" | "sonrisa" | "amor";
+/** Por ojo: I = izquierdo, D = derecho. redondo: 0 elipse → 1 círculo. corazon: 0 → 1 ojos de corazón. inclina: radianes. */
+interface Ojos {
+  abreI: number; abreD: number; tamI: number; tamD: number; felizI: number; felizD: number;
+  redondo: number; corazon: number; inclina: number; lx: number; ly: number;
+}
+type Meta = Partial<Ojos> & { abre?: number; tam?: number; feliz?: number; mira?: boolean };
+const BASE: Ojos = { abreI: 1, abreD: 1, tamI: 1, tamD: 1, felizI: 0, felizD: 0, redondo: 0, corazon: 0, inclina: 0, lx: 0, ly: 0 };
+const DEF: Record<Expresion, Meta> = {
+  normal: {},
+  sorpresa: { abre: 1.2, tam: 1.34, redondo: 1, ly: -0.15 },
+  pensando: { abre: 0.5, tam: 0.8, lx: -0.6, ly: -0.75, mira: true },
+  feliz: { tam: 1.06, feliz: 1 },
+  lados: { ly: 0.1, mira: true },
+  guino: { felizD: 1, tamI: 1.05 },
+  sueno: { abre: 0.28, ly: 0.35, mira: true },
+  curioso: { inclina: 0.3, tamI: 0.82, tamD: 1.22, lx: 0.4, mira: true },
+  arriba: { lx: 0.25, ly: -0.95, mira: true },
+  abajo: { lx: -0.15, ly: 0.9, abre: 0.8, mira: true },
+  sonrisa: { feliz: 1, tam: 0.86 },
+  amor: { corazon: 1, tam: 1.1 },
 };
+const EXPRESIONES = Object.fromEntries(
+  Object.entries(DEF).map(([k, m]) => [
+    k,
+    {
+      ...BASE,
+      abreI: m.abreI ?? m.abre ?? 1,
+      abreD: m.abreD ?? m.abre ?? 1,
+      tamI: m.tamI ?? m.tam ?? 1,
+      tamD: m.tamD ?? m.tam ?? 1,
+      felizI: m.felizI ?? m.feliz ?? 0,
+      felizD: m.felizD ?? m.feliz ?? 0,
+      redondo: m.redondo ?? 0,
+      corazon: m.corazon ?? 0,
+      inclina: m.inclina ?? 0,
+      lx: m.lx ?? 0,
+      ly: m.ly ?? 0,
+      mira: !!m.mira,
+    },
+  ]),
+) as Record<Expresion, Ojos & { mira: boolean }>;
+/** en reposo, qué tan seguido sale cada una (se repite = más probable) */
+const EN_REPOSO: (Expresion | "doble")[] = [
+  "feliz", "lados", "sorpresa", "pensando", "guino", "sueno", "curioso", "arriba", "abajo", "sonrisa", "doble", "doble", "curioso", "feliz",
+];
+const AL_CURSOR: Expresion[] = ["feliz", "amor", "guino", "sonrisa", "feliz"];
 
 function esfera(n: number): Punto[] {
   const pts: Punto[] = [];
@@ -31,12 +77,14 @@ function esfera(n: number): Punto[] {
 }
 
 /* Puntero compartido por todos los orbes (coordenadas de la ventana) */
-const puntero = { x: 0, y: 0, activo: false };
+const puntero = { x: 0, y: 0, activo: false, rapido: 0 };
 let escuchando = false;
 function escucharPuntero() {
   if (escuchando) return;
   escuchando = true;
   const pon = (x: number, y: number) => {
+    // qué tan brusco se movió (px por evento): un jalón fuerte sorprende al orbe
+    puntero.rapido = Math.max(puntero.rapido * 0.9, Math.hypot(x - puntero.x, y - puntero.y));
     puntero.x = x;
     puntero.y = y;
     puntero.activo = true;
@@ -59,7 +107,8 @@ export class Orbe {
   private oy: Float32Array;
   private vx: Float32Array;
   private vy: Float32Array;
-  private raf = 0;
+  private dprMax = 1.5;
+  private grupos: number[][] = Array.from({ length: 3 * NIVELES }, () => []);
   private ang = 0;
   private energia = 0;
   private impulsoMeta = 0;
@@ -70,7 +119,8 @@ export class Orbe {
   private colorOjos: string;
   private corriendo = false;
   // ojos
-  private ojo: Ojos = { ...EXPRESIONES.normal };
+  private ojo: Ojos = { ...BASE };
+  private parpadeo2 = 0;
   private actual: Expresion = "normal";
   private fija = false;
   private proximo = 0;
@@ -92,6 +142,7 @@ export class Orbe {
     const cs = getComputedStyle(lienzo);
     this.colores = [1, 2, 3].map((i) => cs.getPropertyValue(`--orbe-${i}`).trim() || "#01a66e") as [string, string, string];
     this.colorOjos = cs.getPropertyValue("--orbe-ojos").trim() || "#092727";
+    this.dprMax = parseFloat(cs.getPropertyValue("--dpr-max")) || 1.5;
   }
 
   /** Fija una expresión (el video la usa por escena). `fija=false` la muestra y luego regresa al ciclo solo. */
@@ -114,20 +165,16 @@ export class Orbe {
     this.impulsoMeta = Math.min(1, Math.max(this.impulsoMeta, v));
   }
 
+  private paso = () => this.dibujar(performance.now());
   iniciar() {
     if (this.corriendo) return;
     this.corriendo = true;
     this.t0 = performance.now();
-    const paso = (t: number) => {
-      if (!this.corriendo) return;
-      this.dibujar(t);
-      this.raf = requestAnimationFrame(paso);
-    };
-    this.raf = requestAnimationFrame(paso);
+    gsap.ticker.add(this.paso);
   }
   detener() {
     this.corriendo = false;
-    cancelAnimationFrame(this.raf);
+    gsap.ticker.remove(this.paso);
   }
   /** Un cuadro quieto (reduced motion) */
   quieto() {
@@ -137,17 +184,30 @@ export class Orbe {
 
   private cicloOjos(t: number, cerca: boolean) {
     if (!this.fija) {
-      // el puntero encima: se pone feliz (como si lo acariciaran)
-      if (cerca && !this.cercaAntes) this.expresion("feliz", false);
+      // el puntero encima: se pone contento (feliz, guiño, corazón…), como si lo acariciaran
+      if (cerca && !this.cercaAntes) this.expresion(AL_CURSOR[Math.floor(Math.random() * AL_CURSOR.length)]!, false);
+      else if (!cerca && puntero.rapido > 90 && this.actual === "normal") {
+        puntero.rapido = 0;
+        this.expresion("sorpresa", false);
+      }
       if (this.actual !== "normal" && t > this.hastaNormal && !cerca) {
         this.actual = "normal";
-        this.proximo = t + azar(1800, 4200);
+        this.proximo = t + azar(1600, 3800);
       } else if (this.actual === "normal" && t > this.proximo && !cerca) {
-        const opciones: Expresion[] = ["sorpresa", "pensando", "feliz", "lados", "feliz"];
-        this.expresion(opciones[Math.floor(Math.random() * opciones.length)]!, false);
+        const e = EN_REPOSO[Math.floor(Math.random() * EN_REPOSO.length)]!;
+        if (e === "doble") {
+          this.parpadear();
+          this.parpadeo2 = t + 280;
+          this.proximo = t + azar(1600, 3200);
+        } else this.expresion(e, false);
       }
     }
+    puntero.rapido *= 0.9;
     this.cercaAntes = cerca;
+    if (this.parpadeo2 && t > this.parpadeo2) {
+      this.parpadeo2 = 0;
+      this.parpadear();
+    }
     if (t > this.proximoParpadeo) {
       this.parpadear();
       this.proximoParpadeo = t + azar(2200, 5200);
@@ -157,7 +217,7 @@ export class Orbe {
   private dibujar(t: number, quieto = false) {
     const c = this.lienzo;
     const ctx = this.ctx;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(this.dprMax, devicePixelRatio || 1);
     const w = c.clientWidth;
     const h = c.clientHeight;
     if (!w || !h) return;
@@ -245,12 +305,25 @@ export class Orbe {
       px = cx + x * k + this.ox[i]!;
       py = cy + y * k + this.oy[i]!;
       const prof = (z + 1) / 2;
-      ctx.globalAlpha = 0.18 + prof * 0.82;
-      ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
       const r = (R / 160) * (0.9 + prof * 1.7 + this.energia * 1.2);
+      // se agrupan por color y profundidad: 12 rellenos por cuadro en vez de uno por partícula
+      const g = (p.y < -0.25 ? 0 : p.y < 0.35 ? 1 : 2) * NIVELES + Math.min(NIVELES - 1, Math.floor(prof * NIVELES));
+      const b = this.grupos[g]!;
+      b.push(px, py, r);
+    }
+    const cols = [c1, c2, c3];
+    for (let g = 0; g < this.grupos.length; g++) {
+      const b = this.grupos[g]!;
+      if (!b.length) continue;
+      ctx.globalAlpha = 0.18 + ((g % NIVELES) + 0.5) / NIVELES * 0.82;
+      ctx.fillStyle = cols[Math.floor(g / NIVELES)]!;
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
+      for (let j = 0; j < b.length; j += 3) {
+        ctx.moveTo(b[j]! + b[j + 2]!, b[j + 1]!);
+        ctx.arc(b[j]!, b[j + 1]!, b[j + 2]!, 0, Math.PI * 2);
+      }
       ctx.fill();
+      b.length = 0;
     }
     ctx.globalAlpha = 1;
     this.dibujarOjos(ctx, cx, cy, S, tt, s);
@@ -260,9 +333,7 @@ export class Orbe {
     const meta = EXPRESIONES[this.actual];
     const o = this.ojo;
     const a = 1 - Math.pow(1 - 0.14, s); // suavizado de la expresión
-    o.abre += (meta.abre - o.abre) * a;
-    o.tam += (meta.tam - o.tam) * a;
-    o.feliz += (meta.feliz - o.feliz) * a;
+    for (const k of ["abreI", "abreD", "tamI", "tamD", "felizI", "felizD", "redondo", "corazon", "inclina"] as const) o[k] += (meta[k] - o[k]) * a;
     let mlx = meta.lx;
     if (this.actual === "lados") mlx = Math.sin(tt * 2.1) > 0 ? 0.85 : -0.85;
     const lxMeta = meta.mira ? mlx : this.miraX;
@@ -277,6 +348,8 @@ export class Orbe {
       if (e < 1) parp = 1 - Math.sin(Math.PI * e) * 0.94;
       else this.parpadeoT = -1;
     }
+    // sueño: los párpados cabecean despacito
+    if (this.actual === "sueno") parp *= 0.75 + 0.25 * Math.sin(tt * 1.6);
     const bx = o.lx * 0.055 * S + Math.sin(tt * 0.7) * 0.004 * S;
     const by = o.ly * 0.045 * S + Math.cos(tt * 0.5) * 0.003 * S;
     const crece = 1 + this.energia * 0.1;
@@ -284,45 +357,85 @@ export class Orbe {
       [-0.0672, 0.019, 0.0312, 0.0408, -0.21],
       [0.0576, -0.0192, 0.0432, 0.0504, -0.14],
     ];
+    const ci = Math.cos(o.inclina);
+    const si = Math.sin(o.inclina);
     ctx.fillStyle = this.colorOjos;
     ctx.strokeStyle = this.colorOjos;
     ctx.lineCap = "round";
-    for (const [ex, ey, rx0, ry0, rot] of ojos) {
+    ojos.forEach(([ex0, ey0, rx0, ry0, rot0], j) => {
+      const abre = j ? o.abreD : o.abreI;
+      const tam = j ? o.tamD : o.tamI;
+      const feliz = j ? o.felizD : o.felizI;
+      // curioso: los dos ojos se ladean juntos alrededor del centro de la cara
+      const ex = ex0 * ci - ey0 * si;
+      const ey = ex0 * si + ey0 * ci;
+      const rot = rot0 * (1 - o.redondo) + o.inclina;
       const x = cx + ex * S * crece + bx;
       const y = cy + ey * S * crece + by;
-      const rx = rx0 * S * o.tam * crece;
-      const ry = ry0 * S * o.tam * crece;
-      // ojo abierto (se aplasta al ponerse feliz)
-      const alto = Math.max(0.6, ry * o.abre * parp * (1 - 0.8 * o.feliz));
-      ctx.globalAlpha = Math.max(0, 1 - o.feliz * 1.15);
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, alto, rot, 0, Math.PI * 2);
-      ctx.fill();
-      // feliz: arco ^ ^
-      if (o.feliz > 0.02) {
-        ctx.globalAlpha = Math.min(1, o.feliz * 1.2);
-        ctx.lineWidth = rx * 0.7;
+      const rr = (rx0 + (ry0 - rx0) * o.redondo) * S * tam * crece; // redondo: rx crece hasta ry
+      const ry = ry0 * S * tam * crece;
+      const visible = Math.max(0, 1 - feliz * 1.15) * (1 - o.corazon);
+      if (visible > 0.01) {
+        // ojo abierto (se aplasta al ponerse feliz o con sueño)
+        const alto = Math.max(0.6, ry * abre * parp * (1 - 0.8 * feliz));
+        ctx.globalAlpha = visible;
         ctx.beginPath();
-        ctx.ellipse(x, y + ry * 0.35, rx * 0.95, ry * 0.7 * Math.max(0.25, parp), rot, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.ellipse(x, y, rr, alto, rot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // feliz / guiño / sonrisa: arco ^
+      if (feliz > 0.02) {
+        ctx.globalAlpha = Math.min(1, feliz * 1.2) * (1 - o.corazon);
+        ctx.lineWidth = rr * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(x, y + ry * 0.35, rr * 0.95, ry * 0.7 * Math.max(0.25, parp), rot, Math.PI * 1.1, Math.PI * 1.9);
         ctx.stroke();
       }
-    }
+      // enamorado: corazones que laten
+      if (o.corazon > 0.02) {
+        const h = ry * (0.85 + 0.08 * Math.sin(tt * 9)) * (0.5 + 0.5 * o.corazon) * Math.max(0.3, parp);
+        ctx.globalAlpha = o.corazon;
+        ctx.beginPath();
+        ctx.moveTo(x, y + h * 0.95);
+        ctx.bezierCurveTo(x - h * 1.7, y - h * 0.1, x - h * 0.7, y - h * 1.35, x, y - h * 0.45);
+        ctx.bezierCurveTo(x + h * 0.7, y - h * 1.35, x + h * 1.7, y - h * 0.1, x, y + h * 0.95);
+        ctx.fill();
+      }
+    });
     ctx.globalAlpha = 1;
   }
 }
 
+export interface OrbeVivo extends Orbe {
+  /** la escena decide si el orbe se dibuja (p. ej. en el video solo cuando está a la vista) */
+  permitir(v: boolean): void;
+}
+
 /** Conecta un orbe del DOM: [data-orbe] > canvas. Se pausa fuera de pantalla. */
-export function montarOrbe(raiz: HTMLElement, conMov: boolean, n = 900): Orbe | null {
+export function montarOrbe(raiz: HTMLElement, conMov: boolean, n = 900): OrbeVivo | null {
   const lienzo = raiz.querySelector<HTMLCanvasElement>("canvas");
   if (!lienzo || !lienzo.getContext) return null;
-  const orbe = new Orbe(lienzo, n);
+  const cuantas = innerWidth < 700 ? Math.round(n * 0.55) : n;
+  const orbe = new Orbe(lienzo, cuantas) as OrbeVivo;
   raiz.classList.add("orbe--vivo");
   if (!conMov) {
+    orbe.permitir = () => {};
     orbe.quieto();
     addEventListener("resize", () => orbe.quieto());
     return orbe;
   }
   escucharPuntero();
-  new IntersectionObserver(([e]) => (e!.isIntersecting ? orbe.iniciar() : orbe.detener())).observe(raiz);
+  let visible = false;
+  let permitido = true;
+  const decide = () => (visible && permitido ? orbe.iniciar() : orbe.detener());
+  orbe.permitir = (v: boolean) => {
+    if (v === permitido) return;
+    permitido = v;
+    decide();
+  };
+  new IntersectionObserver(([e]) => {
+    visible = e!.isIntersecting;
+    decide();
+  }).observe(raiz);
   return orbe;
 }

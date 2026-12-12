@@ -1,11 +1,23 @@
 ---
 // La é-reloj del logo: anillo verde tipo "e" + manecillas del mismo verde (la horizontal es la barra de la e).
+// v5: la manecilla de los minutos vive en su propia capa (otro <svg> encima) para girarla con transform de CSS,
+// que corre en la tarjeta de video y no se traba aunque la página esté ocupada cargando.
 interface Props { class?: string }
 const { class: clase = "" } = Astro.props;
 ---
-<svg class:list={["erelo", clase]} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-  <path class="erelo__anillo" d="M84 55 A34 34 0 1 0 76 76.9" fill="none" stroke="var(--verde)" stroke-width="15" stroke-linecap="butt" />
-  <g class="erelo__horas"><line x1="50" y1="55" x2="78" y2="55" stroke="var(--verde)" stroke-width="8" stroke-linecap="round" /></g>
-  <g class="erelo__minutos"><line x1="50" y1="55" x2="50" y2="31" stroke="var(--verde)" stroke-width="8" stroke-linecap="round" /></g>
-  <circle cx="50" cy="55" r="5.5" fill="var(--verde)" />
-</svg>
+<span class:list={["erelo", clase]} aria-hidden="true">
+  <svg class="erelo__base" viewBox="0 0 100 100" focusable="false">
+    <path class="erelo__anillo" d="M84 55 A34 34 0 1 0 76 76.9" fill="none" stroke="var(--verde)" stroke-width="15" stroke-linecap="butt" />
+    <g class="erelo__horas"><line x1="50" y1="55" x2="78" y2="55" stroke="var(--verde)" stroke-width="8" stroke-linecap="round" /></g>
+    <circle cx="50" cy="55" r="5.5" fill="var(--verde)" />
+  </svg>
+  <svg class="erelo__min" viewBox="0 0 100 100" focusable="false">
+    <line x1="50" y1="55" x2="50" y2="31" stroke="var(--verde)" stroke-width="8" stroke-linecap="round" />
+  </svg>
+</span>
+
+<style>
+  .erelo { position: relative; display: block; }
+  .erelo svg { display: block; width: 100%; height: auto; }
+  .erelo__min { position: absolute; inset: 0; transform-origin: 50% 55%; }
+</style>

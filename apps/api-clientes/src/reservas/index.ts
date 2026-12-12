@@ -15,7 +15,7 @@ import {
   type CitaCancelada, type CrearCitaEntrada, type NegocioPublico,
 } from '@deskathon/shared';
 import {
-  enSegundoPlano, FalloApi, porNegocio, puertosDe, requiereSesion, sinSesion, validar, validarCuerpo, validarSalida,
+  enSegundoPlano, esSesionDemo, FalloApi, porNegocio, puertosDe, requiereSesion, sinSesion, validar, validarCuerpo, validarSalida,
   type Entorno, type Fila,
 } from '../base';
 import { horasLibres } from './horas';
@@ -233,12 +233,14 @@ reservas.get('/citas', requiereSesion, async (c) => {
       join cliente cl on cl.id = c.cliente_id
      where c.inicio < ${q.hasta} and c.fin > ${q.desde}
      order by c.inicio, c.id`]);
+  // La sesión de demostración (pública con DEMO=1) nunca recibe teléfonos de clientes: se ven en la pestaña Red.
+  const ocultarTel = await esSesionDemo(c);
   return c.json(validarSalida(AgendaEsquema, {
     citas: filas.map((f) => ({
       id: f.id, inicio: iso(f.inicio), fin: iso(f.fin), estado: f.estado, origen: f.origen, precio_centavos: f.precio_centavos,
       persona: { id: f.p_id, nombre: f.p_nombre },
       servicio: { id: f.s_id, nombre: f.s_nombre },
-      cliente: { id: f.cl_id, nombre: f.cl_nombre, telefono: f.cl_telefono },
+      cliente: { id: f.cl_id, nombre: f.cl_nombre, telefono: ocultarTel ? null : f.cl_telefono },
     })),
   }));
 });

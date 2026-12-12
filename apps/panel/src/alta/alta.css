@@ -65,6 +65,8 @@
 .boton--grande { min-height: 3.25rem; padding-inline: var(--esp-6); font-size: var(--texto-m); display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); text-decoration: none; color: inherit; }
 .boton--principal.boton--grande { color: var(--color-fondo); }
 .alta__subir svg { color: var(--color-acento); }
+.alta__limite { display: grid; justify-items: center; gap: var(--esp-4); }
+.alta__limite-texto { margin: 0; max-width: 28ch; text-align: center; font-size: var(--texto-l); font-weight: var(--peso-medio); color: var(--tono-alerta); }
 .alta__aviso { min-height: 1.5em; color: var(--tono-alerta); font-weight: var(--peso-medio); text-align: center; max-width: 36ch; }
 
 /* Lo que leyó el Lector: cifras que cuentan + nombres que entran uno a uno */
@@ -137,4 +139,44 @@
   .pasos { gap: var(--esp-4); }
   .pasos__texto { display: inline; }
   .leido__fila { grid-template-columns: 1fr auto auto; grid-template-areas: 'n d a'; }
+}
+
+/* ── T-041 · Onboarding con IA: el orbe arriba como protagonista, avance por temas, plan Pro, funciones Pro ── */
+.alta__orbe { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); animation: entra var(--dur-lenta) var(--curva-entra) both; }
+.alta__bola {
+  position: relative; border: 0; padding: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  width: clamp(9rem, 34vw, var(--orbe-grande)); aspect-ratio: 1; transition: transform var(--dur-media) var(--curva-entra);
+}
+.alta__bola::before { content: ''; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, var(--orbe-brillo), transparent 70%); filter: blur(18px); }
+.alta__bola:not(:disabled):hover { transform: scale(1.03); }
+.alta__bola:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 6px; }
+.alta__ayuda { min-height: 1.5em; color: var(--color-texto-suave); font-size: var(--texto-m); text-align: center; max-width: 30ch; }
+.alta[data-voz='si'] .alta__ayuda { color: var(--color-texto); font-weight: var(--peso-medio); }
+.alta__centro { min-height: auto; justify-content: flex-start; flex: none; }
+.alta__plan {
+  display: inline-flex; align-items: center; min-height: 2rem; padding: 0 var(--esp-3); border-radius: var(--radio-total);
+  border: 1px solid var(--color-acento); color: var(--color-acento); font-weight: var(--peso-fuerte); font-size: var(--texto-s);
+}
+.pregunta__etiqueta { font-size: var(--texto-m); }
+
+.avance { display: flex; gap: var(--esp-1); justify-content: center; animation: baja var(--dur-media) var(--curva-entra) both; }
+.avance__punto { width: 0.6rem; height: 0.6rem; border-radius: var(--radio-total); background: var(--color-linea); transition: width var(--dur-media) var(--curva-entra), background var(--dur-media); }
+.avance__punto[data-estado='hecho'] { background: var(--color-acento); }
+.avance__punto[data-estado='actual'] { width: 2rem; background: var(--color-acento); }
+
+.revision__cobro { font-size: var(--texto-l); color: var(--color-texto-suave); animation: entra var(--dur-media) var(--curva-entra) both 200ms; }
+.revision__cobro strong { color: var(--color-texto); }
+.revision__pro { width: min(100%, 36rem); display: flex; flex-direction: column; gap: var(--esp-3); text-align: left; }
+.revision__pro-titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); color: var(--tono-espera); animation: entra var(--dur-media) var(--curva-entra) both 300ms; }
+.revision__pro-lista { display: flex; flex-direction: column; }
+.revision__pro-fila {
+  display: flex; flex-direction: column; gap: var(--esp-1); padding: var(--esp-3) 0 var(--esp-3) var(--esp-4);
+  border-left: 3px solid var(--tono-espera);
+  animation: entra var(--dur-media) var(--curva-entra) both; animation-delay: calc(300ms + var(--i) * 80ms);
+}
+.revision__pro-nombre { font-weight: var(--peso-fuerte); font-size: var(--texto-l); }
+.revision__pro-insight { color: var(--color-texto-suave); font-size: var(--texto-m); }
+
+@media (min-width: 48rem) {
+  .alta__principal { gap: var(--esp-6); padding-top: var(--esp-4); }
 }

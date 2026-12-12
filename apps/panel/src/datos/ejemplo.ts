@@ -9,7 +9,7 @@ import type { Vocabulario } from '@deskathon/shared';
 export interface PersonaEj { id: string; nombre: string; servicios: string[]; carga: number }
 export interface ServicioEj { id: string; nombre: string; duracion_min: number; precio_centavos: number; peso: number }
 export interface ClienteEj { id: string; nombre: string; ritmo: 'frecuente' | 'normal' | 'perdido' }
-export interface CitaEj { id: string; persona_id: string; servicio_id: string; cliente_id: string; inicio: Date; fin: Date; estado: 'confirmada' | 'atendida' | 'cancelada' | 'no_vino' }
+export interface CitaEj { id: string; persona_id: string; servicio_id: string; cliente_id: string; inicio: Date; fin: Date; estado: 'confirmada' | 'atendida' | 'cancelada' | 'no_vino'; /** T-022: cita real apartada desde la página. */ nueva?: boolean; origen?: string }
 export interface EsperaEj { id: string; cliente_id: string; servicio_id: string; desde: Date; preferencia: string | null }
 export interface OfertaEj { id: string; cliente_id: string; persona_id: string; servicio_id: string; inicio: Date; estado: 'pendiente' | 'aprobada' | 'rechazada' }
 

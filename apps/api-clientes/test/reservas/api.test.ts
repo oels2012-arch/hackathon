@@ -350,6 +350,16 @@ describe('dueño: agenda, cancelar y crear a mano (R14, R17, R18)', () => {
     expect(gb.citas.map((c) => c.id)).toEqual([L_CITA]);
     expect(gb.citas[0]!.cliente.nombre).toBe('Daniela Ortiz');
   });
+  it('la sesión de demostración no recibe teléfonos de clientes; fuera de la demo sí', async () => {
+    const demo = AgendaEsquema.parse(await (await pedir(`/citas?${rango()}`, { headers: { cookie: await sesion(GUERO) } })).json());
+    expect(demo.citas.length).toBeGreaterThan(0);
+    expect(demo.citas.every((c) => c.cliente.telefono === null)).toBe(true);
+    const sinDemo = entorno({ DEMO: '0', ORIGENES: ORIGEN });
+    const real = AgendaEsquema.parse(await (await app.request(`/citas?${rango()}`, { headers: { cookie: await sesion(GUERO) } }, sinDemo, ec)).json());
+    expect(real.citas.some((c) => c.cliente.telefono !== null)).toBe(true);
+    const lupita = AgendaEsquema.parse(await (await pedir(`/citas?${rango()}`, { headers: { cookie: await sesion(LUPITA) } })).json());
+    expect(lupita.citas[0]!.cliente.telefono).not.toBeNull();
+  });
   it('agenda: rango inválido → 400', async () => {
     const cookie = await sesion(GUERO);
     await error(await pedir(`/citas?desde=${encodeURIComponent(a(2, '00:00'))}&hasta=${encodeURIComponent(a(1, '00:00'))}`, { headers: { cookie } }), 400, 'DATOS_INVALIDOS');

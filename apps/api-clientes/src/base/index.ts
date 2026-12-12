@@ -4,6 +4,7 @@ export { rastreo, registrar, registrarEn, HEADER_RASTREO } from './rastreo';
 export { FalloApi, validar, validarSalida, validarCuerpo, alFallar, noEncontrado, servicioExternoCaido } from './errores';
 export { porNegocio, publico, type ConstruirConsultas, type Fila, type SqlTx } from './db';
 export { requiereSesion, abrirSesion, cerrarSesion } from './sesion';
+export { esSesionDemo, contactoDemo } from './demo';
 export { llamarIA, interruptor, Interruptor } from './ia';
 export { cors } from './cors';
 export { csrf, contraCsrf, WEBHOOKS_FIRMADOS, RUTA_META_WEBHOOK } from './csrf';

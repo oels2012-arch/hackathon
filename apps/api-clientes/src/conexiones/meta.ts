@@ -11,6 +11,7 @@
  */
 import { Hono } from 'hono';
 import { FalloApi, registrar, type Entorno } from '../base';
+import { iguales } from '../plan/firma';
 
 export interface EnvMeta {
   /** Secreto de nuestra app de Meta (firma X-Hub-Signature-256). `npx wrangler secret put META_APP_SECRET`. */
@@ -78,6 +79,11 @@ export function leerAviso(aviso: unknown): MensajeEntrante[] {
   return fuera;
 }
 
+/** Verificación de la URL de Meta: modo "subscribe" y token igual al nuestro, comparado en tiempo constante. */
+export function tokenMetaValido(modo: string | undefined, dado: string | undefined, token: string | undefined): boolean {
+  return modo === 'subscribe' && !!token && typeof dado === 'string' && iguales(dado, token);
+}
+
 /** Router del webhook. `alRecibir` = el Recepcionista (otra tarea); debe ser rápido o ir a segundo plano. */
 export function crearWebhookMeta(alRecibir: (m: MensajeEntrante[]) => Promise<void>): Hono<Entorno> {
   const r = new Hono<Entorno>();
@@ -87,7 +93,7 @@ export function crearWebhookMeta(alRecibir: (m: MensajeEntrante[]) => Promise<vo
   r.get('/meta/webhook', (c) => {
     const q = c.req.query();
     const token = env(c).META_VERIFY_TOKEN;
-    if (q['hub.mode'] === 'subscribe' && token && q['hub.verify_token'] === token) return c.text(q['hub.challenge'] ?? '');
+    if (tokenMetaValido(q['hub.mode'], q['hub.verify_token'], token)) return c.text(q['hub.challenge'] ?? '');
     throw new FalloApi('PROHIBIDO');
   });
 

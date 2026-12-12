@@ -7,10 +7,11 @@ import { Estrella } from '../graficas/Estrella';
 import { APARECE, CRECE_X, DUR, FILA, PASO, REMATE, TIEMPO, TRAZO, entra } from './coreografia';
 import {
   diaLargo, ejemplo, horaTexto, usar, vocabularioEjemplo,
-  type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosRanking, type DatosResumen, type DatosSiguiente,
+  type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosPerdidos, type DatosRanking, type DatosResumen, type DatosSiguiente, type DatosVentasFoco,
 } from './datos';
 import { Contador, Escena, colorPersona, useVocabulario } from './piezas';
 import { Anillo, BarrasVivas, ColumnasVivas, Filas } from './vivas';
+import { TextoArmado } from './textoArmado';
 
 const voc = (v?: Vocabulario) => palabras(v ?? vocabularioEjemplo());
 const primer = (s: string) => s.split(' ')[0] ?? s;
@@ -29,15 +30,15 @@ export function EscenaResumen({ datos }: { datos?: unknown }) {
       <div className="protagonista" id={SENALAR_RESUMEN}>
         <motion.span className="protagonista__estrella" variants={REMATE} custom={TIEMPO.grafico} aria-hidden="true"><Estrella /></motion.span>
         <Contador valor={d.citas} formato={numero} clase="protagonista__cifra" />
-        <motion.span className="protagonista__pie" variants={APARECE} custom={TIEMPO.grafico + 0.3}>citas hoy</motion.span>
+        <TextoArmado className="protagonista__pie" texto="citas hoy" retraso={TIEMPO.grafico + 0.3} />
       </div>
       <dl className="dupla">
         <motion.div variants={APARECE} custom={TIEMPO.remate}>
-          <dt>Vendido</dt>
+          <TextoArmado como="dt" texto="Vendido" retraso={TIEMPO.remate} />
           <dd><Contador valor={d.vendido} retraso={TIEMPO.remate} formato={(n) => dinero(Math.round(n), d.moneda)} /></dd>
         </motion.div>
         <motion.div variants={APARECE} custom={TIEMPO.remate + 0.12}>
-          <dt>Por atender</dt>
+          <TextoArmado como="dt" texto="Por atender" retraso={TIEMPO.remate + 0.12} />
           <dd><Contador valor={d.porAtender} retraso={TIEMPO.remate + 0.12} formato={numero} /></dd>
         </motion.div>
       </dl>
@@ -68,8 +69,8 @@ export function EscenaSiguiente({ datos }: { datos?: unknown }) {
             <span>min</span>
           </span>
         </span>
-        <motion.p className="siguiente__nombre" variants={APARECE} custom={TIEMPO.grafico + 0.25}>{d.cliente}</motion.p>
-        <motion.p className="siguiente__detalle" variants={APARECE} custom={TIEMPO.grafico + 0.4}>{`${d.servicio} · ${horaTexto(d.ini)} · ${d.persona}`}</motion.p>
+        <TextoArmado como="p" className="siguiente__nombre" texto={d.cliente} retraso={TIEMPO.grafico + 0.25} />
+        <TextoArmado como="p" className="siguiente__detalle" texto={`${d.servicio} · ${horaTexto(d.ini)} · ${d.persona}`} retraso={TIEMPO.grafico + 0.4} acento={false} />
       </div>
     </Escena>
   );
@@ -92,9 +93,7 @@ export function EscenaCancelaciones({ datos }: { datos?: unknown }) {
         <Filas filas={d.filas} />
       </div>
       {d.propuesta && (
-        <motion.p className="sugerencia" id={SENALAR_CANCEL} variants={APARECE} custom={TIEMPO.remate + 0.4}>
-          {`Se liberó un lugar a las ${d.propuesta.libre} · ¿Actualizo la lista de espera?`}
-        </motion.p>
+        <TextoArmado como="p" className="sugerencia" id={SENALAR_CANCEL} texto={`Se liberó un lugar a las ${d.propuesta.libre} · ¿Actualizo la lista de espera?`} retraso={TIEMPO.remate + 0.4} />
       )}
     </Escena>
   );
@@ -172,6 +171,11 @@ const dFrecuentes = (x: unknown) => usar<DatosRanking>(x, ['puntos'], ejemplo.fr
 export const SENALAR_FRECUENTES = 'escena-frecuentes-primero';
 export function fraseFrecuentes(x?: unknown, v?: Vocabulario): string {
   const d = dFrecuentes(x);
+  if ((d as Partial<DatosPerdidos>).perdidos) {
+    const n = (d as DatosPerdidos).total;
+    if (!n) return `Todos tus ${voc(v).clientes} han vuelto este mes.`;
+    return `${numero(n)} ${n === 1 ? voc(v).cliente : voc(v).clientes} llevan más de un mes sin venir.`;
+  }
   const p = d.puntos[0];
   if (!p) return 'Aún no hay visitas.';
   return `${primer(p.etiqueta)} es tu ${voc(v).cliente} más fiel: ${numero(p.valor)} visitas.`;
@@ -198,7 +202,7 @@ export function EscenaFicha({ datos }: { datos?: unknown }) {
   return (
     <Escena id="clientes.ficha" tono="clientes" clase="ficha" frase={fraseFicha(d)}>
       <div className="ficha">
-        <motion.p className="ficha__nombre" id={SENALAR_FICHA} variants={APARECE} custom={TIEMPO.grafico}>{d.nombre}</motion.p>
+        <TextoArmado como="p" className="ficha__nombre" id={SENALAR_FICHA} texto={d.nombre} retraso={TIEMPO.grafico} />
         <dl className="ficha__cifras">
           {[
             { t: 'Visitas', v: d.visitas, f: numero },
@@ -206,13 +210,13 @@ export function EscenaFicha({ datos }: { datos?: unknown }) {
             { t: 'Cada', v: d.cadaCuanto, f: (n: number) => `${Math.round(n)} días` },
           ].map((c, i) => (
             <motion.div key={c.t} variants={APARECE} custom={TIEMPO.grafico + 0.3 + i * 0.12}>
-              <dt>{c.t}</dt>
+              <TextoArmado como="dt" texto={c.t} retraso={TIEMPO.grafico + 0.3 + i * 0.12} />
               <dd><Contador valor={c.v} retraso={TIEMPO.grafico + 0.3 + i * 0.12} formato={c.f} /></dd>
             </motion.div>
           ))}
         </dl>
-        <motion.p className="ficha__ultimo" variants={APARECE} custom={TIEMPO.remate}>{`Última vez: ${d.ultimo}`}</motion.p>
-        {d.nota && <motion.p className="ficha__nota" variants={APARECE} custom={TIEMPO.remate + 0.2}>{`“${d.nota}”`}</motion.p>}
+        <TextoArmado como="p" className="ficha__ultimo" texto={`Última vez: ${d.ultimo}`} retraso={TIEMPO.remate} acento={false} />
+        {d.nota && <TextoArmado como="p" className="ficha__nota" texto={`“${d.nota}”`} retraso={TIEMPO.remate + 0.2} acento={false} />}
       </div>
     </Escena>
   );
@@ -223,15 +227,27 @@ const dVentasDia = (x: unknown) => usar<DatosRanking>(x, ['puntos'], ejemplo.ven
 export const SENALAR_VENTAS_DIA = 'escena-ventas-dia-max';
 export function fraseVentasDia(x?: unknown): string {
   const d = dVentasDia(x);
+  const f = focoDe(x);
+  if (f) {
+    const p = d.puntos[f.foco];
+    if (!p || !p.valor) return `${mayuscula(f.dicho)} no hubo ventas.`;
+    return `${mayuscula(f.dicho)} vendiste ${dinero(p.valor, d.moneda)}.`;
+  }
   const max = [...d.puntos].sort((a, b) => b.valor - a.valor)[0];
   if (!max || !max.valor) return 'Aún no hay ventas esta semana.';
   return `El ${diaLargo(max.etiqueta)} es tu día más fuerte: ${dinero(max.valor, d.moneda)}.`;
 }
+/** Si la escena viene con un día en foco ("ayer"). */
+function focoDe(x: unknown): { foco: number; dicho: string } | null {
+  const f = x as Partial<DatosVentasFoco> | undefined;
+  return f && typeof f.foco === 'number' && typeof f.dicho === 'string' ? { foco: f.foco, dicho: f.dicho } : null;
+}
 export function EscenaVentasDia({ datos }: { datos?: unknown }) {
   const d = dVentasDia(datos);
+  const f = focoDe(datos);
   return (
-    <Escena id="ventas.dia" tono="ventas" clase="columnas" frase={fraseVentasDia(d)}>
-      <ColumnasVivas puntos={d.puntos} unidad={d.unidad} moneda={d.moneda} idMax={SENALAR_VENTAS_DIA} />
+    <Escena id="ventas.dia" tono="ventas" clase="columnas" frase={fraseVentasDia(datos)}>
+      <ColumnasVivas puntos={d.puntos} unidad={d.unidad} moneda={d.moneda} idMax={SENALAR_VENTAS_DIA} foco={f?.foco} />
     </Escena>
   );
 }
@@ -324,7 +340,7 @@ export function EscenaHorarios({ datos }: { datos?: unknown }) {
             const t = TIEMPO.grafico + 0.2 + i * PASO.dia;
             return (
               <li key={p.nombre} className="horarios__fila" style={colorPersona(p.color)} id={i === 0 ? SENALAR_HORARIOS : undefined}>
-                <motion.span className="horarios__nombre" variants={APARECE} custom={t}>{p.nombre}</motion.span>
+                <TextoArmado className="horarios__nombre" texto={p.nombre} retraso={t} />
                 <span className="horarios__pista">
                   <motion.span
                     className="horarios__franja"
@@ -333,7 +349,7 @@ export function EscenaHorarios({ datos }: { datos?: unknown }) {
                     custom={t + 0.1}
                   />
                 </span>
-                <motion.span className="horarios__horas" variants={APARECE} custom={t + 0.4}>{`${horaTexto(p.entra)} – ${horaTexto(p.sale)}`}</motion.span>
+                <TextoArmado className="horarios__horas" texto={`${horaTexto(p.entra)} – ${horaTexto(p.sale)}`} retraso={t + 0.4} acento={false} />
               </li>
             );
           })}

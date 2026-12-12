@@ -44,7 +44,11 @@ beforeEach(() => {
   const pasarela: Pasarela = {
     async crearSesion(p) { creadas.push(p); return { id: 'cs_test_nueva', client_secret: 'cs_test_nueva_secret_x' }; },
     async leerSesion(id) { const s = sesionesStripe.get(id); if (!s) throw new Error('no'); return s; },
+    async leerSuscripcion() { throw new Error('sin prueba en estas pruebas'); },
     async sumarASiguienteFactura(p) { facturas.push(p); return { id: 'ii_1' }; },
+    async cancelarSuscripcion() { return 'cancelada'; },
+    async reembolsarUltimoCobro() { return { resultado: 'sin_cobro' as const }; },
+    async expirarSesionesAbiertas() { return []; },
   };
   const { plan, stripeWebhook } = crearPlan({ almacen: () => almacen, pasarela: () => pasarela, ahoraS: () => AHORA });
   app = new Hono<Entorno>();
@@ -82,7 +86,7 @@ describe('firma del webhook (R8)', () => {
   it('si alguien cambia el cuerpo después de firmar → 400', async () => {
     const original = evento('evt_1', sesionPagada());
     const firma = await firmarComoStripe(original, WHSEC, AHORA);
-    const alterado = original.replace('"pro"', '"pro_recepcionista"');
+    const alterado = original.replace('"pro"', '"negocio"');
     expect((await avisar(alterado, firma)).status).toBe(400);
     expect(almacen.activaciones).toBe(0);
   });
@@ -118,7 +122,7 @@ describe('activar solo con pago confirmado (R10)', () => {
   });
 
   it.each([
-    ['metadata dice Recepcionista pero se cobró Pro → queda Pro', { compra: 'pro_recepcionista' }],
+    ['metadata dice Negocio pero se cobró Pro → queda Pro', { compra: 'negocio' }],
     ['compra inventada en metadata → manda el cobro (Pro)', { compra: 'gratis_para_siempre' }],
   ])('%s (T-033: el plan sale del precio, no de metadata)', async (_n, meta) => {
     await avisar(evento('evt_m', sesionPagada({ metadata: { negocio_id: GUERO, ...meta } })));
@@ -143,9 +147,40 @@ describe('activar solo con pago confirmado (R10)', () => {
     expect((await almacen.leer(GUERO)).plan).toBe('pro');
   });
 
-  it('Pro + Recepcionista con el monto correcto', async () => {
-    await avisar(evento('evt_r', sesionPagada({ amount_total: 69_800, metadata: { negocio_id: GUERO, compra: 'pro_recepcionista' } })));
-    expect((await almacen.leer(GUERO)).plan).toBe('pro_recepcionista');
+  it('Negocio activa con 89900 (y queda activa, no en prueba)', async () => {
+    await avisar(evento('evt_r', sesionPagada({ amount_total: 89_900, metadata: { negocio_id: GUERO, compra: 'negocio' } })));
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'negocio', estado: 'activa', pruebaHasta: null });
+  });
+
+  it.each([29_900, 69_800, 39_900, 34_899])('precios viejos o inventados (%i) no activan nada', async (total) => {
+    await avisar(evento('evt_v', sesionPagada({ amount_total: total })));
+    expect(almacen.activaciones).toBe(0);
+  });
+});
+
+describe('auditoría: GET /plan/pago/:sesion valida el id antes de ir a Stripe', () => {
+  it('id con forma rara → 404 y nunca se pide a Stripe; id bueno sí pasa', async () => {
+    const pedidos: string[] = [];
+    const real = pasarelaStripe('sk_test_x');
+    const pasarela = { ...real, leerSesion: async (id: string) => { pedidos.push(id); return sesionPagada({ id }); } } as Pasarela;
+    const local = new Hono<Entorno>();
+    local.use('*', rastreo);
+    local.onError(alFallar);
+    local.route('/', crearPlan({ almacen: () => almacen, pasarela: () => pasarela }).plan);
+    const cookie = await entrar(GUERO);
+    for (const id of ['abc', 'cs_', 'cs_test_', 'cs_test_a_b', 'cs_x..', 'cs_a%2F..%2Fcustomers', 'cs_test_a;b', 'pi_123']) {
+      const r = await local.request(`/plan/pago/${id}`, { headers: { Cookie: cookie } }, env());
+      expect(r.status, id).toBe(404);
+    }
+    expect(pedidos).toEqual([]);
+    for (const id of ['cs_test_abc123', 'cs_live_A1b2', 'cs_Q9z']) {
+      expect((await local.request(`/plan/pago/${id}`, { headers: { Cookie: cookie } }, env())).status, id).toBe(200);
+    }
+    expect(pedidos).toEqual(['cs_test_abc123', 'cs_live_A1b2', 'cs_Q9z']);
+  });
+
+  it('la pasarela real también lo rechaza (defensa doble, sin red)', async () => {
+    await expect(pasarelaStripe('sk_test_x').leerSesion('cs_test_a_b')).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
   });
 });
 
@@ -182,7 +217,7 @@ describe('rutas con sesión (R6, R12)', () => {
 
   it('¿qué plan tengo? empieza en gratis', async () => {
     const r = await app.request('/plan', { headers: { Cookie: await entrar(GUERO) } }, env());
-    expect(await r.json()).toEqual({ plan: 'gratis', desde: null, creditos: null, mensajes: null });
+    expect(await r.json()).toEqual({ plan: 'gratis', estado: null, desde: null, pruebaHasta: null, pruebaDisponible: true, creditos: null, mensajes: null });
   });
 
   it('crear pago: el navegador solo dice qué compra; mandar precio o plan raro → 400', async () => {
@@ -194,11 +229,13 @@ describe('rutas con sesión (R6, R12)', () => {
     expect(creadas).toEqual([{ negocioId: GUERO, compra: 'pro' }]);
     expect((await pedir({ compra: 'pro', precio: 1 })).status).toBe(400);
     expect((await pedir({ compra: 'gratis' })).status).toBe(400);
+    expect((await pedir({ compra: 'pro_recepcionista' })).status).toBe(400); // ya no existe
+    expect((await pedir({ compra: 'recepcionista' })).status).toBe(400);
   });
 
   it('si ya paga, no crea otra suscripción (no cobra Pro dos veces) → 409', async () => {
     await avisar(evento('evt_1', sesionPagada()));
-    const r = await app.request('/plan/pago', { method: 'POST', headers: { Cookie: await entrar(GUERO), 'Content-Type': 'application/json' }, body: '{"compra":"pro_recepcionista"}' }, env());
+    const r = await app.request('/plan/pago', { method: 'POST', headers: { Cookie: await entrar(GUERO), 'Content-Type': 'application/json' }, body: '{"compra":"negocio"}' }, env());
     expect(r.status).toBe(409);
     expect(creadas).toHaveLength(0);
   });
@@ -215,12 +252,13 @@ describe('pasarela Stripe (R6, R7)', () => {
   it('manda a Stripe el precio del servidor, en MXN, mensual, embebido y con el negocio en metadata', async () => {
     let cuerpo = '';
     const f = (async (_u: string, init: RequestInit) => { cuerpo = String(init.body); return new Response(JSON.stringify({ id: 'cs_test_1', client_secret: 's' })); }) as unknown as typeof fetch;
-    await pasarelaStripe('sk_test_x', f).crearSesion({ negocioId: GUERO, compra: 'pro_recepcionista' });
+    await pasarelaStripe('sk_test_x', f).crearSesion({ negocioId: GUERO, compra: 'negocio' });
     const p = new URLSearchParams(cuerpo);
     expect(p.get('ui_mode')).toBe('embedded_page');
     expect(p.get('mode')).toBe('subscription');
-    expect(p.get('line_items[0][price_data][unit_amount]')).toBe('29900');
-    expect(p.get('line_items[1][price_data][unit_amount]')).toBe('39900');
+    expect(p.get('line_items[0][price_data][unit_amount]')).toBe('89900');
+    expect(p.get('line_items[1][price_data][unit_amount]')).toBeNull(); // Negocio es UNA línea (sin "Recepcionista" aparte)
+    expect(p.get('subscription_data[trial_period_days]')).toBeNull(); // sin prueba
     expect(p.get('line_items[0][price_data][currency]')).toBe('mxn');
     expect(p.get('line_items[0][price_data][recurring][interval]')).toBe('month');
     expect(p.get('metadata[negocio_id]')).toBe(GUERO);
@@ -253,6 +291,15 @@ describe('créditos de IA con tope de gasto', () => {
   const CLAVE = '7d0c2b4e-1f3a-4c5d-8e9f-0a1b2c3d4e5f';
   const extra = async (cookie: string, clave = CLAVE) =>
     app.request('/plan/creditos-extra', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ clave }) }, env());
+
+  it('Negocio trae 350 créditos y 1,500 mensajes del chatbot', async () => {
+    await avisar(evento('evt_r', sesionPagada({ amount_total: 89_900 })));
+    const e = await almacen.leer(GUERO);
+    expect(e.creditos).toMatchObject({ incluidos: 350, restantes: 350 });
+    expect(e.mensajes).toEqual({ incluidos: 1500, usados: 0 });
+    expect(await almacen.gastarCreditos(GUERO, 350)).toBe(true);
+    expect(await almacen.gastarCreditos(GUERO, 1)).toBe(false);
+  });
 
   it('Pro trae 180 créditos; al llegar al tope lo de IA se pausa', async () => {
     await avisar(evento('evt_1', sesionPagada()));
@@ -291,12 +338,12 @@ describe('créditos de IA con tope de gasto', () => {
     await almacen.gastarCreditos(GUERO, 50);
     await avisar(evento('evt_inv0', { billing_reason: 'subscription_create', subscription: 'sub_1' }, 'invoice.paid'));
     expect((await almacen.leer(GUERO)).creditos?.usados).toBe(50);
-    await avisar(evento('evt_inv1', { billing_reason: 'subscription_cycle', parent: { subscription_details: { subscription: 'sub_1' } } }, 'invoice.paid'));
+    await avisar(evento('evt_inv1', { billing_reason: 'subscription_cycle', amount_paid: 34_900, parent: { subscription_details: { subscription: 'sub_1' } } }, 'invoice.paid'));
     expect((await almacen.leer(GUERO)).creditos?.usados).toBe(0);
   });
 
-  it('Pro + Recepcionista trae 1,000 mensajes', async () => {
-    await avisar(evento('evt_r', sesionPagada({ amount_total: 69_800, metadata: { negocio_id: GUERO, compra: 'pro_recepcionista' } })));
-    expect((await almacen.leer(GUERO)).mensajes).toEqual({ incluidos: 1000, usados: 0 });
+  it('Pro no trae mensajes del chatbot (es de Negocio)', async () => {
+    await avisar(evento('evt_p', sesionPagada()));
+    expect((await almacen.leer(GUERO)).mensajes).toBeNull();
   });
 });
