@@ -11,4 +11,8 @@ interface Env {
   DEMO?: string;
   /** Orígenes permitidos para CORS, separados por coma. */
   ORIGENES?: string;
+  /** T-032: llave secreta de Stripe EN MODO PRUEBA (sk_test_…). Una llave real no cobra. */
+  STRIPE_SECRET_KEY?: string;
+  /** T-032: secreto de firma del webhook de Stripe (whsec_…). */
+  STRIPE_WEBHOOK_SECRET?: string;
 }

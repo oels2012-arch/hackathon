@@ -89,17 +89,97 @@
       "owner": "claude",
       "module": "ia",
       "title": "IA por OpenRouter: escalera de modelos por tarea + bitácora ia_ejecucion (sin texto) + tope de gasto; verificar ElevenLabs con modelo propio",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [
-        "apps/api-clientes/src/base/ia/",
-        "db/"
+        "db/clientes/migraciones/0701_ia.sql",
+        "apps/api-clientes/src/base/",
+        "apps/api-clientes/src/ia/",
+        "apps/api-clientes/test/",
+        "specs/T-012/"
       ],
       "depends_on": [
         "T-010"
       ],
-      "spec": "adr/0007-openrouter-escalera-automejora.md"
+      "spec": "adr/0007-openrouter-escalera-automejora.md",
+      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición."
+    },
+    {
+      "id": "T-013",
+      "owner": "claude",
+      "module": "infra",
+      "title": "Prueba de sesión en navegador real (Chromium + WebKit, móvil y escritorio) contra api-clientes + ejemplo de variables para Diego",
+      "status": "review",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "tests/e2e/",
+        "apps/api-clientes/.dev.vars.example",
+        "docs/llaves-diego.md"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "specs/T-010/",
+      "evidencia": "chromium+webkit 390/1440 pasan; falta Safari real (iPhone)"
+    },
+    {
+      "id": "T-014",
+      "owner": "claude",
+      "module": "cimientos",
+      "title": "Cerrar hueco en negocio: app_clientes sin INSERT ni UPDATE de slug/publicado_en; crear y publicar solo por funciones SECURITY DEFINER + test",
+      "status": "review",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "db/clientes/migraciones/",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "db/clientes/MAPEO.md",
+      "evidencia": "db 25/25 en dev; revisor independiente APROBAR; falta aplicar 0601 en main (sí de Eddy) y que Diego vea publicar_alta"
+    },
+    {
+      "id": "T-015",
+      "owner": "claude",
+      "module": "cimientos",
+      "title": "Candado en tabla alta: la app no cambia paso/version/publicado_en/negocio_id; publicar_alta se niega si el negocio ya estuvo publicado + tests",
+      "status": "review",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "db/clientes/migraciones/0602_candado_alta.sql",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md"
+      ],
+      "depends_on": [
+        "T-014"
+      ],
+      "spec": "db/clientes/MAPEO.md",
+      "evidencia": "db 37/37 en dev; api-clientes 598/598; revisor independiente APROBAR. Pendiente: quitar transiciones a \"lugares\" (0602:69-71), distinguir AL423 en pausa (avance.ts:81), candado en archivo/alta_dato"
+    },
+    {
+      "id": "T-016",
+      "owner": "claude",
+      "module": "infra",
+      "title": "Safari: el panel reenvía /api/* a api-clientes por service binding (mismo origen, cookie de primera parte)",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/panel/worker/",
+        "apps/panel/wrangler.jsonc",
+        "apps/panel/src/datos/api-base.ts",
+        "tests/e2e/"
+      ],
+      "depends_on": [
+        "T-013"
+      ],
+      "spec": "tests/e2e/resultados/resumen.md"
     },
     {
       "id": "T-020",
@@ -120,7 +200,7 @@
     },
     {
       "id": "T-021",
-      "owner": "diego",
+      "owner": "eddy",
       "module": "alta",
       "title": "Alta platicada: modo alta del asistente + regla 'qué falta' + plantillas por giro + Lector (foto/PDF con IA, Excel sin IA)",
       "status": "pending",
@@ -128,13 +208,13 @@
       "priority": "P0",
       "lane": [
         "apps/panel/src/alta/",
-        "apps/api-clientes/src/alta/",
-        "apps/api-clientes/src/lector/"
+        "apps/api-clientes/src/alta/"
       ],
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-021/"
+      "spec": "specs/T-021/",
+      "note": "Eddy (11 dic): pantalla + modo alta = Eddy. El Lector (agente backstage, apps/api-clientes/src/lector/) sigue siendo de Diego."
     },
     {
       "id": "T-030",
@@ -151,7 +231,8 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-030/"
+      "spec": "specs/T-030/",
+      "evidencia": "74 tests panel; capturas 390/1440 día/noche; asistente ElevenLabs probado por texto en https://deskathon-panel.deskathon-clientes.workers.dev"
     },
     {
       "id": "T-040",
@@ -174,7 +255,7 @@
       "owner": "eddy",
       "module": "web",
       "title": "Web de presentación: scrollytelling + loader",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [
@@ -232,6 +313,213 @@
         "T-070"
       ],
       "spec": "specs/00-plan.md"
+    },
+    {
+      "id": "T-031",
+      "owner": "eddy",
+      "module": "panel",
+      "title": "Panel por secciones: Hoy, Citas, Clientes, Ventas, Equipo, Configuración; escenas tipo motion graphics, mapa de sillas, calendario, histórico, carril de tareas, voz gratis programada (Whisper + frases IQUORA grabadas)",
+      "status": "in_progress",
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "lane": [
+        "apps/panel/src/"
+      ],
+      "depends_on": [
+        "T-030"
+      ],
+      "spec": "specs/T-031/"
+    },
+    {
+      "id": "T-032",
+      "owner": "eddy",
+      "module": "cobro",
+      "title": "Paywall con Stripe (modo prueba, Stripe de Eddy): planes Gratis / Pro / Recepcionista, pago dentro del panel",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "apps/panel/src/plan/",
+        "apps/api-clientes/src/plan/"
+      ],
+      "depends_on": [
+        "T-031",
+        "T-033"
+      ],
+      "spec": "specs/T-032/"
+    },
+    {
+      "id": "T-033",
+      "owner": "infra",
+      "module": "cimientos",
+      "title": "Base para cobro y conexiones: plan del negocio + Stripe, conexiones de Composio por negocio, histórico de cambios (antes → después)",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "db/clientes/migraciones/0801_cobro_conexiones_historial.sql",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md",
+        "apps/api-clientes/src/base/",
+        "apps/api-clientes/src/index.ts",
+        "apps/api-clientes/env.d.ts",
+        "apps/api-clientes/test/"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "specs/T-031/propuesta.md"
+    },
+    {
+      "id": "T-034",
+      "owner": "eddy",
+      "module": "conexiones",
+      "title": "Conexiones con Composio: cada negocio conecta su WhatsApp Business e Instagram desde el panel (nuestro diseño)",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "apps/panel/src/conexiones/",
+        "apps/api-clientes/src/conexiones/"
+      ],
+      "depends_on": [
+        "T-033"
+      ],
+      "spec": "specs/T-034/"
+    },
+    {
+      "id": "T-035",
+      "owner": "eddy",
+      "module": "finanzas",
+      "title": "Finanzas del negocio: gastos en onboarding (renta, luz, agua, gas, sueldos, insumos), margen bruto y neto, IVA estimado en Ventas",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "specs/T-035/"
+      ],
+      "depends_on": [
+        "T-033"
+      ],
+      "spec": "specs/T-035/"
+    },
+    {
+      "id": "T-036",
+      "owner": "eddy",
+      "module": "negocio",
+      "title": "Modelo de créditos y margen neto por plan (IA tipo Sonnet barata, ElevenLabs en producción, IVA, Stripe, créditos extra)",
+      "status": "in_progress",
+      "risk_level": "MEDIUM",
+      "priority": "P1",
+      "lane": [
+        "investigacion/11-modelo-creditos.md"
+      ],
+      "depends_on": [],
+      "spec": "investigacion/09-modelo-de-negocio.md"
+    },
+    {
+      "id": "T-101",
+      "owner": "diego",
+      "module": "reservas",
+      "title": "Para la voz del panel: mover/reagendar una cita (nueva hora o día, sin traslapes)",
+      "status": "pending",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/api-clientes/src/reservas/"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "spec": "specs/T-031/propuesta.md",
+      "notes": "Esperando el sí de Diego y Terry"
+    },
+    {
+      "id": "T-102",
+      "owner": "diego",
+      "module": "panel-back",
+      "title": "Para la voz del panel: registrar venta / marcar pagado con monto",
+      "status": "pending",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/api-clientes/src/panel/"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "spec": "specs/T-031/propuesta.md",
+      "notes": "Esperando el sí de Diego y Terry"
+    },
+    {
+      "id": "T-103",
+      "owner": "diego",
+      "module": "panel-back",
+      "title": "Para la voz del panel: agregar cliente directo (sin cita ni archivo)",
+      "status": "pending",
+      "risk_level": "MEDIUM",
+      "priority": "P1",
+      "lane": [
+        "apps/api-clientes/src/panel/"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "spec": "specs/T-031/propuesta.md",
+      "notes": "Esperando el sí de Diego y Terry"
+    },
+    {
+      "id": "T-104",
+      "owner": "diego",
+      "module": "panel-back",
+      "title": "Sillas del local para el mapa (una por barbero si el negocio no dice otra cosa) y estado ahora: ocupada / reservada / libre",
+      "status": "pending",
+      "risk_level": "MEDIUM",
+      "priority": "P1",
+      "lane": [
+        "apps/api-clientes/src/panel/"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "spec": "specs/T-031/propuesta.md",
+      "notes": "Esperando el sí de Diego y Terry"
+    },
+    {
+      "id": "T-105",
+      "owner": "diego",
+      "module": "alta",
+      "title": "Herramientas de voz 'avanzar' y 'publicar' en el modo alta (publicar solo con sí claro) + confirmar propuestas del Lector en bloque",
+      "status": "pending",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/shared/src/rutas.ts",
+        "apps/api-clientes/src/alta/"
+      ],
+      "depends_on": [
+        "T-021"
+      ],
+      "spec": "specs/T-021/",
+      "notes": "Esperando el sí de Diego y Terry (toca apps/shared)"
+    },
+    {
+      "id": "T-090",
+      "owner": "diego",
+      "module": "whatsapp",
+      "title": "Botón 'Conectar WhatsApp' (solo pantallas, carpeta aparte del panel)",
+      "status": "pending",
+      "priority": "post-hackathon",
+      "note": "Eddy (11 dic): pasa a después del hackathon."
+    },
+    {
+      "id": "T-091",
+      "owner": "diego",
+      "module": "whatsapp",
+      "title": "Recepcionista por WhatsApp con el bot de Forja",
+      "status": "pending",
+      "priority": "post-hackathon",
+      "note": "Eddy (11 dic): después del hackathon. Pláticas en Neon (no D1). Necesita ADR nuevo por adr/0006 (tercer agente con IA). Antes: confirmar con Forja si se puede revender (parece del plan de paga 'Modo Agencia') y decidir si los $399 incluyen el costo de Meta."
     }
   ]
 }

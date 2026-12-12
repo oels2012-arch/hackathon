@@ -60,10 +60,10 @@ Eres el agente principal de desarrollo. Construyes rápido y limpio con Spec-Dri
 - Paralelo SOLO con subagentes de roles distintos (Spec Author, Implementer, Reviewer), cada uno en su carril
   de archivos. Si dos implementan a la vez: cada uno en su git worktree y su rama.
 - Carriles por producto (quien hace un producto hace pantalla + API + tablas + agentes; tabla en `specs/00-plan.md`):
-  Diego = Reservas (`apps/reservas`, `reservas/`), Alta (`apps/panel/src/alta/`, `alta/`, `lector/`), Llenahuecos (`llenahuecos/`),
+  Diego = Reservas (`apps/reservas`, `reservas/`), Lector (`lector/`), Llenahuecos (`llenahuecos/`),
   Interno (`apps/interno`, `apps/api-interna`). Diego construye los agentes backstage (Lector, Llenahuecos).
-  Eddy = design system, Panel (`apps/panel`, `panel/`; pinta el aviso del llenahuecos), Web (`apps/web`), Video (`video/`).
-  Cimientos (`apps/api-clientes/src/base/`, `db/`) = sesión infraestructura. `apps/shared/` solo con el sí de los dos.
+  Eddy = design system, Panel (`apps/panel`, `panel/`; pinta el aviso del llenahuecos), Alta (`apps/panel/src/alta/`, `alta/`, modo alta), Web (`apps/web`), Video (`video/`).
+  Cimientos (`apps/api-clientes/src/base/`, `db/`) = sesión infraestructura. `apps/shared/` solo con el sí de los dos (excepción noche 11→12 dic: Diego puede cambiarlo si `init.sh` sigue en verde y deja 📣 en `progress/current.md`).
 - **Todo a `main` al momento (Eddy, 11 dic).** Cada cambio que funcione: commit y se sube a `main` enseguida, para que
   Eddy y Diego siempre vean lo último. Antes de subir: `git pull --rebase origin main` y `init.sh` en verde; si está
   en rojo, no se sube. En pestaña con rama: `git rebase origin/main` y `git push origin HEAD:main`. Sin PR en hackathon.

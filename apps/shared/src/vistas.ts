@@ -1,7 +1,6 @@
 /**
  * Vistas del panel del dueño (producto 3, Eddy). GET /panel/vistas/:vista
- * Las vistas agenda, clientes, lista_espera y ventas dependen de tablas que aún definen sus dueños
- * (cita → Reservas, lista_espera → Llenahuecos); su forma de datos queda pendiente del dueño.
+ * La forma de datos de agenda, clientes, lista_espera y ventas ya está definida en `panel.ts` (T-030, solo datos).
  * `respuesta` es lo que devuelve el orbe (POST /panel/preguntar): una pantalla, no un párrafo.
  */
 import { z } from 'zod';
@@ -32,9 +31,9 @@ export type PreguntaPanel = z.infer<typeof PreguntaPanelEsquema>;
 
 /** Qué dueño define la forma de datos de cada vista y de qué tablas sale. */
 export const DEFINICION_VISTAS: Record<VistaPanel, { dueno: 'Eddy' | 'Diego'; fuente: string; datos: 'pendiente del dueño' | 'definido' }> = {
-  agenda: { dueno: 'Eddy', fuente: 'cita (Reservas, Diego)', datos: 'pendiente del dueño' },
-  clientes: { dueno: 'Eddy', fuente: 'cliente', datos: 'pendiente del dueño' },
-  lista_espera: { dueno: 'Eddy', fuente: 'lista_espera, oferta (Llenahuecos, Diego)', datos: 'pendiente del dueño' },
-  ventas: { dueno: 'Eddy', fuente: 'cita + servicio', datos: 'pendiente del dueño' },
+  agenda: { dueno: 'Eddy', fuente: 'cita (Reservas, Diego)', datos: 'definido' },
+  clientes: { dueno: 'Eddy', fuente: 'cliente', datos: 'definido' },
+  lista_espera: { dueno: 'Eddy', fuente: 'lista_espera, oferta (Llenahuecos, Diego)', datos: 'definido' },
+  ventas: { dueno: 'Eddy', fuente: 'cita + servicio', datos: 'definido' },
   respuesta: { dueno: 'Eddy', fuente: 'agente del panel', datos: 'definido' },
 };

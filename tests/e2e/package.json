@@ -1,0 +1,13 @@
+{
+  "name": "deskathon-e2e",
+  "private": true,
+  "description": "Pruebas en navegador real (Playwright). T-013: sesión con cookie entre panel publicado y api-clientes.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:sesion": "playwright test sesion-cookie"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

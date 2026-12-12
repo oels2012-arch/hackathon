@@ -4,6 +4,10 @@
 //   R10b la BASE lo impide aunque el código se equivoque (RLS): insertar en otro negocio falla
 //   (d)  negocio_publico(slug) funciona sin sesión y no expone datos privados
 //   R14  (e) la llave de clientes no entra a interno y la de interno no entra a clientes
+//   T-014 candado de negocio (0601): la app no cambia slug ni publicado_en, no inserta ni borra negocios;
+//        crear y publicar solo por crear_negocio_alta / publicar_alta (SECURITY DEFINER, amarrada a la sesión)
+//   T-015 candado de alta (0602): la app no brinca pasos, no toca version/publicado_en/negocio_id ni crea altas,
+//        no regresa un alta publicada y publicar_alta nunca copia dos veces ni republica un negocio en pausa
 // Uso: node pruebas.mjs   (sale con código 1 si algo FALLA). Nunca imprime secretos.
 import { leerUrl, conectar } from './lib.mjs';
 
@@ -15,6 +19,13 @@ let fallas = 0;
 function revisar(nombre, ok, detalle = '') {
   if (!ok) fallas++;
   console.log(`${ok ? 'PASA ' : 'FALLA'}  ${nombre}${detalle ? ` — ${detalle}` : ''}`);
+}
+
+// Corre sql en db dentro de un SAVEPOINT (hay que estar en una transacción). '' si pasó; si no, "SQLSTATE mensaje".
+async function intento(db, sql, params = []) {
+  await db.query('SAVEPOINT t015');
+  try { await db.query(sql, params); await db.query('RELEASE SAVEPOINT t015'); return ''; }
+  catch (e) { await db.query('ROLLBACK TO SAVEPOINT t015'); return `${e.code ?? '?'} ${e.message}`; }
 }
 
 // Corre fn dentro de una transacción con (o sin) app.negocio_id, como lo hará porNegocio(c).
@@ -87,6 +98,112 @@ try {
     revisar('R10b actualizar clientes de otro negocio afecta 0 filas', upd.rowCount === 0, `filas=${upd.rowCount}`);
   });
 
+  // T-014 · candado de negocio (0601) ----------------------------------------------
+  // Corre sql dentro de un SAVEPOINT; devuelve el mensaje de error ('' si pasó).
+  async function errorDe(sql, params = []) {
+    await app.query('SAVEPOINT t014');
+    try { await app.query(sql, params); await app.query('RELEASE SAVEPOINT t014'); return ''; }
+    catch (e) { await app.query('ROLLBACK TO SAVEPOINT t014'); return e.message; }
+  }
+  const negado = (e) => /permission denied/i.test(e);
+
+  await comoNegocio(app, GUERO, async () => {
+    const e1 = await errorDe("UPDATE negocio SET slug = 'liga-robada' WHERE id = $1", [GUERO]);
+    revisar('T014 (a) la app no puede cambiar el slug de su negocio', negado(e1), e1 || 'cambió el slug (mal)');
+    const e3 = await errorDe('UPDATE negocio SET publicado_en = now() WHERE id = $1', [GUERO]);
+    const e3b = await errorDe('UPDATE negocio SET publicado_en = NULL WHERE id = $1', [GUERO]);
+    revisar('T014 (c) la app no puede poner publicado_en directo', negado(e3) && negado(e3b), e3 && e3b ? e3 : 'cambió publicado_en (mal)');
+    const eDel = await errorDe('DELETE FROM negocio WHERE id = $1', [GUERO]);
+    revisar('T014     la app no puede borrar negocios', negado(eDel), eDel || 'borró (mal)');
+    const ok = await app.query('UPDATE negocio SET nombre = nombre, vocabulario = vocabulario WHERE id = $1', [GUERO]);
+    revisar('T014     control: la app sí edita nombre/vocabulario de su negocio', ok.rowCount === 1, `filas=${ok.rowCount}`);
+  });
+
+  // (b) con un app.negocio_id inventado, insertar un negocio (nacería publicado por el DEFAULT) falla
+  const INVENTADO = '10000000-0000-4000-8000-0000000000ff';
+  await comoNegocio(app, INVENTADO, async () => {
+    const e2 = await errorDe("INSERT INTO negocio (id, slug, nombre, giro) VALUES ($1, 'negocio-pirata', 'Pirata', 'barbería')", [INVENTADO]);
+    revisar('T014 (b) la app no puede insertar negocios', negado(e2), e2 || 'insertó (mal)');
+  });
+
+  // (d) camino bueno: crear_negocio_alta → llenar el alta → publicar_alta. Todo se deshace al final.
+  await comoNegocio(app, null, async () => {
+    const nuevo = (await app.query(
+      "SELECT * FROM crear_negocio_alta('Prueba Candado T014', 'prueba-candado-t014', 'barbería', NULL, NULL)")).rows[0];
+    const antes = (await app.query('SELECT negocio_publicado($1) p', [nuevo.slug])).rows[0].p;
+    revisar('T014 (d) crear_negocio_alta crea el negocio SIN publicar', nuevo?.negocio_id && antes === false,
+      `slug=${nuevo?.slug} · publicado=${antes}`);
+
+    // Otra sesión (El Güero, sin alta) no puede publicar el alta ajena aunque la función sea SECURITY DEFINER
+    await app.query("SELECT set_config('app.negocio_id', $1, true)", [GUERO]);
+    const eAjena = await errorDe('SELECT * FROM publicar_alta(0)');
+    revisar('T014 (e) publicar_alta solo ve el alta de la sesión (otra sesión → sin alta)', /no tiene un alta/i.test(eAjena),
+      eAjena || 'publicó un alta ajena (mal)');
+
+    await app.query("SELECT set_config('app.negocio_id', $1, true)", [nuevo.negocio_id]);
+    await app.query("SELECT alta_guardar('persona', $1::jsonb, 'formulario')", [JSON.stringify({ nombre: 'Ana' })]);
+    await app.query("SELECT alta_guardar('servicio', $1::jsonb, 'formulario')",
+      [JSON.stringify({ nombre: 'Corte', duracion_min: 30, precio_centavos: 15000 })]);
+    await app.query("SELECT alta_guardar('horario', $1::jsonb, 'formulario')",
+      [JSON.stringify({ dias: [1, 2, 3], abre: '10:00', cierra: '18:00' })]);
+    // T-015: brincar a revisión directo ya no entra; se camina paso por paso como /alta/avanzar y /alta/saltar.
+    const eBrinco = await intento(app, "UPDATE alta SET paso = 'revision'");
+    revisar('T015 (a) la app no puede brincar de "negocio" a "revision"', /^AL422 /.test(eBrinco), eBrinco || 'brincó (mal)');
+    for (const paso of ['equipo', 'servicios', 'horarios', 'clientes']) await app.query('UPDATE alta SET paso = $1', [paso]);
+    const version = (await app.query("UPDATE alta SET paso = 'revision', clientes_saltado = true RETURNING version")).rows[0].version;
+    revisar('T015     control: avanzar paso por paso hasta revisión sí entra', Number.isInteger(version), `version=${version}`);
+    const ePublicado = await intento(app, "UPDATE alta SET paso = 'publicado'");
+    revisar('T015 (a) la app no puede poner paso = "publicado" directo', /^AL422 /.test(ePublicado), ePublicado || 'lo puso (mal)');
+
+    const pub = (await app.query('SELECT * FROM publicar_alta($1)', [version])).rows[0];
+    const despues = (await app.query('SELECT negocio_publicado($1) p', [nuevo.slug])).rows[0].p;
+    revisar('T014 (d) publicar_alta publica el negocio de la sesión', pub?.nuevo === true && despues === true,
+      `nuevo=${pub?.nuevo} · publicado=${despues}`);
+    const guero = (await app.query('SELECT count(*) FROM negocio WHERE id = $1', [GUERO])).rows[0].count;
+    revisar('T014 (e) sigue el aislamiento: la sesión nueva no ve a El Güero', Number(guero) === 0, `negocios de El Güero visibles=${guero}`);
+
+    // T-015 (b) publicar dos veces no duplica: la segunda responde nuevo = false y no escribe nada (R27).
+    const cuenta = async () => (await app.query(
+      'SELECT (SELECT count(*) FROM persona)::int p, (SELECT count(*) FROM servicio)::int s, (SELECT count(*) FROM horario)::int h')).rows[0];
+    const c1 = await cuenta();
+    const pub2 = (await app.query('SELECT * FROM publicar_alta($1)', [version])).rows[0];
+    const c2 = await cuenta();
+    revisar('T015 (b) publicar dos veces no duplica (la segunda: nuevo=false, sin escribir)',
+      pub2?.nuevo === false && JSON.stringify(c1) === JSON.stringify(c2) && c1.p === 1 && c1.s === 1,
+      `nuevo=${pub2?.nuevo} · antes=${JSON.stringify(c1)} · después=${JSON.stringify(c2)}`);
+    // …y no hay forma de regresar el alta publicada para publicar otra vez.
+    const eRegresa = await intento(app, "UPDATE alta SET paso = 'revision'");
+    revisar('T015 (b) la app no puede regresar un alta publicada a revisión', /^AL423 /.test(eRegresa), eRegresa || 'regresó (mal)');
+    const eVersion = await intento(app, 'UPDATE alta SET version = 0');
+    const ePubEn = await intento(app, 'UPDATE alta SET publicado_en = NULL');
+    const eNeg = await intento(app, 'UPDATE alta SET negocio_id = negocio_id');
+    revisar('T015 (c) la app no toca version, publicado_en ni negocio_id del alta',
+      [eVersion, ePubEn, eNeg].every(negado), [eVersion, ePubEn, eNeg].map((e) => e || 'cambió (mal)').join(' · '));
+    const eExtra = await intento(app, 'UPDATE alta SET canal_ultimo = $1', ['voz']);
+    revisar('T015     control: la app sí cambia canal_ultimo (lo usa /alta/datos)', eExtra === '', eExtra);
+  });
+
+  // T-015 (c) un negocio de la semilla (publicado, sin alta) no puede abrir un alta para "publicarse" otra vez
+  await comoNegocio(app, GUERO, async () => {
+    const eAlta = await intento(app, 'INSERT INTO alta (negocio_id, paso) VALUES ($1, $2)', [GUERO, 'revision']);
+    revisar('T015 (c) la app no puede crear un alta (solo crear_negocio_alta)', negado(eAlta), eAlta || 'la creó (mal)');
+  });
+
+  // T-015 (d) sin app.negocio_id en la sesión, publicar_alta responde "sin alta"
+  await comoNegocio(app, null, async () => {
+    await app.query("SELECT * FROM crear_negocio_alta('Prueba Sin Sesion T015', 'prueba-sin-sesion-t015', 'barbería', NULL, NULL)");
+    const eSin = await intento(app, 'SELECT * FROM publicar_alta(0)');
+    revisar('T015 (d) publicar_alta sin sesión responde "sin alta" (AL404)', /^AL404 .*no tiene un alta/i.test(eSin), eSin || 'publicó (mal)');
+    const eVer = await intento(app, 'SELECT alta_tomar_version(0)');
+    revisar('T015 (d) alta_tomar_version sin sesión responde "sin alta" (AL404)', /^AL404 /.test(eVer), eVer || 'subió versión (mal)');
+  });
+
+  // (e) aislamiento: no puede editar otro negocio ni con las columnas permitidas
+  await comoNegocio(app, GUERO, async () => {
+    const upd = await app.query("UPDATE negocio SET nombre = 'Intruso' WHERE id = $1", [LUPITA]);
+    revisar('T014 (e) editar el nombre de otro negocio afecta 0 filas', upd.rowCount === 0, `filas=${upd.rowCount}`);
+  });
+
   // app_clientes no es dueño: no puede apagar el candado ni leer _migraciones
   for (const [nombre, sql] of [
     ['     app_clientes no puede desactivar RLS', 'ALTER TABLE cliente DISABLE ROW LEVEL SECURITY'],
@@ -111,6 +228,43 @@ try {
   revisar('     negocio_publico de un slug inexistente devuelve NULL', nada === null);
 } finally {
   await app.end();
+}
+
+// T-015 (e) negocio en pausa (despublicado por nosotros) ---------------------------------
+// Despublicar solo lo hace el dueño de la base. publicar_alta es SECURITY DEFINER y se amarra a app.negocio_id,
+// así que llamarla aquí como dueño recorre el mismo código que desde la app. Todo con ROLLBACK.
+{
+  const dueno = await conectar(leerUrl('clientes-owner-dev'));
+  try {
+    await dueno.query('BEGIN');
+    const n = (await dueno.query(
+      "SELECT * FROM crear_negocio_alta('Prueba Pausa T015', 'prueba-pausa-t015', 'barbería', NULL, NULL)")).rows[0];
+    await dueno.query("SELECT set_config('app.negocio_id', $1, true)", [n.negocio_id]);
+    for (const [tipo, datos] of [
+      ['persona', { nombre: 'Ana' }],
+      ['servicio', { nombre: 'Corte', duracion_min: 30, precio_centavos: 15000 }],
+      ['horario', { dias: [1, 2, 3], abre: '10:00', cierra: '18:00' }],
+    ]) {
+      await dueno.query(`INSERT INTO alta_dato (negocio_id, alta_id, tipo, datos, estado, origen)
+        VALUES ($1, $2, $3, $4::jsonb, 'confirmado', 'formulario')`, [n.negocio_id, n.alta_id, tipo, JSON.stringify(datos)]);
+    }
+    const v = (await dueno.query("UPDATE alta SET paso = 'revision' WHERE id = $1 RETURNING version", [n.alta_id])).rows[0].version;
+    const p1 = (await dueno.query('SELECT * FROM publicar_alta($1)', [v])).rows[0];
+    await dueno.query('UPDATE negocio SET publicado_en = NULL WHERE id = $1', [n.negocio_id]); // en pausa
+    const ePausa = await intento(dueno, 'SELECT * FROM publicar_alta($1)', [v + 1]);
+    revisar('T015 (e) republicar un negocio en pausa es rechazado (AL423)', p1?.nuevo === true && /^AL423 /.test(ePausa),
+      `primera: nuevo=${p1?.nuevo} · segunda: ${ePausa || 'publicó otra vez (mal)'}`);
+    // Aunque alguien regresara el alta a revisión por debajo, publicado_en del alta lo delata.
+    await dueno.query("UPDATE alta SET paso = 'revision' WHERE id = $1", [n.alta_id]);
+    const v2 = (await dueno.query('SELECT version FROM alta WHERE id = $1', [n.alta_id])).rows[0].version;
+    const eRegreso = await intento(dueno, 'SELECT * FROM publicar_alta($1)', [v2]);
+    const personas = (await dueno.query('SELECT count(*)::int c FROM persona WHERE negocio_id = $1', [n.negocio_id])).rows[0].c;
+    revisar('T015 (e) un alta ya publicada que vuelve a revisión no copia otra vez (AL423)',
+      /^AL423 /.test(eRegreso) && personas === 1, `${eRegreso || 'publicó otra vez (mal)'} · personas=${personas}`);
+  } finally {
+    await dueno.query('ROLLBACK');
+    await dueno.end();
+  }
 }
 
 // (e) R14 · llaves cruzadas ----------------------------------------------------------

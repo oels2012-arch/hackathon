@@ -21,3 +21,17 @@
 - 2026-12-11: T-010 Cimientos DONE. Contrato apps/shared, esqueleto apps/*, BD clientes (RLS forzado, roles separados, semilla El Güero Barbería), API base publicada (rastreo, errores, porNegocio, sesión, CSRF, IA con breaker). Revisor independiente sin bloqueantes. Pendiente post-hackathon: apagar DEMO y localhost en ORIGENES.
 - 2026-12-11: adr/0006 agentes mínimos: 2 con IA (asistente del dueño con modos alta/panel, lector); llenahuecos y 'qué falta' son reglas. Fase 2: modelo local cuantizado.
 - 2026-12-11: Eddy: todo cambio que funcione se sube a main al momento (sin PR en hackathon). Aviso automático de cambios nuevos en main (.claude/hooks/novedades-main.sh) + init.sh revisa si estás al día.
+- 2026-12-11: Eddy aprobó el logo de Diego: YAKéDO en Archivo Black, la é es un reloj que marca las 3, las manos en pistolita sustituyen a los ¡ !. DESIGN.md actualizado.
+- 2026-12-11: Eddy aprobó como base el design system de Diego: menta #00A76C, un color por sección, Archivo Black / Archivo / Space Mono, brutalista, loader del reloj. Se integra en design-system/ cuando Diego lo suba.
+- 2026-12-11: Eddy (spec T-091): las pláticas de WhatsApp se guardan en Neon, no en D1. Sin ADR de cambio.
+- 2026-12-11 noche: tanda 1 de subagentes: T-070 guion borrador, T-012 spec, T-013 prueba de sesión (falta Safari real), T-014 candado en negocio (revisor: aprobar; mejora pendiente: candado en tabla alta). Todo en main.
+- 2026-12-11 noche: Eddy dio sí a todo lo recomendado: (a) 5 cambios de contrato de Diego (cancelar dueño en panel / cliente con liga única sin cuenta; rutas reales de llenahuecos y alta; formas de 4 vistas; quitar /panel/preguntar); (b) spec T-012 aprobada con 3 decisiones (aceptado solo en Lector; potente solo respaldo; ElevenLabs propio como respaldo de la voz); (c) spec T-050 web aprobada; (d) PRODUCT.md dice Reagendamiento (regla sin IA).
+- 2026-12-11 noche: producción (Neon main) solo tiene 0001. El candado 0601 depende de 0201–0501 de Diego: se aplica todo junto cuando se despliegue el back unificado, no suelto.
+- 2026-12-11 noche: T-012 tareas 2-7 (escalera, tope, bitácora sin texto, puerto OpenRouter con candado anti doble cobro) en main tras 3 rondas de revisor. Carrera simultánea aceptada para hackathon.
+- 2026-12-11 (noche): Eddy aprobó la lista de Diego para trabajar de noche:
+  1) Eddy le manda por medio privado `clientes-dev.env` y también `interno.env` (de ~/.deskathon-secretos/). 2) Accesos: ya estaban (Cloudflare Administrator en las 2 cuentas Deskathon, Neon en deskathon-*); Diego entra con su propia cuenta.
+  3) El Lector tiene su llave propia de OpenRouter (separada de la del asistente), puesta con `wrangler secret put`; falta el sí de Diego a adr/0007 y que T-012 llegue a main.
+  4) Diego aprueba solo las specs de su carril (T-020, T-040, T-060, Lector). Puede cambiar apps/shared esta noche si init.sh queda en verde y deja 📣 en current.md (cubre sus 5 cambios de contrato pendientes).
+  5) Carriles: pantalla + modo alta = Eddy; Lector = Diego. features.json y AGENTS.md actualizados.
+  6) T-090 y T-091 pasan a después del hackathon (anotadas en features.json); la Recepcionista pedirá ADR nuevo por adr/0006.
+  7) Seguridad antes de la entrega: sin llaves en código ni historial (revisado: solo llaves de prueba); quitar localhost de ORIGENES en producción; DEMO se queda hasta después de presentar.

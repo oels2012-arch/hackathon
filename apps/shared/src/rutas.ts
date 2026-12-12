@@ -6,6 +6,27 @@
 import { z } from 'zod';
 import { NegocioPublicoEsquema, NegocioEsquema, SlugEsquema } from './entidades';
 import { PreguntaPanelEsquema, RespuestaPanelEsquema, VistaPorRutaEsquema } from './vistas';
+import {
+  CitaMarcadaEsquema, NotaClienteEsquema, NotaEntradaEsquema, PanelAgendaEsquema, PanelClientesEntradaEsquema, PanelClientesEsquema,
+  PanelDatosEntradaEsquema, PanelDatosEsquema, PanelFichaEntradaEsquema, PanelFichaEsquema, PanelInicioEsquema,
+  PanelListaEsperaEntradaEsquema, PanelListaEsperaEsquema, PanelVentanaEntradaEsquema, PanelVentasEsquema, PanelVistaEntradaEsquema,
+  PanelVistaEsquema,
+} from './panel';
+import {
+  AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
+  DisponibilidadEntradaEsquema, DisponibilidadEsquema,
+} from './reservas';
+import {
+  AnotadoEsquema, AnotarListaEsperaEntradaEsquema, AvisosHuecosEsquema, ListaEsperaEsquema, OfertaPublicaEsquema,
+  OfertaRespondidaEsquema, QuitadoEsquema, QuitarListaEsperaEntradaEsquema, ResponderOfertaEntradaEsquema,
+  RespuestaAccionAvisoEsquema,
+} from './llenahuecos';
+import {
+  AplicarPlantillaEntradaEsquema, ArchivoSubidoEsquema, AvanceAltaEsquema, DecidirPropuestasEntradaEsquema, EmpezarAltaEntradaEsquema,
+  GuardarDatoEntradaEsquema, MoverAltaEntradaEsquema, PedirArchivoEntradaEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
+  PublicadoAltaEsquema, RevisionAltaEsquema, SiguienteAltaEsquema, SubirArchivoEntradaEsquema, VolverAltaEntradaEsquema,
+} from './alta';
+import type { HERRAMIENTAS_ALTA } from './herramientas';
 
 export const PENDIENTE = 'pendiente del dueño' as const;
 type Pendiente = typeof PENDIENTE;
@@ -23,6 +44,8 @@ export interface DefinicionRuta {
   dueno: Dueno;
   acceso: Acceso;
   descripcion: string;
+  /** Herramienta del asistente (HERRAMIENTAS_ALTA) que respalda esta ruta, si la hay. */
+  herramienta?: keyof typeof HERRAMIENTAS_ALTA;
   /** Parámetros de la ruta (":slug", ":id", ":vista"). */
   parametros?: z.ZodType;
   entrada?: z.ZodType | Pendiente;
@@ -57,29 +80,54 @@ export const RUTAS = {
   sesionDemo: { metodo: 'POST', ruta: '/sesion/demo', cajon: 'base', dueno: 'infra', acceso: 'demo', descripcion: 'Entrar como dueño del negocio de ejemplo (solo con modo demo).', salida: SesionDemoEsquema },
 
   // ── Reservas (Diego, T-020) ────────────────────────────────────────────────
-  disponibilidad: { metodo: 'GET', ruta: '/negocios/:slug/disponibilidad', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Huecos libres por servicio, persona y día.', parametros: SlugParam, entrada: PENDIENTE, salida: PENDIENTE },
-  crearCita: { metodo: 'POST', ruta: '/negocios/:slug/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente final aparta una cita (sin traslapes).', parametros: SlugParam, entrada: PENDIENTE, salida: PENDIENTE },
-  cancelarCita: { metodo: 'POST', ruta: '/citas/:id/cancelar', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Cancelar una cita; avisa al llenahuecos sin esperar a la IA.', parametros: IdParam, entrada: PENDIENTE, salida: PENDIENTE },
-  listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: PENDIENTE, salida: PENDIENTE },
+  disponibilidad: { metodo: 'GET', ruta: '/negocios/:slug/disponibilidad', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Huecos libres por servicio, persona y día.', parametros: SlugParam, entrada: DisponibilidadEntradaEsquema, salida: DisponibilidadEsquema },
+  crearCita: { metodo: 'POST', ruta: '/negocios/:slug/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente final aparta una cita (sin traslapes).', parametros: SlugParam, entrada: CrearCitaEntradaEsquema, salida: CitaCreadaEsquema },
+  cancelarCitaConLiga: { metodo: 'POST', ruta: '/citas/cancelar/:token', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente cancela con su liga privada; avisa al llenahuecos sin esperar.', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), salida: CitaCanceladaEsquema },
+  cancelarCita: { metodo: 'POST', ruta: '/citas/:id/cancelar', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño cancela una cita de su negocio; avisa al llenahuecos sin esperar a la IA.', parametros: IdParam, salida: CitaCanceladaEsquema },
+  listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: AgendaEntradaEsquema, salida: AgendaEsquema },
+  crearCitaDueno: { metodo: 'POST', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño aparta a mano (mismas reglas que la liga, sin el margen de 30 min).', entrada: CrearCitaEntradaEsquema, salida: CitaCreadaEsquema },
 
-  // ── Alta platicada (Diego, T-021) ──────────────────────────────────────────
-  iniciarAlta: { metodo: 'POST', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Empieza el alta de un negocio nuevo.', entrada: PENDIENTE, salida: PENDIENTE },
-  verAlta: { metodo: 'GET', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Avance del alta.', salida: PENDIENTE },
-  editarAlta: { metodo: 'PATCH', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Guardar respuestas del alta.', entrada: PENDIENTE, salida: PENDIENTE },
-  subirArchivoAlta: { metodo: 'POST', ruta: '/alta/archivos', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Subir foto, PDF o Excel (va a R2).', entrada: PENDIENTE, salida: PENDIENTE },
-  leerAlta: { metodo: 'POST', ruta: '/alta/leer', cajon: 'lector', dueno: 'Diego', acceso: 'dueno', descripcion: 'El lector saca servicios, precios, horarios y clientes de los archivos.', entrada: PENDIENTE, salida: PENDIENTE },
-  faltantesAlta: { metodo: 'GET', ruta: '/alta/faltantes', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Qué falta por preguntar al dueño.', salida: PENDIENTE },
+  // ── Alta platicada (Diego, T-021) · back de las herramientas del asistente (adr/0006) y de la pantalla ─────
+  // `herramienta`: la herramienta de HERRAMIENTAS_ALTA que respalda la ruta (las llama el asistente de voz).
+  iniciarAlta: { metodo: 'POST', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'publico', descripcion: 'Empieza el alta: crea el negocio (sin publicar), su alta y la sesión del dueño.', entrada: EmpezarAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  verAlta: { metodo: 'GET', ruta: '/alta', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Avance completo del alta (voz y pantalla leen lo mismo).', salida: AvanceAltaEsquema },
+  siguientePreguntaAlta: { metodo: 'GET', ruta: '/alta/siguiente', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'siguiente_pregunta', descripcion: 'Qué preguntar ahora (regla, sin IA) y con qué herramienta guardar la respuesta.', salida: SiguienteAltaEsquema },
+  guardarDatoAlta: { metodo: 'POST', ruta: '/alta/datos', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'guardar_dato', descripcion: 'Guarda (confirmado) un dato que dijo el dueño; completa o confirma el que ya existe con el mismo nombre.', entrada: GuardarDatoEntradaEsquema, salida: AvanceAltaEsquema },
+  aplicarPlantillaAlta: { metodo: 'POST', ruta: '/alta/plantilla', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'aplicar_plantilla', descripcion: 'Giro y vocabulario propuesto según la plantilla; devuelve servicios de ejemplo sin guardarlos.', entrada: AplicarPlantillaEntradaEsquema, salida: PlantillaAplicadaEsquema },
+  pedirArchivoAlta: { metodo: 'POST', ruta: '/alta/pedir-archivo', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'pedir_archivo', descripcion: 'Qué decirle al dueño para que suba su lista y adónde se sube.', entrada: PedirArchivoEntradaEsquema, salida: PedirArchivoEsquema },
+  subirArchivoAlta: { metodo: 'POST', ruta: '/alta/archivos', cajon: 'lector', dueno: 'Diego', acceso: 'dueno', descripcion: 'Sube foto, PDF, Excel o CSV (JSON con base64). El Lector lo lee y solo PROPONE datos.', entrada: SubirArchivoEntradaEsquema, salida: ArchivoSubidoEsquema },
+  decidirPropuestasAlta: { metodo: 'POST', ruta: '/alta/propuestas', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Confirma, corrige o descarta lo propuesto.', entrada: DecidirPropuestasEntradaEsquema, salida: AvanceAltaEsquema },
+  avanzarAlta: { metodo: 'POST', ruta: '/alta/avanzar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Pasa al siguiente paso si al actual no le falta nada.', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  saltarAlta: { metodo: 'POST', ruta: '/alta/saltar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Salta el paso de clientes (el único opcional).', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  volverAlta: { metodo: 'POST', ruta: '/alta/volver', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Regresa a un paso anterior.', entrada: VolverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  revisionAlta: { metodo: 'GET', ruta: '/alta/revision', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Resumen completo antes de publicar.', salida: RevisionAltaEsquema },
+  publicarAlta: { metodo: 'POST', ruta: '/alta/publicar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Publica (todo o nada, una sola vez) y devuelve la liga de reservas; avisa a interno sin esperar.', entrada: MoverAltaEntradaEsquema, salida: PublicadoAltaEsquema },
 
   // ── Panel del cliente (Eddy, T-030) ────────────────────────────────────────
-  vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'Datos de una vista del panel (agenda, clientes, lista_espera, ventas).', parametros: z.object({ vista: VistaPorRutaEsquema }), salida: PENDIENTE },
+  vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Datos de una vista (agenda, clientes, lista_espera, ventas) con periodo y persona opcionales: respalda la herramienta mostrar_vista.', parametros: z.object({ vista: VistaPorRutaEsquema }), entrada: PanelVistaEntradaEsquema, salida: PanelVistaEsquema },
+  panelInicio: { metodo: 'GET', ruta: '/panel/inicio', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Contadores de hoy: citas, por marcar, en espera y vendido.', salida: PanelInicioEsquema },
+  panelAgenda: { metodo: 'GET', ruta: '/panel/agenda', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas de un periodo o rango (hasta 31 días), con filtro por persona.', entrada: PanelVentanaEntradaEsquema, salida: PanelAgendaEsquema },
+  panelClientes: { metodo: 'GET', ruta: '/panel/clientes', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes con última visita y visitas; búsqueda y paginación.', entrada: PanelClientesEntradaEsquema, salida: PanelClientesEsquema },
+  panelFicha: { metodo: 'GET', ruta: '/panel/clientes/:id', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Ficha de un cliente: resumen, historial y notas.', parametros: IdParam, entrada: PanelFichaEntradaEsquema, salida: PanelFichaEsquema },
+  panelListaEspera: { metodo: 'GET', ruta: '/panel/lista-espera', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Lista de espera vigente (solo lectura).', entrada: PanelListaEsperaEntradaEsquema, salida: PanelListaEsperaEsquema },
+  panelVentas: { metodo: 'GET', ruta: '/panel/ventas', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Ventas de un periodo o rango: total, por persona, por servicio y por día.', entrada: PanelVentanaEntradaEsquema, salida: PanelVentasEsquema },
+  panelDatos: { metodo: 'GET', ruta: '/panel/datos', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Números para responder_en_pantalla: 5 consultas × 3 periodos × agrupar por día, persona o servicio.', entrada: PanelDatosEntradaEsquema, salida: PanelDatosEsquema },
+  marcarAtendida: { metodo: 'POST', ruta: '/panel/citas/:id/atendida', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Marca una cita que ya empezó como atendida (repetirlo es seguro).', parametros: IdParam, salida: CitaMarcadaEsquema },
+  marcarNoVino: { metodo: 'POST', ruta: '/panel/citas/:id/no-vino', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Marca una cita que ya empezó como no vino (repetirlo es seguro).', parametros: IdParam, salida: CitaMarcadaEsquema },
+  agregarNota: { metodo: 'POST', ruta: '/panel/clientes/:id/notas', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Agrega una nota con fecha a la ficha del cliente.', parametros: IdParam, entrada: NotaEntradaEsquema, salida: NotaClienteEsquema },
   preguntarPanel: { metodo: 'POST', ruta: '/panel/preguntar', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'El orbe convierte una pregunta en una pantalla de respuesta.', entrada: PreguntaPanelEsquema, salida: RespuestaPanelEsquema },
 
   // ── Llenahuecos (Diego) ────────────────────────────────────────────────────
-  verListaEspera: { metodo: 'GET', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes en lista de espera.', salida: PENDIENTE },
-  agregarListaEspera: { metodo: 'POST', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: PENDIENTE, descripcion: 'Anotar a alguien en la lista de espera.', entrada: PENDIENTE, salida: PENDIENTE },
-  verOfertas: { metodo: 'GET', ruta: '/ofertas', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Propuestas del llenahuecos para huecos que se liberaron.', salida: PENDIENTE },
-  aprobarOferta: { metodo: 'POST', ruta: '/ofertas/:id/aprobar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño aprueba una propuesta.', parametros: IdParam, salida: PENDIENTE },
-  rechazarOferta: { metodo: 'POST', ruta: '/ofertas/:id/rechazar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño rechaza una propuesta.', parametros: IdParam, salida: PENDIENTE },
+  anotarListaEspera: { metodo: 'POST', ruta: '/negocios/:slug/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente se anota en la lista de espera desde la página de reservas.', parametros: SlugParam, entrada: AnotarListaEsperaEntradaEsquema, salida: AnotadoEsquema },
+  verListaEspera: { metodo: 'GET', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Clientes activos en lista de espera (las vencidas por fecha se marcan al leer).', salida: ListaEsperaEsquema },
+  agregarListaEspera: { metodo: 'POST', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño anota a alguien en la lista de espera.', entrada: AnotarListaEsperaEntradaEsquema, salida: AnotadoEsquema },
+  quitarListaEspera: { metodo: 'DELETE', ruta: '/lista-espera', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Quitar a alguien de la lista de espera (?id=).', entrada: QuitarListaEsperaEntradaEsquema, salida: QuitadoEsquema },
+  verAvisosHuecos: { metodo: 'GET', ruta: '/llenahuecos/avisos', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Huecos que se liberaron y a quién proponer ("Luis puede a las 4 pm, ¿le aviso?"). Vence al leer.', salida: AvisosHuecosEsquema },
+  avisarOferta: { metodo: 'POST', ruta: '/llenahuecos/ofertas/:id/avisar', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño dice "sí, avísale": sale el mensaje con su liga. Es lo único que le escribe al cliente.', parametros: IdParam, salida: RespuestaAccionAvisoEsquema },
+  otroOferta: { metodo: 'POST', ruta: '/llenahuecos/ofertas/:id/otro', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Saltar a este candidato y proponer al siguiente.', parametros: IdParam, salida: RespuestaAccionAvisoEsquema },
+  dejarLibreOferta: { metodo: 'POST', ruta: '/llenahuecos/ofertas/:id/dejar-libre', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'dueno', descripcion: 'Dejar el hueco libre (no avisar a nadie).', parametros: IdParam, salida: RespuestaAccionAvisoEsquema },
+  verOfertaPublica: { metodo: 'GET', ruta: '/ofertas/:token', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'publico', descripcion: 'El candidato ve solo su oferta con su liga privada.', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), salida: OfertaPublicaEsquema },
+  responderOferta: { metodo: 'POST', ruta: '/ofertas/:token', cajon: 'llenahuecos', dueno: 'Diego', acceso: 'publico', descripcion: 'El candidato acepta (se crea su cita) o rechaza (se propone al siguiente).', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), entrada: ResponderOfertaEntradaEsquema, salida: OfertaRespondidaEsquema },
 } as const satisfies Record<string, DefinicionRuta>;
 
 export type NombreRuta = keyof typeof RUTAS;

@@ -85,6 +85,58 @@
   --orbe-grande: min(72vw, 19rem, 34dvh);
   --orbe-chico: 3rem;
   --barra-movil: 4.75rem;
+
+  /*
+   * T-031 · Un color por sección, emparentados: misma luz y fuerza, solo gira el tono.
+   * Hoy = menta (marca) · Citas = azul · Clientes = ámbar · Ventas = naranja · Equipo = violeta · Configuración = gris morado.
+   * -suave: fondo de botones/pastillas · -luz: lo que pinta el fondo del escenario.
+   */
+  --seccion-hoy: oklch(60% 0.15 162);
+  --seccion-citas: oklch(57% 0.16 252);
+  --seccion-clientes: oklch(68% 0.15 75);
+  --seccion-ventas: oklch(64% 0.17 48);
+  --seccion-equipo: oklch(56% 0.18 298);
+  --seccion-config: oklch(54% 0.05 300);
+  --seccion-hoy-suave: oklch(93% 0.05 162);
+  --seccion-citas-suave: oklch(92% 0.045 252);
+  --seccion-clientes-suave: oklch(94% 0.06 78);
+  --seccion-ventas-suave: oklch(93% 0.055 50);
+  --seccion-equipo-suave: oklch(93% 0.045 298);
+  --seccion-config-suave: oklch(93% 0.018 300);
+  --seccion-hoy-luz: oklch(86% 0.1 162 / 0.6);
+  --seccion-citas-luz: oklch(84% 0.09 252 / 0.6);
+  --seccion-clientes-luz: oklch(89% 0.1 78 / 0.65);
+  --seccion-ventas-luz: oklch(87% 0.1 50 / 0.6);
+  --seccion-equipo-luz: oklch(85% 0.09 298 / 0.6);
+  --seccion-config-luz: oklch(86% 0.035 300 / 0.6);
+  --tinta-clara: oklch(99% 0 0);
+  --tinta-oscura: oklch(22% 0.035 205);
+  --seccion-hoy-tinta: var(--tinta-oscura);
+  --seccion-citas-tinta: var(--tinta-clara);
+  --seccion-clientes-tinta: var(--tinta-oscura);
+  --seccion-ventas-tinta: var(--tinta-oscura);
+  --seccion-equipo-tinta: var(--tinta-clara);
+  --seccion-config-tinta: var(--tinta-clara);
+
+  /* Escenario: profundidad del fondo, cambio de toma y orbe vivo */
+  --fondo-reja: oklch(24% 0.035 205 / 0.07);
+  --fondo-paso-reja: 2.75rem;
+  --parallax-1: 10px;
+  --parallax-2: 26px;
+  --parallax-3: 48px;
+  --dur-barrido: 760ms;
+  --dur-vuelo: 620ms;
+  --dur-respira: 4.2s;
+  --dur-pregunta: 3800ms;
+  --dur-loader: 600ms;
+  --curva-barrido: cubic-bezier(0.7, 0, 0.2, 1);
+  --orbe-escenario: min(56vw, 16rem, 30dvh);
+  --orbe-cerca: 1.1;
+  --menu-radio: min(36vw, 9.5rem);
+  --menu-boton: 4rem;
+  --lado-boton: 4.5rem;
+  --anillo: 1.75rem;
+  --senal-borde: 3px;
 }
 
 /* Noche: tinta profunda; las luces brillan más */
@@ -125,4 +177,28 @@
   --orbe-3: oklch(74% 0.17 295);
   --orbe-ojos: oklch(97% 0.01 175);
   --orbe-brillo: oklch(76% 0.17 158 / 0.22);
+
+  --seccion-hoy: oklch(76% 0.15 162);
+  --seccion-citas: oklch(72% 0.14 252);
+  --seccion-clientes: oklch(81% 0.14 78);
+  --seccion-ventas: oklch(76% 0.15 50);
+  --seccion-equipo: oklch(72% 0.16 298);
+  --seccion-config: oklch(72% 0.05 300);
+  --seccion-hoy-suave: oklch(30% 0.07 162);
+  --seccion-citas-suave: oklch(30% 0.07 252);
+  --seccion-clientes-suave: oklch(32% 0.06 78);
+  --seccion-ventas-suave: oklch(31% 0.07 50);
+  --seccion-equipo-suave: oklch(30% 0.08 298);
+  --seccion-config-suave: oklch(29% 0.025 300);
+  --seccion-hoy-luz: oklch(42% 0.12 162 / 0.5);
+  --seccion-citas-luz: oklch(40% 0.12 252 / 0.5);
+  --seccion-clientes-luz: oklch(45% 0.1 78 / 0.45);
+  --seccion-ventas-luz: oklch(44% 0.12 50 / 0.45);
+  --seccion-equipo-luz: oklch(38% 0.14 298 / 0.5);
+  --seccion-config-luz: oklch(36% 0.04 300 / 0.5);
+  --seccion-citas-tinta: var(--tinta-oscura);
+  --seccion-equipo-tinta: var(--tinta-oscura);
+  --seccion-config-tinta: var(--tinta-oscura);
+  --tinta-oscura: oklch(17% 0.03 210);
+  --fondo-reja: oklch(96% 0.01 175 / 0.06);
 }

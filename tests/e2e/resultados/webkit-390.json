@@ -1,0 +1,28 @@
+{
+  "proyecto": "webkit-390",
+  "navegador": "webkit",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "origenPagina": "https://deskathon-panel.deskathon-clientes.workers.dev",
+  "demo": {
+    "status": 200,
+    "ok": true,
+    "cuerpo": "{\"negocio\":{\"id\":\"10000000-0000-4000-8000-000000000001\",\"slug\":\"el-guero-barberia\",\"nombre\":\"El Güero Barbería\"}}"
+  },
+  "yo": {
+    "status": 200,
+    "ok": true,
+    "cuerpo": "{\"negocio\":{\"id\":\"10000000-0000-4000-8000-000000000001\",\"slug\":\"el-guero-barberia\",\"nombre\":\"El Güero Barbería\",\"giro\":\"barbería\",\"zona_horaria\":\"America/Mexico_City\",\"vocabulario\":{\"cliente\":\"cliente\",\"clientes\":\"clientes\",\"persona\":\"barbero\",\"personas\":\"barberos\",\"lugar\":\"silla\",\"lugares\":\"sillas\",\"servicio\":\"servicio\",\"servicios\":\"servicios\"},\"creado\":\"2026-12-11T22:12:31.782Z\"}}"
+  },
+  "cookieGuardada": {
+    "dominio": "deskathon-api-clientes.deskathon-clientes.workers.dev",
+    "sameSite": "None",
+    "secure": true,
+    "httpOnly": true
+  },
+  "consola": [],
+  "pasa": true,
+  "fecha": "2026-12-12T01:06:57.822Z"
+}

@@ -34,3 +34,63 @@
 - Pedir a Diego: sí a `apps/shared/src/vistas.ts` (T-030 #1) y a adr/0007.
 - **12 dic (web, Eddy):** T-050 web v2 publicada en https://deskathon-web.deskathon-clientes.workers.dev (orbe, stickers planos, video de ejemplo en scroll, carril curvo con capturas del panel, colección de giros). Cabeceras de seguridad (CSP con hash, HSTS, sin iframes). T-001 cancelada. Pendiente: sí de Eddy a textos propuestos, prueba en celular real y Safari.
 - **12 dic (web, handoff):** rediseño v3 en curso (minimalista tipo Genie: Geist, un solo fondo, íconos de línea sin cajas, orbe que reacciona al cursor con ojos expresivos, video por scroll con dictado en partículas, palabras gigantes "Hablas. / Apartan. / ¡Ya quedó!" letra por letra desde lados opuestos, frase que se arma paso a paso, celular que se transforma en vez de tarjetas, plan con textura por pasos, footer con wordmark gigante). Lista completa en `design-system/decisiones.md` y en el handoff del chat. Pendiente: revisar capturas `scratchpad/web-shots-v3`, build, `npx wrangler deploy` (deskathon-web, cuenta Deskathon Clientes), videos de referencia de Eddy.
+
+## Back de Diego unificado (rama t-100-back, 11 dic noche) — para Eddy y su Claude
+- Back completo sobre el Cimientos de main: reservas, alta + lector (respaldo de las 4 herramientas del modo alta), llenahuecos sin IA, panel solo datos (respaldo de `mostrar_vista` y `responder_en_pantalla`), api-interna con avisos firmados. Base local PGlite para tests sin red; producción sigue con Neon como antes. 735 tests verdes (7 de Neon saltados sin `.dev.vars`).
+- **⚠️ Hueco de seguridad en 0001 (lo resuelve Eddy):** `app_clientes` tiene permiso completo sobre `negocio`: puede cambiar el `slug` de su negocio (apropiarse de una liga) y, con un `app.negocio_id` inventado, insertar un negocio ya publicado sin pasar por el alta. Propuesta: quitar `INSERT` y `UPDATE (slug, publicado_en)` a `app_clientes`; crear y publicar solo por funciones `SECURITY DEFINER` (`crear_negocio_alta`, `publicar_alta`) + test. Detalle en `db/clientes/MAPEO.md`.
+- **Contrato que necesita el sí de Eddy (`apps/shared`):** 1) `POST /citas/:id/cancelar` pasa a ser del dueño; el cliente cancela con `POST /citas/cancelar/:token`. 2) Rutas reales del llenahuecos reemplazan las provisionales. 3) Formas de las 4 vistas y `/panel/datos` (`apps/shared/src/panel.ts`). 4) Quitar `/panel/preguntar` (adr/0006). 5) Rutas reales del alta y campo opcional `herramienta` en `DefinicionRuta`.
+- **Decidir:** con las 4 herramientas del modo alta la voz no puede avanzar de paso ni publicar (hoy lo hace la pantalla con `accion` de `/alta/siguiente`). ¿Se agrega herramienta `avanzar`/`publicar`? Subida de archivos es JSON base64 (el candado CSRF solo deja JSON).
+- **Migraciones nuevas sin aplicar en Neon:** 0201, 0301, 0401, 0501 y `db/interno/0601`. Antes de aplicar en `dev`, revisar con Diego.
+- Diego aún no da el sí a adr/0007 (OpenRouter); el puerto IA del back ya es neutral al proveedor.
+- **Panel T-030 (11 dic noche):** publicado en https://deskathon-panel.deskathon-clientes.workers.dev con datos de ejemplo. Asistente real en ElevenLabs (`agent_2801m9kr7mgheqrvwst1360z4yk8`, voz IQUORA `5Fn67DOUB7bmJYb8tMaH`, LLM claude-haiku-5-5) con 3 client tools; texto probado en la nube (~1 s, cifras exactas). Voz con micrófono: falta prueba humana. Eddy decidió: el **alta la hacemos nosotros** (antes Diego) y en el panel se dice **Reagendamiento**. Pendiente: loader, alta por voz/texto, candado de dominio del agente, cambiar LLM a OpenRouter cuando esté T-012.
+- **Traspaso de la sesión panel (11 dic noche):** ver `progress/handoff-panel.md` (alta por subagente, Whisper + voz IQUORA, motion graphics, tipografía).
+
+## 📣 Pedido de la sesión panel a INFRAESTRUCTURA (11 dic noche, Eddy)
+Eddy quiere arrancar las conexiones. Necesitamos en la base de clientes (carril db/ y api-clientes/base):
+1. **Plan del negocio:** gratis / pro / recepcionista + id de cliente y suscripción de Stripe (modo prueba, Stripe de Eddy). Ruta de webhook de Stripe en api-clientes.
+2. **Conexiones por negocio** (Composio: un proyecto nuestro, cada negocio = un usuario): qué app, estado, fecha.
+3. **Histórico de cambios** (quién, qué, antes → después, voz o clic) para el botón de histórico y deshacer.
+Detalle completo: `specs/T-031/propuesta.md` (borrador, falta el sí de Eddy). Llaves: Eddy las pone con `wrangler secret put`.
+Al back de Diego le faltan: mover/reagendar cita, registrar venta con monto, agregar cliente directo, sillas del local.
+
+## Notas para Diego de la sesión infraestructura (11 dic noche)
+- **T-014/T-015 en main:** candados `0601` (negocio) y `0602` (alta). Aplicados solo en Neon `dev`. `publicar_alta`, `alta_tomar_version` y `alta_registrar_archivo` ahora son SECURITY DEFINER (misma firma). Doble publicar = `nuevo=false` sin duplicar; negocio en pausa = AL423. Producción solo tiene `0001`: se aplica todo junto cuando se despliegue el back unificado.
+- **Pendiente tuyo (Lector):** sin IA, usar `FRASES_SIN_IA.lector` (ofrecer Excel o escribir); pasar `reintentable: reintentableIA` en la llamada a IA; marcar `aceptado` en `ia_ejecucion` al confirmar/corregir (T-012 tarea 11). Llega cuando se integre la rama `t-012-ia-openrouter`.
+- **Abierto:** la app aún escribe directo en `archivo` y `alta_dato` (salta el tope de 10 archivos y puede marcar confirmado). Cerrarlo pide pasar `alta_guardar`/`alta_decidir` a SECURITY DEFINER y tocar `alta/index.ts:165`.
+
+## 📣 Panel → INFRAESTRUCTURA: 2 pendientes de T-034 Conexiones (11 dic noche)
+1. Dejar pasar el webhook de Meta por el candado CSRF de `src/base/` (Meta no manda origen; la ruta ya verifica la firma `X-Hub-Signature-256` con META_APP_SECRET). Solo esa ruta.
+2. Revisar la línea que el agente de Conexiones agregó en `apps/api-clientes/src/index.ts` para registrar sus rutas (fuera de su carril), y si conviene un código de error compartido para "servicio externo caído".
+Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investigacion/10-composio-whatsapp-instagram.md` (Composio no avisa mensajes entrantes → se recibe con webhook de Meta, gratis).
+
+## Alta T-021 — pantalla (11 dic noche, Implementer)
+- **En main:** `/alta` en el panel (`apps/panel/src/alta/`). UNA pregunta a la vez de `/alta/siguiente`. Modo texto = pregunta grande + campo (sin orbe); modo voz = orbe. Botón de la esquina cambia voz ⇄ texto sin perder la pregunta (relee `/alta`). Subir foto → Lector → "3 servicios" que cuenta + nombres en cascada (Todo bien / Corregir / Quitar) → revisión con cifras → "Sí, publicar" → liga.
+- **Evidencia:** 19 pruebas en `apps/panel/test/alta.test.ts` (publicar solo con sí, 409 relee sin duplicar, 401 al inicio, >10 MB no se manda, respaldo por escrito). Recorrido completo contra la API real en local (PGlite + Lector simulado): `progress/capturas/t021-*-390.png` y `-1440.png` (inicio, giro, pregunta, lector, falta, revision, publicado, voz, tab).
+- **Espera:** voz del alta → Eddy aprueba `specs/T-021/prompt-modo-alta.md`, se crea la rama de ElevenLabs y su id va en `VITE_ELEVENLABS_RAMA_ALTA`. `avanzar`/`publicar` por voz → T-105 (Diego), listos con `CON_P1 = false`.
+- **Fuera del carril (mínimo):** `apps/panel/src/main.tsx` monta `/alta` (carga aparte). `useAsistente.ts` NO se tocó (la voz del alta vive en `alta/useVozAlta.ts`).
+- **No verificado:** voz real (sin rama), la API desplegada aún no tiene `/alta` (404), y la liga usa `deskathon-reservas…/negocios/<slug>` (la app de reservas aún no existe).
+
+## T-032 Paywall con Stripe (11 dic noche) — en revisión
+- Hecho: `apps/panel/src/plan/` (`abrirPaywall(motivo, { recomendado })`, 3 escenas: planes → pago embebido → "¡Ya eres Pro!") y `apps/api-clientes/src/plan/` (`GET /plan`, `POST /plan/pago`, `GET /plan/pago/:sesion`, `POST /stripe/webhook` con firma verificada). 27 tests de dinero en `apps/api-clientes/test/plan/`. Capturas `progress/capturas/t032-*.png`. Vista previa: `/src/plan/vista-previa.html?escena=planes|pago|listo`.
+- El webhook se registra en `src/index.ts` ANTES de CORS/CSRF (Stripe no manda Origin; su candado es la firma).
+- Falta (infra, T-033): aplicar `specs/T-032/migracion-propuesta.sql` y cambiar el almacén a `almacenNeon` (hoy memoria: se borra al reciclar el Worker).
+- Falta (Eddy): llaves de prueba (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), webhook en Stripe, `VITE_STRIPE_PK` y `VITE_API` en el panel. Sin probar contra Stripe real todavía.
+- 11 dic tarde (cambios de Eddy): precios con IVA incluido, beneficios nuevos por plan, 180 créditos de IA con tope + paquete de 100 por $119 a la siguiente factura (`POST /plan/creditos-extra`), escena "tope" con medidor. Pendiente: que la IA llame `gastarCreditos` antes de cada acción de paga; cambiar Pro → Pro+Recepcionista (actualizar suscripción).
+- Falta (panel): llamar `abrirPaywall` donde se pide algo de paga; rutas de plan en `apps/shared/src/rutas.ts` (necesita el sí de los dos).
+
+## T-031 · Escenas motion graphics (agente de escenas, 11 dic noche)
+- Hecho: `apps/panel/src/escenas/` — las 20 escenas del contrato (`ESCENAS`, `META` con frase + id a señalar, `Escenario` con salida animada). Tiempos y curvas solo en `escenas/coreografia.ts`. Reduced motion = solo fundidos.
+- Estrellas: calendario de la semana, mapa del local (cambio amarillo → verde), reagendar (se levanta, viaja, se asienta), registrar venta (cuenta hacia arriba), configuración (íconos de línea que se trazan, candado en Pro).
+- Muestra temporal (solo dev): `/src/escenas/muestra/?escena=citas.semana`. Capturas: `progress/capturas/t031-escena-*-{390,1440}.png`. Sin scroll horizontal ni texto < 16 px en las 20 escenas (revisado con Playwright).
+- Tokens que faltan: menta de "Hoy", gris morado de Configuración, naranja de Ventas (hoy es verde), amarillo de "cita pronto" (se usa ámbar). Se derivan con color-mix en `escenas/escenas.css`.
+- Falta: conectar datos reales (cada escena acepta `datos`), probar con lector de pantalla, quitar la muestra cuando el panel ya las use.
+
+## 📣 Para DIEGO de Eddy (11 dic, noche) — aprobado, trabaja sin esperar
+- Logo (YAKéDO en Archivo Black, é-reloj a las 3, manos en lugar de ¡ !) y tu design system como base: **aprobados**, ya en DESIGN.md. Pláticas de WhatsApp en **Neon**, no D1.
+- Llaves: Eddy te manda `clientes-dev.env` e `interno.env` por privado. Accesos a Cloudflare/Neon ya los tienes: `npx wrangler login` y `neonctl auth` con tu cuenta.
+- Lector: llave propia de OpenRouter con `wrangler secret put`. Falta tu sí a adr/0007; T-012 (puerto OpenRouter) aún no está en main.
+- Specs de tu carril (T-020, T-040, T-060, Lector): las apruebas tú. `apps/shared`: puedes cambiarlo esta noche si `init.sh` queda en verde; deja 📣 aquí.
+- Carriles: **alta (pantalla + modo alta) = Eddy; Lector = tuyo.** Actualiza en features.json el estado real de T-020/T-040/T-060 (siguen en pending).
+- T-090 y T-091: después del hackathon. Recepcionista = ADR nuevo.
+- Seguridad mínima: quitar localhost de ORIGENES en producción; DEMO se queda hasta presentar. Historial revisado: sin llaves reales.
+- **Cruces con Eddy:** migración **0801** ya la usa T-033 (no uses 07xx/08xx). Sin subir aún: T-012, T-032, T-033. El panel pide a tu back: mover/reagendar cita, registrar venta con monto, agregar cliente directo, sillas. Abierto: la app escribe directo en `archivo`/`alta_dato` y falta exentar del CSRF el webhook de Meta (T-034).

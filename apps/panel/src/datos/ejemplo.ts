@@ -24,7 +24,16 @@ export interface Datos {
   citas: CitaEj[];
   espera: EsperaEj[];
   ofertas: OfertaEj[];
+  /** Lugares del local (silla, mesa…) con su persona y su posición en el plano (0–1). Para el mapa del local. */
+  lugares?: LugarEj[];
+  /** Clientes que llegaron por primera vez esta semana (nombres). */
+  nuevos?: string[];
+  /** Notas del dueño por cliente (id → nota). */
+  notas?: Record<string, string>;
+  /** Turno de cada persona (nombre → [entra, sale] en horas). */
+  turnos?: Record<string, [number, number]>;
 }
+export interface LugarEj { id: string; nombre: string; persona: string; x: number; y: number }
 
 interface Plantilla extends Omit<Datos, 'citas' | 'espera' | 'ofertas'> {
   /** Hueco que se libera hoy y la persona de la lista de espera que puede tomarlo. */
@@ -78,6 +87,14 @@ const BARBERIA: Plantilla = {
     { cliente: cid(13), servicio: 's2', diasAtras: 3, preferencia: null },
     { cliente: cid(16), servicio: 's1', diasAtras: 0, preferencia: 'Sábado' },
   ],
+  lugares: [
+    { id: 'l1', nombre: 'Silla 1', persona: 'Beto', x: 0.2, y: 0.3 },
+    { id: 'l2', nombre: 'Silla 2', persona: 'Toño', x: 0.5, y: 0.3 },
+    { id: 'l3', nombre: 'Silla 3', persona: 'Memo', x: 0.8, y: 0.3 },
+  ],
+  nuevos: ['Gael Ortega', 'Kevin Rosales', 'Joel Paredes', 'Manuel Soto'],
+  notas: { [cid(1)]: 'Prefiere degradado bajo y la barba cuadrada' },
+  turnos: { Beto: [10, 20], Toño: [11, 19], Memo: [12, 20] },
 };
 
 const UNAS: Plantilla = {
@@ -101,6 +118,12 @@ const UNAS: Plantilla = {
     { cliente: cid(5, '60000000-0000-4000-8000-0000000002'), servicio: 'u1', diasAtras: 1, preferencia: 'Tardes' },
     { cliente: cid(9, '60000000-0000-4000-8000-0000000002'), servicio: 'u2', diasAtras: 2, preferencia: 'Con Lupita' },
   ],
+  lugares: [
+    { id: 'm1', nombre: 'Mesa 1', persona: 'Lupita', x: 0.3, y: 0.35 },
+    { id: 'm2', nombre: 'Mesa 2', persona: 'Karla', x: 0.7, y: 0.35 },
+  ],
+  nuevos: ['Renata Peña', 'Lucía Navarro'],
+  turnos: { Lupita: [11, 19], Karla: [12, 19] },
 };
 
 export const NEGOCIOS_EJEMPLO = { 'el-guero-barberia': BARBERIA, 'unas-lupita': UNAS } as const;
