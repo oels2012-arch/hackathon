@@ -1,3 +1,4 @@
+// v8: ahora es SOLO el respaldo sin WebGL (los videos de verdad son escenas Three.js: videos-escenas.ts).
 // Pantallas de EJEMPLO para el carril curvo, dibujadas en código (canvas 2D). No son capturas reales (el panel va a cambiar).
 // v5 (Eddy): cada pantalla es un mini "video" en bucle: arriba la pregunta dicha en voz alta (se escribe sola)
 // y abajo el panel se arma como respuesta. Gráficos simples, casi sin texto, que se leen de un vistazo.
