@@ -40,6 +40,7 @@
 - **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
 - **Actualizado 12 dic, madrugada:** T-038 (panel minimalista) y la web v5 YA están en main. Fuera de main solo queda **T-037 planes finales** (`.claude/worktrees/agent-a83f7998158204ca0`): los 2 arreglos de dinero que pidió el revisor ya están hechos ahí, falta segunda revisión e integrar.
 - **DECISIÓN Eddy (12 dic, madrugada): la demo se presenta como PRO** (IA + voz IQUORA), para lucir lo mejor. /gratis queda solo de comparación.
+- **12 dic (panel):** T-039 (orbe = hablar, partículas con volumen, Safari) + T-040 (texto palabra por palabra, fondo por sección, gráficos se arman y desarman) en main y PUBLICADO. Capturas `progress/capturas/t039-*`, `t040-*` (vivo: `t040-vivo-*`). Pendiente: Safari en iPhone real, voz real de ElevenLabs en /pro, HTML inválido del contador de gasto en App.tsx, luces del fondo quizá más vivas (Eddy decide).
 - Diego dice que subió Lector con OpenRouter, borrador de T-080 y 📣 de T-105, pero **aún no están en main** (último de Diego en main: T-108).
 - Plan vivo: `specs/00-plan.md` (secciones 1 y 1b: quién hace y quién publica).
 - Fecha: 2026-12-10, día 1. **Entrega: sábado 12 dic, 12:00 p.m.** (repo público + video máx. 2 min + descripción).
