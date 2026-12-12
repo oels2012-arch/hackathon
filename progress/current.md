@@ -1,4 +1,12 @@
 # Estado actual (handoff)
+
+## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
+- **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
+- **Fuera de main todavía (no se perdió, está en su pestaña):**
+  1. **T-037 planes finales** — rama `worktree-agent-a83f7998158204ca0` (609fd50), en revisor independiente. Si aprueba: integrar y 📣 al panel (detalle al final de este archivo).
+  2. **T-038 panel minimalista alrededor del orbe** — rama `worktree-agent-a106f0b5669da2913` (25d1187), commit hecho, sin revisar ni integrar. Una sesión de Claude seguía abierta al cierre (pid 89033).
+  3. **Pestaña web** (`~/deskathon-wt/web`, rama `t-050-web`): 26 archivos cambiados sin guardar (último cambio 9:47 pm: loader, orbe, chispas, lluvia; borra `lib/voz.ts`). No se tocaron: los guarda quien los hizo.
+- Las ~22 carpetas de subagentes en `.claude/worktrees/` ya están en main salvo las 2 de arriba; se pueden limpiar cuando T-037 y T-038 entren.
 - Fecha: 2026-12-10, día 1. **Entrega: sábado 12 dic, 12:00 p.m.** (repo público + video máx. 2 min + descripción).
 - Tema: "Agentes para todos": producto para alguien que no programa, donde agentes de IA hacen un trabajo completo. No otro chat.
 - Fase: elegir idea. Análisis en `investigacion/06-ideas-producto.md`.
