@@ -634,6 +634,26 @@
         "apps/panel/test/t046-pendientes.test.ts",
         "progress/capturas/"
       ]
+    },
+    {
+      "id": "T-051",
+      "title": "Configuración → Tu página de citas: liga grande (copiar/ver), QR descargable, botón HTML para la web del dueño y 3 pasos (Instagram, Maps, WhatsApp). Gratis y Pro; también por voz/texto (liga, link, QR)",
+      "status": "done",
+      "owner": "claude",
+      "risk_level": "LOW",
+      "priority": "P1",
+      "spec": "specs/T-051-pagina-de-citas/",
+      "approved_by": "eddy (12 dic)",
+      "lane": [
+        "apps/panel/src/paginaCitas/",
+        "apps/panel/src/app/App.tsx",
+        "apps/panel/src/app/acciones.ts",
+        "apps/panel/src/app/useCerebro.ts",
+        "apps/panel/src/estilo/tokens.css",
+        "apps/panel/test/t051-pagina-citas.test.ts",
+        "progress/capturas/"
+      ],
+      "evidencia": "panel typecheck + 16 pruebas t051; capturas t051-{pro,gratis}-{webkit-390,chromium-1440}-*.png; el PNG del QR descargado, leído con jsQR, da la liga; copiar → 'Copiada' y el portapapeles trae la liga (Chromium)"
     }
   ]
 }

@@ -29,6 +29,8 @@ interface Manos {
   /** Después de deshacer un cambio: la escena vuelve a leer los datos. */
   refrescar: () => void;
   abrirConexiones: () => void;
+  /** T-051 · Configuración → Tu página de citas. */
+  abrirPaginaCitas: () => void;
   alLiberar: (l: Liberado) => void;
   alCambiarPlan: (p: Plan) => void;
   /** false = respuestas solo escritas y animadas (demo gratis). */
@@ -136,6 +138,7 @@ export function useCerebro(manos: Manos) {
     for (const [k, p] of pasos.entries()) {
       if (mio !== turno.current) return;
       m.current.mostrar(p.escena, p.datos);
+      if (p.abrir === 'pagina-citas') m.current.abrirPaginaCitas();
       if (k === 0) setDemora(Math.round(performance.now() - t0));
       const r = responder(p.intencion, p.hechos, vocab);
       const hablando = decir(r, mio);
@@ -172,6 +175,7 @@ export function useCerebro(manos: Manos) {
     const [p] = planearTodo(e, { plan: m.current.plan });
     if (!p) return false;
     m.current.mostrar(p.escena, p.datos);
+    if (p.abrir === 'pagina-citas') m.current.abrirPaginaCitas();
     setTimeout(() => senalar(senalarDe(p.escena), 1400), ANTES_DE_SENALAR_MS);
     if (p.liberado) setTimeout(() => m.current.alLiberar(p.liberado!), MIN_CAMBIO_MS);
     if (p.cambio) anotarCambio({ ...p.cambio, via: 'voz', deshacer: p.deshacer ? () => { p.deshacer!(); m.current.refrescar(); } : undefined });

@@ -41,7 +41,7 @@ export interface Paso {
   /** Es de paga: se abre el paywall con este motivo. */
   paga?: { motivo: string; recomendado?: 'pro' | 'negocio' };
   /** Abre algo de Configuración. */
-  abrir?: 'conexiones';
+  abrir?: 'conexiones' | 'pagina-citas';
   liberado?: Liberado;
   deshacer?: () => void;
 }
@@ -267,6 +267,8 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       if (x.opcion === 'conexiones') {
         return op.plan === 'gratis' ? { ...paso, paga: { motivo: 'Conectar tu WhatsApp e Instagram', recomendado: 'negocio' } } : { ...paso, abrir: 'conexiones' };
       }
+      // T-051 · "pásame mi liga", "mi QR": abre Tu página de citas (Gratis y Pro).
+      if (x.opcion === 'reservas') return { ...paso, abrir: 'pagina-citas' };
       return paso;
     }
     default:

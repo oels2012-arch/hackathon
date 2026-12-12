@@ -1,0 +1,119 @@
+/* T-051 · Tu página de citas. Solo tokens (tokens.css). Nada menor a 16 px. Sin cards: aire y una línea. Móvil primero. */
+
+.pagina-citas {
+  width: min(100%, 64rem);
+  display: grid;
+  gap: var(--esp-7);
+  padding-bottom: var(--esp-6);
+  font-size: var(--texto-m);
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--esp-8);
+}
+
+/* Entrada en escalera y salida (data-fase="sale"). */
+.pagina-citas > *, .pagina-citas__cuerpo > * {
+  animation: entra var(--dur-lenta) var(--curva-entra) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 60ms);
+}
+.pagina-citas[data-fase='sale'] > *, .pagina-citas[data-fase='sale'] .pagina-citas__cuerpo > * {
+  animation: pagina-citas-sale var(--dur-media) var(--curva-sale) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes pagina-citas-sale { to { opacity: 0; transform: translateY(calc(var(--esp-4) * -1)); } }
+
+/* ── Regresar ───────────────────────────────────────────────── */
+.pagina-citas__atras {
+  justify-self: start;
+  display: inline-flex; align-items: center; gap: var(--esp-2);
+  min-height: 2.75rem; padding: var(--esp-2) var(--esp-4) var(--esp-2) var(--esp-2);
+  border: 0; border-radius: var(--radio-total); background: transparent;
+  color: var(--color-texto-suave); font-weight: var(--peso-medio); font-size: var(--texto-s);
+}
+.pagina-citas__atras svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pagina-citas__atras:hover { color: var(--color-texto); }
+
+/* ── 1 · La liga ───────────────────────────────────────────── */
+.pagina-citas__liga { display: grid; gap: var(--esp-4); justify-items: start; }
+.pagina-citas__titulo {
+  font-family: var(--letra-titulo); font-weight: var(--peso-fuerte);
+  font-size: var(--texto-xl); letter-spacing: var(--tracking-titulo); line-height: 1.05;
+}
+.pagina-citas__titulo:focus { outline: none; }
+.pagina-citas__titulo:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 4px; }
+.pagina-citas__insight { color: var(--color-texto-suave); font-size: var(--texto-m); }
+.pagina-citas__url {
+  font-family: var(--letra-dato); font-weight: 700;
+  font-size: var(--texto-l); line-height: 1.3;
+  color: var(--color-texto);
+  text-decoration: none;
+  overflow-wrap: normal; word-break: normal;
+}
+.pagina-citas__url:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.pagina-citas__botones { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
+
+.pagina-citas .boton--grande {
+  min-height: 3.25rem; padding-inline: var(--esp-6); font-size: var(--texto-m);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2);
+  text-decoration: none; color: inherit;
+}
+.pagina-citas .boton--principal.boton--grande { color: var(--color-fondo); }
+
+/* ── 2 y 3 · QR y botón para la web ─────────────────────────── */
+.pagina-citas__cuerpo { display: grid; gap: var(--esp-7); }
+.pagina-citas__bloque {
+  display: grid; gap: var(--esp-4); justify-items: start; align-content: start;
+  padding-top: var(--esp-5);
+  border-top: 1px solid var(--color-linea);
+  min-width: 0;
+}
+.pagina-citas__subtitulo { margin: 0; font-family: var(--letra-titulo); font-weight: 500; font-size: var(--texto-l); letter-spacing: var(--tracking-titulo); }
+
+.pagina-citas__qr {
+  width: min(100%, 15rem); height: auto; aspect-ratio: 1;
+  color: var(--qr-tinta); background: var(--qr-papel);
+  stroke: none; stroke-width: 0;
+  border-radius: var(--radio-m);
+  box-shadow: var(--sombra-flota);
+  animation: late var(--dur-lenta) var(--curva-entra) 0.5s 1 both;
+}
+
+.pagina-citas__vista { padding: var(--esp-2) 0; }
+.pagina-citas__codigo {
+  width: 100%; max-width: 100%;
+  margin: 0; padding: var(--esp-4);
+  border-radius: var(--radio-m);
+  background: var(--color-superficie-2);
+  font-family: var(--letra-dato); font-size: var(--texto-s); line-height: 1.5;
+  white-space: pre-wrap; word-break: break-all;
+}
+
+/* ── 4 · Dónde pegarla ─────────────────────────────────────── */
+.pagina-citas__pasos { display: grid; gap: var(--esp-4); padding-top: var(--esp-5); border-top: 1px solid var(--color-linea); }
+.pagina-citas__lista { display: grid; gap: var(--esp-4); list-style: none; padding: 0; margin: 0; }
+.pagina-citas__paso { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--esp-3); align-items: center; }
+.pagina-citas__icono {
+  width: 3rem; height: 3rem; display: grid; place-items: center; border-radius: var(--radio-m);
+  color: var(--color-acento-texto);
+}
+.pagina-citas__icono svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pagina-citas__paso[data-red='instagram'] .pagina-citas__icono { background: linear-gradient(135deg, var(--tono-clientes), var(--tono-alerta) 55%, var(--tono-espera)); }
+.pagina-citas__paso[data-red='maps'] .pagina-citas__icono { background: var(--tono-agenda); }
+.pagina-citas__paso[data-red='whatsapp'] .pagina-citas__icono { background: var(--tono-ventas); }
+.pagina-citas__paso-texto { display: grid; gap: 0.125rem; }
+.pagina-citas__paso-texto strong { font-weight: var(--peso-medio); font-size: var(--texto-m); }
+.pagina-citas__paso-texto span { color: var(--color-texto-suave); font-size: var(--texto-s); }
+
+.pagina-citas__aviso { color: var(--color-mal); font-weight: var(--peso-medio); }
+
+/* Escritorio: QR a la izquierda, botón web a la derecha; los tres pasos en fila. */
+@media (min-width: 52rem) {
+  .pagina-citas__cuerpo { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .pagina-citas__lista { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .pagina-citas__paso { align-items: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagina-citas > *, .pagina-citas__cuerpo > * { animation: aparece var(--dur-rapida) linear both; animation-delay: 0s; }
+  .pagina-citas[data-fase='sale'] > *, .pagina-citas[data-fase='sale'] .pagina-citas__cuerpo > * { animation: none; opacity: 0; }
+  .pagina-citas__qr { animation: none; }
+}

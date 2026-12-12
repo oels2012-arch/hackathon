@@ -1,5 +1,9 @@
 # Estado actual (handoff)
 
+## ✅ T-051 Tu página de citas (12 dic) — panel, Configuración → "Página de reservas"
+- Abre una pantalla con: la liga en grande (copiar / ver), el QR (descarga PNG para el mostrador), el botón HTML para la web del dueño (con vista previa) y 3 pasos (Instagram, Maps, WhatsApp). Gratis y Pro. También se abre por voz/texto ("pásame mi liga", "mi QR").
+- Dependencia nueva en el panel: `uqr` 0.1.3 (QR sin dependencias). Spec `specs/T-051-pagina-de-citas/`; capturas `progress/capturas/t051-*`.
+
 ## 📣 T-041 ONBOARDING CON IA (12 dic, madrugada) → INFRAESTRUCTURA
 - ✅ **api-clientes publicada por infra (12 dic 0:15).** ~~Falta publicar api-clientes desde main~~ (`cd apps/api-clientes && npx wrangler deploy`). **No hay migraciones nuevas:** el perfil (cobro, sucursales, dolores, deseos, notas) vive en el dato `negocio` del borrador (`alta_dato.datos.perfil`).
 - Mientras api-clientes no se publique, `/alta` sigue con el alta de siempre (el panel detecta que no existe `/alta/guion` y no se rompe).
