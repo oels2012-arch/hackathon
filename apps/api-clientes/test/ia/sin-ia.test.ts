@@ -41,6 +41,8 @@ beforeAll(async () => {
   for (const f of ['log', 'warn', 'error'] as const) vi.spyOn(console, f).mockImplementation(() => {});
   b = await crearBaseLocal();
   await b.pg.exec(`update ia_tope set limite_usd_mes = 0`); // IA apagada por tope para los dos productos
+  // La lista de espera automática es de Pro (T-111): sin plan de paga el llenahuecos no propone a nadie.
+  await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'pro')`, [GUERO]);
   await b.pg.query(`UPDATE cita SET inicio = $1, fin = $2 WHERE token_cancelar = 'demo-carlos-corte-4pm'`, [a('16:00'), a('16:30')]);
   const reloj = new RelojFijo(new Date(a('09:00')));
   const ia = new IAOpenRouter({
