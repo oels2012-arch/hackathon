@@ -17,9 +17,12 @@ export async function agregarCliente(c: Ctx, e: AgregarClienteEntrada): Promise<
   const [filas] = await porNegocio(c, (sql) => [sql.query(AGREGAR, [negocioDe(c), e.nombre, e.telefono])]);
   const f = filas?.[0];
   if (!f) throw new FalloApi('INTERNO', { causa: 'agregar cliente no devolvió fila' });
-  // En la demo, si el teléfono ya existía no se revela de quién es: se responde con el nombre que mandaron, sin teléfono.
+  // En la demo, si el teléfono ya existía no se revela de quién es: se responde con el nombre que mandaron, sin teléfono,
+  // y con un id aleatorio que no existe en la base (el id real abriría la ficha e historial de esa persona). El cliente
+  // existente no se toca (el ON CONFLICT solo reescribe su mismo teléfono).
   if (await esSesionDemo(c)) {
-    return validarSalida(ClienteAgregadoEsquema, { cliente: { id: f.id, nombre: e.nombre, telefono: null }, nuevo: true });
+    const id = f.nuevo === true ? f.id : crypto.randomUUID();
+    return validarSalida(ClienteAgregadoEsquema, { cliente: { id, nombre: e.nombre, telefono: null }, nuevo: true });
   }
   return validarSalida(ClienteAgregadoEsquema, {
     cliente: { id: f.id, nombre: f.nombre, telefono: f.telefono ?? null },

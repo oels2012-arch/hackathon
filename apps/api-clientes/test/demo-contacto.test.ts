@@ -112,8 +112,18 @@ describe('rutas con datos de clientes, con la sesión de demostración', () => {
     expect(r.cliente.nombre).toBe('Quien Sea');
     expect(r.cliente.telefono).toBeNull();
     expect(r.nuevo).toBe(true);
-    const real = ClienteAgregadoEsquema.parse(await json(await pedir('/panel/clientes', post({ nombre: 'Quien Sea', telefono: clienteConTel.telefono }, guero), SIN_DEMO)));
+    // No revela el id real: con el id que regresó no se puede abrir la ficha (ni el historial) de esa persona.
+    expect(r.cliente.id).not.toBe(clienteConTel.id);
+    const ficha = await pedir(`/panel/clientes/${r.cliente.id}`, { headers: { cookie: demo } });
+    expect(ficha.status).toBe(404);
+    const real =ClienteAgregadoEsquema.parse(await json(await pedir('/panel/clientes', post({ nombre: 'Quien Sea', telefono: clienteConTel.telefono }, guero), SIN_DEMO)));
     expect(real.cliente.nombre).toBe(clienteConTel.nombre);
     expect(real.nuevo).toBe(false);
+    expect(real.cliente.id).toBe(clienteConTel.id); // fuera de la demo, el de siempre: el id real
+  });
+  it('POST /panel/clientes en la demo con un teléfono nuevo: regresa el id del cliente recién creado', async () => {
+    const r = ClienteAgregadoEsquema.parse(await json(await pedir('/panel/clientes', post({ nombre: 'Nuevo Demo', telefono: '3399887766' }, demo))));
+    const f = PanelFichaEsquema.parse(await json(await pedir(`/panel/clientes/${r.cliente.id}`, { headers: { cookie: demo } })));
+    expect(f.cliente.nombre).toBe('Nuevo Demo');
   });
 });
