@@ -4,10 +4,15 @@
   "name": "deskathon-panel",
   "account_id": "b6eb66af2e1bdaddd253ba9609509403",
   "compatibility_date": "2026-12-01",
-  // Pantalla estática (Vite + React lo instala su dueño). Vite deja el build en ./dist.
+  // Worker propio solo para /oir (voz gratis: Whisper en Workers AI). Todo lo demás es la pantalla (Vite → ./dist).
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/oir"]
   },
+  // Workers AI (Whisper). Sin secretos: el binding usa la cuenta de arriba.
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }
