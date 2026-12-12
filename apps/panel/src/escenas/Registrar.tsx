@@ -14,7 +14,7 @@ import { useSinMovimiento } from '../graficas/movimiento';
 import { APARECE, CURVA, DUR, REMATE, TIEMPO } from './coreografia';
 import { base, ejemplo, type DatosRegistrar } from './datos';
 import { Contador, Escena, Palomita } from './piezas';
-import { METODOS, nuevoId, proponer, queSeCobro, useAlmacen, type CambioConfig, type Hecho } from '../datos/almacen';
+import { METODOS, nuevoId, proponer, queSeCobro, ultimoConfirmado, useAlmacen, type CambioConfig, type Hecho } from '../datos/almacen';
 import type { MetodoPago } from '../datos/ejemplo';
 import { ventas } from '../datos/consultas';
 import { Confirmar, ENTRA_SALE } from './config/piezasConfig';
@@ -82,6 +82,13 @@ function Registro({ alGuardar }: { alGuardar: (d: DatosRegistrar) => void }) {
       cliente: nombre ?? '', persona: d.personas.find((p) => p.id === v.persona_id)?.nombre ?? '', que: queSeCobro(d, v.servicios),
     });
   };
+  // Pendiente 7 · Si la venta se guardó desde la ventana de edición en vivo (no desde la barra), igual se ve sumada.
+  const { resaltar } = useAlmacen();
+  const [montado] = useState(() => Date.now());
+  useEffect(() => {
+    const h = ultimoConfirmado(5000);
+    if (resaltar?.marca === 'venta' && resaltar.cuando >= montado && h?.propuesta.cambio.tipo === 'venta') alConfirmar(h);
+  }, [resaltar]); // eslint-disable-line react-hooks/exhaustive-deps
   const v = d.negocio.vocabulario;
 
   return (
@@ -118,7 +125,7 @@ function Registro({ alGuardar }: { alGuardar: (d: DatosRegistrar) => void }) {
             </motion.button>
           )}
         </AnimatePresence>
-        <Confirmar cual={(p) => p.cambio.tipo === 'venta'} textoSi="Sí, registrar" alConfirmar={alConfirmar} />
+        <Confirmar cual={(p) => p.cambio.tipo === 'venta'} textoSi="Sí, registrar" />
         <p className="registro__hoy">Hoy llevas <strong>{dinero(hoy, moneda)}</strong></p>
       </motion.div>
     </Escena>

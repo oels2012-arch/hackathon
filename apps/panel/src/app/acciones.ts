@@ -22,6 +22,10 @@ import type { IdEscena, IdSeccion } from './secciones';
 import {
   confirmarPropuesta, descartarPropuesta, nuevoId, propuestaActual, proponer, queSeCobro, type CambioConfig, type Hecho,
 } from '../datos/almacen';
+import { montarEdicionEnVivo } from '../edicion/VentanaEdicion';
+
+// Pendiente 7 · Ediciones en vivo: cada cambio propuesto abre la ventana de vidrio que enseña la sección editándose.
+montarEdicionEnVivo();
 
 export type PlanNegocio = 'gratis' | 'pro' | 'negocio';
 
