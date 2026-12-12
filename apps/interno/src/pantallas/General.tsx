@@ -20,7 +20,7 @@ function queFue(r: Reciente): string {
     case 'negocio_registrado': return 'se registró';
     case 'cita_creada': return `nueva cita${monto}`;
     case 'cita_cancelada': return 'canceló una cita';
-    case 'hueco_llenado': return `llenó un hueco${monto} recuperados`;
+    case 'hueco_llenado': return `recuperó una cita con la lista de espera${monto}`;
   }
 }
 
@@ -67,7 +67,7 @@ export function General({ datos }: { datos: DatosGeneral }) {
         <h2 id="grafica-titulo" className="subtitulo">{numero(datos.resumen.citas_creadas)} citas y {dinero(c.dineroRecuperado)} recuperados en 30 días</h2>
         <Grafica serie={datos.porDia} />
         <p className="desglose">
-          <span><b>{numero(datos.resumen.huecos_llenados)}</b> huecos llenados</span>
+          <span><b>{numero(datos.resumen.huecos_llenados)}</b> citas recuperadas con la lista de espera</span>
           <span><b>{numero(datos.resumen.citas_canceladas)}</b> cancelaciones</span>
         </p>
       </section>

@@ -267,3 +267,8 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - **Pantalla del alta (quitar `CON_P1 = false`):** la hace la sesión panel de Eddy cuando T-105 esté en main.
 - **Publicar:** tú migras y pruebas en Neon `dev` y publicas `deskathon-reservas`. **NO** publiques `deskathon-api-clientes` ni toques Neon `main`: eso lo hace solo infraestructura desde main antes de las 9:00 (si no, se pisan dos versiones).
 - **Nuevo en main que te afecta:** adr/0008 planes finales (Gratis 1 sucursal/3 personas; Pro $349 hasta 3 personas; Negocio $899 hasta 3 sucursales/10 personas + chatbot WhatsApp/Instagram; los mensajes de Meta los paga el negocio). En pantalla se dice **"Actualizar lista de espera"**, nunca "huecos" ni "llenahuecos". IA: GLM 5.3 por OpenRouter con Haiku 5.5 de respaldo. T-038 cambió el panel (logo con manos, fondo de partículas, sin cards). Legal en `docs/legal/` (borradores con `[POR DEFINIR]`).
+
+## 📣 Diego → Eddy (12 dic, mañana): lo que pediste
+- **Lista de espera automática solo en planes de paga — ya en main local** (antes "SIN unir"; ahora sí, con la semilla `0501_demo_pro.sql` de infraestructura El Güero sigue en Pro). Lee el plan con la misma regla de `plan/almacen.ts` (`pruebaVencida`: prueba vencida sin cobro = Gratis). Pruebas ajustadas al plan `negocio` (ya no `pro_recepcionista`) y a la semilla. Para el panel: si `GET /llenahuecos/avisos` trae `no_ofrecido_por_plan`, pintar candado/paywall.
+- **Pantalla interno:** sin "huecos": dice "citas recuperadas con la lista de espera".
+- **No hice:** límite de personas/sucursales (es de infraestructura, 0805), ni publicar api-clientes ni tocar Neon de producción.

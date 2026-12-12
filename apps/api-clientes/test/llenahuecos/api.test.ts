@@ -101,7 +101,7 @@ beforeAll(async () => {
     VALUES ($1, $2, $3, $4, '60000000-0000-4000-8000-000000000201', $5, $6)`, [L_CITA, LUPITA, L_PERSONA, L_SERVICIO, a('12:00'), a('12:45')]);
   // Lista de espera automática = Pro, Negocio o Prueba (T-111). Los dos negocios arrancan con plan de paga; el
   // bloque "plan Gratis" (al final) baja a Uñas Lupita.
-  await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'pro'), ($2, 'pro_recepcionista')`, [GUERO, LUPITA]);
+  await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'pro'), ($2, 'negocio') ON CONFLICT (negocio_id) DO UPDATE SET plan = excluded.plan`, [GUERO, LUPITA]);
   reloj = new RelojFijo(new Date(a('09:00')));
   puertos = crearPuertosSimulados({ sql: b.sql, reloj });
   app = crearApp(puertos);
@@ -440,8 +440,8 @@ describe('plan Gratis: sin lista de espera automática (T-111)', () => {
     expect(deB.avisos.some((x) => x.candidato.nombre === 'Pro Paga')).toBe(false);
   });
 
-  it('Negocio (pro_recepcionista) vuelve: todo igual que hoy (propone a su lista)', async () => {
-    await b.pg.query(`UPDATE plan_negocio SET plan = 'pro_recepcionista', desde = now() WHERE negocio_id = $1`, [LUPITA]);
+  it('Negocio vuelve: todo igual que hoy (propone a su lista)', async () => {
+    await b.pg.query(`UPDATE plan_negocio SET plan = 'negocio', desde = now() WHERE negocio_id = $1`, [LUPITA]);
     try {
       const id = 'cccccccc-0000-4000-8000-0000000004b4';
       await citaLupita(id, '11:00');
@@ -453,6 +453,25 @@ describe('plan Gratis: sin lista de espera automática (T-111)', () => {
     }
   });
 
+  it('Prueba Pro vigente propone; Prueba Pro vencida sin cobro cuenta como Gratis (misma regla que plan/almacen)', async () => {
+    const poner = (hasta: string) => b.pg.query(`UPDATE plan_negocio SET plan = 'pro', estado = 'prueba', prueba_hasta = ${hasta}, prueba_usada_en = coalesce(prueba_usada_en, now()), desde = now() WHERE negocio_id = $1`, [LUPITA]);
+    try {
+      await poner(`now() + interval '7 days'`);
+      const vigente = 'cccccccc-0000-4000-8000-0000000004b6';
+      await citaLupita(vigente, '12:00');
+      expect((await cancelarB(vigente)).status).toBe(200);
+      expect(await contar(vigente)).toEqual({ h: 1, o: 1 });
+
+      await poner(`now() - interval '1 day'`);
+      const vencida = 'cccccccc-0000-4000-8000-0000000004b7';
+      await citaLupita(vencida, '12:30');
+      expect((await cancelarB(vencida)).status).toBe(200);
+      expect(await contar(vencida)).toEqual({ h: 1, o: 0 });
+    } finally {
+      await b.pg.query(`UPDATE plan_negocio SET plan = 'gratis', estado = 'activa', prueba_hasta = NULL, desde = now() WHERE negocio_id = $1`, [LUPITA]);
+    }
+  });
+
   it('sin fila de plan = Gratis', async () => {
     await b.pg.query(`DELETE FROM plan_negocio WHERE negocio_id = $1`, [LUPITA]);
     try {
@@ -461,7 +480,7 @@ describe('plan Gratis: sin lista de espera automática (T-111)', () => {
       expect((await cancelarB(id)).status).toBe(200);
       expect(await contar(id)).toEqual({ h: 1, o: 0 });
     } finally {
-      await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'gratis')`, [LUPITA]);
+      await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'gratis') ON CONFLICT (negocio_id) DO UPDATE SET plan = excluded.plan`, [LUPITA]);
     }
   });
 
