@@ -42,6 +42,9 @@ interface Env {
   ELEVENLABS_API_KEY?: string;
   /** Aviso firmado api-clientes → api-interna (≥ 32; el mismo valor en las dos cuentas). */
   AVISO_SECRETO?: string;
+  /** Secreto compartido panel → API (≥ 32): solo el Worker del panel (/oir) puede llamar POST /voz/consumo. El mismo valor
+   *  en deskathon-panel y deskathon-api-clientes. Sin él, /voz/consumo responde 404. */
+  VOZ_INTERNA_SECRETO?: string;
   /** T-012: ms que se espera al modelo principal del asistente antes de pasar al respaldo (opcional; por defecto 2500). */
   IA_ESPERA_MS?: string;
 }

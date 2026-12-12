@@ -8,6 +8,8 @@
   "main": "worker/index.ts",
   // T-016: /api/* se reenvía a la API por service binding (mismo origen → Safari no bloquea la cookie).
   // T-037: /oir usa el mismo binding para pedir permiso (POST /voz/consumo) ANTES de Whisper; sin sí, no oye.
+  // Auditoría 11 dic: /voz/consumo solo acepta al panel con el secreto VOZ_INTERNA_SECRETO (cabecera x-voz-interna).
+  // Es secreto: `npx wrangler secret put VOZ_INTERNA_SECRETO` aquí Y en deskathon-api-clientes (mismo valor). Nunca en este archivo.
   "services": [{ "binding": "API", "service": "deskathon-api-clientes" }],
   "assets": {
     "directory": "./dist",

@@ -13,8 +13,8 @@ async function hmacHex(secreto: string, mensaje: string): Promise<string> {
   return [...new Uint8Array(firma)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Comparación en tiempo constante (no revela cuántos caracteres coinciden). */
-function iguales(a: string, b: string): boolean {
+/** Comparación en tiempo constante (no revela cuántos caracteres coinciden). También la usan voz/ y conexiones/meta.ts. */
+export function iguales(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let dif = 0;
   for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);

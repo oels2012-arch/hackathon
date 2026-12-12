@@ -70,6 +70,16 @@ function planInicial(): Plan {
   return q === 'pro' || q === 'negocio' ? q : 'gratis';
 }
 
+/**
+ * Lo que la herramienta de voz `contestar_reagendamiento` le regresa a la IA. Nunca aprueba ni rechaza: el aviso queda
+ * en pantalla esperando el toque del dueño. Pura (la prueba test/reagendamiento-dueno.test.ts).
+ */
+export function respuestaReagendamiento(o: Oferta | null): string {
+  if (!o) return 'No hay ningún aviso pendiente.';
+  return `El aviso está en pantalla: ${textoAviso(o)} Espera la confirmación del dueño: él toca "Sí, dáselo" o "No". `
+    + 'Tú no lo apruebas ni lo rechazas; dile que lo tiene en pantalla.';
+}
+
 export function App() {
   const slug = useMemo(() => slugDeLaLiga(), []);
   // Un solo negocio de ejemplo para todo: las escenas, la voz y el aviso de la lista de espera ven los mismos datos.
@@ -178,11 +188,15 @@ export function App() {
       return 'Listo, ya está en pantalla.';
     },
     alOir: (t) => { if (cerebro.mostrarSolo(t)) ultimaLocal.current = performance.now(); },
-    contestarReagendamiento: async (avisar) => {
+    // Auditoría 11 dic (prompt injection): la voz NO contesta el aviso. Solo lo enseña; el sí o el no es un toque del
+    // dueño en "Sí, dáselo" / "No" (los agentes proponen, el dueño decide). `avisar` se ignora a propósito.
+    contestarReagendamiento: async () => {
       const o = ofertaRef.current;
-      if (!o) return 'No hay ningún aviso pendiente.';
-      await contestar(o, avisar, 'voz');
-      return avisar ? `Listo, se le avisó a ${o.cliente.split(' ')[0]}.` : 'Va, no se le avisa.';
+      if (o) {
+        if (escena === 'citas.espera') ir(ESCENA_INICIO); // ahí el aviso no se pinta
+        requestAnimationFrame(() => document.querySelector('.aviso')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+      }
+      return respuestaReagendamiento(o);
     },
   }, DEMO === 'pro' ? { conVoz: true, pase: () => pedirPase(), bloqueado: topado, alGastarVoz: (s) => demoGasto.sumar({ vozSegundos: s }) } : {});
   decirPro.current = asistente.decir;

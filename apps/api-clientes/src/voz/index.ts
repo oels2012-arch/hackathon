@@ -7,11 +7,24 @@
  *   - Gratis: 3 min (180 s) por negocio y por día (America/Mexico_City). De paga (Pro, Negocio, prueba): sin ese tope.
  *   - Global: ~214 min (12,840 s) al día entre todos ≈ cuota gratis diaria de Workers AI. Aplica a todos.
  * Contar es atómico (candado de fila en la base): dos audios a la vez nunca pasan el tope.
+ * Candado de origen (auditoría 11 dic): SOLO el Worker del panel puede llamarla. Manda la cabecera `x-voz-interna` con el
+ * secreto compartido VOZ_INTERNA_SECRETO (comparado en tiempo constante). Sin secreto configurado, sin cabecera o con
+ * una distinta → 404 (como si la ruta no existiera). Así nadie cuenta segundos "sin audio" llamándola suelta.
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { porNegocio, registrarEn, requiereSesion, validarCuerpo, type Entorno } from '../base';
 import { memoriaCompartida as memoriaPlan } from '../plan';
+import { iguales } from '../plan/firma';
+
+/** Cabecera con el secreto compartido panel → API (el mismo nombre en apps/panel/worker/index.ts). */
+export const CABECERA_VOZ_INTERNA = 'x-voz-interna';
+
+/** true solo si hay secreto configurado (≥ 32) y la cabecera coincide, en tiempo constante. */
+export function llamadaInterna(secreto: string | undefined, dada: string | undefined): boolean {
+  if (!secreto || secreto.length < 32 || !dada) return false;
+  return iguales(dada, secreto);
+}
 
 export const TOPE_GRATIS_S = 180;
 export const TOPE_GLOBAL_S = 12_840;
@@ -79,6 +92,14 @@ const ConsumoEsquema = z.object({ segundos: z.number().int().min(1).max(120) }).
 export function crearVoz(deps: { almacen?: (c: Context<Entorno>) => AlmacenVoz } = {}) {
   const almacen = deps.almacen ?? vozPorDefecto;
   const voz = new Hono<Entorno>();
+  // Primero el candado de origen (404 sin secreto), luego la sesión del dueño (la cookie que reenvía el panel).
+  voz.use('/voz/*', async (c, next) => {
+    if (!llamadaInterna(c.env.VOZ_INTERNA_SECRETO, c.req.header(CABECERA_VOZ_INTERNA))) {
+      registrarEn(c, 'aviso', 'voz.sin_secreto');
+      return c.json({ error: 'No encontrado' }, 404);
+    }
+    await next();
+  });
   voz.use('/voz/*', requiereSesion);
   voz.post('/voz/consumo', async (c) => {
     const { segundos } = await validarCuerpo(c, ConsumoEsquema);

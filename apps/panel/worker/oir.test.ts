@@ -1,6 +1,8 @@
 // T-037 · /oir NO llama a Whisper sin el sí de la API (POST /voz/consumo por el binding API). Falla cerrado.
 import { describe, expect, it, vi } from 'vitest';
-import worker, { segundosWav, type Env } from './index';
+import worker, { CABECERA_VOZ_INTERNA, CABECERAS_SEGURIDAD, segundosWav, type Env } from './index';
+
+const SECRETO_VOZ = 's'.repeat(48);
 
 const PANEL = 'https://deskathon-panel.ejemplo.workers.dev';
 
@@ -26,10 +28,11 @@ function montar(api: (req: Request) => Promise<Response>) {
     AI: ai,
     ASSETS: { fetch: async () => new Response('pantalla') },
     API: { fetch: async (r: Request) => { llamadasApi.push(r.clone()); return api(r); } },
+    VOZ_INTERNA_SECRETO: SECRETO_VOZ,
   };
   const oir = (audio: Uint8Array, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`${PANEL}/oir`, { method: 'POST', headers: { origin: PANEL, cookie: 'yakedo_sesion=abc', ...headers }, body: audio as unknown as BodyInit }), env);
-  return { ai, llamadasApi, oir };
+  return { ai, llamadasApi, oir, env };
 }
 const respuesta = (cuerpo: unknown, status = 200) => async () => new Response(JSON.stringify(cuerpo), { status, headers: { 'content-type': 'application/json' } });
 
@@ -58,6 +61,7 @@ describe('/oir pide permiso antes de Whisper', () => {
     expect(p.headers.get('cookie')).toBe('yakedo_sesion=abc');
     expect(p.headers.get('origin')).toBe(PANEL);
     expect(p.headers.get('content-type')).toBe('application/json');
+    expect(p.headers.get(CABECERA_VOZ_INTERNA)).toBe(SECRETO_VOZ);
     expect(await p.json()).toEqual({ segundos: 10 });
   });
 
@@ -117,5 +121,55 @@ describe('/oir pide permiso antes de Whisper', () => {
     expect((await oir(wav(5), { origin: 'https://malo.example' })).status).toBe(403);
     expect(llamadasApi).toHaveLength(0);
     expect(ai.run).not.toHaveBeenCalled();
+  });
+});
+
+describe('auditoría: secreto interno y cabeceras de seguridad', () => {
+  it('la API dice 404 (secreto que no cuadra) → 503 y sin Whisper', async () => {
+    const { ai, oir } = montar(respuesta({ error: 'No encontrado' }, 404));
+    expect((await oir(wav(5))).status).toBe(503);
+    expect(ai.run).not.toHaveBeenCalled();
+  });
+
+  it('por /api nadie cuela la cabecera del secreto (se borra antes de ir a la API)', async () => {
+    const { llamadasApi, env } = montar(respuesta({ ok: true }));
+    await worker.fetch(new Request(`${PANEL}/api/voz/consumo`, { method: 'POST', headers: { origin: PANEL, [CABECERA_VOZ_INTERNA]: SECRETO_VOZ }, body: '{"segundos":5}' }), env);
+    expect(new URL(llamadasApi[0]!.url).pathname).toBe('/voz/consumo');
+    expect(llamadasApi[0]!.headers.get(CABECERA_VOZ_INTERNA)).toBeNull();
+  });
+
+  it('TODA respuesta lleva las cabeceras: pantalla, /api, /oir (bien y con error)', async () => {
+    const { oir, env } = montar(respuesta({ permitido: true }));
+    const respuestas = [
+      await worker.fetch(new Request(`${PANEL}/`), env),
+      await worker.fetch(new Request(`${PANEL}/pro`), env),
+      await worker.fetch(new Request(`${PANEL}/api/yo`), env),
+      await oir(wav(5)),
+      await oir(wav(5), { origin: 'https://malo.example' }),
+      await worker.fetch(new Request(`${PANEL}/oir`), env),
+    ];
+    for (const r of respuestas) {
+      for (const [k, v] of Object.entries(CABECERAS_SEGURIDAD)) expect(r.headers.get(k), k).toBe(v);
+    }
+    const h = respuestas[0]!.headers;
+    expect(h.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
+    expect(h.get('x-content-type-options')).toBe('nosniff');
+    expect(h.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    expect(h.get('x-frame-options')).toBe('DENY');
+    expect(h.get('permissions-policy')).toBe('microphone=(self), camera=(), geolocation=()');
+    expect(h.get('content-security-policy')).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    // La CSP no debe romper la voz (ElevenLabs/LiveKit) ni Stripe: nada de script-src, connect-src ni default-src.
+    expect(h.get('content-security-policy')).not.toMatch(/script-src|connect-src|default-src/);
+    expect(await respuestas[0]!.text()).toBe('pantalla');
+    expect(respuestas[3]!.status).toBe(200);
+  });
+
+  it('respeta las cabeceras propias de la respuesta (content-type, set-cookie)', async () => {
+    const { env } = montar(async () => new Response('{}', { status: 201, headers: { 'content-type': 'application/json', 'set-cookie': 'a=b' } }));
+    const r = await worker.fetch(new Request(`${PANEL}/api/sesion/demo`, { method: 'POST', headers: { origin: PANEL } }), env);
+    expect(r.status).toBe(201);
+    expect(r.headers.get('content-type')).toBe('application/json');
+    expect(r.headers.get('set-cookie')).toBe('a=b');
+    expect(r.headers.get('x-frame-options')).toBe('DENY');
   });
 });

@@ -158,6 +158,32 @@ describe('activar solo con pago confirmado (R10)', () => {
   });
 });
 
+describe('auditoría: GET /plan/pago/:sesion valida el id antes de ir a Stripe', () => {
+  it('id con forma rara → 404 y nunca se pide a Stripe; id bueno sí pasa', async () => {
+    const pedidos: string[] = [];
+    const real = pasarelaStripe('sk_test_x');
+    const pasarela = { ...real, leerSesion: async (id: string) => { pedidos.push(id); return sesionPagada({ id }); } } as Pasarela;
+    const local = new Hono<Entorno>();
+    local.use('*', rastreo);
+    local.onError(alFallar);
+    local.route('/', crearPlan({ almacen: () => almacen, pasarela: () => pasarela }).plan);
+    const cookie = await entrar(GUERO);
+    for (const id of ['abc', 'cs_', 'cs_test_', 'cs_test_a_b', 'cs_x..', 'cs_a%2F..%2Fcustomers', 'cs_test_a;b', 'pi_123']) {
+      const r = await local.request(`/plan/pago/${id}`, { headers: { Cookie: cookie } }, env());
+      expect(r.status, id).toBe(404);
+    }
+    expect(pedidos).toEqual([]);
+    for (const id of ['cs_test_abc123', 'cs_live_A1b2', 'cs_Q9z']) {
+      expect((await local.request(`/plan/pago/${id}`, { headers: { Cookie: cookie } }, env())).status, id).toBe(200);
+    }
+    expect(pedidos).toEqual(['cs_test_abc123', 'cs_live_A1b2', 'cs_Q9z']);
+  });
+
+  it('la pasarela real también lo rechaza (defensa doble, sin red)', async () => {
+    await expect(pasarelaStripe('sk_test_x').leerSesion('cs_test_a_b')).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
+  });
+});
+
 describe('evento repetido no duplica (R9)', () => {
   it('el mismo aviso 3 veces activa una sola vez', async () => {
     const cuerpo = evento('evt_1', sesionPagada());
