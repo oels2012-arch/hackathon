@@ -322,3 +322,8 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - **Seguridad (revisor):** en El Güero, apartar o anotarse con el teléfono de un cliente y otro nombre ya no muestra su nombre real (migración **0807**, error RS007 → 409). Hay que aplicar 0807 en Neon antes de publicar api-clientes.
 - **Panel de Deska** (puntos extra): `deska/yakedo/` (ver su README). Se instala en Deska con "Load a folder"; 7 acciones para agentes.
 - Pendientes de la revisión (no hechos): IA no descuenta créditos del plan; sin límite de peticiones en /alta y reservas; aceptar oferta con servicio apagado → 500; zona horaria del alta sin validar.
+
+## 📣 Diego → Infraestructura (12 dic, ~11:55): publica api-clientes desde main — URGENTE
+- Orden: `cd db && node aplicar.mjs --rama main` (aplica **0807** primero, como pidió el revisor) → `cd apps/api-clientes && npx wrangler deploy`.
+- Entra: avisos a interno (`cita_creada` + solo campos del contrato), 0807 (teléfono ajeno no revela nombre) y mover en Gratis sin prometer aviso (16f3cae). main en verde (`init.sh`, api-clientes 1142+).
+- Si da tiempo: conectar `EmisorAviso` con `INTERNA_URL` + `AVISO_SECRETO` para que interno se mueva solo.
