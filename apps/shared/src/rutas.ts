@@ -25,7 +25,8 @@ import {
   RespuestaAccionAvisoEsquema,
 } from './llenahuecos';
 import {
-  AplicarPlantillaEntradaEsquema, ArchivoSubidoEsquema, AvanceAltaEsquema, DecidirPropuestasEntradaEsquema, EmpezarAltaEntradaEsquema,
+  AplicarPlantillaEntradaEsquema, ArchivoSubidoEsquema, AvanceAltaEsquema, ConfirmarPropuestasEntradaEsquema, DecidirPropuestasEntradaEsquema,
+  EmpezarAltaEntradaEsquema, PublicarConfirmadoEntradaEsquema, PublicarConfirmadoEsquema,
   GuardarDatoEntradaEsquema, MoverAltaEntradaEsquema, PedirArchivoEntradaEsquema, PedirArchivoEsquema, PlantillaAplicadaEsquema,
   PublicadoAltaEsquema, RevisionAltaEsquema, SiguienteAltaEsquema, SubirArchivoEntradaEsquema, VolverAltaEntradaEsquema,
 } from './alta';
@@ -100,11 +101,13 @@ export const RUTAS = {
   pedirArchivoAlta: { metodo: 'POST', ruta: '/alta/pedir-archivo', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'pedir_archivo', descripcion: 'Qué decirle al dueño para que suba su lista y adónde se sube.', entrada: PedirArchivoEntradaEsquema, salida: PedirArchivoEsquema },
   subirArchivoAlta: { metodo: 'POST', ruta: '/alta/archivos', cajon: 'lector', dueno: 'Diego', acceso: 'dueno', descripcion: 'Sube foto, PDF, Excel o CSV (JSON con base64). El Lector lo lee y solo PROPONE datos.', entrada: SubirArchivoEntradaEsquema, salida: ArchivoSubidoEsquema },
   decidirPropuestasAlta: { metodo: 'POST', ruta: '/alta/propuestas', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Confirma, corrige o descarta lo propuesto.', entrada: DecidirPropuestasEntradaEsquema, salida: AvanceAltaEsquema },
-  avanzarAlta: { metodo: 'POST', ruta: '/alta/avanzar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Pasa al siguiente paso si al actual no le falta nada.', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
+  confirmarPropuestasAlta: { metodo: 'POST', ruta: '/alta/propuestas/confirmar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'confirmar_propuestas', descripcion: 'Confirma en bloque lo propuesto (todo o una lista de ids), con los mismos candados que uno por uno.', entrada: ConfirmarPropuestasEntradaEsquema, salida: AvanceAltaEsquema },
+  avanzarAlta: { metodo: 'POST', ruta: '/alta/avanzar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'avanzar', descripcion: 'Pasa al siguiente paso si al actual no le falta nada.', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
   saltarAlta: { metodo: 'POST', ruta: '/alta/saltar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Salta el paso de clientes (el único opcional).', entrada: MoverAltaEntradaEsquema, salida: AvanceAltaEsquema },
   volverAlta: { metodo: 'POST', ruta: '/alta/volver', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Regresa a un paso anterior.', entrada: VolverAltaEntradaEsquema, salida: AvanceAltaEsquema },
   revisionAlta: { metodo: 'GET', ruta: '/alta/revision', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Resumen completo antes de publicar.', salida: RevisionAltaEsquema },
   publicarAlta: { metodo: 'POST', ruta: '/alta/publicar', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', descripcion: 'Publica (todo o nada, una sola vez) y devuelve la liga de reservas; avisa a interno sin esperar.', entrada: MoverAltaEntradaEsquema, salida: PublicadoAltaEsquema },
+  publicarConfirmadoAlta: { metodo: 'POST', ruta: '/alta/publicar/confirmado', cajon: 'alta', dueno: 'Diego', acceso: 'dueno', herramienta: 'publicar', descripcion: 'Herramienta publicar: solo con confirmacion "si" y la huella del resumen vigente; si no, pide confirmación y no publica.', entrada: PublicarConfirmadoEntradaEsquema, salida: PublicarConfirmadoEsquema },
 
   // ── Panel del cliente (Eddy, T-030) ────────────────────────────────────────
   vistaPanel: { metodo: 'GET', ruta: '/panel/vistas/:vista', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Datos de una vista (agenda, clientes, lista_espera, ventas) con periodo y persona opcionales: respalda la herramienta mostrar_vista.', parametros: z.object({ vista: VistaPorRutaEsquema }), entrada: PanelVistaEntradaEsquema, salida: PanelVistaEsquema },
