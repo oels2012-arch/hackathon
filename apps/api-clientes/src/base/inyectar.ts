@@ -8,6 +8,7 @@ import type { Entorno } from './tipos';
 export function inyectarPuertos(p: PuertosInyectables) {
   return createMiddleware<Entorno>(async (c, next) => {
     if (p.sql) c.set('sql', p.sql);
+    if (p.sqlStripe) c.set('sqlStripe', p.sqlStripe);
     if (p.reloj) c.set('reloj', p.reloj);
     if (p.ia) c.set('ia', p.ia);
     if (p.archivos) c.set('archivos', p.archivos);

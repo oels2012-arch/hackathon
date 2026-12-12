@@ -15,4 +15,6 @@ interface Env {
   STRIPE_SECRET_KEY?: string;
   /** T-032: secreto de firma del webhook de Stripe (whsec_…). */
   STRIPE_WEBHOOK_SECRET?: string;
+  /** Cadena de Neon deskathon-clientes con el rol app_stripe: SOLO puede activar/bajar/reiniciar planes (webhook). */
+  DATABASE_URL_STRIPE?: string;
 }

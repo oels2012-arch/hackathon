@@ -9,6 +9,8 @@ export type Variables = {
   // Puertos inyectados (solo local y pruebas, vía crearApp(puertos)). En producción quedan vacíos
   // y se usan DATABASE_URL y los valores por defecto de puertos.ts. Léelos con puertosDe(c).
   sql?: SqlNeon;
+  /** Base con el rol app_stripe (solo activar/bajar/reiniciar plan). Local y pruebas; en el Worker, DATABASE_URL_STRIPE. */
+  sqlStripe?: SqlNeon;
   reloj?: Reloj;
   ia?: IA;
   archivos?: Archivos;

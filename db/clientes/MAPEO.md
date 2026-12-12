@@ -42,15 +42,29 @@ La copia de prueba vive solo en el scratchpad. Cambios contra la 0201 de `reserv
 
 `oferta.razon`, `texto_dueno` y `texto_cliente` se quedan (con `DEFAULT ''`). Los llena la API con plantillas y ninguna función SQL depende de IA.
 
-## 0801 · Plan (Stripe), conexiones e historial (T-033)
+## 0801 · Plan (Stripe, modelo de T-032), conexiones e historial (T-033)
 
-| Tabla / función | La app (`app_clientes`) puede | Notas |
+Base: `specs/T-032/migracion-propuesta.sql` con los mismos nombres y firmas que usa `src/plan/almacen.ts`, endurecida.
+**Antes de migrar una rama hay que crear el rol `app_stripe`** (`node roles.mjs --solo app_stripe`; hoy solo existe en dev).
+La migración se detiene con un mensaje claro si falta.
+
+| Tabla / función | Quién puede | Notas |
 |---|---|---|
-| `negocio_plan` | solo `SELECT` de su negocio (RLS) | `plan` ∈ gratis/pro/recepcionista, `estado` ∈ activa/pendiente/cancelada/vencida. Nunca escribe directo: un bug en una ruta no regala Pro. |
-| `plan_guardar_cliente_stripe(cliente_id)` | `EXECUTE` | Para el negocio de la sesión; solo si aún no tiene cliente. Devuelve el que quedó (nunca pisa). Sin sesión `PL401`, formato malo `PL422`. Un `cus_…` no puede estar en dos negocios. |
-| `plan_desde_stripe(cliente, suscripcion, plan, estado, vigente_hasta, evento_id, evento_creado?)` | `EXECUTE` (solo la llama el webhook firmado) | Busca por `stripe_cliente_id`. Devuelve `aplicado` / `repetido` / `viejo` / `otra_suscripcion` / `sin_negocio`. `plan` NULL = no lo cambia; `cancelada` → gratis. |
-| `plan_efectivo()` | `EXECUTE` | El plan que cuenta para el paywall: el de la fila si está `activa` y no vencida; si no, `gratis`. |
-| `stripe_evento` | nada | Ids `evt_…` ya procesados. |
-| `conexion` | `SELECT`, `INSERT`, `UPDATE (estado, cuenta_id, desde, actualizado)` | Sin `DELETE` (el código de `src/conexiones/` no borra). Política `solo_su_negocio` (en la propuesta se llamaba `conexion_del_negocio`). Sin tokens. |
-| `historial` | `SELECT`, `INSERT (negocio_id, quien, canal, entidad, entidad_id, accion, antes, despues)` | `negocio_id` por defecto = sesión; `creado` lo pone la base. Sin `UPDATE` ni `DELETE`. `antes`/`despues` ≤ 8 KB. |
-| `historial_deshacer(id, quien?, canal?)` | `EXECUTE` | Solo lo del negocio de la sesión (`HI404`), una vez (`HI409`). Anota una fila `accion = 'deshacer'` y devuelve `entidad, entidad_id, accion, antes, deshecho_por_id`: la API restaura la entidad con ese `antes`. |
+| `plan_negocio` | `app_clientes`: solo `SELECT` de su negocio (RLS) | `plan` ∈ gratis/pro/pro_recepcionista, ids de Stripe, créditos del mes. Nadie de la app lo escribe directo. |
+| `stripe_procesado` | nadie (solo el dueño) | Claves `evento:`, `sesion:`, `paquete:`, `baja:` ya usadas (idempotencia y orden). |
+| `stripe_activar_plan(evento, sesion, negocio, plan, cliente, suscripcion)` | **solo `app_stripe`** | `activado` / `repetido` (misma sesión de pago) / `cancelada` (esa suscripción ya se dio de baja: un aviso tardío no la revive). Datos raros `PL422`, negocio inexistente `PL404`. |
+| `stripe_bajar_plan(evento, suscripcion)` | **solo `app_stripe`** | Solo la suscripción VIGENTE del negocio; una vieja = `sin_cambio`. Anota `baja:`. |
+| `stripe_reiniciar_mes(evento, suscripcion)` | **solo `app_stripe`** | Mes nuevo de la suscripción vigente: créditos y mensajes a cero. |
+| `plan_gastar_creditos(negocio, n)` | `app_clientes` | El uuid debe ser el de `app.negocio_id`; si no, o sin sesión, `PL403`. Tope 180 + extra. |
+| `plan_agregar_paquete(negocio, clave, creditos)` | `app_clientes` | Igual amarrada a la sesión (`PL403`); sin plan de paga `PL403`; 1–100 créditos; idempotente por clave. |
+| `conexion` | `app_clientes`: `SELECT`, `INSERT`, `UPDATE (estado, cuenta_id, desde, actualizado)` | Sin `DELETE` (el código de `src/conexiones/` no borra). Política `solo_su_negocio` (en la propuesta se llamaba `conexion_del_negocio`). Sin tokens. |
+| `historial` | `app_clientes`: `SELECT`, `INSERT (negocio_id, quien, canal, entidad, entidad_id, accion, antes, despues)` | `negocio_id` por defecto = sesión; `creado` lo pone la base. Sin `UPDATE` ni `DELETE`. `antes`/`despues` ≤ 8 KB. |
+| `historial_deshacer(id, quien?, canal?)` | `app_clientes` | Solo lo del negocio de la sesión (`HI404`), una vez (`HI409`). Anota una fila `accion = 'deshacer'` y devuelve `entidad, entidad_id, accion, antes, deshecho_por_id`. |
+
+**OJO con `historial_deshacer`:** devuelve el `antes` tal cual se anotó (JSON libre). La ruta que restaure la entidad
+**debe validar con una lista permitida** (qué `entidad` y qué campos se pueden restaurar, con su esquema zod) y escribir
+con `porNegocio`; nunca aplicar el JSON a ciegas.
+
+**Webhook de Stripe (`src/plan/`):** usa la cadena `DATABASE_URL_STRIPE` (rol `app_stripe`, guardada en
+`~/.deskathon-secretos/clientes-stripe-dev.env`). Sin ella responde 500 y Stripe reintenta. El plan sale del cobro
+(moneda + total de una lista cerrada), el negocio de `client_reference_id`; `PL422` → 200 con registro, lo demás → error.

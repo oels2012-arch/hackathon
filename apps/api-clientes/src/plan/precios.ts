@@ -29,6 +29,15 @@ export function totalEsperado(compra: Compra): number {
   return LINEAS[compra].reduce((s, l) => s + l.centavos, 0);
 }
 
+/**
+ * El plan sale de lo que Stripe COBRÓ (moneda + total de la sesión), con esta lista cerrada. Nunca de `metadata`:
+ * los precios se crean en línea (`price_data`) desde LINEAS, así que el total identifica el precio. null = no cuadra.
+ */
+export function compraPorCobro(moneda: string | null, total: number | null): Compra | null {
+  if (moneda !== MONEDA || total === null) return null;
+  return CompraEsquema.options.find((c) => totalEsperado(c) === total) ?? null;
+}
+
 /** Créditos de IA incluidos al mes (Pro y Pro + Recepcionista). Gratis no usa IA de paga. */
 export const CREDITOS_INCLUIDOS = 180;
 /** Mensajes al mes que contesta la Recepcionista. */

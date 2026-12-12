@@ -1,13 +1,15 @@
 /**
  * Dónde vive el plan de cada negocio (y sus créditos de IA). Puerto + dos implementaciones:
  * - `almacenMemoria`: HOY (y en pruebas). Ojo: en el Worker se borra cuando Cloudflare recicla la instancia.
- * - `almacenNeon`: cuando infraestructura aplique `specs/T-032/migracion-propuesta.sql` (T-033).
- *   Para encenderlo: en plan/index.ts cambiar `almacenPorDefecto` por `almacenNeon`.
+ * - `almacenNeon`: la base (migración 0801, T-033). plan/index.ts lo usa solo cuando hay base (DATABASE_URL o inyectada).
+ *   Leer, gastar y paquete: como app_clientes con la sesión del dueño (porNegocio; las funciones se amarran a ella).
+ *   Activar, bajar y reiniciar: SOLO con el rol app_stripe (DATABASE_URL_STRIPE). Sin esa cadena → 500 (Stripe reintenta).
  * Idempotencia: una sesión de pago, un aviso de Stripe o un paquete extra solo cuentan UNA vez.
  * Tope de gasto: los créditos de IA no pasan del tope (incluidos + extra). Al llegar, lo de IA se pausa; lo gratis sigue.
  */
 import type { Context } from 'hono';
-import { porNegocio, sinSesion, type ConstruirConsultas, type Entorno, type SqlTx } from '../base';
+import { FalloApi, porNegocio, type ConstruirConsultas, type Entorno, type SqlTx } from '../base';
+import { clienteSql } from '../base/db';
 import { CREDITOS_INCLUIDOS, MENSAJES_INCLUIDOS, type Plan } from './precios';
 
 export interface Creditos { incluidos: number; extra: number; usados: number; restantes: number; pausado: boolean }
@@ -31,7 +33,8 @@ export interface Activacion {
 
 export interface AlmacenPlan {
   leer(negocioId: string): Promise<EstadoPlan>;
-  activar(a: Activacion): Promise<'activado' | 'repetido'>;
+  /** 'cancelada' = esa suscripción ya se dio de baja (un aviso tardío no revive el plan). */
+  activar(a: Activacion): Promise<'activado' | 'repetido' | 'cancelada'>;
   bajarAGratis(p: { eventoId: string; suscripcion: string }): Promise<'bajado' | 'repetido' | 'sin_cambio'>;
   /** Cliente y suscripción de Stripe (para sumar a la factura). null si no paga. */
   datosCobro(negocioId: string): Promise<{ cliente: string; suscripcion: string } | null>;
@@ -63,17 +66,19 @@ export function estadoDe(f: Fila | undefined): EstadoPlan {
 export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPlan & { activaciones: number; filas: Map<string, Fila> } {
   const filas = new Map<string, Fila>();
   const procesado = new Set<string>();
+  const bajas = new Set<string>();
   const porSuscripcion = (s: string) => [...filas.entries()].find(([, f]) => f.suscripcion === s);
   const memoria = {
     activaciones: 0,
     filas,
     async leer(negocioId: string) { return estadoDe(filas.get(negocioId)); },
-    async activar(a: Activacion): Promise<'activado' | 'repetido'> {
+    async activar(a: Activacion): Promise<'activado' | 'repetido' | 'cancelada'> {
       const claveSesion = `sesion:${a.sesionPago}`;
       const repetido = procesado.has(claveSesion);
       procesado.add(claveSesion);
       if (a.eventoId) procesado.add(`evento:${a.eventoId}`);
       if (repetido) return 'repetido';
+      if (a.suscripcion && bajas.has(a.suscripcion)) return 'cancelada';
       const antes = filas.get(a.negocioId);
       filas.set(a.negocioId, {
         plan: a.plan, desde: ahora().toISOString(), cliente: a.cliente, suscripcion: a.suscripcion,
@@ -86,8 +91,9 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
       const clave = `evento:${eventoId}`;
       if (procesado.has(clave)) return 'repetido' as const;
       procesado.add(clave);
+      bajas.add(suscripcion);
       const e = porSuscripcion(suscripcion);
-      if (!e) return 'sin_cambio' as const;
+      if (!e || e[1].plan === 'gratis') return 'sin_cambio' as const;
       filas.set(e[0], { ...e[1], plan: 'gratis', desde: ahora().toISOString() });
       return 'bajado' as const;
     },
@@ -124,10 +130,22 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
   return memoria;
 }
 
-/** Con la base (requiere la migración propuesta). `leer` usa la sesión del dueño (RLS); escribir, funciones SECURITY DEFINER. */
+/**
+ * Con la base (0801). `leer`, `datosCobro`, `gastarCreditos` y `agregarPaquete` van con la sesión del dueño (RLS +
+ * funciones amarradas a app.negocio_id: pedir por otro negocio falla). Lo que viene de Stripe va por app_stripe.
+ */
 export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
-  const una = async <T>(q: (sql: SqlTx) => ReturnType<ConstruirConsultas>[number]): Promise<T> => {
-    const [[f]] = (await sinSesion(c, (sql) => [q(sql)])) as [[{ r: T }]];
+  /** Una consulta como app_stripe (sin sesión). La cadena es otra: app_clientes NO puede activar planes. */
+  const comoStripe = async <T>(q: (sql: SqlTx) => ReturnType<ConstruirConsultas>[number]): Promise<T> => {
+    const fuente = c.get('sqlStripe') ?? c.env.DATABASE_URL_STRIPE;
+    if (!fuente) throw new FalloApi('INTERNO', { causa: 'Falta DATABASE_URL_STRIPE' });
+    const [[f]] = (await clienteSql(fuente).transaction((tx) => [q(tx)])) as [[{ r: T }]];
+    return f.r;
+  };
+  /** Una consulta con la sesión del dueño; el negocio pedido debe ser el de la sesión (la base lo revisa otra vez). */
+  const comoDueno = async <T>(negocioId: string, q: (sql: SqlTx) => ReturnType<ConstruirConsultas>[number]): Promise<T> => {
+    if (c.get('negocioId') !== negocioId) throw new FalloApi('PROHIBIDO');
+    const [[f]] = (await porNegocio(c, (sql) => [q(sql)])) as [[{ r: T }]];
     return f.r;
   };
   return {
@@ -145,10 +163,10 @@ export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
       const f = filas?.[0];
       return f?.stripe_cliente && f.stripe_suscripcion ? { cliente: String(f.stripe_cliente), suscripcion: String(f.stripe_suscripcion) } : null;
     },
-    activar: (a) => una((sql) => sql`select stripe_activar_plan(${a.eventoId}, ${a.sesionPago}, ${a.negocioId}::uuid, ${a.plan}, ${a.cliente}, ${a.suscripcion}) as r`),
-    bajarAGratis: ({ eventoId, suscripcion }) => una((sql) => sql`select stripe_bajar_plan(${eventoId}, ${suscripcion}) as r`),
-    gastarCreditos: (negocioId, n) => una((sql) => sql`select plan_gastar_creditos(${negocioId}::uuid, ${n}) as r`),
-    agregarPaquete: (negocioId, { clave, creditos }) => una((sql) => sql`select plan_agregar_paquete(${negocioId}::uuid, ${clave}, ${creditos}) as r`),
-    reiniciarMes: ({ eventoId, suscripcion }) => una((sql) => sql`select stripe_reiniciar_mes(${eventoId}, ${suscripcion}) as r`),
+    activar: (a) => comoStripe((sql) => sql`select stripe_activar_plan(${a.eventoId}, ${a.sesionPago}, ${a.negocioId}::uuid, ${a.plan}, ${a.cliente}, ${a.suscripcion}) as r`),
+    bajarAGratis: ({ eventoId, suscripcion }) => comoStripe((sql) => sql`select stripe_bajar_plan(${eventoId}, ${suscripcion}) as r`),
+    reiniciarMes: ({ eventoId, suscripcion }) => comoStripe((sql) => sql`select stripe_reiniciar_mes(${eventoId}, ${suscripcion}) as r`),
+    gastarCreditos: (negocioId, n) => comoDueno(negocioId, (sql) => sql`select plan_gastar_creditos(${negocioId}::uuid, ${n}::int) as r`),
+    agregarPaquete: (negocioId, { clave, creditos }) => comoDueno(negocioId, (sql) => sql`select plan_agregar_paquete(${negocioId}::uuid, ${clave}, ${creditos}::int) as r`),
   };
 }

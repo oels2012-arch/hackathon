@@ -70,7 +70,7 @@ export interface Puertos {
 }
 
 /** Puertos inyectables (local/pruebas): los de arriba + la base. */
-export type PuertosInyectables = Partial<Puertos> & { sql?: SqlNeon };
+export type PuertosInyectables = Partial<Puertos> & { sql?: SqlNeon; sqlStripe?: SqlNeon };
 
 // ── Valores por defecto (producción hoy) ─────────────────────────────────────────────────────────
 export const relojSistema: Reloj = { ahora: () => new Date() };

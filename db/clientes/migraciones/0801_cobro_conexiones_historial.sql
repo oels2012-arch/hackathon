@@ -1,164 +1,207 @@
--- 0801_cobro_conexiones_historial · T-033 Plan del negocio (Stripe), conexiones (Composio) e histórico de cambios.
--- Idempotente. Requiere 0001_base.
+-- 0801_cobro_conexiones_historial · T-033 Plan del negocio (Stripe, modelo de T-032), conexiones (Composio) e histórico.
+-- Idempotente. Requiere 0001_base y el rol app_stripe (db/roles.mjs --solo app_stripe) en la rama.
+-- Base: specs/T-032/migracion-propuesta.sql (mismos nombres y firmas que usa src/plan/almacen.ts), ENDURECIDA:
 --
---   negocio_plan   el plan de cada negocio (gratis / pro / recepcionista) y sus ids de Stripe.
---                  La app SOLO LEE. Escribir el plan directo regalaría Pro con un bug en cualquier ruta:
---                  solo se escribe con plan_guardar_cliente_stripe (sesión) y plan_desde_stripe (webhook firmado).
---   stripe_evento  ids de eventos de Stripe ya procesados (idempotencia). La app no la ve ni la toca.
---   conexion       WhatsApp / Instagram vía Composio (base: specs/T-034/migracion-propuesta.sql).
---                  Nunca guarda tokens: viven en Composio. Aquí solo el connected_account_id.
---   historial      cada cambio (quién, por voz o clic, antes → después). La app anota y lee; no borra ni edita.
---                  Deshacer solo con historial_deshacer(id), amarrada al negocio de la sesión.
+--   plan_negocio      plan (gratis / pro / pro_recepcionista), ids de Stripe y créditos de IA del mes.
+--                     app_clientes SOLO LEE la fila de su negocio. Nunca escribe el plan directo.
+--   stripe_procesado  claves ya usadas (evento:, sesion:, paquete:, baja:). Nadie más que el dueño la ve.
+--   stripe_*          activar / bajar / reiniciar mes: SOLO el rol app_stripe (la cadena DATABASE_URL_STRIPE que
+--                     usa el webhook y la confirmación del pago). app_clientes NO puede llamarlas: una ruta con bug
+--                     no regala Pro.
+--   plan_gastar_creditos / plan_agregar_paquete: app_clientes, pero amarradas al negocio de la SESIÓN
+--                     (app.negocio_id): si el uuid que mandan no es el de la sesión, fallan cerradas (PL403).
+--   conexion          WhatsApp / Instagram vía Composio (specs/T-034/migracion-propuesta.sql). Sin tokens.
+--   historial         cada cambio (quién, voz o clic, antes → después). Se anota y lee; no se borra ni se edita.
 --
--- Todas las funciones: SECURITY DEFINER, search_path fijo, REVOKE de PUBLIC, EXECUTE solo a app_clientes.
+-- Errores: PL422 = datos inválidos (permanente: el webhook contesta 200 y lo registra), PL404 = el negocio no existe
+-- (el webhook contesta error y Stripe reintenta), PL403 = no es el negocio de la sesión o no tiene plan de paga.
+-- Todas las funciones: SECURITY DEFINER, search_path fijo, REVOKE de PUBLIC, EXECUTE solo al rol que la usa.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_stripe') THEN
+    RAISE EXCEPTION 'Falta el rol app_stripe en esta rama: corre `node roles.mjs --solo app_stripe` antes de migrar.';
+  END IF;
+END $$;
 
 -- ===========================================================================
--- 1. Plan del negocio
+-- 1. Plan del negocio (modelo T-032)
 -- ===========================================================================
-CREATE TABLE IF NOT EXISTS negocio_plan (
-  negocio_id             uuid PRIMARY KEY REFERENCES negocio (id) ON DELETE CASCADE,
-  plan                   text NOT NULL DEFAULT 'gratis',
-  stripe_cliente_id      text,
-  stripe_suscripcion_id  text,
-  estado                 text NOT NULL DEFAULT 'activa',
-  vigente_hasta          timestamptz,
-  stripe_evento_creado   timestamptz,           -- `created` del último evento aplicado (para no aplicar uno viejo)
-  actualizado            timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT negocio_plan_plan_ck        CHECK (plan IN ('gratis', 'pro', 'recepcionista')),
-  CONSTRAINT negocio_plan_estado_ck      CHECK (estado IN ('activa', 'pendiente', 'cancelada', 'vencida')),
-  CONSTRAINT negocio_plan_cliente_ck     CHECK (stripe_cliente_id IS NULL OR stripe_cliente_id ~ '^cus_[A-Za-z0-9]{1,100}$'),
-  CONSTRAINT negocio_plan_suscripcion_ck CHECK (stripe_suscripcion_id IS NULL OR stripe_suscripcion_id ~ '^sub_[A-Za-z0-9]{1,100}$')
+CREATE TABLE IF NOT EXISTS plan_negocio (
+  negocio_id          uuid PRIMARY KEY REFERENCES negocio (id) ON DELETE CASCADE,
+  plan                text NOT NULL DEFAULT 'gratis',
+  stripe_cliente      text,
+  stripe_suscripcion  text UNIQUE,
+  desde               timestamptz NOT NULL DEFAULT now(),
+  -- Créditos de IA del mes con TOPE: incluidos (180, en código) + extra. Al llegar al tope se pausa lo de IA.
+  creditos_usados     int NOT NULL DEFAULT 0,
+  creditos_extra      int NOT NULL DEFAULT 0,
+  mensajes_usados     int NOT NULL DEFAULT 0,
+  CONSTRAINT plan_negocio_plan_ck        CHECK (plan IN ('gratis', 'pro', 'pro_recepcionista')),
+  CONSTRAINT plan_negocio_cliente_ck     CHECK (stripe_cliente IS NULL OR stripe_cliente ~ '^cus_[A-Za-z0-9_]{1,200}$'),
+  CONSTRAINT plan_negocio_suscripcion_ck CHECK (stripe_suscripcion IS NULL OR stripe_suscripcion ~ '^sub_[A-Za-z0-9_]{1,200}$'),
+  CONSTRAINT plan_negocio_creditos_ck    CHECK (creditos_usados >= 0 AND creditos_extra >= 0 AND mensajes_usados >= 0)
 );
--- Un cliente de Stripe es de UN solo negocio (el webhook busca por aquí).
-CREATE UNIQUE INDEX IF NOT EXISTS negocio_plan_cliente_uk ON negocio_plan (stripe_cliente_id) WHERE stripe_cliente_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS stripe_evento (
-  id          text PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS stripe_procesado (
+  clave       text PRIMARY KEY,             -- 'evento:<evt_…>', 'sesion:<cs_…>', 'paquete:<clave>', 'baja:<sub_…>'
   negocio_id  uuid REFERENCES negocio (id) ON DELETE CASCADE,
-  procesado   timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT stripe_evento_id_ck CHECK (id ~ '^evt_[A-Za-z0-9]{1,100}$')
+  creado      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT stripe_procesado_clave_ck CHECK (clave ~ '^(evento|sesion|paquete|baja):.{1,250}$')
 );
-CREATE INDEX IF NOT EXISTS stripe_evento_negocio_idx ON stripe_evento (negocio_id);
+CREATE INDEX IF NOT EXISTS stripe_procesado_negocio_idx ON stripe_procesado (negocio_id);
 
-ALTER TABLE negocio_plan  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE negocio_plan  FORCE  ROW LEVEL SECURITY;
-ALTER TABLE stripe_evento ENABLE ROW LEVEL SECURITY;
-ALTER TABLE stripe_evento FORCE  ROW LEVEL SECURITY;   -- sin políticas: nadie más que el dueño de la base
+ALTER TABLE plan_negocio     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE plan_negocio     FORCE  ROW LEVEL SECURITY;
+ALTER TABLE stripe_procesado ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stripe_procesado FORCE  ROW LEVEL SECURITY;   -- sin políticas: nadie más que el dueño de la base
 
-DROP POLICY IF EXISTS solo_su_negocio ON negocio_plan;
-CREATE POLICY solo_su_negocio ON negocio_plan FOR SELECT
+DROP POLICY IF EXISTS solo_su_negocio ON plan_negocio;
+CREATE POLICY solo_su_negocio ON plan_negocio FOR SELECT
   USING (negocio_id = nullif(current_setting('app.negocio_id', true), '')::uuid);
 
--- Guarda el cliente de Stripe del negocio de la SESIÓN, solo si aún no tiene uno. Devuelve el que quedó guardado
--- (el nuevo, o el que ya estaba: nunca lo pisa). Sin sesión: PL401.
-CREATE OR REPLACE FUNCTION plan_guardar_cliente_stripe(p_cliente_id text)
+-- Activar (webhook checkout.session.completed o confirmación en pantalla, ambos con la sesión de pago leída de Stripe).
+-- Devuelve 'activado', 'repetido' (esa sesión de pago ya activó) o 'cancelada' (la suscripción ya se dio de baja:
+-- un aviso que llega tarde no revive un plan cancelado).
+CREATE OR REPLACE FUNCTION stripe_activar_plan(p_evento text, p_sesion text, p_negocio uuid, p_plan text, p_cliente text, p_suscripcion text)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER VOLATILE
+SET search_path = pg_catalog, public
+AS $$
+DECLARE n int;
+BEGIN
+  IF p_negocio IS NULL OR p_plan IS NULL OR p_plan NOT IN ('pro', 'pro_recepcionista')
+     OR p_sesion IS NULL OR p_sesion !~ '^cs_[A-Za-z0-9_]{1,200}$'
+     OR (p_evento IS NOT NULL AND p_evento !~ '^evt_[A-Za-z0-9_]{1,200}$')
+     OR (p_cliente IS NOT NULL AND p_cliente !~ '^cus_[A-Za-z0-9_]{1,200}$')
+     OR (p_suscripcion IS NOT NULL AND p_suscripcion !~ '^sub_[A-Za-z0-9_]{1,200}$') THEN
+    RAISE EXCEPTION 'Aviso de Stripe con datos inválidos.' USING ERRCODE = 'PL422';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.negocio WHERE id = p_negocio) THEN
+    RAISE EXCEPTION 'El negocio del pago no existe.' USING ERRCODE = 'PL404';
+  END IF;
+
+  INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('sesion:' || p_sesion, p_negocio) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF p_evento IS NOT NULL THEN
+    INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('evento:' || p_evento, p_negocio) ON CONFLICT DO NOTHING;
+  END IF;
+  IF n = 0 THEN RETURN 'repetido'; END IF;
+  IF p_suscripcion IS NOT NULL AND EXISTS (SELECT 1 FROM public.stripe_procesado WHERE clave = 'baja:' || p_suscripcion) THEN
+    RETURN 'cancelada';
+  END IF;
+
+  INSERT INTO public.plan_negocio (negocio_id, plan, stripe_cliente, stripe_suscripcion, desde)
+  VALUES (p_negocio, p_plan, p_cliente, p_suscripcion, now())
+  ON CONFLICT (negocio_id) DO UPDATE SET plan = excluded.plan, stripe_cliente = excluded.stripe_cliente,
+    stripe_suscripcion = excluded.stripe_suscripcion, desde = excluded.desde;
+  RETURN 'activado';
+END $$;
+
+-- Bajar a gratis cuando Stripe borra la suscripción. Solo si es la VIGENTE del negocio (una vieja no cambia nada).
+-- Deja anotada la baja para que un 'activar' que llegue tarde no la reviva. 'bajado' | 'repetido' | 'sin_cambio'.
+CREATE OR REPLACE FUNCTION stripe_bajar_plan(p_evento text, p_suscripcion text)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER VOLATILE
+SET search_path = pg_catalog, public
+AS $$
+DECLARE n int;
+BEGIN
+  IF p_evento IS NULL OR p_evento !~ '^evt_[A-Za-z0-9_]{1,200}$' OR p_suscripcion IS NULL OR p_suscripcion !~ '^sub_[A-Za-z0-9_]{1,200}$' THEN
+    RAISE EXCEPTION 'Aviso de Stripe con datos inválidos.' USING ERRCODE = 'PL422';
+  END IF;
+  INSERT INTO public.stripe_procesado (clave) VALUES ('evento:' || p_evento) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN 'repetido'; END IF;
+  INSERT INTO public.stripe_procesado (clave) VALUES ('baja:' || p_suscripcion) ON CONFLICT DO NOTHING;
+  UPDATE public.plan_negocio SET plan = 'gratis', desde = now() WHERE stripe_suscripcion = p_suscripcion AND plan <> 'gratis';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN CASE WHEN n = 0 THEN 'sin_cambio' ELSE 'bajado' END;
+END $$;
+
+-- Mes nuevo (invoice.paid con billing_reason = subscription_cycle) de la suscripción VIGENTE: todo vuelve a cero.
+CREATE OR REPLACE FUNCTION stripe_reiniciar_mes(p_evento text, p_suscripcion text)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER VOLATILE
+SET search_path = pg_catalog, public
+AS $$
+DECLARE n int;
+BEGIN
+  IF p_evento IS NULL OR p_evento !~ '^evt_[A-Za-z0-9_]{1,200}$' OR p_suscripcion IS NULL OR p_suscripcion !~ '^sub_[A-Za-z0-9_]{1,200}$' THEN
+    RAISE EXCEPTION 'Aviso de Stripe con datos inválidos.' USING ERRCODE = 'PL422';
+  END IF;
+  INSERT INTO public.stripe_procesado (clave) VALUES ('evento:' || p_evento) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN 'repetido'; END IF;
+  UPDATE public.plan_negocio SET creditos_usados = 0, creditos_extra = 0, mensajes_usados = 0
+   WHERE stripe_suscripcion = p_suscripcion AND plan <> 'gratis';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN CASE WHEN n = 0 THEN 'sin_cambio' ELSE 'reiniciado' END;
+END $$;
+
+-- Gastar créditos de IA del negocio de la SESIÓN respetando el tope (180 incluidos + extra). false = pausa.
+CREATE OR REPLACE FUNCTION plan_gastar_creditos(p_negocio uuid, p_n int)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER VOLATILE
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_sesion uuid := nullif(current_setting('app.negocio_id', true), '')::uuid;
+  n int;
+BEGIN
+  IF v_sesion IS NULL OR p_negocio IS DISTINCT FROM v_sesion THEN
+    RAISE EXCEPTION 'Ese no es el negocio de la sesión.' USING ERRCODE = 'PL403';
+  END IF;
+  IF p_n IS NULL OR p_n <= 0 THEN RETURN false; END IF;
+  IF p_n > 1000 THEN RAISE EXCEPTION 'Demasiados créditos de una vez.' USING ERRCODE = 'PL422'; END IF;
+  UPDATE public.plan_negocio SET creditos_usados = creditos_usados + p_n
+   WHERE negocio_id = v_sesion AND plan <> 'gratis' AND creditos_usados + p_n <= 180 + creditos_extra;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n = 1;
+END $$;
+
+-- Paquete extra para el negocio de la SESIÓN (la API lo llama DESPUÉS de sumar el cargo a la siguiente factura).
+-- Idempotente por clave. Sin plan de paga: PL403 (y no gasta la clave).
+CREATE OR REPLACE FUNCTION plan_agregar_paquete(p_negocio uuid, p_clave text, p_creditos int)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER VOLATILE
 SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_sesion uuid := nullif(current_setting('app.negocio_id', true), '')::uuid;
-  v_actual text;
+  n int;
 BEGIN
-  IF v_sesion IS NULL THEN
-    RAISE EXCEPTION 'Sin sesión de negocio.' USING ERRCODE = 'PL401';
+  IF v_sesion IS NULL OR p_negocio IS DISTINCT FROM v_sesion THEN
+    RAISE EXCEPTION 'Ese no es el negocio de la sesión.' USING ERRCODE = 'PL403';
   END IF;
-  IF p_cliente_id IS NULL OR p_cliente_id !~ '^cus_[A-Za-z0-9]{1,100}$' THEN
-    RAISE EXCEPTION 'Cliente de Stripe inválido.' USING ERRCODE = 'PL422';
+  IF p_clave IS NULL OR char_length(p_clave) NOT BETWEEN 1 AND 200 OR p_creditos IS NULL OR p_creditos NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'Paquete inválido.' USING ERRCODE = 'PL422';
   END IF;
-  INSERT INTO negocio_plan (negocio_id) VALUES (v_sesion) ON CONFLICT (negocio_id) DO NOTHING;
-  SELECT stripe_cliente_id INTO v_actual FROM negocio_plan WHERE negocio_id = v_sesion FOR UPDATE;
-  IF v_actual IS NOT NULL THEN
-    RETURN v_actual;
+  PERFORM 1 FROM public.plan_negocio WHERE negocio_id = v_sesion AND plan <> 'gratis' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Los créditos extra son para planes de paga.' USING ERRCODE = 'PL403';
   END IF;
-  UPDATE negocio_plan SET stripe_cliente_id = p_cliente_id, actualizado = now() WHERE negocio_id = v_sesion;
-  RETURN p_cliente_id;
+  INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('paquete:' || p_clave, v_sesion) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN 'repetido'; END IF;
+  UPDATE public.plan_negocio SET creditos_extra = creditos_extra + p_creditos WHERE negocio_id = v_sesion;
+  RETURN 'agregado';
 END $$;
 
--- Aplica lo que dice Stripe (lo llama SOLO el webhook, después de verificar la firma; corre sin sesión).
--- Busca el negocio por stripe_cliente_id. Devuelve:
---   'aplicado'          se guardó
---   'repetido'          ese evento ya se procesó (Stripe reintenta): no hace nada
---   'viejo'             llegó después uno más nuevo: se anota como procesado y no cambia nada
---   'otra_suscripcion'  cancela una suscripción que ya no es la del negocio: se anota y no cambia nada
---   'sin_negocio'       ningún negocio tiene ese cliente: NO se anota (si luego aparece, el reintento sí aplica)
--- p_plan NULL = no cambia el plan. Estado 'cancelada' = el plan vuelve a 'gratis'.
-CREATE OR REPLACE FUNCTION plan_desde_stripe(
-  p_cliente_id     text,
-  p_suscripcion_id text,
-  p_plan           text,
-  p_estado         text,
-  p_vigente_hasta  timestamptz,
-  p_evento_id      text,
-  p_evento_creado  timestamptz DEFAULT NULL
-)
-RETURNS text
-LANGUAGE plpgsql SECURITY DEFINER VOLATILE
-SET search_path = pg_catalog, public
-AS $$
-DECLARE
-  v_fila negocio_plan%ROWTYPE;
-BEGIN
-  IF p_cliente_id IS NULL OR p_cliente_id !~ '^cus_[A-Za-z0-9]{1,100}$'
-     OR (p_suscripcion_id IS NOT NULL AND p_suscripcion_id !~ '^sub_[A-Za-z0-9]{1,100}$')
-     OR p_evento_id IS NULL OR p_evento_id !~ '^evt_[A-Za-z0-9]{1,100}$'
-     OR (p_plan IS NOT NULL AND p_plan NOT IN ('gratis', 'pro', 'recepcionista'))
-     OR p_estado IS NULL OR p_estado NOT IN ('activa', 'pendiente', 'cancelada', 'vencida') THEN
-    RAISE EXCEPTION 'Evento de Stripe con datos inválidos.' USING ERRCODE = 'PL422';
-  END IF;
+REVOKE ALL ON plan_negocio, stripe_procesado FROM app_clientes, app_stripe;
+GRANT SELECT ON plan_negocio TO app_clientes;
 
-  SELECT * INTO v_fila FROM negocio_plan WHERE stripe_cliente_id = p_cliente_id FOR UPDATE;
-  IF NOT FOUND THEN
-    RETURN 'sin_negocio';
-  END IF;
+REVOKE ALL ON FUNCTION stripe_activar_plan(text, text, uuid, text, text, text) FROM PUBLIC, app_clientes;
+REVOKE ALL ON FUNCTION stripe_bajar_plan(text, text)                           FROM PUBLIC, app_clientes;
+REVOKE ALL ON FUNCTION stripe_reiniciar_mes(text, text)                        FROM PUBLIC, app_clientes;
+GRANT EXECUTE ON FUNCTION stripe_activar_plan(text, text, uuid, text, text, text) TO app_stripe;
+GRANT EXECUTE ON FUNCTION stripe_bajar_plan(text, text)                           TO app_stripe;
+GRANT EXECUTE ON FUNCTION stripe_reiniciar_mes(text, text)                        TO app_stripe;
 
-  INSERT INTO stripe_evento (id, negocio_id) VALUES (p_evento_id, v_fila.negocio_id) ON CONFLICT (id) DO NOTHING;
-  IF NOT FOUND THEN
-    RETURN 'repetido';
-  END IF;
-
-  IF p_evento_creado IS NOT NULL AND v_fila.stripe_evento_creado IS NOT NULL AND p_evento_creado < v_fila.stripe_evento_creado THEN
-    RETURN 'viejo';
-  END IF;
-  IF p_estado = 'cancelada' AND p_suscripcion_id IS NOT NULL AND v_fila.stripe_suscripcion_id IS NOT NULL
-     AND p_suscripcion_id <> v_fila.stripe_suscripcion_id THEN
-    RETURN 'otra_suscripcion';
-  END IF;
-
-  UPDATE negocio_plan
-     SET plan                  = CASE WHEN p_estado = 'cancelada' THEN 'gratis' ELSE coalesce(p_plan, plan) END,
-         estado                = p_estado,
-         stripe_suscripcion_id = coalesce(p_suscripcion_id, stripe_suscripcion_id),
-         vigente_hasta         = coalesce(p_vigente_hasta, vigente_hasta),
-         stripe_evento_creado  = greatest(stripe_evento_creado, p_evento_creado),
-         actualizado           = now()
-   WHERE negocio_id = v_fila.negocio_id;
-  RETURN 'aplicado';
-END $$;
-
--- El plan que de verdad cuenta para el negocio de la sesión (paywall): 'gratis' si no hay fila, si no está
--- activa o si ya venció. Sin sesión: 'gratis'.
-CREATE OR REPLACE FUNCTION plan_efectivo()
-RETURNS text
-LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public
-AS $$
-  SELECT coalesce((
-    SELECT p.plan FROM public.negocio_plan p
-     WHERE p.negocio_id = nullif(current_setting('app.negocio_id', true), '')::uuid
-       AND p.estado = 'activa'
-       AND (p.vigente_hasta IS NULL OR p.vigente_hasta > now())
-  ), 'gratis');
-$$;
-
-REVOKE ALL ON negocio_plan, stripe_evento FROM app_clientes;
-GRANT SELECT ON negocio_plan TO app_clientes;
-REVOKE ALL ON FUNCTION plan_guardar_cliente_stripe(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION plan_desde_stripe(text, text, text, text, timestamptz, text, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION plan_efectivo() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION plan_guardar_cliente_stripe(text) TO app_clientes;
-GRANT EXECUTE ON FUNCTION plan_desde_stripe(text, text, text, text, timestamptz, text, timestamptz) TO app_clientes;
-GRANT EXECUTE ON FUNCTION plan_efectivo() TO app_clientes;
+REVOKE ALL ON FUNCTION plan_gastar_creditos(uuid, int)       FROM PUBLIC, app_stripe;
+REVOKE ALL ON FUNCTION plan_agregar_paquete(uuid, text, int) FROM PUBLIC, app_stripe;
+GRANT EXECUTE ON FUNCTION plan_gastar_creditos(uuid, int)       TO app_clientes;
+GRANT EXECUTE ON FUNCTION plan_agregar_paquete(uuid, text, int) TO app_clientes;
 
 -- ===========================================================================
 -- 2. Conexiones (T-034). Lo que usa src/conexiones/: leer (SELECT) y guardar (upsert por negocio + app).

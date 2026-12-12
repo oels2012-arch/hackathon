@@ -21,7 +21,7 @@ beforeAll(() => {
 function sesionPagada(extra: Partial<SesionStripe> = {}): SesionStripe {
   return {
     id: 'cs_test_abc123', status: 'complete', payment_status: 'paid', amount_total: totalEsperado('pro'), currency: 'mxn',
-    livemode: false, mode: 'subscription', metadata: { negocio_id: GUERO, compra: 'pro' }, customer: 'cus_1', subscription: 'sub_1',
+    livemode: false, mode: 'subscription', metadata: { negocio_id: GUERO, compra: 'pro' }, client_reference_id: GUERO, customer: 'cus_1', subscription: 'sub_1',
     ...extra,
   };
 }
@@ -108,13 +108,26 @@ describe('activar solo con pago confirmado (R10)', () => {
     ['otra moneda', { currency: 'usd' }],
     ['pago real (livemode)', { livemode: true }],
     ['no es suscripción', { mode: 'payment' }],
-    ['compra inventada', { metadata: { negocio_id: GUERO, compra: 'gratis_para_siempre' } }],
-    ['sin negocio', { metadata: { compra: 'pro' } }],
-    ['Recepcionista cobrada como Pro', { metadata: { negocio_id: GUERO, compra: 'pro_recepcionista' } }],
+    ['sin negocio (client_reference_id)', { client_reference_id: null }],
+    ['negocio de metadata distinto al de client_reference_id', { metadata: { negocio_id: LUPITA, compra: 'pro' } }],
   ])('%s → no activa', async (_n, extra) => {
     const r = await avisar(evento('evt_x', sesionPagada(extra)));
     expect(r.status).toBe(200); // a Stripe se le contesta OK para que no reintente; simplemente no se activa
     expect(almacen.activaciones).toBe(0);
+    expect((await almacen.leer(GUERO)).plan).toBe('gratis');
+  });
+
+  it.each([
+    ['metadata dice Recepcionista pero se cobró Pro → queda Pro', { compra: 'pro_recepcionista' }],
+    ['compra inventada en metadata → manda el cobro (Pro)', { compra: 'gratis_para_siempre' }],
+  ])('%s (T-033: el plan sale del precio, no de metadata)', async (_n, meta) => {
+    await avisar(evento('evt_m', sesionPagada({ metadata: { negocio_id: GUERO, ...meta } })));
+    expect((await almacen.leer(GUERO)).plan).toBe('pro');
+  });
+
+  it('una baja que llega antes que la activación no deja revivir la suscripción', async () => {
+    await avisar(evento('evt_baja0', { id: 'sub_1' }, 'customer.subscription.deleted'));
+    await avisar(evento('evt_tarde', sesionPagada()));
     expect((await almacen.leer(GUERO)).plan).toBe('gratis');
   });
 
@@ -211,6 +224,7 @@ describe('pasarela Stripe (R6, R7)', () => {
     expect(p.get('line_items[0][price_data][currency]')).toBe('mxn');
     expect(p.get('line_items[0][price_data][recurring][interval]')).toBe('month');
     expect(p.get('metadata[negocio_id]')).toBe(GUERO);
+    expect(p.get('client_reference_id')).toBe(GUERO);
     expect(p.get('line_items[0][price_data][tax_behavior]')).toBe('inclusive'); // IVA incluido
   });
 

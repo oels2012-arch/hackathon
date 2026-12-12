@@ -7,13 +7,14 @@
  *     POST /plan/creditos-extra → { clave } → +100 créditos; $119 se SUMA a la siguiente factura (no cobro aparte)
  * - `stripeWebhook` (SIN sesión, SIN CSRF: Stripe no manda Origin; su candado es la firma):
  *     POST /stripe/webhook
- * Secretos: STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET (wrangler secret put). Nunca en código.
+ * Secretos: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET y DATABASE_URL_STRIPE (rol app_stripe: lo único que puede
+ * activar/bajar/reiniciar un plan; T-033) con wrangler secret put. Nunca en código.
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { FalloApi, registrarEn, requiereSesion, validarCuerpo, type Entorno } from '../base';
 import { activarSiPagado } from './activar';
-import { almacenMemoria, type AlmacenPlan } from './almacen';
+import { almacenMemoria, almacenNeon, type AlmacenPlan } from './almacen';
 import { firmaValida } from './firma';
 import { pasarelaStripe, type Pasarela, type SesionStripe } from './pasarela';
 import { CompraEsquema, PAQUETE_EXTRA } from './precios';
@@ -24,9 +25,12 @@ export interface DepsPlan {
   ahoraS?: () => number;
 }
 
-// Mientras no exista la tabla (T-033): memoria. Con la tabla: `(c) => almacenNeon(c)`.
+// Con base (DATABASE_URL en el Worker, o inyectada en local): la tabla de 0801 (T-033). Sin base: memoria.
 const memoriaCompartida = almacenMemoria();
-const almacenPorDefecto = (): AlmacenPlan => memoriaCompartida;
+const almacenPorDefecto = (c: Context<Entorno>): AlmacenPlan => (c.get('sql') || c.env.DATABASE_URL ? almacenNeon(c) : memoriaCompartida);
+
+/** Error permanente de datos de la base (PL422): reintentar no lo arregla. */
+const esPermanente = (e: unknown) => (e as { code?: unknown } | null)?.code === 'PL422';
 
 const PagoEntradaEsquema = z.object({ compra: CompraEsquema }).strict();
 /** `clave`: la genera la pantalla una vez por oferta; dos clics = una sola compra. */
@@ -56,7 +60,7 @@ export function crearPlan(deps: DepsPlan = {}) {
     const negocioId = c.get('negocioId');
     const s = await pasarela(c).leerSesion(c.req.param('sesion'));
     // Solo el negocio que pagó puede confirmar su pago.
-    if (s.metadata?.negocio_id !== negocioId) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
+    if (s.client_reference_id !== negocioId) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
     const r = await activarSiPagado(almacen(c), s, null);
     if (!r.activado) registrarEn(c, 'aviso', 'plan.no_activado', { sesion: s.id, motivo: r.motivo });
     return c.json({ confirmado: r.activado, ...(await almacen(c).leer(negocioId)) });
@@ -85,41 +89,48 @@ export function crearPlan(deps: DepsPlan = {}) {
     }
     let evento: { id: string; type: string; livemode?: boolean; data: { object: Record<string, unknown> } };
     try {
-      evento = JSON.parse(cuerpo);
-    } catch {
-      throw new FalloApi('DATOS_INVALIDOS', { mensaje: 'Aviso ilegible.' });
-    }
-    if (evento.livemode) {
-      registrarEn(c, 'aviso', 'stripe.evento_real_ignorado', { evento: evento.id });
-      return c.json({ recibido: true });
-    }
-    switch (evento.type) {
-      case 'checkout.session.completed':
-      case 'checkout.session.async_payment_succeeded': {
-        const r = await activarSiPagado(almacen(c), evento.data.object as unknown as SesionStripe, evento.id);
-        registrarEn(c, 'info', 'stripe.checkout', { evento: evento.id, ...(r.activado ? { repetido: r.repetido } : { motivo: r.motivo }) });
-        break;
+        evento = JSON.parse(cuerpo);
+      } catch {
+        throw new FalloApi('DATOS_INVALIDOS', { mensaje: 'Aviso ilegible.' });
       }
-      case 'customer.subscription.deleted': {
-        const suscripcion = String(evento.data.object.id ?? '');
-        if (suscripcion) {
-          const r = await almacen(c).bajarAGratis({ eventoId: evento.id, suscripcion });
-          registrarEn(c, 'info', 'stripe.suscripcion_cancelada', { evento: evento.id, resultado: r });
+      if (evento.livemode) {
+        registrarEn(c, 'aviso', 'stripe.evento_real_ignorado', { evento: evento.id });
+        return c.json({ recibido: true });
+      }
+      try {
+      switch (evento.type) {
+        case 'checkout.session.completed':
+        case 'checkout.session.async_payment_succeeded': {
+          const r = await activarSiPagado(almacen(c), evento.data.object as unknown as SesionStripe, evento.id);
+          registrarEn(c, 'info', 'stripe.checkout', { evento: evento.id, ...(r.activado ? { repetido: r.repetido } : { motivo: r.motivo }) });
+          break;
         }
-        break;
-      }
-      case 'invoice.paid': {
-        // Nuevo mes de la suscripción: créditos y mensajes vuelven a cero. (La primera factura no reinicia nada.)
-        const f = evento.data.object as { billing_reason?: string; subscription?: string; parent?: { subscription_details?: { subscription?: string } } };
-        const suscripcion = f.subscription ?? f.parent?.subscription_details?.subscription;
-        if (f.billing_reason === 'subscription_cycle' && suscripcion) {
-          const r = await almacen(c).reiniciarMes({ eventoId: evento.id, suscripcion });
-          registrarEn(c, 'info', 'stripe.mes_nuevo', { evento: evento.id, resultado: r });
+        case 'customer.subscription.deleted': {
+          const suscripcion = String(evento.data.object.id ?? '');
+          if (suscripcion) {
+            const r = await almacen(c).bajarAGratis({ eventoId: evento.id, suscripcion });
+            registrarEn(c, 'info', 'stripe.suscripcion_cancelada', { evento: evento.id, resultado: r });
+          }
+          break;
         }
-        break;
+        case 'invoice.paid': {
+          // Nuevo mes de la suscripción: créditos y mensajes vuelven a cero. (La primera factura no reinicia nada.)
+          const f = evento.data.object as { billing_reason?: string; subscription?: string; parent?: { subscription_details?: { subscription?: string } } };
+          const suscripcion = f.subscription ?? f.parent?.subscription_details?.subscription;
+          if (f.billing_reason === 'subscription_cycle' && suscripcion) {
+            const r = await almacen(c).reiniciarMes({ eventoId: evento.id, suscripcion });
+            registrarEn(c, 'info', 'stripe.mes_nuevo', { evento: evento.id, resultado: r });
+          }
+          break;
+        }
+        default:
+          break; // otros avisos: se reciben y se ignoran
       }
-      default:
-        break; // otros avisos: se reciben y se ignoran
+    } catch (e) {
+      // Datos inválidos (PL422): 200 y al log, o Stripe reintentaría sin fin. Lo demás (negocio que no existe PL404,
+      // base caída, falta DATABASE_URL_STRIPE) sale como error y Stripe reintenta.
+      if (!esPermanente(e)) throw e;
+      registrarEn(c, 'error', 'stripe.datos_invalidos', { evento: evento.id, tipo: evento.type });
     }
     return c.json({ recibido: true });
   });

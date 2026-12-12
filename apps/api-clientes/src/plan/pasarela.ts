@@ -16,6 +16,8 @@ export interface SesionStripe {
   livemode: boolean;
   mode: string;
   metadata: Record<string, string> | null;
+  /** El negocio que pagó: lo pone el servidor al crear la sesión (`client_reference_id = negocio_id`). */
+  client_reference_id?: string | null;
   customer: string | null;
   subscription: string | null;
   client_secret?: string | null;

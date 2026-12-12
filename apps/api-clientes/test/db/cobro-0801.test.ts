@@ -1,7 +1,7 @@
 // T-033 · 0801_cobro_conexiones_historial.sql sin red (PGlite), como app_clientes con RLS.
-// DINERO y PERMISOS: la app no escribe el plan; el cliente de Stripe no se pisa; el webhook es idempotente y no aplica
-// eventos viejos; A no ve el plan, las conexiones ni el historial de B; el historial no se borra ni se edita;
-// deshacer solo lo propio y una vez.
+// DINERO y PERMISOS: la app no escribe el plan ni puede llamar las funciones de Stripe (solo app_stripe); créditos y
+// paquete amarrados a la sesión; idempotencia y orden; A no ve el plan, las conexiones ni el historial de B; el historial
+// no se borra ni se edita; deshacer solo lo propio y una vez.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { consultarComoNegocio } from '../../src/base/db';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
@@ -19,66 +19,91 @@ const error = async (fn: () => Promise<unknown>): Promise<string> => {
   try { await fn(); return ''; } catch (e) { const x = e as { code?: string; message: string }; return `${x.code ?? '?'} ${x.message}`; }
 };
 const negado = (e: string) => /permission denied/i.test(e);
-const desde = (cliente: string, sub: string | null, plan: string | null, estado: string, evento: string, creado: string | null = null, hasta: string | null = null) =>
-  sinSesion('SELECT plan_desde_stripe($1, $2, $3, $4, $5, $6, $7) AS r', [cliente, sub, plan, estado, hasta, evento, creado]).then((f) => f[0]!.r as string);
-const planDe = async (negocio: string) => (await b.pg.query<Fila>('SELECT * FROM negocio_plan WHERE negocio_id = $1', [negocio])).rows[0];
+/** Como el rol app_stripe (lo que usa el webhook). */
+const stripe = async (q: string, p: unknown[] = []) => (await b.sqlStripe.query(q, p)) as Fila[];
+const activar = (evento = 'evt_1', sesion = 'cs_A1', negocio = GUERO, plan = 'pro', sub = 'sub_A1') =>
+  stripe('SELECT stripe_activar_plan($1, $2, $3::uuid, $4, $5, $6) AS r', [evento, sesion, negocio, plan, 'cus_A1', sub]).then((f) => f[0]!.r as string);
+const baja = (evento: string, sub: string) => stripe('SELECT stripe_bajar_plan($1, $2) AS r', [evento, sub]).then((f) => f[0]!.r as string);
+const planDe = async (negocio: string) => (await b.pg.query<Fila>('SELECT * FROM plan_negocio WHERE negocio_id = $1', [negocio])).rows[0];
 
 beforeAll(async () => { b = await crearBaseLocal(); });
 afterAll(async () => { await b.cerrar(); });
-beforeEach(async () => { await b.pg.exec('DELETE FROM stripe_evento; DELETE FROM negocio_plan; DELETE FROM conexion; DELETE FROM historial;'); });
+beforeEach(async () => { await b.pg.exec('DELETE FROM stripe_procesado; DELETE FROM plan_negocio; DELETE FROM conexion; DELETE FROM historial;'); });
 
-describe('plan del negocio', () => {
-  it('la app no puede escribir negocio_plan directo (ni insertar, ni subir a pro, ni borrar)', async () => {
-    expect(negado(await error(() => como(GUERO, `INSERT INTO negocio_plan (negocio_id, plan) VALUES ($1, 'pro')`, [GUERO])))).toBe(true);
-    await como(GUERO, 'SELECT plan_guardar_cliente_stripe($1)', ['cus_Guero1']);
-    expect(negado(await error(() => como(GUERO, `UPDATE negocio_plan SET plan = 'pro'`)))).toBe(true);
-    expect(negado(await error(() => como(GUERO, `DELETE FROM negocio_plan`)))).toBe(true);
-    expect(negado(await error(() => sinSesion(`SELECT * FROM stripe_evento`)))).toBe(true);
+describe('plan del negocio (modelo T-032, endurecido)', () => {
+  it('app_clientes no escribe plan_negocio ni ve stripe_procesado', async () => {
+    expect(negado(await error(() => como(GUERO, `INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'pro')`, [GUERO])))).toBe(true);
+    await activar();
+    expect(negado(await error(() => como(GUERO, `UPDATE plan_negocio SET plan = 'pro_recepcionista'`)))).toBe(true);
+    expect(negado(await error(() => como(GUERO, `UPDATE plan_negocio SET creditos_extra = 9999`)))).toBe(true);
+    expect(negado(await error(() => como(GUERO, `DELETE FROM plan_negocio`)))).toBe(true);
+    expect(negado(await error(() => sinSesion(`SELECT * FROM stripe_procesado`)))).toBe(true);
+  });
+
+  it('BLOQUEANTE: app_clientes NO puede llamar stripe_activar_plan / stripe_bajar_plan / stripe_reiniciar_mes', async () => {
+    const llamadas = [
+      [`SELECT stripe_activar_plan('evt_x', 'cs_x', $1::uuid, 'pro', 'cus_x', 'sub_x')`, [GUERO]],
+      [`SELECT stripe_bajar_plan('evt_y', 'sub_x')`, []],
+      [`SELECT stripe_reiniciar_mes('evt_z', 'sub_x')`, []],
+    ] as const;
+    for (const [q, p] of llamadas) {
+      expect(negado(await error(() => sinSesion(q, [...p])))).toBe(true);
+      expect(negado(await error(() => como(GUERO, q, [...p])))).toBe(true);
+    }
+    expect(await planDe(GUERO)).toBeUndefined();
+  });
+
+  it('app_stripe solo llama sus funciones: no lee tablas ni gasta créditos', async () => {
+    expect(negado(await error(() => stripe('SELECT * FROM plan_negocio')))).toBe(true);
+    expect(negado(await error(() => stripe('SELECT * FROM cliente')))).toBe(true);
+    expect(negado(await error(() => stripe('SELECT plan_gastar_creditos($1::uuid, 1)', [GUERO])))).toBe(true);
+  });
+
+  it('activar: idempotente por sesión de pago; datos raros → PL422; negocio inexistente → PL404', async () => {
+    expect(await activar()).toBe('activado');
+    expect(await activar('evt_2')).toBe('repetido');
+    expect((await planDe(GUERO))!.plan).toBe('pro');
+    expect(await error(() => activar('evt_3', 'cs_otra', GUERO, 'oro'))).toMatch(/^PL422 /);
+    expect(await error(() => activar('evt_4', 'no-es-cs'))).toMatch(/^PL422 /);
+    expect(await error(() => activar('evt_5', 'cs_otra2', '10000000-0000-4000-8000-0000000000ff'))).toMatch(/^PL404 /);
+  });
+
+  it('bajar: solo la suscripción vigente; repetido no duplica; una baja temprana no deja revivir', async () => {
+    await activar();
+    expect(await baja('evt_b0', 'sub_Vieja')).toBe('sin_cambio');
+    expect((await planDe(GUERO))!.plan).toBe('pro');
+    expect(await baja('evt_b1', 'sub_A1')).toBe('bajado');
+    expect(await baja('evt_b1', 'sub_A1')).toBe('repetido');
+    expect((await planDe(GUERO))!.plan).toBe('gratis');
+    // La baja de sub_B llega ANTES que su activación: la activación tardía no la revive.
+    expect(await baja('evt_b2', 'sub_B')).toBe('sin_cambio');
+    expect(await activar('evt_tarde', 'cs_B', GUERO, 'pro', 'sub_B')).toBe('cancelada');
     expect((await planDe(GUERO))!.plan).toBe('gratis');
   });
 
-  it('plan_guardar_cliente_stripe: sin sesión falla; guarda una vez y nunca pisa el que ya estaba', async () => {
-    expect(await error(() => sinSesion('SELECT plan_guardar_cliente_stripe($1)', ['cus_X1']))).toMatch(/^PL401 /);
-    expect((await como(GUERO, 'SELECT plan_guardar_cliente_stripe($1) AS c', ['cus_Guero1']))[0]!.c).toBe('cus_Guero1');
-    expect((await como(GUERO, 'SELECT plan_guardar_cliente_stripe($1) AS c', ['cus_Otro2']))[0]!.c).toBe('cus_Guero1');
-    expect((await planDe(GUERO))!.stripe_cliente_id).toBe('cus_Guero1');
-    expect(await error(() => como(GUERO, 'SELECT plan_guardar_cliente_stripe($1)', ['no-es-cus']))).toMatch(/^PL422 /);
-    // El mismo cliente de Stripe no puede quedar en dos negocios.
-    expect(await error(() => como(LUPITA, 'SELECT plan_guardar_cliente_stripe($1)', ['cus_Guero1']))).toMatch(/^23505 /);
+  it('créditos y paquete: amarrados al negocio de la SESIÓN (otro uuid o sin sesión → PL403)', async () => {
+    await activar();
+    expect(await como(GUERO, 'SELECT plan_gastar_creditos($1::uuid, 10) AS r', [GUERO])).toEqual([{ r: true }]);
+    expect(await error(() => como(LUPITA, 'SELECT plan_gastar_creditos($1::uuid, 10)', [GUERO]))).toMatch(/^PL403 /);
+    expect(await error(() => sinSesion('SELECT plan_gastar_creditos($1::uuid, 10)', [GUERO]))).toMatch(/^PL403 /);
+    expect(await error(() => como(LUPITA, `SELECT plan_agregar_paquete($1::uuid, 'k1', 100)`, [GUERO]))).toMatch(/^PL403 /);
+    expect(await error(() => como(LUPITA, `SELECT plan_agregar_paquete($1::uuid, 'k1', 100)`, [LUPITA]))).toMatch(/^PL403 /); // Lupita es gratis
+    expect(await error(() => como(GUERO, `SELECT plan_agregar_paquete($1::uuid, 'k1', 5000)`, [GUERO]))).toMatch(/^PL422 /);
+    expect(await como(GUERO, `SELECT plan_agregar_paquete($1::uuid, 'k1', 100) AS r`, [GUERO])).toEqual([{ r: 'agregado' }]);
+    expect(await como(GUERO, `SELECT plan_agregar_paquete($1::uuid, 'k1', 100) AS r`, [GUERO])).toEqual([{ r: 'repetido' }]);
+    expect((await planDe(GUERO))).toMatchObject({ creditos_usados: 10, creditos_extra: 100 });
+    // Tope: 180 + 100.
+    expect(await como(GUERO, 'SELECT plan_gastar_creditos($1::uuid, 271) AS r', [GUERO])).toEqual([{ r: false }]);
+    expect(await stripe(`SELECT stripe_reiniciar_mes('evt_mes', 'sub_A1') AS r`)).toEqual([{ r: 'reiniciado' }]);
+    expect(await stripe(`SELECT stripe_reiniciar_mes('evt_mes', 'sub_A1') AS r`)).toEqual([{ r: 'repetido' }]);
+    expect((await planDe(GUERO))).toMatchObject({ creditos_usados: 0, creditos_extra: 0 });
   });
 
-  it('plan_desde_stripe aplica, es idempotente por evento y no aplica uno viejo', async () => {
-    await como(GUERO, 'SELECT plan_guardar_cliente_stripe($1)', ['cus_Guero1']);
-    expect(await como(GUERO, 'SELECT plan_efectivo() AS p')).toEqual([{ p: 'gratis' }]);
-    expect(await desde('cus_Guero1', 'sub_A1', 'pro', 'activa', 'evt_1', '2026-12-01T10:00:00Z')).toBe('aplicado');
-    expect(await como(GUERO, 'SELECT plan_efectivo() AS p')).toEqual([{ p: 'pro' }]);
-    expect(await desde('cus_Guero1', 'sub_A1', 'pro', 'activa', 'evt_1', '2026-12-01T10:00:00Z')).toBe('repetido');
-    expect(Number((await b.pg.query<Fila>('SELECT count(*) c FROM stripe_evento')).rows[0]!.c)).toBe(1);
-    // Llega tarde uno más viejo que dice "pendiente": se anota y no cambia nada.
-    expect(await desde('cus_Guero1', 'sub_A1', null, 'pendiente', 'evt_0', '2026-12-01T09:00:00Z')).toBe('viejo');
-    expect((await planDe(GUERO))!.estado).toBe('activa');
-    // Lupita no ve el plan de El Güero; sin sesión, plan_efectivo = gratis.
-    expect(await como(LUPITA, 'SELECT * FROM negocio_plan')).toEqual([]);
-    expect(await sinSesion('SELECT * FROM negocio_plan')).toEqual([]);
-    expect(await sinSesion('SELECT plan_efectivo() AS p')).toEqual([{ p: 'gratis' }]);
-  });
-
-  it('cancelar vuelve a gratis; cancelar una suscripción vieja no toca la vigente; cliente desconocido no se anota', async () => {
-    await como(GUERO, 'SELECT plan_guardar_cliente_stripe($1)', ['cus_Guero1']);
-    await desde('cus_Guero1', 'sub_Nueva', 'recepcionista', 'activa', 'evt_10', '2026-12-02T10:00:00Z');
-    expect(await desde('cus_Guero1', 'sub_Vieja', null, 'cancelada', 'evt_11', '2026-12-02T11:00:00Z')).toBe('otra_suscripcion');
-    expect(await como(GUERO, 'SELECT plan_efectivo() AS p')).toEqual([{ p: 'recepcionista' }]);
-    expect(await desde('cus_Guero1', 'sub_Nueva', 'recepcionista', 'cancelada', 'evt_12', '2026-12-02T12:00:00Z')).toBe('aplicado');
-    expect((await planDe(GUERO))!.plan).toBe('gratis');
-    expect(await desde('cus_Nadie', 'sub_X', 'pro', 'activa', 'evt_13')).toBe('sin_negocio');
-    expect(Number((await b.pg.query<Fila>(`SELECT count(*) c FROM stripe_evento WHERE id = 'evt_13'`)).rows[0]!.c)).toBe(0);
-    expect(await error(() => desde('cus_Guero1', 'sub_Nueva', 'oro', 'activa', 'evt_14'))).toMatch(/^PL422 /);
-  });
-
-  it('vencido no cuenta como pro', async () => {
-    await como(GUERO, 'SELECT plan_guardar_cliente_stripe($1)', ['cus_Guero1']);
-    await desde('cus_Guero1', 'sub_A1', 'pro', 'activa', 'evt_20', null, '2020-01-01T00:00:00Z');
-    expect(await como(GUERO, 'SELECT plan_efectivo() AS p')).toEqual([{ p: 'gratis' }]);
+  it('A no ve el plan de B; sin sesión no ve nada', async () => {
+    await activar();
+    expect(await como(LUPITA, 'SELECT * FROM plan_negocio')).toEqual([]);
+    expect(await sinSesion('SELECT * FROM plan_negocio')).toEqual([]);
+    expect(await como(GUERO, 'SELECT plan FROM plan_negocio')).toEqual([{ plan: 'pro' }]);
   });
 });
 

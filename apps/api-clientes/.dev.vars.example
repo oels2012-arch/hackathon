@@ -10,3 +10,5 @@ ORIGENES=http://localhost:5173,http://localhost:5174,http://localhost:5175
 # T-032 Stripe EN MODO PRUEBA: sk_test_… (dashboard → Desarrolladores → Llaves) y whsec_… (stripe listen o el webhook).
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
+# T-033 Cadena de Neon (rama dev) con el rol app_stripe: solo activa/baja/reinicia planes. ~/.deskathon-secretos/clientes-stripe-dev.env
+DATABASE_URL_STRIPE=

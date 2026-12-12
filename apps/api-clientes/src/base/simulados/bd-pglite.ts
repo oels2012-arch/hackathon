@@ -115,6 +115,8 @@ function ejecutor(pg: PGlite) {
 export interface BaseLocal {
   /** Pásalo a crearApp({ sql }) o a consultarComoNegocio(sql, …). */
   sql: SqlNeon;
+  /** Como el rol app_stripe (lo que usa el webhook de Stripe): pásalo a crearApp({ sqlStripe }). */
+  sqlStripe: SqlNeon;
   /** Acceso crudo como superusuario (preparar datos en pruebas; se salta el RLS). */
   pg: PGlite;
   /** Archivos aplicados al crearla. */
@@ -139,8 +141,9 @@ export async function crearBaseLocal(op: OpcionesBaseLocal = {}): Promise<BaseLo
   });
   const db = ejecutor(pg);
   await db.query(sqlRoles('app_clientes'));
+  await db.query(sqlRoles('app_stripe'));
   const aplicadas = await aplicarMigraciones(db, { incluirPrueba: op.prueba ?? true });
-  return { sql: sqlLocal(pg), pg, aplicadas, cerrar: () => pg.close() };
+  return { sql: sqlLocal(pg), sqlStripe: sqlLocal(pg, { rol: 'app_stripe' }), pg, aplicadas, cerrar: () => pg.close() };
 }
 
 /** Aplica otra vez lo que falte (o fuerza semillas) sobre una base local ya creada. */
