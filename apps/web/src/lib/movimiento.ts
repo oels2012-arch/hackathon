@@ -9,6 +9,7 @@
 // Mejora progresiva: todo es visible sin JS. Nunca se usa visibility:hidden en contenido (Tab no se salta nada).
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { CustomEase } from "gsap/CustomEase";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { montarOrbe, type OrbeVivo } from "./orbe";
@@ -27,6 +28,13 @@ const hasta = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0,
 const conPuntero = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 let lenis: Lenis | null = null;
+// v7 (Eddy: "las animaciones salen muy rápido"): todo más lento y suave.
+// SCRUB = segundos que tarda la animación en alcanzar al scroll (interpolación por cuadro dentro del ticker de GSAP,
+// el mismo único bucle de Lenis). Antes 1 → ahora 1.6. Entradas con curva "suave" = cubic-bezier(.22,1,.36,1);
+// salidas con "suave-sale" (ida y vuelta, sin arrancón).
+const SCRUB = 1.6;
+/** alarga las duraciones con tiempo (no ligadas al scroll): ~1.4–1.5x */
+const LENTO = 1.45;
 const orbes = new Map<HTMLElement, OrbeVivo>();
 let carril: Carril | null = null;
 
@@ -43,7 +51,9 @@ export function iniciar() {
     return;
   }
   cinta();
-  gsap.registerPlugin(ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger, CustomEase);
+  CustomEase.create("suave", ".22,1,.36,1");
+  CustomEase.create("suave-sale", ".45,0,.25,1");
   const mm = gsap.matchMedia();
   mm.add("(prefers-reduced-motion: no-preference)", () => {
     const lerp = parseFloat(getComputedStyle(raiz).getPropertyValue("--suavizado")) || 0.1;
@@ -149,6 +159,7 @@ function portadaEntra() {
     .to("[data-portada-boton]", { y: 0, opacity: 1, scale: 1, duration: 0.9, ease: "back.out(1.7)" }, 1.25)
     .to("[data-portada-ico]", { x: 0, y: 0, scale: 1, opacity: 1, rotation: 0, duration: 1.8, stagger: 0.08, ease: "expo.out" }, 0.6)
     .set("[data-portada-sub]", { clearProps: "clipPath" });
+  tl.timeScale(1 / LENTO); // v7: misma coreografía, 1.45x más pausada
   return tl;
 }
 
@@ -159,7 +170,7 @@ function portada() {
   const orbe = orbes.get(orbeEl);
   lenis?.on("scroll", (l: Lenis) => orbe?.impulso(Math.abs(l.velocity) / 40));
   // salida: el orbe sube y crece un poco; el texto se va; los íconos se apartan hacia los lados
-  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top top", end: "bottom top", scrub: 1 } });
+  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top top", end: "bottom top", scrub: SCRUB } });
   // (fromTo sin render inmediato: la portada se crea mientras todo espera escondido por el loader)
   tl.to(orbeEl, { yPercent: -14, scale: 1.12, ease: "none" }, 0)
     .to("#titulo-portada", { y: -70, opacity: 0, ease: "none" }, 0)
@@ -180,17 +191,17 @@ function titulos() {
     gsap.from(a, {
       yPercent: 130,
       rotation: 2,
-      stagger: 0.07,
-      ease: "power4.out",
-      scrollTrigger: { trigger: h, start: "top 94%", end: "top 64%", scrub: 1 },
+      stagger: 0.1,
+      ease: "suave",
+      scrollTrigger: { trigger: h, start: "top 98%", end: "top 54%", scrub: SCRUB },
     });
     if (b.length)
       gsap.from(b, {
         yPercent: 130,
         rotation: 2,
-        stagger: 0.07,
-        ease: "power4.out",
-        scrollTrigger: { trigger: h, start: "top 80%", end: "top 48%", scrub: 1 },
+        stagger: 0.1,
+        ease: "suave",
+        scrollTrigger: { trigger: h, start: "top 86%", end: "top 40%", scrub: SCRUB },
       });
   });
 }
@@ -200,8 +211,8 @@ function entradas() {
     gsap.from(el, {
       y: 50,
       opacity: 0,
-      ease: "power3.out",
-      scrollTrigger: { trigger: el, start: "top 94%", end: "top 66%", scrub: 1 },
+      ease: "suave",
+      scrollTrigger: { trigger: el, start: "top 98%", end: "top 56%", scrub: SCRUB },
     });
   });
 }
@@ -213,8 +224,8 @@ function salidas() {
       y: -70,
       scale: 0.98,
       opacity: 0,
-      ease: "none",
-      scrollTrigger: { trigger: el, start: "bottom 38%", end: "bottom -2%", scrub: 1 },
+      ease: "suave-sale",
+      scrollTrigger: { trigger: el, start: "bottom 46%", end: "bottom -14%", scrub: SCRUB },
     });
   });
 }
@@ -226,29 +237,35 @@ function frase() {
   if (!h) return;
   const vista = $(".frase__vista", h);
   if (!vista) return;
-  // entra mientras la frase sube hasta el centro de la pantalla…
-  const tl = gsap.timeline({ defaults: { ease: "power3.out" }, scrollTrigger: { trigger: h, start: "top 94%", end: "center 52%", scrub: 1 } });
+  // entra mientras la frase sube hasta el centro de la pantalla (v7: tramo más largo, letras más pausadas y encimadas)…
+  const tl = gsap.timeline({ defaults: { ease: "suave" }, scrollTrigger: { trigger: h, start: "top 98%", end: "center 48%", scrub: SCRUB } });
   let t = 0;
-  const todasL: HTMLElement[] = [];
-  const todosI: HTMLElement[] = [];
+  // piezas en orden de lectura: cada palabra (sus letras) o cada ícono
+  const piezas: { ico?: HTMLElement; letras?: HTMLElement[] }[] = [];
   Array.from(vista.children).forEach((n) => {
     const el = n as HTMLElement;
     if (el.hasAttribute("data-frase-ico")) {
-      todosI.push(el);
-      tl.fromTo(el, { scale: 0, rotation: -70 }, { scale: 1, rotation: 0, duration: 0.6, ease: "back.out(2)" }, t)
-        .fromTo($$("[data-trazo]", el), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, stagger: 0.08, ease: "power2.inOut" }, t + 0.05);
-      t += 0.22;
+      piezas.push({ ico: el });
+      tl.fromTo(el, { scale: 0, rotation: -70 }, { scale: 1, rotation: 0, duration: 0.9, ease: "back.out(1.6)" }, t)
+        .fromTo($$("[data-trazo]", el), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, stagger: 0.1, ease: "power2.inOut" }, t + 0.06);
+      t += 0.32;
     } else {
       const ls = $$("[data-frase-l]", el);
-      todasL.push(...ls);
-      tl.fromTo(ls, { yPercent: 115, scale: 0.4, rotation: -12, opacity: 0 }, { yPercent: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.5, stagger: 0.035 }, t);
-      t += 0.1 + ls.length * 0.035;
+      piezas.push({ letras: ls });
+      tl.fromTo(ls, { yPercent: 115, scale: 0.4, rotation: -12, opacity: 0 }, { yPercent: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.75, stagger: 0.05 }, t);
+      t += 0.14 + ls.length * 0.05;
     }
   });
-  // …y sale hacia arriba cuando ya pasó la parte alta
-  const sal = gsap.timeline({ defaults: { ease: "power2.in" }, scrollTrigger: { trigger: h, start: "top 18%", end: "bottom -4%", scrub: 1 } });
-  sal.fromTo(todasL, { yPercent: 0, opacity: 1 }, { yPercent: -115, opacity: 0, duration: 0.5, stagger: 0.012, immediateRender: false }, 0)
-    .fromTo(todosI, { scale: 1, rotation: 0, opacity: 1 }, { scale: 0.3, rotation: 50, opacity: 0, duration: 0.5, stagger: 0.08, immediateRender: false }, 0.1);
+  // …y sale hacia arriba, palabra por palabra, repartida en un tramo largo de scroll (v7: antes 55% de pantalla, ahora ~90%;
+  // cada palabra espera su turno y la curva arranca y frena suave, así nada "se corta")
+  const sal = gsap.timeline({ defaults: { ease: "suave-sale" }, scrollTrigger: { trigger: h, start: "top 30%", end: "bottom -32%", scrub: SCRUB * 1.25 } });
+  piezas.forEach((pz, i) => {
+    const pos = i * 0.3;
+    if (pz.letras)
+      sal.fromTo(pz.letras, { yPercent: 0, rotation: 0, opacity: 1 }, { yPercent: -115, rotation: 6, opacity: 0, duration: 1, stagger: 0.035, immediateRender: false }, pos);
+    else if (pz.ico)
+      sal.fromTo(pz.ico, { scale: 1, rotation: 0, opacity: 1 }, { scale: 0.3, rotation: 50, opacity: 0, duration: 1, immediateRender: false }, pos);
+  });
 }
 
 /* ---------- Recorrido Hablas → Apartan → ¡Ya quedó!: cada parada entra desde su lado (letras que se arman, ícono que se dibuja,
@@ -326,7 +343,7 @@ function recorrido() {
   gsap.to(estado, {
     p: 1,
     ease: "none",
-    scrollTrigger: { trigger: sec, start: "top 62%", end: "bottom 72%", scrub: 1 },
+    scrollTrigger: { trigger: sec, start: "top 62%", end: "bottom 72%", scrub: SCRUB },
     onUpdate: () => {
       avance = estado.p;
       pintar();
@@ -343,11 +360,11 @@ function recorrido() {
     const r = () => (ico ? ico.offsetWidth * 0.5 : 40);
     // entra mientras sube desde abajo de la pantalla (termina antes de llegar al centro)…
     const tl = gsap.timeline({
-      defaults: { ease: "power3.out" },
-      scrollTrigger: { trigger: parada, start: "top 96%", end: "center 58%", scrub: 1 },
+      defaults: { ease: "suave" },
+      scrollTrigger: { trigger: parada, start: "top 100%", end: "center 54%", scrub: SCRUB },
     });
     tl.fromTo(parada, { xPercent: lado * 10 }, { xPercent: 0, duration: 0.9 }, 0)
-      .fromTo(letras, { yPercent: 125, rotation: lado * 8 }, { yPercent: 0, rotation: 0, duration: 0.6, stagger: { each: 0.05, from: lado < 0 ? "start" : "end" } }, 0.08);
+      .fromTo(letras, { yPercent: 125, rotation: lado * 8 }, { yPercent: 0, rotation: 0, duration: 0.6, stagger: { each: 0.07, from: lado < 0 ? "start" : "end" } }, 0.08);
     if (ico) tl.fromTo(ico, { scale: 0.35, rotation: lado * -40 }, { scale: 1, rotation: 0, duration: 0.8, ease: "back.out(1.6)" }, 0);
     tl.fromTo(trazos, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.75, stagger: 0.08, ease: "power2.inOut" }, 0.04)
       .fromTo(chispas, { x: () => r() * 0.7, scaleX: 0, opacity: 1 }, { x: () => r() * 1.05, scaleX: 1, duration: 0.18, ease: "power2.out" }, 0.62)
@@ -355,10 +372,10 @@ function recorrido() {
     if (ejemplo) tl.fromTo(ejemplo, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5 }, 0.45);
     // …y sale hacia arriba cuando ya pasó la parte alta de la pantalla
     const sal = gsap.timeline({
-      defaults: { ease: "power2.in" },
-      scrollTrigger: { trigger: parada, start: "top 22%", end: "bottom -2%", scrub: 1 },
+      defaults: { ease: "suave-sale" },
+      scrollTrigger: { trigger: parada, start: "top 28%", end: "bottom -18%", scrub: SCRUB },
     });
-    sal.fromTo(letras, { yPercent: 0 }, { yPercent: -125, duration: 0.6, stagger: { each: 0.04, from: lado < 0 ? "start" : "end" }, immediateRender: false }, 0);
+    sal.fromTo(letras, { yPercent: 0 }, { yPercent: -125, duration: 0.8, stagger: { each: 0.06, from: lado < 0 ? "start" : "end" }, immediateRender: false }, 0);
     if (ejemplo) sal.fromTo(ejemplo, { y: 0, opacity: 1 }, { y: -24, opacity: 0, duration: 0.5, immediateRender: false }, 0);
     if (ico) sal.fromTo(ico, { scale: 1, opacity: 1, rotation: 0 }, { scale: 0.6, opacity: 0, rotation: lado * 30, duration: 0.6, immediateRender: false }, 0.05);
   });
@@ -369,10 +386,10 @@ function botones() {
   if (!conPuntero()) return;
   $$("[data-boton]").forEach((b) => {
     const tx = $("[data-boton-texto]", b);
-    const bx = gsap.quickTo(b, "x", { duration: 0.5, ease: "power3" });
-    const by = gsap.quickTo(b, "y", { duration: 0.5, ease: "power3" });
-    const lx = tx ? gsap.quickTo(tx, "x", { duration: 0.5, ease: "power3" }) : null;
-    const ly = tx ? gsap.quickTo(tx, "y", { duration: 0.5, ease: "power3" }) : null;
+    const bx = gsap.quickTo(b, "x", { duration: 0.7, ease: "power3" });
+    const by = gsap.quickTo(b, "y", { duration: 0.7, ease: "power3" });
+    const lx = tx ? gsap.quickTo(tx, "x", { duration: 0.7, ease: "power3" }) : null;
+    const ly = tx ? gsap.quickTo(tx, "y", { duration: 0.7, ease: "power3" }) : null;
     b.addEventListener("pointermove", (e) => {
       const r = b.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2);
@@ -401,8 +418,8 @@ function panel() {
   gsap.from($("[data-carril]", sec), {
     y: 80,
     opacity: 0,
-    ease: "power3.out",
-    scrollTrigger: { trigger: sec, start: "top 85%", end: "top 25%", scrub: 1 },
+    ease: "suave",
+    scrollTrigger: { trigger: sec, start: "top 92%", end: "top 18%", scrub: SCRUB },
   });
   // mitad lineal + mitad smoothstep: se asienta un poco en cada pantalla pero la pendiente nunca es cero
   const curva = (x: number) => 0.45 * x + 0.55 * x * x * (3 - 2 * x);
@@ -432,28 +449,28 @@ function plan() {
     const fin = Number(m?.dataset.planMonto ?? 0);
     if (!m || !fin) return;
     const o = { v: 0 };
-    tl.to(o, { v: fin, duration: 0.8, ease: "power2.out", onUpdate: () => (m.textContent = "$" + Math.round(o.v)) , onComplete: () => (m.textContent = "$" + fin) }, pos);
+    tl.to(o, { v: fin, duration: 1.1, ease: "power2.out", onUpdate: () => (m.textContent = "$" + Math.round(o.v)) , onComplete: () => (m.textContent = "$" + fin) }, pos);
   };
   const entra = (tl: gsap.core.Timeline, c: HTMLElement, pos: gsap.Position) => {
-    tl.fromTo(c, { y: 140, z: -260, rotationX: 32, opacity: 0 }, { y: 0, z: 0, rotationX: 0, opacity: 1, duration: 1, ease: "power3.out" }, pos)
-      .from($("[data-plan-raya]", c), { scaleX: 0, duration: 0.7, ease: "power3.inOut" }, "<0.2")
-      .from($$("[data-plan-anillo]", c), { strokeDashoffset: 0.78, rotation: -90, svgOrigin: "50 50", stagger: 0.12, duration: 0.8, ease: "power3.out" }, "<")
-      .from($$("[data-plan-item]", c), { x: -18, opacity: 0, stagger: 0.1, duration: 0.45 }, "<0.25");
+    tl.fromTo(c, { y: 140, z: -260, rotationX: 32, opacity: 0 }, { y: 0, z: 0, rotationX: 0, opacity: 1, duration: 1.4, ease: "suave" }, pos)
+      .from($("[data-plan-raya]", c), { scaleX: 0, duration: 1, ease: "power3.inOut" }, "<0.2")
+      .from($$("[data-plan-anillo]", c), { strokeDashoffset: 0.78, rotation: -90, svgOrigin: "50 50", stagger: 0.16, duration: 1.15, ease: "suave" }, "<")
+      .from($$("[data-plan-item]", c), { x: -18, opacity: 0, stagger: 0.14, duration: 0.65 }, "<0.3");
     cuenta(tl, c, "<-0.2");
   };
   const mm = gsap.matchMedia();
   mm.add("(min-width: 60rem)", () => {
     const tl = gsap.timeline({
-      defaults: { ease: "power3.out" },
-      scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=170%", scrub: 1, refreshPriority: 0.5 },
+      defaults: { ease: "suave" },
+      scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=230%", scrub: SCRUB, refreshPriority: 0.5 },
     });
-    cols.forEach((c, i) => entra(tl, c, i * 0.85));
-    if (linea) tl.from(linea, { opacity: 0, y: 20, duration: 0.5 });
+    cols.forEach((c, i) => entra(tl, c, i * 1.1));
+    if (linea) tl.from(linea, { opacity: 0, y: 20, duration: 0.7 });
     tl.to({}, { duration: 0.4 }); // sin desvanecer: la sección se va con el scroll (nada de pantalla vacía)
   });
   mm.add("(max-width: 59.99rem)", () => {
     cols.forEach((c) => {
-      const tl = gsap.timeline({ scrollTrigger: { trigger: c, start: "top 98%", end: "top 45%", scrub: 1 } });
+      const tl = gsap.timeline({ scrollTrigger: { trigger: c, start: "top 100%", end: "top 36%", scrub: SCRUB } });
       entra(tl, c, 0);
     });
   });
@@ -464,19 +481,19 @@ function plan() {
 function cierre() {
   const asoma = $("[data-orbe-asoma] .orbe");
   if (asoma)
-    gsap.fromTo(asoma, { yPercent: 75 }, { yPercent: 6, ease: "power3.out", scrollTrigger: { trigger: ".cierre__marca", start: "top bottom", end: "bottom bottom", scrub: 1 } });
+    gsap.fromTo(asoma, { yPercent: 75 }, { yPercent: 6, ease: "suave", scrollTrigger: { trigger: ".cierre__marca", start: "top bottom", end: "bottom bottom", scrub: SCRUB } });
   const logo = $("[data-logo-gigante]");
   if (logo) {
     gsap.from($$(".logo__letra", logo), {
       yPercent: 110,
       rotation: (i: number) => (i % 2 ? 8 : -8),
-      stagger: 0.12,
-      ease: "power4.out",
-      scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom bottom", scrub: 1 },
+      stagger: 0.16,
+      ease: "suave",
+      scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom bottom", scrub: SCRUB },
     });
   }
   $$("#contenido [data-boton-crece]").forEach((b) => {
-    gsap.fromTo(b, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, ease: "power3.out", scrollTrigger: { trigger: b, start: "top bottom", end: "center 60%", scrub: 1 } });
+    gsap.fromTo(b, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, ease: "suave", scrollTrigger: { trigger: b, start: "top bottom", end: "center 52%", scrub: SCRUB } });
   });
 }
 
@@ -489,9 +506,9 @@ function interaccion() {
   $$("[data-plan-col]").forEach((col) => {
     const t = $("[data-plan-tilt]", col);
     if (!t) return;
-    const rx = gsap.quickTo(t, "rotationX", { duration: 0.6, ease: "power3" });
-    const ry = gsap.quickTo(t, "rotationY", { duration: 0.6, ease: "power3" });
-    const ty = gsap.quickTo(t, "y", { duration: 0.6, ease: "power3" });
+    const rx = gsap.quickTo(t, "rotationX", { duration: 0.85, ease: "power3" });
+    const ry = gsap.quickTo(t, "rotationY", { duration: 0.85, ease: "power3" });
+    const ty = gsap.quickTo(t, "y", { duration: 0.85, ease: "power3" });
     col.addEventListener("pointermove", (e) => {
       const r = col.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width - 0.5;
@@ -509,8 +526,8 @@ function interaccion() {
 
   const pars = $$("[data-par]");
   const movs = pars.map((p) => ({
-    x: gsap.quickTo(p, "x", { duration: 1.1, ease: "power3" }),
-    y: gsap.quickTo(p, "y", { duration: 1.1, ease: "power3" }),
+    x: gsap.quickTo(p, "x", { duration: 1.5, ease: "power3" }),
+    y: gsap.quickTo(p, "y", { duration: 1.5, ease: "power3" }),
     k: Number(p.dataset.par) || 1,
   }));
   const portadaSec = $("#inicio");
@@ -527,9 +544,9 @@ function interaccion() {
   $$("[data-parada-ico] .ico").forEach((ico) => {
     const parada = ico.closest<HTMLElement>("[data-parada]");
     if (!parada) return;
-    const mx = gsap.quickTo(ico, "x", { duration: 0.8, ease: "power3" });
-    const my = gsap.quickTo(ico, "y", { duration: 0.8, ease: "power3" });
-    const rot = gsap.quickTo(ico, "rotation", { duration: 0.8, ease: "power3" });
+    const mx = gsap.quickTo(ico, "x", { duration: 1.1, ease: "power3" });
+    const my = gsap.quickTo(ico, "y", { duration: 1.1, ease: "power3" });
+    const rot = gsap.quickTo(ico, "rotation", { duration: 1.1, ease: "power3" });
     parada.addEventListener("pointermove", (e) => {
       const r = ico.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2);
