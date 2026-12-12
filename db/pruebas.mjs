@@ -4,6 +4,8 @@
 //   R10b la BASE lo impide aunque el código se equivoque (RLS): insertar en otro negocio falla
 //   (d)  negocio_publico(slug) funciona sin sesión y no expone datos privados
 //   R14  (e) la llave de clientes no entra a interno y la de interno no entra a clientes
+//   T-014 candado de negocio (0601): la app no cambia slug ni publicado_en, no inserta ni borra negocios;
+//        crear y publicar solo por crear_negocio_alta / publicar_alta (SECURITY DEFINER, amarrada a la sesión)
 // Uso: node pruebas.mjs   (sale con código 1 si algo FALLA). Nunca imprime secretos.
 import { leerUrl, conectar } from './lib.mjs';
 
@@ -85,6 +87,69 @@ try {
     revisar('R10b insertar en otro negocio es rechazado por RLS', /row-level security/i.test(error), error || 'se insertó (mal)');
     const upd = await app.query("UPDATE cliente SET notas = 'x' WHERE negocio_id = $1", [LUPITA]);
     revisar('R10b actualizar clientes de otro negocio afecta 0 filas', upd.rowCount === 0, `filas=${upd.rowCount}`);
+  });
+
+  // T-014 · candado de negocio (0601) ----------------------------------------------
+  // Corre sql dentro de un SAVEPOINT; devuelve el mensaje de error ('' si pasó).
+  async function errorDe(sql, params = []) {
+    await app.query('SAVEPOINT t014');
+    try { await app.query(sql, params); await app.query('RELEASE SAVEPOINT t014'); return ''; }
+    catch (e) { await app.query('ROLLBACK TO SAVEPOINT t014'); return e.message; }
+  }
+  const negado = (e) => /permission denied/i.test(e);
+
+  await comoNegocio(app, GUERO, async () => {
+    const e1 = await errorDe("UPDATE negocio SET slug = 'liga-robada' WHERE id = $1", [GUERO]);
+    revisar('T014 (a) la app no puede cambiar el slug de su negocio', negado(e1), e1 || 'cambió el slug (mal)');
+    const e3 = await errorDe('UPDATE negocio SET publicado_en = now() WHERE id = $1', [GUERO]);
+    const e3b = await errorDe('UPDATE negocio SET publicado_en = NULL WHERE id = $1', [GUERO]);
+    revisar('T014 (c) la app no puede poner publicado_en directo', negado(e3) && negado(e3b), e3 && e3b ? e3 : 'cambió publicado_en (mal)');
+    const eDel = await errorDe('DELETE FROM negocio WHERE id = $1', [GUERO]);
+    revisar('T014     la app no puede borrar negocios', negado(eDel), eDel || 'borró (mal)');
+    const ok = await app.query('UPDATE negocio SET nombre = nombre, vocabulario = vocabulario WHERE id = $1', [GUERO]);
+    revisar('T014     control: la app sí edita nombre/vocabulario de su negocio', ok.rowCount === 1, `filas=${ok.rowCount}`);
+  });
+
+  // (b) con un app.negocio_id inventado, insertar un negocio (nacería publicado por el DEFAULT) falla
+  const INVENTADO = '10000000-0000-4000-8000-0000000000ff';
+  await comoNegocio(app, INVENTADO, async () => {
+    const e2 = await errorDe("INSERT INTO negocio (id, slug, nombre, giro) VALUES ($1, 'negocio-pirata', 'Pirata', 'barbería')", [INVENTADO]);
+    revisar('T014 (b) la app no puede insertar negocios', negado(e2), e2 || 'insertó (mal)');
+  });
+
+  // (d) camino bueno: crear_negocio_alta → llenar el alta → publicar_alta. Todo se deshace al final.
+  await comoNegocio(app, null, async () => {
+    const nuevo = (await app.query(
+      "SELECT * FROM crear_negocio_alta('Prueba Candado T014', 'prueba-candado-t014', 'barbería', NULL, NULL)")).rows[0];
+    const antes = (await app.query('SELECT negocio_publicado($1) p', [nuevo.slug])).rows[0].p;
+    revisar('T014 (d) crear_negocio_alta crea el negocio SIN publicar', nuevo?.negocio_id && antes === false,
+      `slug=${nuevo?.slug} · publicado=${antes}`);
+
+    // Otra sesión (El Güero, sin alta) no puede publicar el alta ajena aunque la función sea SECURITY DEFINER
+    await app.query("SELECT set_config('app.negocio_id', $1, true)", [GUERO]);
+    const eAjena = await errorDe('SELECT * FROM publicar_alta(0)');
+    revisar('T014 (e) publicar_alta solo ve el alta de la sesión (otra sesión → sin alta)', /no tiene un alta/i.test(eAjena),
+      eAjena || 'publicó un alta ajena (mal)');
+
+    await app.query("SELECT set_config('app.negocio_id', $1, true)", [nuevo.negocio_id]);
+    await app.query("SELECT alta_guardar('persona', $1::jsonb, 'formulario')", [JSON.stringify({ nombre: 'Ana' })]);
+    await app.query("SELECT alta_guardar('servicio', $1::jsonb, 'formulario')",
+      [JSON.stringify({ nombre: 'Corte', duracion_min: 30, precio_centavos: 15000 })]);
+    await app.query("SELECT alta_guardar('horario', $1::jsonb, 'formulario')",
+      [JSON.stringify({ dias: [1, 2, 3], abre: '10:00', cierra: '18:00' })]);
+    const version = (await app.query("UPDATE alta SET paso = 'revision' RETURNING version")).rows[0].version;
+    const pub = (await app.query('SELECT * FROM publicar_alta($1)', [version])).rows[0];
+    const despues = (await app.query('SELECT negocio_publicado($1) p', [nuevo.slug])).rows[0].p;
+    revisar('T014 (d) publicar_alta publica el negocio de la sesión', pub?.nuevo === true && despues === true,
+      `nuevo=${pub?.nuevo} · publicado=${despues}`);
+    const guero = (await app.query('SELECT count(*) FROM negocio WHERE id = $1', [GUERO])).rows[0].count;
+    revisar('T014 (e) sigue el aislamiento: la sesión nueva no ve a El Güero', Number(guero) === 0, `negocios de El Güero visibles=${guero}`);
+  });
+
+  // (e) aislamiento: no puede editar otro negocio ni con las columnas permitidas
+  await comoNegocio(app, GUERO, async () => {
+    const upd = await app.query("UPDATE negocio SET nombre = 'Intruso' WHERE id = $1", [LUPITA]);
+    revisar('T014 (e) editar el nombre de otro negocio afecta 0 filas', upd.rowCount === 0, `filas=${upd.rowCount}`);
   });
 
   // app_clientes no es dueño: no puede apagar el candado ni leer _migraciones
