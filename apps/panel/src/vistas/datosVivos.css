@@ -191,10 +191,12 @@
 
 /* ── Lo que el asistente está explicando: la parte se enciende y lo demás baja (filter: no pelea con el armado) ── */
 .vista--respuesta :is(.respuesta__frase, .respuesta__dato, .respuesta__grafica, .tabla-viva, .ficha-plana) { transition: filter var(--dur-media) var(--curva-entra), color var(--dur-media); }
-.cifra__valor { transition: color var(--dur-media), text-shadow var(--dur-media); }
-.vista--respuesta[data-explicando='frase'] .respuesta__frase { color: var(--tono); text-shadow: var(--brillo-dato); }
+/* 12 dic · El brillo va con filter: drop-shadow (sigue la forma de las letras). Con text-shadow, la ventana del armado
+   (overflow: hidden) lo recortaba y dejaba un RECTÁNGULO claro detrás del dato. */
+.cifra__valor { transition: color var(--dur-media), filter var(--dur-media); }
+.vista--respuesta[data-explicando='frase'] .respuesta__frase { color: var(--tono); text-shadow: none; filter: drop-shadow(var(--brillo-dato)); }
 .vista--respuesta[data-explicando='frase'] :is(.respuesta__dato, .respuesta__grafica, .tabla-viva, .ficha-plana) { filter: opacity(0.5); }
-.vista--respuesta[data-explicando='dato'] .respuesta__dato .cifra__valor { color: var(--tono); text-shadow: var(--brillo-dato); }
+.vista--respuesta[data-explicando='dato'] .respuesta__dato .cifra__valor { color: var(--tono); text-shadow: none; filter: drop-shadow(var(--brillo-dato)); }
 .vista--respuesta[data-explicando='dato'] :is(.respuesta__frase, .respuesta__par .respuesta__grafica, .respuesta__grafica > :not(.respuesta__destacado)) { filter: opacity(0.5); }
 .vista--respuesta[data-explicando='grafico'] :is(.respuesta__frase, .respuesta__dato) { filter: opacity(0.55); }
 .barras--explica .barras__fila:not(.es-explica), .columnas--explica .columnas__col:not(.es-explica),
@@ -226,4 +228,10 @@
   .partes__fila:not(:has(> .partes__boton)), .partes__boton { grid-template-columns: 1rem minmax(0, 1fr) auto; font-size: var(--texto-m); }
   .partes__valor { grid-column: 2 / -1; text-align: left; }
   .area__lienzo { height: 12rem; }
+  /* 12 dic · Las cifras de las columnas no se enciman: solo se ven la mayor / la resaltada, la que el asistente está
+     explicando y la que tocaste. Las demás se leen al tocar la columna (y el lector de pantalla las tiene todas). */
+  .vista--respuesta .columnas__col:not(.es-max, .es-foco, .es-explica, .es-elegido) .columnas__valor { visibility: hidden; }
+  /* Las de las orillas se alinean hacia adentro: no se salen de la pantalla. */
+  .vista--respuesta .columnas__col:first-child .columnas__valor { align-self: flex-start; }
+  .vista--respuesta .columnas__col:last-child .columnas__valor { align-self: flex-end; }
 }

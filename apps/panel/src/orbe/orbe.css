@@ -6,7 +6,9 @@
   --orbe-habla-luz: 1.22;          /* brillo base al hablar (antes se veía opaco) */
   --orbe-habla-luz-voz: 0.45;      /* brillo extra con cada sílaba (--voz) */
   --orbe-habla-color: 1.35;        /* saturación al hablar */
-  --orbe-habla-halo: color-mix(in oklch, var(--orbe-2) 70%, transparent);
+  /* Halos SIEMPRE claros (luz, no sombra): mezclados con blanco, para que el orbe nunca se vea turbio ni más oscuro. */
+  --orbe-luz-blanca: oklch(100% 0 0);
+  --orbe-habla-halo: color-mix(in oklch, color-mix(in oklch, var(--orbe-2) 35%, var(--orbe-luz-blanca)) 80%, transparent);
   --orbe-habla-halo-radio: calc(var(--orbe-halo-radio) * 1.5);
   --orbe-junto-halo-radio: calc(var(--orbe-halo-radio) * 2);
 }
@@ -22,10 +24,10 @@
 }
 .orbe[data-estado='hablando'] .particulas .particulas__ojos { opacity: 1; }
 
-/* Junto a un dato: el halo toma el color de la sección (lo está "seleccionando"). */
+/* Junto a un dato: luz clara con un toque del color de la sección (lo está "seleccionando"); nunca sombra oscura. */
 .orbe .orbe__cuerpo[data-junto] .particulas .particulas__lienzo {
   filter: brightness(calc(var(--orbe-habla-luz) + var(--voz, 0) * var(--orbe-habla-luz-voz))) saturate(var(--orbe-habla-color))
-    drop-shadow(0 0 var(--orbe-junto-halo-radio) var(--orbe-tinte, var(--orbe-habla-halo)));
+    drop-shadow(0 0 var(--orbe-junto-halo-radio) color-mix(in oklch, color-mix(in oklch, var(--orbe-tinte, var(--orbe-2)) 30%, var(--orbe-luz-blanca)) 85%, transparent));
 }
 /* Mientras vuela, la etiqueta de estado y la luz de fondo se quedan en casa: solo viaja la esfera. */
 .orbe__cuerpo[data-vuela] { z-index: 35; will-change: transform; }
@@ -37,6 +39,3 @@
 /* Mientras la esfera anda fuera, su luz de fondo no se queda sola en el pie. */
 .orbe__bola:has(.orbe__cuerpo[data-vuela])::after,
 .orbe__bola:has(.orbe__cuerpo[data-vuela])::before { opacity: 0; transition: opacity var(--dur-media) var(--curva-entra); }
-
-/* Hablando, el lienzo se agranda hacia afuera (como en la entrada): la esfera late sin recortarse en cuadro. */
-.particulas[data-amplio] .particulas__lienzo { position: absolute; left: -60%; top: -60%; width: 220%; height: 220%; pointer-events: none; }

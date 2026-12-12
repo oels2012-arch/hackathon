@@ -14,7 +14,9 @@
   animation-delay: var(--t, 0s);
 }
 /* El dato (cifra, dinero, %) toma el color de su sección y brilla un poco */
-.armado__palabra--dato { color: var(--tono, var(--sec, var(--color-texto))); text-shadow: var(--brillo-dato); animation: none; }
+.armado__palabra--dato { color: var(--tono, var(--sec, var(--color-texto))); animation: none; }
+/* 12 dic · Su brillo va en la ventana (filter, por fuera de la ventana): con text-shadow adentro se veía un rectángulo claro. */
+.armado__mascara:has(> .armado__palabra--dato) { color: var(--tono, var(--sec, var(--color-texto))); filter: drop-shadow(var(--brillo-dato)); }
 .armado__letra {
   display: inline-block; transform-origin: 50% 100%;
   animation: armado-letra var(--dur-armado-letra) var(--curva-resorte) both;
