@@ -26,7 +26,7 @@
 
 /* Insight: centrado, en escalera (línea por línea), nunca párrafo */
 .insight {
-  font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.1; letter-spacing: -0.015em; font-weight: var(--peso-normal);
+  font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.1; letter-spacing: var(--tracking-titulo); font-weight: var(--peso-normal);
   max-width: 22ch; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.28em;
 }
 .insight:has(.insight__linea) { flex-direction: column; align-items: center; flex-wrap: nowrap; }
@@ -58,7 +58,7 @@
 /* ── Calendario de la semana ─────────────────────────────── */
 .semana { --cabeza: 3.75rem; --alto: clamp(12rem, calc(100dvh - var(--alto-pie, 0px) - 29rem), 26rem); position: relative; width: 100%; max-width: 48rem; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
 .semana__horas { position: relative; margin-top: calc(var(--cabeza) + var(--esp-2)); height: var(--alto); }
-.semana__horas li, .dia__horas li { position: absolute; left: 0; translate: 0 -50%; color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
+.semana__horas li, .dia__horas li { position: absolute; left: 0; translate: 0 -50%; font-family: var(--letra-dato); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
 .semana__dias { display: grid; grid-template-columns: repeat(var(--dias), minmax(0, 1fr)); gap: var(--esp-1); }
 .semana__dia { position: relative; display: flex; flex-direction: column; gap: var(--esp-2); }
 .semana__cabeza { height: var(--cabeza); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; color: var(--color-texto-suave); }
@@ -140,7 +140,7 @@
 .protagonista > * { position: relative; z-index: 1; }
 .protagonista .protagonista__estrella { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; }
 .protagonista__estrella .estrella { width: min(80vw, 24rem); height: auto; aspect-ratio: 1; }
-.protagonista__cifra { font-family: var(--letra-titulo); font-size: var(--texto-cifra); line-height: 0.95; letter-spacing: -0.03em; }
+.protagonista__cifra { font-family: var(--letra-titulo); font-size: var(--texto-cifra); line-height: 0.95; letter-spacing: var(--tracking-cifra); }
 .protagonista__pie { font-size: var(--texto-l); color: var(--color-texto-suave); }
 .dupla { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-5) var(--esp-7); }
 .dupla dt, .ficha__cifras dt { color: var(--color-texto-suave); }

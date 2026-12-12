@@ -380,7 +380,7 @@
 }
 .barra__distintivo::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--seccion-hoy); }
 .barra__plan[data-plan='pro'] .barra__distintivo::before { background: var(--seccion-equipo); }
-.barra__creditos { display: none; color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
+.barra__creditos { display: none; color: var(--color-texto-suave); font-family: var(--letra-dato); font-variant-numeric: tabular-nums; }
 .barra__saltar { color: var(--color-texto); font-weight: var(--peso-medio); text-underline-offset: 0.2em; }
 .barra__saltar:hover { color: var(--color-texto-suave); }
 @media (max-width: 767px) { .barra__plan { gap: var(--esp-2); } .barra__distintivo { border-color: transparent; padding-inline: 0; } }
@@ -389,7 +389,7 @@
 /* ── Gasto de la demo Pro (T-037): cifra discreta + desglose al tocarla ── */
 .gasto { position: relative; }
 .gasto__cifra {
-  font: inherit; font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums;
+  font: inherit; font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums;
   background: none; border: 0; padding: var(--esp-1) var(--esp-2); min-height: 2.75rem; cursor: pointer; border-radius: var(--radio-s);
 }
 .gasto__cifra:hover { color: var(--color-texto); }
@@ -410,7 +410,7 @@
 .gasto__lista { display: grid; gap: var(--esp-1); margin: 0; }
 .gasto__lista > div { display: flex; justify-content: space-between; gap: var(--esp-3); }
 .gasto__lista dt { color: var(--color-texto-suave); }
-.gasto__lista dd { margin: 0; font-variant-numeric: tabular-nums; }
+.gasto__lista dd { margin: 0; font-family: var(--letra-dato); font-variant-numeric: tabular-nums; }
 .gasto__total { border-block-start: 1px solid var(--color-linea); padding-block-start: var(--esp-2); font-weight: var(--peso-medio); }
 .gasto__nota { color: var(--color-texto-suave); }
 @media (max-width: 767px) {
@@ -428,7 +428,7 @@
 .panel[data-cargando] .escalon { animation-play-state: paused; }
 
 /* ── Logo con las manos en pistolita en lugar de ¡ y ! ── */
-.logo { display: inline-flex; align-items: center; gap: 0.18em; font-family: var(--letra-titulo); line-height: 1; letter-spacing: -0.01em; color: var(--color-texto); }
+.logo { display: inline-flex; align-items: center; gap: 0.18em; font-family: var(--letra-logo); line-height: 1; letter-spacing: -0.01em; color: var(--color-texto); }
 .logo__palabra { display: inline-flex; align-items: baseline; }
 .logo__e { display: inline-block; width: 0.82em; margin-inline: 0.03em; translate: 0 0.1em; }
 .logo__e .erelo { width: 100%; height: auto; display: block; }

@@ -304,12 +304,12 @@ export function App() {
         </a>
         <div className="barra__der">
           {DEMO ? (
-            <p className="barra__plan" data-plan={DEMO}>
+            <div className="barra__plan" data-plan={DEMO}>
               <span className="barra__distintivo"><span className="barra__largo">Demo</span>{DEMO === 'pro' ? 'Pro' : 'gratis'}</span>
               {DEMO === 'pro' && <span className="barra__creditos" aria-label={`${creditos} de ${CREDITOS_PRO} créditos de IA usados`}>{creditos}/{CREDITOS_PRO} créditos IA</span>}
               {DEMO === 'pro' && <ContadorGasto gasto={demoGasto.gasto} abrir={abrirGasto} />}
               <a className="barra__saltar" href={DEMO === 'pro' ? '/gratis' : '/pro'}>{DEMO === 'pro' ? 'Ver gratis' : 'Ver Pro'}</a>
-            </p>
+            </div>
           ) : (
             <p className="barra__negocio">{negocio.nombre}<span className="barra__demo">ejemplo</span></p>
           )}

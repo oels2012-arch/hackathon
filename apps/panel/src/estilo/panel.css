@@ -45,7 +45,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   padding-bottom: calc(var(--barra-movil) + env(safe-area-inset-bottom));
 }
 .barra { grid-area: barra; display: flex; align-items: center; justify-content: space-between; gap: var(--esp-4); padding: var(--esp-4) var(--margen-lado); }
-.barra__marca { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: -0.01em; color: var(--color-texto); text-decoration: none; }
+.barra__marca { font-family: var(--letra-logo); font-size: var(--texto-l); letter-spacing: -0.01em; color: var(--color-texto); text-decoration: none; }
 .barra__e { color: var(--color-acento); font-size: 0.9em; }
 .barra__der { display: flex; align-items: center; gap: var(--esp-3); min-width: 0; }
 .barra__negocio { color: var(--color-texto-suave); display: flex; align-items: baseline; gap: var(--esp-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -63,7 +63,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .orbe { display: flex; flex-direction: column; align-items: center; gap: var(--esp-4); }
 .orbe--grande { margin: auto; width: min(100%, 44rem); padding: var(--esp-2) 0; text-align: center; gap: var(--esp-3); }
 .orbe--grande .orbe__entrada { text-align: center; padding-left: calc(var(--esp-7) + var(--esp-1)); }
-.orbe__saludo { font-family: var(--letra-titulo); font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -0.015em; line-height: 1.1; }
+.orbe__saludo { font-family: var(--letra-titulo); font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: var(--tracking-titulo); line-height: 1.1; }
 .orbe__bola {
   position: relative; border: 0; padding: 0; border-radius: 50%; background: transparent;
   width: var(--orbe-grande); aspect-ratio: 1; view-transition-name: orbe;
@@ -136,7 +136,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .regresar span { display: none; }
 .vista { view-transition-name: vista; display: flex; flex-direction: column; gap: var(--esp-5); width: min(100%, 64rem); margin: 0 auto; }
 .vista__encabezado { display: flex; flex-direction: column; gap: var(--esp-2); animation: entra var(--dur-media) var(--curva-entra) both; }
-.vista__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); letter-spacing: -0.015em; line-height: 1.05; }
+.vista__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); letter-spacing: var(--tracking-titulo); line-height: 1.05; }
 .vista__titulo::after { content: ''; display: block; width: 2.5rem; height: 0.3rem; border-radius: var(--radio-total); background: var(--tono, var(--color-acento)); margin-top: var(--esp-3); }
 .vista__titulo:focus, .respuesta__titulo:focus { outline: none; }
 .vista__frase { color: var(--color-texto-suave); font-size: var(--texto-l); max-width: 40ch; line-height: 1.35; }
@@ -153,7 +153,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .vista--respuesta { align-items: center; text-align: center; gap: var(--esp-5); }
 .respuesta__pregunta { color: var(--color-texto-suave); font-style: italic; }
 .respuesta__encabezado { display: flex; flex-direction: column; align-items: center; gap: var(--esp-3); animation: entra var(--dur-media) var(--curva-entra) both; }
-.respuesta__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.05; letter-spacing: -0.015em; max-width: 22ch; }
+.respuesta__titulo { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.05; letter-spacing: var(--tracking-titulo); max-width: 22ch; }
 .respuesta__frase { font-size: var(--texto-l); max-width: 34ch; color: var(--color-texto); }
 .respuesta__frase::before { content: ''; display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--tono); margin-right: var(--esp-2); vertical-align: 0.05em; }
 .respuesta__cifra { position: relative; display: grid; place-items: center; padding: var(--esp-7) var(--esp-4); width: 100%; animation: entra var(--dur-lenta) var(--curva-entra) both 80ms; }
@@ -170,13 +170,13 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .tabla th { font-weight: var(--peso-fuerte); color: var(--tono); padding: var(--esp-4) var(--esp-4) var(--esp-3); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
 .tabla td { padding: var(--esp-3) var(--esp-4); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
 .tabla tr:last-child td { border-bottom: 0; }
-.tabla td:first-child { font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla td:first-child { font-family: var(--letra-dato); font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tabla tbody tr { animation: entra var(--dur-media) var(--curva-entra) both; }
 .tabla tbody tr:hover { background: var(--tono-suave); }
 
 /* Cifra protagonista */
 .cifra { display: flex; flex-direction: column; gap: var(--esp-2); }
-.cifra__valor { font-family: var(--letra-titulo); font-size: var(--texto-cifra); letter-spacing: -0.03em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.cifra__valor { font-family: var(--letra-titulo); font-size: var(--texto-cifra); letter-spacing: var(--tracking-cifra); line-height: 0.95; font-variant-numeric: tabular-nums; }
 .cifra__comparacion { color: var(--color-texto-suave); }
 .cifra__pie { color: var(--color-texto-suave); margin-top: calc(var(--esp-5) * -1); }
 .sube { color: var(--color-bien); }
@@ -206,7 +206,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   animation: crece-x var(--dur-lenta) var(--curva-entra) both; animation-delay: calc(var(--i) * 80ms);
 }
 .barras__fila:first-child .barras__barra { opacity: 1; }
-.barras__valor { font-variant-numeric: tabular-nums; color: var(--color-texto-suave); }
+.barras__valor { font-family: var(--letra-dato); font-variant-numeric: tabular-nums; color: var(--color-texto-suave); }
 .barras--grande .barras__lista { gap: var(--esp-5); }
 .barras--grande .barras__fila { grid-template-columns: 1fr auto; grid-template-areas: 'e v' 'p p'; row-gap: var(--esp-2); }
 .barras--grande .barras__etiqueta { grid-area: e; font-family: var(--letra-titulo); font-size: var(--texto-l); }
@@ -224,7 +224,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   animation: crece-y var(--dur-lenta) var(--curva-entra) both; animation-delay: calc(var(--i) * 45ms);
 }
 .columnas__col.es-max .columnas__barra { background: var(--tono, var(--color-acento)); }
-.columnas__valor { font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
+.columnas__valor { font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
 .columnas__col.es-max .columnas__valor { opacity: 1; color: var(--color-texto); font-weight: var(--peso-fuerte); font-size: var(--texto-m); }
 .columnas__etiqueta { color: var(--color-texto-suave); }
 
@@ -245,7 +245,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* Agenda: columnas por persona, de arriba (abre) a abajo (cierra) */
 .agenda { position: relative; display: grid; grid-template-columns: 2rem repeat(var(--n), minmax(0, 1fr)); gap: var(--esp-2); }
 .agenda__horas { position: relative; margin-top: 2.5rem; height: 44rem; }
-.agenda__horas span { position: absolute; top: calc(var(--y) * 1%); translate: 0 -50%; font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
+.agenda__horas span { position: absolute; top: calc(var(--y) * 1%); translate: 0 -50%; font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
 .agenda__persona { min-width: 0; }
 .agenda__nombre { font-weight: var(--peso-fuerte); height: 2.5rem; display: flex; align-items: center; }
 .agenda__pista { position: relative; height: 44rem; border-left: 1px solid var(--color-linea); }

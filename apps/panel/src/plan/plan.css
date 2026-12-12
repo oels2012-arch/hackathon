@@ -86,7 +86,7 @@
   font-weight: var(--peso-normal);
   font-size: var(--texto-xl);
   line-height: 1.05;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-titulo);
   animation: pw-sube var(--dur-lenta) var(--curva-entra) both;
   animation-delay: 380ms;
 }

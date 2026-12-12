@@ -46,9 +46,18 @@
   --orbe-ojos: oklch(20% 0.03 205);
   --orbe-brillo: oklch(62% 0.16 158 / 0.18);
 
-  /* Tipografía: la del logo (Archivo Black) para titulares; Archivo para texto. Nada menor a 16 px. */
-  --letra-titulo: 'Archivo Black', 'Archivo', 'Arial Black', sans-serif;
-  --letra-texto: 'Archivo', 'Avenir Next', sans-serif;
+  /*
+   * Tipografía "Órbita" (elegida por Eddy, T-041). Nada menor a 16 px.
+   * logo = Archivo Black (no cambia) · títulos, saludos, insights y cifras grandes = Unbounded (500/800)
+   * interfaz (botones, etiquetas, caja, avisos, menú) = Hanken Grotesk (400/600) · datos chicos tabulares = Space Mono (400/700)
+   */
+  --letra-logo: 'Archivo Black', 'Arial Black', sans-serif;
+  --letra-titulo: 'Unbounded', 'Archivo Black', sans-serif;
+  --letra-texto: 'Hanken Grotesk', 'Avenir Next', sans-serif;
+  --letra-dato: 'Space Mono', ui-monospace, monospace;
+  /* Unbounded es ancha: se aprieta un poco para que no desborde en 390 */
+  --tracking-titulo: -0.025em;
+  --tracking-cifra: -0.05em;
   --texto-xs: 1rem;
   --texto-s: 1rem;
   --texto-m: 1.0625rem;

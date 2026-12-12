@@ -29,7 +29,7 @@
   width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center;
   border-radius: var(--radio-m); background: var(--color-hueco); color: var(--color-acento);
 }
-.conexiones__titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: -0.01em; flex: 1; min-width: 0; }
+.conexiones__titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: var(--tracking-titulo); flex: 1; min-width: 0; }
 .conexiones__resumen { display: flex; gap: var(--esp-1); }
 .conexiones__punto {
   width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--radio-total);
