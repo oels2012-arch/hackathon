@@ -6,16 +6,16 @@ import { normalizarTexto } from './slug';
 /** Tipos de dato que pertenecen a cada paso (revisión los ve todos). */
 export const TIPOS_DEL_PASO: Record<PasoAlta, TipoDato[]> = {
   negocio: ['negocio'],
-  equipo: ['persona'],
+  equipo: ['persona', 'lugar'],
   servicios: ['servicio'],
   horarios: ['horario'],
   clientes: ['cliente'],
-  revision: ['negocio', 'vocabulario', 'persona', 'servicio', 'horario', 'cliente'],
+  revision: ['negocio', 'vocabulario', 'persona', 'lugar', 'servicio', 'horario', 'cliente'],
   publicado: [],
 };
 
 const PASO_DEL_TIPO: Record<TipoDato, PasoAlta> = {
-  negocio: 'negocio', vocabulario: 'revision', persona: 'equipo', servicio: 'servicios', horario: 'horarios', cliente: 'clientes',
+  negocio: 'negocio', vocabulario: 'revision', persona: 'equipo', lugar: 'equipo', servicio: 'servicios', horario: 'horarios', cliente: 'clientes',
 };
 
 type D = Record<string, unknown>;
