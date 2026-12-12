@@ -29,7 +29,7 @@ function serie(): VistaPorDia[] {
       dia,
       negocios_nuevos: NEGOCIOS.filter((n) => n.registrado_en.slice(0, 10) === dia).length,
       citas_creadas: citas,
-      citas_canceladas: domingo ? 0 : (i * 3) % 3,
+      citas_canceladas: domingo ? 0 : i % 4 === 1 ? 1 : 0,
       huecos_llenados: domingo ? 0 : (i * 5) % 3,
       dinero_recuperado_centavos: domingo ? 0 : ((i * 5) % 3) * 15000,
     };
