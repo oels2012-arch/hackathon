@@ -7,6 +7,8 @@
 - ✅ Secretos api-clientes: SESSION_SECRET, DATABASE_URL, DATABASE_URL_STRIPE, PASARELA_IA_SECRETO, PASE_IA_SECRETO, AVISO_SECRETO (valor en `~/.deskathon-secretos/aviso_secreto.env` → Diego lo pone en api-interna cuando la publique en cuenta Interno).
 - ✅ api-clientes publicada desde main 5b4eb42 (con DEMO_TOPE_USD=20, DEMO_DESDE, VOZ_USD_MINUTO, ELEVENLABS_AGENTE). Probado: /salud ok, /sesion/demo → El Güero Barbería, /plan = gratis, /demo/gasto = $0.
 - ✅ Voz de /gratis y /pro: si /oir da 401, entra con la sesión de ejemplo y reintenta (a8b4b4f).
+- ✅ Llaves OpenRouter (workspace YAKEDO) en la nube. Pasarela probada como ElevenLabs: Haiku (escalera vieja), primer token 1.7 s.
+- ✅ Panel publicado desde main 4b7a58d: pago de DEMOSTRACIÓN sin Stripe, planes gratis|pro|negocio ($349 con 14 días / $899), aviso del tope de voz. /oir en la nube: 401 sin sesión → el panel entra como El Güero → 200 (Whisper 0.5 s).
 - ⏳ En curso: (1) GLM 5.3 principal + Haiku 5.5 respaldo si tarda > 2.5 s (subagente, migración 0702); (2) pago simulado + panel alineado a planes gratis|pro|negocio (subagente); (3) faltan llaves de OpenRouter/ElevenLabs → subirlas, agente ElevenLabs → Custom LLM a la pasarela, publicar panel, prueba de punta a punta en /pro con latencia y gasto real.
 
 ## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
