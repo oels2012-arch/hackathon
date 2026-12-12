@@ -1,10 +1,10 @@
 /** Piezas comunes de las escenas: marco, insight en escalera (línea por línea), contador, marcas. */
-import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
+import { MotionConfig, motion, useIsPresent } from 'motion/react';
 import type { Vocabulario } from '@deskathon/shared';
 import { palabras } from '../palabras';
-import { useSinMovimiento } from '../graficas/movimiento';
 import { Estrella } from '../graficas/Estrella';
+import { NumeroQueCuenta } from '../graficas/Cuenta';
 import { APARECE, ESCENA, ETAPAS, FILA, GUIA, REMATE, TIEMPO, TRAZO } from './coreografia';
 import { Sube, TextoArmado } from './textoArmado';
 import { vocabularioEjemplo } from './datos';
@@ -21,9 +21,11 @@ interface MarcoProps { id: string; tono: Tono; frase: string; clase: string; chi
 
 /** Marco de toda escena: insight centrado arriba, gráfico protagonista abajo. Entra y sale como un cambio de toma. */
 export function Escena({ id, tono, frase, clase, children, pie }: MarcoProps) {
+  // T-049: al salir, data-fase="sale" desarma por CSS el texto armado (palabras y letras) en cascada.
+  const presente = useIsPresent();
   return (
     <MotionConfig reducedMotion="user">
-      <motion.section className={`escena escena--${clase}`} data-tono={tono} data-escena={id} variants={ESCENA} {...ETAPAS}>
+      <motion.section className={`escena escena--${clase}`} data-tono={tono} data-escena={id} data-fase={presente ? 'entra' : 'sale'} variants={ESCENA} {...ETAPAS}>
         <motion.span className="escena__guia" variants={GUIA} aria-hidden="true" />
         <Insight texto={frase} />
         <div className="escena__grafico">{children}</div>
@@ -41,36 +43,11 @@ export function Insight({ texto }: { texto: string }) {
   return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto} />;
 }
 
-/** Cuenta de `desde` a `hasta` empezando en `retraso` s. Sin movimiento: el valor final directo. */
-export function useCuenta(hasta: number, desde = 0, retraso: number = TIEMPO.grafico, ms = 1100): number {
-  const quieto = useSinMovimiento();
-  const [x, setX] = useState(quieto ? hasta : desde);
-  useEffect(() => {
-    if (quieto) { setX(hasta); return; }
-    let raf = 0;
-    setX(desde);
-    const espera = setTimeout(() => {
-      const t0 = performance.now();
-      const paso = (t: number) => {
-        const k = Math.min(1, (t - t0) / ms);
-        setX(desde + (hasta - desde) * (1 - Math.pow(1 - k, 3)));
-        if (k < 1) raf = requestAnimationFrame(paso);
-      };
-      raf = requestAnimationFrame(paso);
-    }, retraso * 1000);
-    return () => { clearTimeout(espera); cancelAnimationFrame(raf); };
-  }, [hasta, desde, retraso, ms, quieto]);
-  return x;
-}
-
 /** Número protagonista que cuenta. `formato` convierte el valor en texto. */
-export function Contador({ valor, desde = 0, retraso, formato, clase = '' }: { valor: number; desde?: number; retraso?: number; formato: (n: number) => string; clase?: string }) {
-  const cuenta = useCuenta(valor, desde, retraso);
-  // Si el dato es entero (citas, personas), nunca se ven decimales mientras cuenta.
-  const x = Number.isInteger(valor) ? Math.round(cuenta) : cuenta;
+export function Contador({ valor, desde = 0, retraso = TIEMPO.grafico, formato, clase = '', paso }: { valor: number; desde?: number; retraso?: number; formato: (n: number) => string; clase?: string; /** 100 = cuenta en pesos enteros (valor en centavos). */ paso?: number }) {
   return (
     <span className={`contador ${clase}`} aria-label={formato(valor)}>
-      <Sube retraso={retraso}>{formato(x)}</Sube>
+      <Sube retraso={retraso}><NumeroQueCuenta valor={valor} desde={desde} retraso={retraso} formato={formato} paso={paso} /></Sube>
     </span>
   );
 }

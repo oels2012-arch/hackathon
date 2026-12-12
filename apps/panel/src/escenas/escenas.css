@@ -326,3 +326,11 @@
   .escena__guia { display: none; }
   .cols::after { animation: none; }
 }
+
+/*
+ * T-049 · Brillo en lo importante: la barra/columna protagonista y las cifras del color de la sección llevan un
+ * halo suave de su propio color (--brillo-*, con currentColor). Es estático: no se anima (no repinta en cada cuadro).
+ */
+.semana__dia.es-lleno .semana__barra, .cols__col.es-max .cols__barra, .barrasv__fila.es-max .barrasv__barra { color: var(--tono); box-shadow: var(--brillo-grafica); }
+.semana__dia.es-lleno .semana__cifra, .cols__cifra, .cifra-icono__cifra, .listado__cifra, .jornada__fila.es-max .jornada__cifra, .renglon__dato { text-shadow: var(--brillo-dato); }
+.escena__guia { box-shadow: 0 0 0.75rem color-mix(in oklch, var(--tono) 60%, transparent); }

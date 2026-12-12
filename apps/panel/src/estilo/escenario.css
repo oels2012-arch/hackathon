@@ -42,7 +42,7 @@
   /* T-040 · Dos luces de la familia de la sección que se mezclan sobre una base apenas teñida */
   --fondo-tono: var(--sec-luz);
   --fondo-tono-2: var(--sec-luz-2);
-  --fondo-base: color-mix(in oklch, var(--color-fondo), var(--sec) var(--fondo-tinte));
+  --fondo-base: color-mix(in oklab, var(--color-fondo), var(--sec) var(--fondo-tinte));
   background:
     radial-gradient(ellipse 80% 65% at 12% 0%, var(--fondo-tono), transparent 70%),
     radial-gradient(ellipse 75% 60% at 92% 100%, var(--fondo-tono-2), transparent 70%),
@@ -51,7 +51,13 @@
   transition: --fondo-tono var(--dur-fondo) var(--curva-fondo), --fondo-tono-2 var(--dur-fondo) var(--curva-fondo) 120ms,
     --fondo-base var(--dur-fondo) var(--curva-fondo);
 }
-.fondo__polvo { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--sec); }
+/* T-049 · Con WebGL (Fondo.tsx pone data-gl) el shader pinta todo en la GPU: el degradado de CSS se apaga
+   (ni repintado ni transiciones de @property). Sin WebGL queda el degradado de arriba. */
+/* oklab (no oklch): mezclar en oklch arrastraba el tono del fondo (175°, menta) y todo el pie salía verdoso. */
+.fondo { --fondo-base-gl: color-mix(in oklab, var(--color-fondo), var(--sec) var(--fondo-tinte)); }
+.fondo[data-gl] { background: var(--color-fondo); transition: none; }
+.fondo__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fondo:not([data-gl]) .fondo__lienzo { display: none; }
 
 /* ── Orbe vivo ──────────────────────────────────────────────── */
 .orbe--grande { margin: 0; width: min(100%, 36rem); padding-top: var(--esp-2); gap: var(--esp-4); }
@@ -187,7 +193,7 @@
   display: flex; flex-direction: column; align-items: center; gap: var(--esp-2);
   padding: var(--esp-3) var(--margen-lado) var(--esp-2);
   /* T-042: fondo SÓLIDO (el mismo tono del fondo de la sección): nada de lo que pasa por debajo se ve a través del texto. */
-  --pie-fondo: color-mix(in oklch, var(--color-fondo), var(--sec) var(--fondo-tinte));
+  --pie-fondo: color-mix(in oklab, var(--color-fondo), var(--sec) var(--fondo-tinte));
   background: var(--pie-fondo);
 }
 /* El desvanecido va ARRIBA del pie (fuera de su caja): termina antes de que empiece el texto del pie. */

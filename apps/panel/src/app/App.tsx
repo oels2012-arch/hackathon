@@ -349,7 +349,7 @@ export function App() {
 
   return (
     <div className="panel" data-seccion={idSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} data-entrada={entrando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
-      <Fondo seccion={idSeccion} />
+      <Fondo seccion={idSeccion} escena={escena} />
       <a className="saltar" href="#escenario">Saltar al contenido</a>
       <header className="barra">
         <div className="barra__izq">

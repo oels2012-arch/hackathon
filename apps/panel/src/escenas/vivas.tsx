@@ -24,7 +24,7 @@ export function ColumnasVivas({ puntos, unidad, moneda, idMax, foco }: { puntos:
               {es && <Marca retraso={remate} clase="cols__marca" />}
               {es && (
                 <motion.span variants={APARECE} custom={remate}>
-                  <Contador valor={p.valor} retraso={remate} formato={(n) => formatear(n, unidad, moneda)} />
+                  <Contador valor={p.valor} retraso={remate} formato={(n) => formatear(n, unidad, moneda)} paso={unidad === 'dinero' ? 100 : 1} />
                 </motion.span>
               )}
             </span>
@@ -50,7 +50,7 @@ export function BarrasVivas({ puntos, unidad, moneda, idMax }: { puntos: Punto[]
         return (
           <motion.li key={p.etiqueta} className={`barrasv__fila${i === 0 ? ' es-max' : ''}`} id={i === 0 ? idMax : undefined} variants={APARECE} custom={t}>
             <TextoArmado className="barrasv__etiqueta" texto={p.etiqueta} retraso={t} acento={false} />
-            <span className="barrasv__valor"><Contador valor={p.valor} retraso={t} formato={(n) => formatear(n, unidad, moneda)} /></span>
+            <span className="barrasv__valor"><Contador valor={p.valor} retraso={t} formato={(n) => formatear(n, unidad, moneda)} paso={unidad === 'dinero' ? 100 : 1} /></span>
             <span className="barrasv__pista" aria-hidden="true">
               <motion.span className="barrasv__barra" style={{ width: `${(p.valor / max) * 100}%` }} variants={CRECE_X} custom={t + 0.1} />
               {i === 0 && <Marca retraso={TIEMPO.remate + 0.2} clase="barrasv__marca" />}

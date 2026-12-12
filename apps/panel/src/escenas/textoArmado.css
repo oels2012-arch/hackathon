@@ -1,15 +1,57 @@
-/* Texto armado (T-040). Solo variables de tokens.css. Sin cajas ni subrayados detrás de las palabras. */
+/*
+ * Texto armado (T-040 → T-049). Solo variables de tokens.css. Sin cajas ni subrayados detrás de las palabras.
+ * Todo es transform/opacity (compositor). --t = cuándo entra, --s = cuándo sale (los pone textoArmado.tsx).
+ */
 .armado__piezas { display: inline; }
 /* Ventana por palabra: la palabra sube desde detrás de ella. El padding deja respirar acentos y descendentes. */
 .armado__mascara {
   display: inline-block; overflow: hidden; vertical-align: top;
-  padding: 0.08em 0.04em 0.14em; margin: -0.08em -0.04em -0.14em;
+  padding: 0.08em 0.06em 0.16em; margin: -0.08em -0.06em -0.16em;
 }
-.armado__palabra { display: inline-block; transform-origin: 0% 100%; will-change: transform, opacity; }
-/* El dato (cifra, dinero, %) toma el color de su sección */
-.armado__palabra--dato { color: var(--tono, var(--color-texto)); }
-.armado__letra { display: inline-block; transform-origin: 50% 100%; }
+.armado__palabra {
+  display: inline-block; transform-origin: 0% 100%;
+  animation: armado-palabra var(--dur-armado) var(--curva-resorte) both;
+  animation-delay: var(--t, 0s);
+}
+/* El dato (cifra, dinero, %) toma el color de su sección y brilla un poco */
+.armado__palabra--dato { color: var(--tono, var(--sec, var(--color-texto))); text-shadow: var(--brillo-dato); animation: none; }
+.armado__letra {
+  display: inline-block; transform-origin: 50% 100%;
+  animation: armado-letra var(--dur-armado-letra) var(--curva-resorte) both;
+  animation-delay: var(--t, 0s);
+}
+/* La cifra que cuenta: sube con más peso y rebote */
+.armado__palabra--cifra { animation-name: armado-cifra; animation-timing-function: var(--curva-rebote); }
 .armado__mascara--cifra { padding-top: 0; margin-top: 0; }
+/* Versión motion (texto `propio`): la anima motion, no CSS */
+.armado__palabra--motion { animation: none; will-change: transform, opacity; }
+
+/* Salida: quien contiene el texto pone data-fase="sale" (escena o respuesta) */
+[data-fase='sale'] .armado__palabra:not(.armado__palabra--motion, .armado__palabra--dato),
+[data-fase='sale'] .armado__palabra--dato .armado__letra {
+  animation: armado-sale var(--dur-armado-sale) var(--curva-sale) both;
+  animation-delay: var(--s, 0s);
+}
+
+@keyframes armado-palabra {
+  from { transform: translateY(115%) rotate(8deg); opacity: 0; }
+  35% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes armado-letra {
+  from { transform: translateY(-0.7em) scale(0.55); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes armado-cifra {
+  from { transform: translateY(105%) scale(0.8); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes armado-sale {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(-115%) rotate(-5deg); opacity: 0; }
+}
 
 /* El insight deja de medir líneas: las palabras fluyen y se centran solas */
 .insight.armado { display: block; text-wrap: balance; }

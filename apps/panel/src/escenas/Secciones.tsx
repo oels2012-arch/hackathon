@@ -35,7 +35,7 @@ export function EscenaResumen({ datos }: { datos?: unknown }) {
       <dl className="dupla">
         <motion.div variants={APARECE} custom={TIEMPO.remate}>
           <TextoArmado como="dt" texto="Vendido" retraso={TIEMPO.remate} />
-          <dd><Contador valor={d.vendido} retraso={TIEMPO.remate} formato={(n) => dinero(Math.round(n), d.moneda)} /></dd>
+          <dd><Contador valor={d.vendido} retraso={TIEMPO.remate} formato={(n) => dinero(Math.round(n), d.moneda)} paso={100} /></dd>
         </motion.div>
         <motion.div variants={APARECE} custom={TIEMPO.remate + 0.12}>
           <TextoArmado como="dt" texto="Por atender" retraso={TIEMPO.remate + 0.12} />
