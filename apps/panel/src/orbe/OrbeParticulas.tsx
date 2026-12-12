@@ -1,6 +1,8 @@
 /**
  * El orbe: una esfera de partículas con ojos (referencia de Eddy). Las partículas se mueven con la voz.
  * Colores desde los tokens (--orbe-1…3); nada suelto. Con reduced motion: se dibuja quieto.
+ * T-031 · Vivo: respira (crece y se encoge despacio), los ojos siguen al cursor y, cuando el cursor
+ * se le acerca, brilla más y abre los ojos.
  */
 import { useEffect, useRef } from 'react';
 import type { EstadoAsistente } from '../asistente/useAsistente';
@@ -44,6 +46,12 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     let t0 = performance.now();
     let [c1, c2, c3] = colores(c);
     const tema = new MutationObserver(() => { [c1, c2, c3] = colores(c); });
+    // A dónde mira: el cursor (en coordenadas de la pantalla). null = no se ha movido.
+    let cursor: { x: number; y: number } | null = null;
+    let mirX = 0, mirY = 0, abre = 0;
+    const mover = (ev: PointerEvent) => { cursor = { x: ev.clientX, y: ev.clientY }; };
+    addEventListener('pointermove', mover, { passive: true });
+    const boton = c.closest('button');
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
 
     const dibujar = (t: number) => {
@@ -59,7 +67,8 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
       const dt = (t - t0) / 1000;
       t0 = t;
       ang += dt * (e === 'pensando' ? 1.6 : 0.35 + energia * 0.8);
-      const R = w * 0.5;
+      const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
+      const R = w * 0.5 * respira;
       const cx = w / 2;
       const cy = w / 2;
       const ca = Math.cos(ang);
@@ -81,21 +90,37 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
         const prof = (z + 1) / 2; // 0 atrás, 1 adelante
         ctx.globalAlpha = 0.18 + prof * 0.82;
         ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
-        const r = (chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 1.2;
+        const r = (chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 1.2 + abre * 0.5;
         ctx.beginPath();
         ctx.arc(px, py, r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      // Los ojos siguen la energía: se abren y se mueven un poco.
+      // Los ojos siguen al cursor (o pasean solos si no hay cursor); con el cursor cerca, se abren más.
       if (ojos.current) {
-        const mira = e === 'pensando' ? 'translate(6px,-7px)' : `translate(${Math.sin(tt * 0.7) * 3}px,${Math.cos(tt * 0.5) * 2}px)`;
-        ojos.current.style.transform = `${mira} scale(${1 + energia * 0.12})`;
+        const cerca = !!boton?.matches(':hover');
+        let mx = Math.sin(tt * 0.7) * 3;
+        let my = Math.cos(tt * 0.5) * 2;
+        if (e === 'pensando') { mx = 6; my = -7; }
+        else if (cursor) {
+          const r = c.getBoundingClientRect();
+          const dx = cursor.x - (r.left + r.width / 2);
+          const dy = cursor.y - (r.top + r.height / 2);
+          const d = Math.hypot(dx, dy) || 1;
+          const alcance = Math.min(1, d / (r.width * 1.5));
+          const tope = w * 0.07;
+          mx = (dx / d) * tope * alcance;
+          my = (dy / d) * tope * alcance;
+        }
+        mirX += (mx - mirX) * 0.12;
+        mirY += (my - mirY) * 0.12;
+        abre += ((cerca ? 1 : 0) - abre) * 0.1;
+        ojos.current.style.transform = `translate(${mirX.toFixed(2)}px,${mirY.toFixed(2)}px) scale(${(1 + energia * 0.12 + abre * 0.08).toFixed(3)}, ${(1 + energia * 0.12 + abre * 0.28).toFixed(3)})`;
       }
       if (!quieto) raf = requestAnimationFrame(dibujar);
     };
     raf = requestAnimationFrame(dibujar);
-    return () => { cancelAnimationFrame(raf); tema.disconnect(); };
+    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); };
   }, [chico, quieto, volumen]);
 
   return (

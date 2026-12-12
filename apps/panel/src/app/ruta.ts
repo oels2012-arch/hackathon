@@ -1,34 +1,34 @@
+/**
+ * T-031 · La dirección del navegador dice qué escena está en el escenario: /citas/semana, /ventas/dia…
+ * "/" = Hoy · Resumen. Atrás / adelante del navegador funcionan.
+ */
 import { useCallback, useEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { ID_ESCENAS, type IdEscena } from './secciones';
 
-export const RUTAS = ['/', '/agenda', '/clientes', '/lista-espera', '/ventas', '/respuesta'] as const;
-export type Ruta = (typeof RUTAS)[number];
+export const ESCENA_INICIO: IdEscena = 'hoy.resumen';
 
-const leer = (): Ruta => {
-  const p = location.pathname.replace(/\/+$/, '') || '/';
-  return (RUTAS as readonly string[]).includes(p) ? (p as Ruta) : '/';
-};
+export const rutaDe = (e: IdEscena) => (e === ESCENA_INICIO ? '/' : '/' + e.replace('.', '/'));
 
-/** Cambia de pantalla con transición (View Transitions si existe). Con reduced motion, el CSS la deja en fundido. */
-export function transicion(cambiar: () => void) {
-  const doc = document as Document & { startViewTransition?: (f: () => void) => unknown };
-  if (doc.startViewTransition) doc.startViewTransition(() => flushSync(cambiar));
-  else cambiar();
+export function escenaDe(path: string): IdEscena {
+  const p = path.replace(/^\/+|\/+$/g, '');
+  if (!p) return ESCENA_INICIO;
+  const id = p.replace('/', '.');
+  if ((ID_ESCENAS as readonly string[]).includes(id)) return id as IdEscena;
+  // "/citas" sola → la primera escena de esa sección
+  return ID_ESCENAS.find((x) => x.startsWith(p + '.')) ?? ESCENA_INICIO;
 }
 
 export function useRuta() {
-  const [ruta, setRuta] = useState<Ruta>(leer);
+  const [escena, setEscena] = useState<IdEscena>(() => escenaDe(location.pathname));
   useEffect(() => {
-    const f = () => transicion(() => setRuta(leer()));
+    const f = () => setEscena(escenaDe(location.pathname));
     addEventListener('popstate', f);
     return () => removeEventListener('popstate', f);
   }, []);
-  const ir = useCallback((r: Ruta, antes?: () => void) => {
-    transicion(() => {
-      antes?.();
-      if (r !== leer()) history.pushState(null, '', r + location.search);
-      setRuta(r);
-    });
+  const ir = useCallback((e: IdEscena) => {
+    const r = rutaDe(e);
+    if (r !== location.pathname) history.pushState(null, '', r + location.search);
+    setEscena(e);
   }, []);
-  return { ruta, ir };
+  return { escena, ir };
 }

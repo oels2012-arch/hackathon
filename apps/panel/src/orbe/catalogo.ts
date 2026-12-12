@@ -73,7 +73,7 @@ export function entender(pregunta: string, d: Datos): Intencion {
 export function sugeridas(v: Vocabulario): string[] {
   return [
     '¿Cómo nos fue esta semana?',
-    `¿Qué huecos tengo hoy?`,
+    `¿Qué lugares libres tengo hoy?`,
     `¿Qué ${v.clientes} no han vuelto?`,
   ];
 }
@@ -158,8 +158,8 @@ function responderSinTono(i: Intencion, d: Datos, ahora: Date): RespuestaComplet
       const cuandoTxt = cuando(dia, ahora);
       return {
         tipo: 'lista',
-        titulo: `Huecos ${cuandoTxt}: ${numero(filas.length)}`,
-        frase: filas.length ? `${numero(Math.round(min / 6) / 10)} horas libres en total. Buen momento para avisarle a la lista de espera.` : `Sin huecos ${cuandoTxt}: todo lleno.`,
+        titulo: `Lugares libres ${cuandoTxt}: ${numero(filas.length)}`,
+        frase: filas.length ? `${numero(Math.round(min / 6) / 10)} horas libres en total. ¿Actualizo la lista de espera?` : `Sin lugares libres ${cuandoTxt}: todo lleno.`,
         datos: {
           filas: filas.slice(0, 12).map((h) => ({ texto: `${hora(h.inicio)} – ${hora(h.fin)}`, detalle: `con ${h.persona}` })),
           tabla: {
@@ -209,7 +209,7 @@ function responderSinTono(i: Intencion, d: Datos, ahora: Date): RespuestaComplet
       return {
         tipo: 'lista',
         titulo: `En espera de un lugar: ${x.personas.length}`,
-        frase: x.ofertas_pendientes.length ? `Hay ${x.ofertas_pendientes.length === 1 ? 'un hueco' : `${x.ofertas_pendientes.length} huecos`} que alguien de aquí puede tomar.` : `Nadie espera por ahora.`,
+        frase: x.ofertas_pendientes.length ? `${x.ofertas_pendientes.length === 1 ? 'Se liberó un lugar' : `Se liberaron ${x.ofertas_pendientes.length} lugares`} que alguien de aquí puede tomar.` : `Nadie espera por ahora.`,
         datos: {
           filas: x.personas.map((p) => ({ texto: p.nombre, detalle: `${p.servicio}${p.preferencia ? ` · ${p.preferencia}` : ''}` })),
           tabla: { encabezados: [mayuscula(v.cliente), mayuscula(v.servicio), 'Prefiere', 'Espera'], filas: x.personas.map((p) => [p.nombre, p.servicio, p.preferencia ?? '—', haceDias(p.desde, ahora)]) },
