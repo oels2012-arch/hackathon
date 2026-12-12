@@ -14,6 +14,8 @@ Recepcionista va por el webhook oficial de Meta (otra tarea). T-034 cubre solo *
 - R8. Si falta `COMPOSIO_API_KEY` o el auth config de esa app, entonces el sistema debe decir "aún no está lista" sin romper el panel.
 - R9. El sistema debe guardar la llave de Composio solo como secreto del Worker; nunca en código, respuesta ni log.
 - R10. El panel debe ser móvil primero, accesible con Tab (foco visible), respetar `prefers-reduced-motion` y no usar texto menor a 16 px.
+- R12. Cuando Meta manda un aviso a `/meta/webhook`, el sistema debe verificar la firma `X-Hub-Signature-256` con el secreto de nuestra app y rechazar (403) si no cuadra.
+- R13. Cuando el aviso trae mensajes de WhatsApp o Instagram, el sistema debe normalizarlos (app, cuenta, de, texto) y pasarlos al Recepcionista; estados y ecos se ignoran.
 - R11. `api-clientes` no debe tocar la base interna; mientras no exista la tabla, las conexiones viven en un puerto en memoria.
 
 ## Criterio de término

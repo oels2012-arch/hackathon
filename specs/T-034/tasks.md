@@ -6,4 +6,6 @@
 - [x] Capturas 390 / 1440.
 - [ ] (infra) Aplicar la migración y cambiar el puerto en memoria por la tabla.
 - [ ] (Panel/T-031) Montar `<Conexiones />` en Configuración.
-- [ ] (otra tarea) Webhook de Meta para RECIBIR mensajes + agente Recepcionista.
+- [x] Webhook de Meta (decisión de Eddy): `conexiones/meta.ts` con firma, verificación y lectura + pruebas.
+- [ ] (infra, base/) Exentar `/meta/webhook` del candado CSRF y montar `crearWebhookMeta(...)`.
+- [ ] (otra tarea) Agente Recepcionista: ubicar negocio por `cuenta`, contestar con Composio.

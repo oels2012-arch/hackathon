@@ -38,6 +38,18 @@ Fuentes: docs.composio.dev/toolkits/whatsapp, docs.composio.dev/toolkits/instagr
 - **Pro $29/mes:** 100 mil llamadas, luego $0.0003 por llamada; con apps de Composio, $0.10 por cuenta extra (una vez).
 - Hay reportes de cambios de precio en 2026 (otra página muestra $18 por asiento). Confirmar antes de cobrar.
 
+## Decisión de Eddy (11 dic): RECIBIR es obligatorio, sin costo por mensaje
+- **Recibir = webhook oficial de Meta** (gratis por mensaje). Los triggers de Composio cuestan y, de todos modos,
+  para WhatsApp e Instagram no existen.
+- **Composio = solo conectar (cada negocio solo, desde el panel) y mandar.**
+- Condición clave: el auth config de Composio debe usar **nuestra app de Meta** (white label). Si usa la app de
+  Composio, Meta le manda los mensajes a Composio y no a nosotros.
+- **¿Alcanza Hobby ($0)?** Sí para empezar: 100 mil llamadas al mes (cada respuesta enviada = 1 llamada; recibir no
+  gasta porque llega directo de Meta) y cuentas conectadas ilimitadas con app propia. Al llegar al tope se pausa → pasar a Pro ($29).
+- Lo que sí cobra Meta en WhatsApp: plantillas que inicia el negocio (recordatorios). Contestar dentro de 24 h es gratis.
+- Código listo: `apps/api-clientes/src/conexiones/meta.ts` (firma, verificación y lectura de avisos, con pruebas).
+  **No montado** aún: el candado CSRF global (base) rechaza el POST de Meta porque no trae Origin → lo exenta infraestructura.
+
 ## Ruta alterna para RECIBIR (webhook oficial de Meta)
 1. Nuestra app de Meta (la misma del white label) se suscribe al campo `messages` de WhatsApp e Instagram.
 2. Meta manda cada mensaje nuevo a un Worker nuestro (`/meta/webhook` en api-clientes), firmado con `X-Hub-Signature-256`.
