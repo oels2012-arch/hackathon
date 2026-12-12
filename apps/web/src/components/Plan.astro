@@ -61,12 +61,12 @@ const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negoc
     padding: var(--e-7) var(--e-5);
     transform-style: preserve-3d;
   }
-  .plan__raya { transition: height var(--dur-media) var(--curva); }
-  .plan__anillos { transition: rotate var(--dur-lenta) var(--curva); }
+  .plan__raya { transition: height var(--dur-media) var(--curva-larga); }
+  .plan__anillos { transition: rotate var(--dur-lenta) var(--curva-larga); }
   .plan__col:hover .plan__raya { height: 8px; }
   .plan__col:hover .plan__anillos { rotate: 30deg; }
   .plan__col:hover .plan__monto { scale: 1.04; }
-  .plan__monto { display: inline-block; transform-origin: 0 100%; transition: scale var(--dur-media) var(--curva); }
+  .plan__monto { display: inline-block; transform-origin: 0 100%; transition: scale var(--dur-media) var(--curva-larga); }
   .plan__col--gratis { --c: var(--plan-gratis); --c-texto: var(--plan-gratis-texto); }
   .plan__col--voz { --c: var(--plan-voz); --c-texto: var(--plan-voz-texto); }
   .plan__col--negocio { --c: var(--plan-negocio); --c-texto: var(--plan-negocio-texto); }
