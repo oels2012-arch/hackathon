@@ -3,8 +3,10 @@
  *   1. Elegir: ¿hablando o escribiendo? (o "ahora no": todo queda pendiente).
  *   2. Una pregunta a la vez, armada palabra por palabra, con "Para después".
  *      Si la pregunta pide un archivo, se abre la ventana para arrastrarlo (o tocar para elegir).
- *   3. Cierre: "¡Listo!" o "Quedan N para después".
- * Voz: /pro = voz IQUORA + oído del navegador; /gratis = solo oído (la pregunta se lee en pantalla).
+ *   3. Al terminar (o "Terminar después"/"Ahora no") el panel se abre DE INMEDIATO (Eddy 12 dic): sin pantalla de cierre,
+ *      como mucho un "¡Listo!" de ~1 s con la voz IQUORA mientras ya se ve el panel. Lo pendiente lo dice el aviso del panel.
+ * Voz (T-047): /pro = voz IQUORA (ElevenLabs TTS por /decir) + oído Whisper (/oir); /gratis = solo oído (la pregunta
+ * se lee en pantalla). Si algo falla, la voz y el oído del navegador.
  * En la demo todo queda en este navegador; fuera de la demo, los archivos van al Lector (/alta/archivos).
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
@@ -17,13 +19,14 @@ import { crearApiAlta } from '../alta/api';
 import { revisarArchivo } from '../alta/archivo';
 import { FlujoAlta } from '../alta/flujo';
 import { LoQueLei } from '../alta/LoQueLei';
-import { hayOido, useVozPlatica } from '../alta/useVozPlatica';
+import { decirSuelto, hayOido, pedirAudio, useVozPlatica } from '../alta/useVozPlatica';
 import { OrbeParticulas } from '../orbe/OrbeParticulas';
 import { TextoArmado } from '../escenas/textoArmado';
 import { CURVA, DUR } from '../escenas/coreografia';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { contestar, cuantos, pendientes, recibirArchivo, saltar, type ModoAlta as Modo, type TiendaPendientes } from './estado';
 import { esListo, esParaDespues, opcionOida, type PreguntaAlta } from './preguntas';
+import { fraseFin as cierre } from './frases';
 import { VentanaArchivos } from './VentanaArchivos';
 import '../alta/alta.css';
 import './pendientes.css';
@@ -89,10 +92,12 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
     siguiente();
   };
 
-  const fraseFin = quedan ? `Listo por ahora. ${quedan === 1 ? 'Queda 1 cosa' : `Quedan ${quedan} cosas`} para después.` : '¡Listo! Tu negocio quedó completo.';
+  const sigQ = preguntas.find((p) => p.id === fila[i + 1]);
 
   const voz = useVozPlatica({
-    frase: () => (fase === 'fin' ? fraseFin : fase === 'pregunta' && q ? q.dice ?? q.texto : ''),
+    // Solo la pregunta: nada de frases de más ("¿sigues ahí?"). El cierre va aparte (decirSuelto) con el panel ya visible.
+    frase: () => (fase === 'pregunta' && q ? q.dice ?? q.texto : ''),
+    siguiente: () => (fase === 'pregunta' && sigQ ? sigQ.dice ?? sigQ.texto : ''),
     escuchar: () => fase === 'pregunta',
     alOir: async (t) => {
       if (!q) return;
@@ -108,6 +113,21 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
 
   // Si la voz no se pudo abrir, se sigue por escrito (R5).
   useEffect(() => { if (voz.aviso && modo === 'voz') setModo('texto'); }, [voz.aviso, modo]);
+
+  const conBoca = modo === 'voz' && DEMO !== 'gratis';
+  // Última pregunta: el "¡Listo!" ya queda pedido para que suene al instante al cerrar.
+  useEffect(() => {
+    if (!conBoca || fase !== 'pregunta' || i !== fila.length - 1) return;
+    void pedirAudio(cierre(0));
+    void pedirAudio(cierre(1));
+  }, [conBoca, fase, i, fila.length]);
+
+  // Terminó: el panel se abre ya; la frase corta suena encima (si hay voz IQUORA).
+  useEffect(() => {
+    if (fase !== 'fin') return;
+    if (conBoca && voz.activa) void decirSuelto(cierre(cuantos(tienda.estado, preguntas).total));
+    cerrar();
+  }, [fase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La pregunta que pide archivo abre su ventana sola (R10).
   useEffect(() => { if (fase === 'pregunta' && q?.tipo === 'archivo') setVentana(true); }, [fase, q?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -202,7 +222,7 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                 </button>
               )}
               <button type="button" className="modo-alta__cerrar" onClick={fase === 'elegir' ? ahoraNo : cerrar}>
-                {fase === 'fin' ? 'Volver al panel' : 'Terminar después'}
+                Terminar después
               </button>
             </div>
           </header>
@@ -303,19 +323,6 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                 </motion.section>
               )}
 
-              {fase === 'fin' && (
-                <motion.section key="fin" className="modo-alta__paso" exit={{ opacity: 0, transition: { duration: DUR.rapida } }}>
-                  <svg className="modo-alta__palomita" viewBox="0 0 48 48" aria-hidden="true">
-                    <motion.path d="M8 25l11 11L40 13" initial={{ pathLength: quieto ? 1 : 0 }} animate={{ pathLength: 1, transition: { duration: DUR.lenta, ease: CURVA.entra } }} />
-                  </svg>
-                  <TextoArmado texto={quedan ? 'Listo por ahora' : '¡Listo!'} como="h1" className="modo-alta__pregunta" propio acento={false} />
-                  <TextoArmado
-                    texto={quedan ? `${quedan === 1 ? 'Queda 1 cosa' : `Quedan ${quedan} cosas`} para después. Te espero en el panel.` : 'Tu negocio quedó completo.'}
-                    como="p" className="modo-alta__tema" propio acento={false} retraso={0.3}
-                  />
-                  <button type="button" className="boton boton--principal boton--grande" onClick={cerrar}>Volver al panel</button>
-                </motion.section>
-              )}
             </AnimatePresence>
           </main>
 

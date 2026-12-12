@@ -8,9 +8,17 @@
  * → 429 "Llegaste al límite de voz de hoy"; sin sesión → 401; si la API no responde → 503. Nunca llama a Whisper sin sí.
  * Auditoría 11 dic: /voz/consumo solo acepta al panel. Este Worker manda la cabecera `x-voz-interna` con el secreto
  * VOZ_INTERNA_SECRETO (`npx wrangler secret put VOZ_INTERNA_SECRETO`, el mismo valor en deskathon-api-clientes).
+ * T-047 · POST /decir {texto} — la voz IQUORA del onboarding: ElevenLabs Text-to-Speech directo (sin agente ni LLM),
+ * modelo eleven_flash_v2_5 (el más rápido y barato), mp3. Candados: solo POST, solo desde el panel (o localhost) y SOLO
+ * las frases del onboarding (src/pendientes/frases.ts: plantillas de las preguntas + cierres). Nada de proxy abierto.
+ * Cada frase se cachea con la Cache API (caches.default) por su huella: se paga una vez por centro de datos.
+ * Llave: secreto ELEVENLABS_API_KEY (`npx wrangler secret put ELEVENLABS_API_KEY`). Sin llave o si ElevenLabs falla
+ * (401/402 sin créditos/red) → 503 y el panel habla con la voz del navegador.
  * Toda respuesta lleva cabeceras de seguridad (conSeguridad): HSTS, nosniff, Referrer-Policy, X-Frame-Options,
  * Permissions-Policy (micrófono solo aquí) y una CSP prudente que NO toca scripts ni conexiones (ElevenLabs/LiveKit, Stripe).
  */
+
+import { limpiarFrase, textoPermitido, VOZ_IQUORA } from '../src/pendientes/frases';
 
 interface Ai { run(modelo: string, entrada: Record<string, unknown>): Promise<{ text?: string } & Record<string, unknown>> }
 interface Assets { fetch(req: Request): Promise<Response> }
@@ -20,7 +28,12 @@ export interface Env {
   AI: Ai; ASSETS: Assets; API: Servicio;
   /** Secreto compartido con deskathon-api-clientes para POST /voz/consumo (≥ 32). Nunca en el repo. */
   VOZ_INTERNA_SECRETO?: string;
+  /** T-047 · Llave de ElevenLabs para /decir (TTS con la voz IQUORA). Secreto del Worker, nunca en el repo. */
+  ELEVENLABS_API_KEY?: string;
 }
+
+/** Lo mínimo del contexto de ejecución que usamos (waitUntil para guardar en caché sin hacer esperar). */
+export interface Ctx { waitUntil(p: Promise<unknown>): void }
 
 /** Cabecera del secreto panel → API (el mismo nombre que CABECERA_VOZ_INTERNA en apps/api-clientes/src/voz). */
 export const CABECERA_VOZ_INTERNA = 'x-voz-interna';
@@ -165,9 +178,77 @@ export async function oir(req: Request, env: Env): Promise<Response> {
   }
 }
 
-async function atender(req: Request, env: Env): Promise<Response> {
+// ── T-047 · /decir ───────────────────────────────────────────────────────────
+export const MODELO_TTS = 'eleven_flash_v2_5';
+export const FORMATO_TTS = 'mp3_44100_64';
+const MAX_CUERPO_DECIR = 2_000;
+
+async function huella(texto: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${VOZ_IQUORA}|${MODELO_TTS}|${FORMATO_TTS}|${texto}`));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function cacheDelWorker(): Cache | null {
+  const c = (globalThis as { caches?: { default?: Cache } }).caches;
+  return c?.default ?? null;
+}
+
+function audio(req: Request, cuerpo: BodyInit | null, cache: 'hit' | 'miss'): Response {
+  return new Response(cuerpo, {
+    status: 200,
+    headers: { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=86400', 'x-cache': cache, ...cors(req) },
+  });
+}
+
+export async function decir(req: Request, env: Env, ctx?: Ctx): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+  if (req.method !== 'POST') return json(req, { error: 'Solo POST' }, 405);
+  if (!origenPermitido(req)) return json(req, { error: 'Origen no permitido' }, 403);
+  if (Number(req.headers.get('content-length') ?? '0') > MAX_CUERPO_DECIR) return json(req, { error: 'Muy largo' }, 413);
+  const crudo = await req.text();
+  if (crudo.length > MAX_CUERPO_DECIR) return json(req, { error: 'Muy largo' }, 413);
+  let texto: unknown;
+  try { texto = (JSON.parse(crudo) as { texto?: unknown }).texto; } catch { return json(req, { error: 'JSON roto' }, 400); }
+  if (!textoPermitido(texto)) return json(req, { error: 'Texto no permitido' }, 403);
+  const frase = limpiarFrase(texto);
+
+  const cache = cacheDelWorker();
+  const llave = new Request(new URL(`/__decir/${await huella(frase)}`, req.url).toString(), { method: 'GET' });
+  try {
+    const guardado = await cache?.match(llave);
+    if (guardado) return audio(req, guardado.body, 'hit');
+  } catch { /* sin caché: se pide a ElevenLabs */ }
+
+  if (!env.ELEVENLABS_API_KEY) return json(req, { error: 'Voz no disponible', motivo: 'sin_llave' }, 503);
+  let r: Response;
+  try {
+    r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOZ_IQUORA}?output_format=${FORMATO_TTS}`, {
+      method: 'POST',
+      headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
+      body: JSON.stringify({ text: frase, model_id: MODELO_TTS, language_code: 'es' }),
+    });
+  } catch {
+    return json(req, { error: 'Voz no disponible', motivo: 'sin_red' }, 503);
+  }
+  if (!r.ok) {
+    // 401 llave mala, 402/429 sin créditos o límite: el panel cae a la voz del navegador. Nunca se reenvía el detalle.
+    console.error('tts', r.status);
+    return json(req, { error: 'Voz no disponible', motivo: `elevenlabs_${r.status}` }, 503);
+  }
+  const bytes = await r.arrayBuffer();
+  if (cache) {
+    const guardar = cache
+      .put(llave, new Response(bytes.slice(0), { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=31536000, immutable' } }))
+      .catch(() => {});
+    if (ctx) ctx.waitUntil(guardar); else await guardar;
+  }
+  return audio(req, bytes, 'miss');
+}
+
+async function atender(req: Request, env: Env, ctx?: Ctx): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === '/oir') return oir(req, env);
+  if (url.pathname === '/decir') return decir(req, env, ctx);
   // T-016: /api/* va a la API por dentro de Cloudflare (misma petición, sin el prefijo; respuesta tal cual).
   const ruta = rutaApi(url.pathname);
   if (ruta !== null) {
@@ -181,7 +262,7 @@ async function atender(req: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    return conSeguridad(await atender(req, env));
+  async fetch(req: Request, env: Env, ctx?: Ctx): Promise<Response> {
+    return conSeguridad(await atender(req, env, ctx));
   },
 };
