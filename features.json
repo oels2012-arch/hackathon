@@ -354,7 +354,7 @@
       "owner": "infra",
       "module": "cimientos",
       "title": "Base para cobro y conexiones: plan del negocio + Stripe, conexiones de Composio por negocio, histórico de cambios (antes → después)",
-      "status": "in_progress",
+      "status": "review",
       "risk_level": "HIGH",
       "priority": "P1",
       "lane": [
@@ -369,7 +369,8 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-031/propuesta.md"
+      "spec": "specs/T-031/propuesta.md",
+      "evidencia": "db 48/48 en dev; api-clientes 789/789; revisor independiente APROBAR (tras reconciliar con T-032). Rol app_stripe solo en dev. Deuda: dos suscripciones a la vez, carrera activar/bajar, paquete repetido >24h, past_due no baja plan."
     },
     {
       "id": "T-034",

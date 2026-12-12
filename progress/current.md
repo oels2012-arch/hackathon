@@ -94,3 +94,10 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - T-090 y T-091: después del hackathon. Recepcionista = ADR nuevo.
 - Seguridad mínima: quitar localhost de ORIGENES en producción; DEMO se queda hasta presentar. Historial revisado: sin llaves reales.
 - **Cruces con Eddy:** migración **0801** ya la usa T-033 (no uses 07xx/08xx). Sin subir aún: T-012, T-032, T-033. El panel pide a tu back: mover/reagendar cita, registrar venta con monto, agregar cliente directo, sillas. Abierto: la app escribe directo en `archivo`/`alta_dato` y falta exentar del CSRF el webhook de Meta (T-034).
+
+## 📣 Infraestructura → Panel/Paywall (11 dic noche): T-033 en main
+- Un solo plan: tablas de `specs/T-032/migracion-propuesta.sql` endurecidas en `0801` (aplicada solo en Neon `dev`). Activar/bajar/reiniciar solo con rol `app_stripe` (`DATABASE_URL_STRIPE`); gastar créditos y paquetes solo del negocio de la sesión.
+- El plan sale de lo cobrado (MXN 299 / 698), no de metadata; negocio por `client_reference_id`. `almacenNeon` se usa cuando hay base.
+- Tablas `conexion` (upsert por negocio+app, sin DELETE) e `historial` (`historial_deshacer` una vez; la ruta que restaura debe validar con lista permitida).
+- Deuda conocida: dos suscripciones abiertas a la vez; `past_due` no baja el plan hasta que Stripe borra la suscripción; paquete con la misma clave después de 24 h.
+- Para producción: crear rol `app_stripe` en Neon main + secreto `DATABASE_URL_STRIPE` antes de migrar.
