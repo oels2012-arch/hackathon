@@ -35,3 +35,4 @@
   5) Carriles: pantalla + modo alta = Eddy; Lector = Diego. features.json y AGENTS.md actualizados.
   6) T-090 y T-091 pasan a después del hackathon (anotadas en features.json); la Recepcionista pedirá ADR nuevo por adr/0006.
   7) Seguridad antes de la entrega: sin llaves en código ni historial (revisado: solo llaves de prueba); quitar localhost de ORIGENES en producción; DEMO se queda hasta después de presentar.
+- 2026-12-11 noche: integrados T-036 (modelo de créditos: GLM 5.3, 1 crédito ≤ $0.25, margen neto peor caso Pro 59%), T-016 (proxy /api en panel, unido con /oir) y pasarela de voz T-012 (montada, excepción CSRF exacta). Integración hecha en ~/deskathon-wt/integracion porque la carpeta principal tiene un cambio ajeno sin guardar en .claude/hooks/novedades-main.sh.

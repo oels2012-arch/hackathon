@@ -13,6 +13,7 @@ import { llenahuecos } from './llenahuecos';
 import { panel } from './panel';
 import { conexiones } from './conexiones';
 import { plan, stripeWebhook } from './plan';
+import { pasarela, exentoDeCsrf } from './ia';
 
 /**
  * @param puertos Solo local y pruebas: base PGlite (`sql`) y puertos simulados. En el Worker no se pasa nada
@@ -25,7 +26,9 @@ export function crearApp(puertos: PuertosInyectables = {}): Hono<Entorno> {
   // Aviso de Stripe (T-032): ANTES de CORS/CSRF porque Stripe no manda Origin. Su candado es la firma (plan/firma.ts).
   app.route('/', stripeWebhook);
   app.use('*', cors);
-  app.use('*', csrf); // POST/PUT/PATCH/DELETE: Origin de la lista + JSON, o 403
+  // POST/PUT/PATCH/DELETE: Origin de la lista + JSON, o 403. Excepción exacta: /ia/v1* (ElevenLabs llama de servidor a servidor;
+  // su candado es la llave Bearer de la pasarela). /ia/pase NO entra en la excepción.
+  app.use('*', (c, next) => (exentoDeCsrf(c.req.path) ? next() : csrf(c, next)));
   app.onError(alFallar);
   app.notFound(noEncontrado);
 
@@ -37,6 +40,7 @@ export function crearApp(puertos: PuertosInyectables = {}): Hono<Entorno> {
   app.route('/', panel); //       Eddy
   app.route('/', conexiones); //  Eddy (T-034)
   app.route('/', plan); //        Eddy (T-032, paywall)
+  app.route('/', pasarela); //    infra (T-012, pasarela de voz → OpenRouter)
   return app;
 }
 
