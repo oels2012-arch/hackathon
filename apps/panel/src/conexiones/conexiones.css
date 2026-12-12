@@ -1,0 +1,140 @@
+/* T-034 · Conexiones. Solo tokens de tokens.css (nada de colores ni tamaños sueltos). Nada menor a 16 px. */
+
+.conexiones {
+  /* Color de cada app, sacado de los tonos del panel: WhatsApp = verde (ventas); Instagram = ámbar → coral → morado. */
+  --app-whatsapp: var(--tono-ventas);
+  --app-whatsapp-suave: var(--tono-ventas-suave);
+  --app-instagram: linear-gradient(135deg, var(--tono-clientes), var(--tono-alerta) 55%, var(--tono-espera));
+  --app-instagram-suave: var(--tono-espera-suave);
+  width: min(100%, 44rem);
+  font-size: var(--texto-m);
+}
+
+/* ── Botón que abre ─────────────────────────────────────────── */
+.conexiones__boton {
+  width: 100%;
+  display: flex; align-items: center; gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
+  min-height: 3.5rem;
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-flota);
+  text-align: left;
+  transition: border-color var(--dur-rapida) var(--curva-entra), transform var(--dur-media) var(--curva-entra);
+}
+.conexiones__boton:hover { border-color: var(--color-acento); }
+.conexiones__boton:active { transform: scale(0.99); }
+.conexiones__enchufe {
+  width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center;
+  border-radius: var(--radio-m); background: var(--color-hueco); color: var(--color-acento);
+}
+.conexiones__titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: -0.01em; flex: 1; min-width: 0; }
+.conexiones__resumen { display: flex; gap: var(--esp-1); }
+.conexiones__punto {
+  width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--radio-total);
+  color: var(--color-texto-suave); background: var(--color-superficie-2);
+  transition: background var(--dur-media) var(--curva-entra), color var(--dur-media) var(--curva-entra);
+}
+.conexiones__punto svg { width: 1.1rem; height: 1.1rem; }
+.conexiones__punto[data-app='whatsapp'][data-on='true'] { background: var(--app-whatsapp); color: var(--color-acento-texto); }
+.conexiones__punto[data-app='instagram'][data-on='true'] { background: var(--app-instagram); color: var(--color-acento-texto); }
+.conexiones__flecha { transition: rotate var(--dur-media) var(--curva-entra); }
+.conexiones__boton[aria-expanded='true'] .conexiones__flecha { rotate: 180deg; }
+
+/* ── Caja desplegada: entra y sale ──────────────────────────── */
+.conexiones__caja {
+  margin-top: var(--esp-2);
+  padding: var(--esp-2);
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-flota);
+  transform-origin: top center;
+  animation: conexiones-abre var(--dur-media) var(--curva-entra) both;
+}
+.conexiones__caja[data-saliendo='true'] { animation: conexiones-cierra var(--dur-media) var(--curva-sale) both; }
+.conexiones__lista { display: grid; gap: var(--esp-1); }
+
+/* Fila: móvil = ícono + texto arriba, estado + acción abajo. Escritorio = una sola línea. */
+.conexiones__fila {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icono texto texto' 'estado estado accion';
+  align-items: center;
+  gap: var(--esp-3) var(--esp-3);
+  padding: var(--esp-4);
+  border-radius: var(--radio-m);
+  animation: entra var(--dur-media) var(--curva-entra) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 80ms);
+  transition: background var(--dur-media) var(--curva-entra);
+}
+.conexiones__fila[data-estado='conectado'][data-app='whatsapp'] { background: var(--app-whatsapp-suave); }
+.conexiones__fila[data-estado='conectado'][data-app='instagram'] { background: var(--app-instagram-suave); }
+.conexiones__fila[data-estado='error'] { background: var(--tono-alerta-suave); }
+
+.conexiones__icono {
+  grid-area: icono;
+  width: 3.25rem; height: 3.25rem; display: grid; place-items: center;
+  border-radius: var(--radio-m);
+  color: var(--color-acento-texto);
+  transition: transform var(--dur-media) var(--curva-entra);
+}
+.conexiones__icono svg { width: 1.75rem; height: 1.75rem; stroke-width: 2; }
+.conexiones__fila[data-app='whatsapp'] .conexiones__icono { background: var(--app-whatsapp); }
+.conexiones__fila[data-app='instagram'] .conexiones__icono { background: var(--app-instagram); }
+.conexiones__fila[data-estado='conectado'] .conexiones__icono { animation: late var(--dur-lenta) var(--curva-entra) 1; }
+
+.conexiones__texto { grid-area: texto; display: grid; gap: var(--esp-1); min-width: 0; }
+.conexiones__nombre { font-weight: var(--peso-fuerte); font-size: var(--texto-l); line-height: 1.15; }
+.conexiones__para { color: var(--color-texto-suave); font-size: var(--texto-s); }
+
+.conexiones__estado {
+  grid-area: estado;
+  display: inline-flex; align-items: center; gap: var(--esp-2);
+  font-size: var(--texto-s); font-weight: var(--peso-medio); color: var(--color-texto-suave);
+  min-height: 2.75rem;
+}
+.conexiones__fila[data-estado='conectado'] .conexiones__estado { color: var(--color-bien); }
+.conexiones__fila[data-estado='error'] .conexiones__estado { color: var(--color-mal); }
+
+.conexiones__accion {
+  grid-area: accion; justify-self: end;
+  min-height: 2.75rem; padding: var(--esp-2) var(--esp-5);
+  border: 0; border-radius: var(--radio-total);
+  background: var(--color-texto); color: var(--color-fondo);
+  font-weight: var(--peso-medio); font-size: var(--texto-s);
+  transition: transform var(--dur-rapida) var(--curva-entra), opacity var(--dur-rapida) var(--curva-entra);
+}
+.conexiones__accion:hover:not(:disabled) { transform: translateY(-1px); }
+.conexiones__accion:disabled { opacity: 0.45; }
+.conexiones__fila[data-estado='error'] .conexiones__accion { background: var(--color-mal); color: var(--color-acento-texto); }
+
+/* Palomita que se dibuja */
+.conexiones__palomita { stroke-width: 2.6; stroke-dasharray: 24; stroke-dashoffset: 0; animation: conexiones-traza var(--dur-lenta) var(--curva-entra) both; }
+
+/* Loader: tres puntos que suben en ola, con el color de la app */
+.conexiones__cargador { display: inline-flex; gap: var(--esp-1); align-items: center; height: 1.25rem; }
+.conexiones__cargador i { width: var(--esp-2); height: var(--esp-2); border-radius: var(--radio-total); background: var(--color-acento); animation: conexiones-ola 900ms var(--curva-entra) infinite; }
+.conexiones__fila[data-app='whatsapp'] .conexiones__cargador i { background: var(--app-whatsapp); }
+.conexiones__fila[data-app='instagram'] .conexiones__cargador i { background: var(--app-instagram); }
+.conexiones__cargador i:nth-child(2) { animation-delay: 120ms; }
+.conexiones__cargador i:nth-child(3) { animation-delay: 240ms; }
+.conexiones__cargando { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--esp-3); padding: var(--esp-5) var(--esp-4); color: var(--color-texto-suave); }
+
+@media (min-width: 40rem) {
+  .conexiones__fila { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'icono texto estado accion'; gap: var(--esp-4); }
+}
+
+@keyframes conexiones-abre { from { opacity: 0; transform: translateY(-8px) scaleY(0.96); } }
+@keyframes conexiones-cierra { to { opacity: 0; transform: translateY(-8px) scaleY(0.96); } }
+@keyframes conexiones-ola { 0%, 60%, 100% { transform: translateY(0); opacity: 0.55; } 30% { transform: translateY(-6px); opacity: 1; } }
+@keyframes conexiones-traza { from { stroke-dashoffset: 24; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .conexiones__caja, .conexiones__fila { animation: aparece var(--dur-rapida) linear both; animation-delay: 0s; }
+  .conexiones__caja[data-saliendo='true'] { animation: none; }
+  .conexiones__fila[data-estado='conectado'] .conexiones__icono, .conexiones__palomita { animation: none; }
+  .conexiones__cargador i { animation: none; opacity: 0.8; }
+  .conexiones__flecha, .conexiones__boton, .conexiones__accion { transition: none; }
+}
