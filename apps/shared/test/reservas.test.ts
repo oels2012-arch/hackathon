@@ -29,9 +29,9 @@ describe('contrato de reservas (T-020)', () => {
     expect(AgendaEntradaEsquema.safeParse({ desde: '2026-12-31T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }).success).toBe(false);
     expect(AgendaEntradaEsquema.safeParse({ desde: '2026-01-01T00:00:00Z', hasta: '2026-12-31T00:00:00Z' }).success).toBe(false);
   });
-  it('las 6 rutas de reservas tienen salida definida (nada pendiente)', () => {
+  it('las 7 rutas de reservas (incluye ver la cita con la liga) tienen salida definida (nada pendiente)', () => {
     const r = LISTA_RUTAS.filter((x) => x.cajon === 'reservas');
-    expect(r).toHaveLength(6);
+    expect(r).toHaveLength(7);
     for (const x of r) {
       expect(esPendiente(x.salida), `${x.metodo} ${x.ruta}`).toBe(false);
       expect(esPendiente(x.acceso), `${x.metodo} ${x.ruta}`).toBe(false);
