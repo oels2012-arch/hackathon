@@ -121,3 +121,18 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - **Nombre en pantalla:** hoy conviven "Reagendamiento", "Actualizar lista de espera", "Lista de espera" y "huecos" (guion). Decide Eddy.
 - **Hecho por infraestructura:** todas las variables declaradas en `env.d.ts`/`.dev.vars.example`; `PANEL_URL` en `wrangler.jsonc` (antes la vuelta de Composio caía a localhost en la nube).
 - **Pendiente infraestructura:** contrato `RUTAS` de `apps/shared` desalineado con la API (plan, conexiones, ia, quitar /panel/preguntar) — necesita el sí de Eddy y Diego; rol `app_stripe` en Neon main antes de migrar; R2 e IA del Lector sin conectar en la nube.
+
+## 📣 Para la sesión PANEL de Eddy (11 dic, 9 pm) — revisión en iPhone/Safari (capturas en el chat de infraestructura)
+Safari ya mantiene la sesión (el proxy /api funciona). Lo que Eddy pide cambiar en el panel:
+1. **Loader de inicio:** hoy no hay; entra de golpe.
+2. **Fondo:** muy caótico (anillos, líneas punteadas, cuadrícula). Quiere solo partículas muy, muy chiquitas atrás para dar profundidad.
+3. **Logo:** en ¡YAKéDO! van las dos manos en pistolita en lugar de los signos de exclamación.
+4. **Caja de escribir:** no le gusta, no es minimalista.
+5. **Configuración (y en general):** nada de cards. Minimalismo: ícono pequeño + texto de acompañamiento. Todo gira en torno al orbe, que siempre está flotando al centro; solo cambian los colores por sección (Citas, Configuración, Histórico). Dejar más aire.
+6. **Pantalla completa en Safari:** se recorta (barra de Safari arriba y abajo tapan; pestañas "Agend…", "Por servici…" cortadas). Usar todo el alto real (dvh/safe-area) y que la información no se vea amontonada.
+7. **Animaciones de texto de entrada:** no le gustan para nada.
+8. **Vibrar el celular** al tocar el orbe (navigator.vibrate donde exista; en iOS no hay API web: buscar alternativa o decirlo).
+9. **Animación de cambio:** que parezca un video de motion graphics de cómo se arma la información, bien hecho (no la entrada actual).
+10. **Menú circular del orbe:** se encima con lo de abajo (Histórico/Ventas quedan debajo) y los botones son círculos de color. Prefiere el ícono gráfico del color de la sección, sin círculo.
+11. **Hablar:** partículas que reaccionan a la voz según qué tanto la detectan (nivel del micrófono).
+12. **"Las ventas de ayer":** la UI no cambió nada y no respondió. Debe cambiar en tiempo real y contestar. Se nota que no está conectada a la voz real. **El demo debe funcionar de punta a punta.**
