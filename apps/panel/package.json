@@ -6,7 +6,7 @@
   "description": "Panel del dueño: orbe + 4 esquinas, y el alta en src/alta (Eddy; alta = Diego)",
   "scripts": {
     "dev": "vite",
-    "build": "VITE_API_CLIENTES=/api VITE_API_URL=/api VITE_API=/api vite build",
+    "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"

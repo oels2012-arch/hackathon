@@ -48,6 +48,7 @@ function errorDeReserva(e: unknown): unknown {
     case 'RS003': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa hora está fuera del horario.' });
     case 'RS004': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa hora ya pasó. Elige otra.' });
     case 'RS005': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Revisa el nombre y el teléfono (10 dígitos).' });
+    case 'RS006': return new FalloApi('CONFLICTO', { mensaje: 'Ese intento ya apartó otra cita. Vuelve a elegir la hora.' });
     default: return e;
   }
 }
@@ -62,6 +63,7 @@ function exigirFutura(c: Ctx, inicio: string, margenMin: number): void {
 
 interface FilaReserva {
   cita_id: string; persona_id: string; inicio: unknown; fin: unknown; precio_centavos: number; token_cancelar: string;
+  repetida?: boolean;
 }
 function citaCreada(f: FilaReserva, e: CrearCitaEntrada, nombres: { persona: string; servicio: string }) {
   return validarSalida(CitaCreadaEsquema, {
@@ -74,6 +76,8 @@ function citaCreada(f: FilaReserva, e: CrearCitaEntrada, nombres: { persona: str
       precio_centavos: f.precio_centavos,
     },
     token_cancelar: f.token_cancelar,
+    // Reintento con la misma llave: misma cita y misma liga; solo se marca (la primera respuesta queda igual que antes).
+    ...(f.repetida === true ? { repetida: true as const } : {}),
   });
 }
 
@@ -143,6 +147,7 @@ reservas.get('/negocios/:slug/disponibilidad', async (c) => {
 });
 
 // R7–R11: apartar. La exclusión de la base decide quién gana si llegan dos a la vez (R9).
+// Con `llave_intento` (0202) un reintento regresa la misma cita (mismo 201, misma liga) en vez de apartar otra.
 reservas.post('/negocios/:slug/citas', async (c) => {
   const slug = slugDe(c);
   const e = await validarCuerpo(c, CrearCitaEntradaEsquema);
@@ -150,14 +155,14 @@ reservas.post('/negocios/:slug/citas', async (c) => {
   let filas: Fila[][];
   try {
     filas = await sinSesion(c, (sql) => [
-      sql`select * from reservar_publico(${slug}, ${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.nombre}, ${e.telefono})`,
+      sql`select * from reservar_publico_llave(${slug}, ${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.nombre}, ${e.telefono}, ${e.llave_intento ?? null})`,
       sql`select negocio_publico(${slug}) as datos`,
     ]);
   } catch (err) {
     throw errorDeReserva(err);
   }
   const f = filas[0]?.[0] as FilaReserva | undefined;
-  if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_publico no devolvió fila' });
+  if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_publico_llave no devolvió fila' });
   const n = validarSalida(NegocioPublicoEsquema, filas[1]?.[0]?.datos);
   return c.json(citaCreada(f, e, {
     persona: n.personas.find((p) => p.id === f.persona_id)?.nombre ?? '',

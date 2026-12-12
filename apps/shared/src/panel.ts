@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { IdEsquema } from './entidades';
+import { InstanteEsquema, TelefonoReservaEsquema } from './reservas';
 
 const Dia = z.iso.date({ message: 'La fecha debe tener formato AAAA-MM-DD.' });
 const Entero = z.number().int().nonnegative();
@@ -157,3 +158,118 @@ export const PanelDatosEsquema = z.object({
   frase_resumen: z.string(),
 });
 export type PanelDatos = z.infer<typeof PanelDatosEsquema>;
+
+// ── T-108 · Acciones del dueño que pide el panel (📣 de Eddy, 11 dic noche) ──────────────────────────────────────
+// Mover/reagendar, registrar venta con monto, agregar cliente directo y sillas del local. Todas con sesión del dueño.
+
+const RefNulaEsquema = RefEsquema.nullable();
+
+/** POST /panel/citas/:id/mover — nueva hora y/o persona (al menos una). `lugar_id` opcional (null = sin silla). */
+export const MoverCitaEntradaEsquema = z
+  .object({ inicio: InstanteEsquema.optional(), persona_id: IdEsquema.optional(), lugar_id: IdEsquema.nullable().optional() })
+  .refine((e) => e.inicio !== undefined || e.persona_id !== undefined, {
+    message: 'Dime a qué hora o con quién muevo la cita.',
+    path: ['inicio'],
+  });
+export type MoverCitaEntrada = z.infer<typeof MoverCitaEntradaEsquema>;
+
+/**
+ * Cita movida. Reagendar = la cita vieja queda cancelada (no cuenta como cancelación en el panel) y nace otra con el
+ * mismo cliente, servicio, precio y liga de cancelar del cliente. `antes` es lo que el panel anima ("se levanta y viaja").
+ * `aviso_lista_espera`: la hora vieja quedó libre y se avisó a la lista de espera (en segundo plano).
+ */
+export const CitaMovidaEsquema = z.object({
+  cita: z.object({
+    id: IdEsquema, inicio: InstanteEsquema, fin: InstanteEsquema,
+    persona: RefEsquema, servicio: RefEsquema, cliente: RefEsquema, lugar: RefNulaEsquema,
+  }),
+  antes: z.object({ id: IdEsquema, inicio: InstanteEsquema, fin: InstanteEsquema, persona_id: IdEsquema }),
+  aviso_lista_espera: z.boolean(),
+});
+export type CitaMovida = z.infer<typeof CitaMovidaEsquema>;
+
+/** Tope de una venta manual: $50,000 MXN. */
+export const MONTO_MAX_CENTAVOS = 5_000_000;
+/** Dinero en centavos ENTEROS (nunca pesos con decimales): 15000 = $150.00. */
+export const MontoCentavosEsquema = z
+  .number({ error: 'El monto va en centavos (número entero).' })
+  .int('El monto va en centavos enteros: $150.50 = 15050.')
+  .positive('El monto tiene que ser mayor a cero.')
+  .max(MONTO_MAX_CENTAVOS, 'El monto máximo de una venta es $50,000.');
+
+/**
+ * POST /panel/ventas — registra una venta. Con `cita_id`: la cita pasa a atendida y cliente/persona/servicio salen de
+ * ella (no se mandan). Sin cita: venta suelta, con cliente/persona/servicio opcionales.
+ * `llave`: uuid que la pantalla genera por intento; repetir con la misma llave no duplica.
+ */
+export const RegistrarVentaEntradaEsquema = z
+  .object({
+    monto_centavos: MontoCentavosEsquema,
+    moneda: z.literal('MXN', { error: 'Por ahora solo pesos mexicanos (MXN).' }).default('MXN'),
+    cita_id: IdEsquema.optional(),
+    cliente_id: IdEsquema.optional(),
+    persona_id: IdEsquema.optional(),
+    servicio_id: IdEsquema.optional(),
+    llave: z.guid().optional(),
+  })
+  .refine((e) => !e.cita_id || (!e.cliente_id && !e.persona_id && !e.servicio_id), {
+    message: 'Con la cita no mandes cliente, persona ni servicio: salen de la cita.',
+    path: ['cita_id'],
+  });
+export type RegistrarVentaEntrada = z.infer<typeof RegistrarVentaEntradaEsquema>;
+
+export const VentaPanelEsquema = z.object({
+  id: IdEsquema, monto_centavos: z.number().int().positive(), moneda: z.literal('MXN'), fecha: InstanteEsquema,
+  origen: z.enum(['cita', 'manual']), cita_id: IdEsquema.nullable(),
+  cliente: RefNulaEsquema, persona: RefNulaEsquema, servicio: RefNulaEsquema,
+});
+export type VentaPanel = z.infer<typeof VentaPanelEsquema>;
+/** `nuevo: false` = esa llave ya se había registrado (no se duplicó). `vendido_hoy_centavos` ya incluye esta venta. */
+export const VentaRegistradaEsquema = z.object({ venta: VentaPanelEsquema, nuevo: z.boolean(), vendido_hoy_centavos: Entero });
+export type VentaRegistrada = z.infer<typeof VentaRegistradaEsquema>;
+
+/** POST /panel/clientes — mismo teléfono (por sus últimos 10 dígitos, como en reservas) = mismo cliente. */
+export const AgregarClienteEntradaEsquema = z.object({
+  nombre: z.string({ error: 'Escribe el nombre.' }).trim().min(1, 'Escribe el nombre.').max(120, 'El nombre es muy largo.'),
+  telefono: TelefonoReservaEsquema,
+});
+export type AgregarClienteEntrada = z.infer<typeof AgregarClienteEntradaEsquema>;
+/** `nuevo: false` = ya existía con ese teléfono: se regresa tal cual (no se cambia su nombre). */
+export const ClienteAgregadoEsquema = z.object({
+  cliente: z.object({ id: IdEsquema, nombre: z.string(), telefono: z.string().nullable() }),
+  nuevo: z.boolean(),
+});
+export type ClienteAgregado = z.infer<typeof ClienteAgregadoEsquema>;
+
+// Sillas del local (tabla lugar). x, y = posición en el mapa (0–1). Estado de ahora para el mapa (T-031):
+// ocupado = atendiendo ahora · reservado = cita en los próximos 45 min · libre. Citas sin silla cuentan en la silla de su persona.
+export const EstadoLugarEsquema = z.enum(['ocupado', 'reservado', 'libre']);
+const Posicion = z.number().min(0, 'La posición va de 0 a 1.').max(1, 'La posición va de 0 a 1.');
+const NombreLugar = z.string({ error: 'Ponle nombre a la silla.' }).trim().min(1, 'Ponle nombre a la silla.').max(60, 'El nombre es muy largo.');
+
+export const LugarPanelEsquema = z.object({
+  id: IdEsquema, nombre: z.string(), activo: z.boolean(), persona: RefNulaEsquema,
+  x: z.number().nullable(), y: z.number().nullable(),
+  estado: EstadoLugarEsquema,
+  /** Si está ocupado: hasta cuándo. */
+  hasta: InstanteEsquema.nullable(),
+  /** Siguiente cita de hoy en esa silla (o de su persona). */
+  proxima: InstanteEsquema.nullable(),
+});
+export type LugarPanel = z.infer<typeof LugarPanelEsquema>;
+export const PanelLugaresEsquema = z.object({ lugares: z.array(LugarPanelEsquema) });
+export type PanelLugares = z.infer<typeof PanelLugaresEsquema>;
+
+export const CrearLugarEntradaEsquema = z.object({
+  nombre: NombreLugar, persona_id: IdEsquema.nullable().optional(), x: Posicion.optional(), y: Posicion.optional(),
+});
+export type CrearLugarEntrada = z.infer<typeof CrearLugarEntradaEsquema>;
+export const EditarLugarEntradaEsquema = z
+  .object({ nombre: NombreLugar.optional(), persona_id: IdEsquema.nullable().optional(), x: Posicion.optional(), y: Posicion.optional(), activo: z.boolean().optional() })
+  .refine((e) => Object.values(e).some((v) => v !== undefined), { message: 'Dime qué cambio de la silla.', path: ['nombre'] });
+export type EditarLugarEntrada = z.infer<typeof EditarLugarEntradaEsquema>;
+
+/** POST /panel/citas/:id/lugar — sienta la cita en una silla (null = quitarla de la silla). */
+export const AsignarLugarEntradaEsquema = z.object({ lugar_id: IdEsquema.nullable() });
+export const CitaEnLugarEsquema = z.object({ id: IdEsquema, lugar: RefNulaEsquema });
+export type CitaEnLugar = z.infer<typeof CitaEnLugarEsquema>;

@@ -45,6 +45,12 @@ export const CrearCitaEntradaEsquema = z.object({
   inicio: InstanteEsquema,
   nombre: z.string({ error: 'Escribe tu nombre.' }).trim().min(1, 'Escribe tu nombre.').max(120, 'El nombre es muy largo.'),
   telefono: TelefonoReservaEsquema,
+  /**
+   * Llave del intento (UUID que la pantalla genera una vez por intento de reserva). Si se repite en el mismo
+   * negocio, la API regresa la MISMA cita en vez de apartar otra. Opcional para no romper clientes viejos.
+   * Solo cuenta en la liga pública (POST /negocios/:slug/citas); el dueño (POST /citas) la ignora.
+   */
+  llave_intento: z.uuid({ error: 'La llave del intento debe ser un UUID.' }).optional(),
 });
 export type CrearCitaEntrada = z.infer<typeof CrearCitaEntradaEsquema>;
 
@@ -59,8 +65,13 @@ export const CitaCreadaEsquema = z.object({
     servicio: RefEsquema,
     precio_centavos: z.number().int(),
   }),
-  /** Liga privada para cancelar: POST /citas/cancelar/:token. Solo se entrega una vez. */
+  /**
+   * Liga privada para cancelar: POST /citas/cancelar/:token. Se entrega al crear y, otra vez, solo a quien
+   * repite la misma `llave_intento` (para que un reintento tras caerse la red no deje al cliente sin liga).
+   */
   token_cancelar: z.string().min(32),
+  /** true cuando la respuesta es de un reintento con la misma llave (no se creó otra cita). Ausente = nueva. */
+  repetida: z.literal(true).optional(),
 });
 export type CitaCreada = z.infer<typeof CitaCreadaEsquema>;
 

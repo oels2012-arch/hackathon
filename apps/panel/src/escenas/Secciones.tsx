@@ -7,7 +7,7 @@ import { Estrella } from '../graficas/Estrella';
 import { APARECE, CRECE_X, DUR, FILA, PASO, REMATE, TIEMPO, TRAZO, entra } from './coreografia';
 import {
   diaLargo, ejemplo, horaTexto, usar, vocabularioEjemplo,
-  type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosRanking, type DatosResumen, type DatosSiguiente,
+  type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosRanking, type DatosResumen, type DatosSiguiente, type DatosVentasFoco,
 } from './datos';
 import { Contador, Escena, colorPersona, useVocabulario } from './piezas';
 import { Anillo, BarrasVivas, ColumnasVivas, Filas } from './vivas';
@@ -223,15 +223,27 @@ const dVentasDia = (x: unknown) => usar<DatosRanking>(x, ['puntos'], ejemplo.ven
 export const SENALAR_VENTAS_DIA = 'escena-ventas-dia-max';
 export function fraseVentasDia(x?: unknown): string {
   const d = dVentasDia(x);
+  const f = focoDe(x);
+  if (f) {
+    const p = d.puntos[f.foco];
+    if (!p || !p.valor) return `${mayuscula(f.dicho)} no hubo ventas.`;
+    return `${mayuscula(f.dicho)} vendiste ${dinero(p.valor, d.moneda)}.`;
+  }
   const max = [...d.puntos].sort((a, b) => b.valor - a.valor)[0];
   if (!max || !max.valor) return 'Aún no hay ventas esta semana.';
   return `El ${diaLargo(max.etiqueta)} es tu día más fuerte: ${dinero(max.valor, d.moneda)}.`;
 }
+/** Si la escena viene con un día en foco ("ayer"). */
+function focoDe(x: unknown): { foco: number; dicho: string } | null {
+  const f = x as Partial<DatosVentasFoco> | undefined;
+  return f && typeof f.foco === 'number' && typeof f.dicho === 'string' ? { foco: f.foco, dicho: f.dicho } : null;
+}
 export function EscenaVentasDia({ datos }: { datos?: unknown }) {
   const d = dVentasDia(datos);
+  const f = focoDe(datos);
   return (
-    <Escena id="ventas.dia" tono="ventas" clase="columnas" frase={fraseVentasDia(d)}>
-      <ColumnasVivas puntos={d.puntos} unidad={d.unidad} moneda={d.moneda} idMax={SENALAR_VENTAS_DIA} />
+    <Escena id="ventas.dia" tono="ventas" clase="columnas" frase={fraseVentasDia(datos)}>
+      <ColumnasVivas puntos={d.puntos} unidad={d.unidad} moneda={d.moneda} idMax={SENALAR_VENTAS_DIA} foco={f?.foco} />
     </Escena>
   );
 }

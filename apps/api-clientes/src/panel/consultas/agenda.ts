@@ -11,7 +11,7 @@ const CITAS = `
   WITH ${RANGO}
   SELECT ${COLUMNAS_CITA('$2')}
     FROM rr
-    JOIN cita c ON c.negocio_id = $1::uuid AND c.inicio >= rr.ini AND c.inicio < rr.fin
+    JOIN cita c ON c.negocio_id = $1::uuid AND c.inicio >= rr.ini AND c.inicio < rr.fin AND c.reagendada_a IS NULL
     ${JOINS_CITA}
    WHERE ($6::uuid IS NULL OR c.persona_id = $6::uuid)
    ORDER BY c.inicio, c.id`;

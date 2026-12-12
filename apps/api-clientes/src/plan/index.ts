@@ -5,6 +5,7 @@
  *     POST /plan/pago         → { compra } → client_secret de Embedded Checkout (el precio lo pone el servidor)
  *     GET  /plan/pago/:sesion → confirma con Stripe y activa (por si el webhook tarda)
  *     POST /plan/creditos-extra → { clave } → +100 créditos; $119 se SUMA a la siguiente factura (no cobro aparte)
+ * - GET /demo/gasto (sin sesión, solo DEMO="1"): tope de gasto de la demo Pro (demo-gasto.ts, T-037).
  * - `stripeWebhook` (SIN sesión, SIN CSRF: Stripe no manda Origin; su candado es la firma):
  *     POST /stripe/webhook
  * Secretos: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET y DATABASE_URL_STRIPE (rol app_stripe: lo único que puede
@@ -15,6 +16,7 @@ import { z } from 'zod';
 import { FalloApi, registrarEn, requiereSesion, validarCuerpo, type Entorno } from '../base';
 import { activarSiPagado } from './activar';
 import { almacenMemoria, almacenNeon, type AlmacenPlan } from './almacen';
+import { crearDemoGasto, type DepsDemoGasto } from './demo-gasto';
 import { firmaValida } from './firma';
 import { pasarelaStripe, type Pasarela, type SesionStripe } from './pasarela';
 import { CompraEsquema, PAQUETE_EXTRA } from './precios';
@@ -23,6 +25,7 @@ export interface DepsPlan {
   almacen?: (c: Context<Entorno>) => AlmacenPlan;
   pasarela?: (c: Context<Entorno>) => Pasarela;
   ahoraS?: () => number;
+  demoGasto?: DepsDemoGasto;
 }
 
 // Con base (DATABASE_URL en el Worker, o inyectada en local): la tabla de 0801 (T-033). Sin base: memoria.
@@ -78,6 +81,9 @@ export function crearPlan(deps: DepsPlan = {}) {
     registrarEn(c, 'info', 'plan.paquete_extra', { resultado: r });
     return c.json(await almacen(c).leer(negocioId), r === 'agregado' ? 201 : 200);
   });
+
+  // Demo Pro (T-037): GET /demo/gasto, sin sesión, solo con DEMO="1". Fuera de /plan/* a propósito.
+  plan.route('/', crearDemoGasto(deps.demoGasto));
 
   const stripeWebhook = new Hono<Entorno>();
   stripeWebhook.post('/stripe/webhook', async (c) => {

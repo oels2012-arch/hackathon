@@ -147,6 +147,18 @@
   --ancho-dock: 36rem;
   --ancho-historico: 10rem;
   --velo: oklch(97.6% 0.008 175 / 0.72);
+
+  /* T-038 · Vidrio líquido (menú del orbe), íconos sin círculo, orbe de escritorio y escalera */
+  --vidrio: oklch(99% 0.005 175 / 0.42);
+  --vidrio-brillo: oklch(100% 0 0 / 0.75);
+  --vidrio-borde: oklch(100% 0 0 / 0.6);
+  --vidrio-sombra: oklch(24% 0.035 205 / 0.12);
+  --vidrio-desenfoque: 22px;
+  --menu-icono: 2.5rem;
+  --lado-icono: 2rem;
+  --lado-icono-grande: 3rem;
+  --orbe-escenario-grande: min(26rem, 46dvh);
+  --paso-escalera: 160ms;
 }
 
 /* Noche: tinta profunda; las luces brillan más */
@@ -215,4 +227,8 @@
   --estado-libre: oklch(78% 0.17 152);
   --fondo-reja: oklch(96% 0.01 175 / 0.06);
   --velo: oklch(17% 0.03 210 / 0.72);
+  --vidrio: oklch(28% 0.03 210 / 0.38);
+  --vidrio-brillo: oklch(100% 0 0 / 0.16);
+  --vidrio-borde: oklch(100% 0 0 / 0.14);
+  --vidrio-sombra: oklch(5% 0.02 210 / 0.5);
 }

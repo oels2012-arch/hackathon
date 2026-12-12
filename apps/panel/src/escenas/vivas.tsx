@@ -9,9 +9,9 @@ import { Contador, Marca, colorPersona } from './piezas';
 type Unidad = 'dinero' | 'numero';
 
 /** Columnas que crecen una tras otra; la más alta lleva estrella y su cifra. */
-export function ColumnasVivas({ puntos, unidad, moneda, idMax }: { puntos: Punto[]; unidad: Unidad; moneda: string; idMax?: string }) {
+export function ColumnasVivas({ puntos, unidad, moneda, idMax, foco }: { puntos: Punto[]; unidad: Unidad; moneda: string; idMax?: string; /** Columna en foco ("ayer"); sin foco, la más alta. */ foco?: number }) {
   const max = Math.max(1, ...puntos.map((p) => p.valor));
-  const iMax = puntos.findIndex((p) => p.valor === max);
+  const iMax = foco ?? puntos.findIndex((p) => p.valor === max);
   const remate = TIEMPO.grafico + puntos.length * PASO.columna + 0.7;
   return (
     <ol className="cols" style={{ '--n': puntos.length } as CSSProperties}>

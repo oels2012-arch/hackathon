@@ -17,9 +17,9 @@ describe('responder', () => {
     expect(responder(uno('¿Cuántas citas tengo hoy?'), { citas: 1 }).texto).toBe('¡Va! Hoy tienes una cita.');
     expect(responder(uno('¿Cuántas citas tengo hoy?'), { citas: 0 }).texto).toMatch(/^Hoy todavía no tienes citas/);
   });
-  it('al cancelar: "se liberó un lugar" + "¿Actualizo la lista de espera?"', () => {
+  it('al cancelar: "se liberó un lugar" (la pregunta la hace el aviso de la lista de espera)', () => {
     const r = responder(uno('Cancela la de las 4'), { lugarLibre: { hora: '16:00', persona: 'Luis' } });
-    expect(r.texto).toBe('¡Listo! Cancelé la cita a las 4. ¡Se liberó un lugar a las 4 con Luis! ¿Actualizo la lista de espera?');
+    expect(r.texto).toBe('¡Listo! Cancelé la cita a las 4. ¡Se liberó un lugar a las 4 con Luis!');
   });
   it('actualizar la lista de espera', () => {
     expect(responder(uno('Actualiza la lista de espera'), { avisado: 'Pedro Martínez' }).texto).toBe('¡Listo! Actualicé la lista de espera. Le avisé a Pedro Martínez.');

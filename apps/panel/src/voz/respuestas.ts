@@ -146,7 +146,8 @@ function piezasDe(i: Intencion, x: Hechos, v: Vocabulario): Pieza[] {
       if (d.accion === 'cancelar') {
         const libre = x.lugarLibre ?? (d.hora ? { hora: d.hora, persona: d.persona } : undefined);
         return [f('listo'), ...(d.cliente ? [f('cancele_la_cita_de'), ...nom(d.cliente)] : [f('cancele_la_cita'), ...hora(d.hora)]),
-          ...(libre ? [f('se_libero_un_lugar'), ...hora(libre.hora), ...(libre.persona ? [f('con'), ...nom(libre.persona)] : []), f('actualizo_la_lista')] : [f('actualizo_la_lista')])];
+          // La pregunta ("¿Se lo doy?") la hace el aviso de la lista de espera, que llega enseguida (T-038).
+          ...(libre ? [f('se_libero_un_lugar'), ...hora(libre.hora), ...(libre.persona ? [f('con'), ...nom(libre.persona)] : [])] : [])];
       }
       if (x.total === undefined) return [f('va'), f('aqui_lo_tienes')];
       if (x.total === 0 && !x.noVinieron) return [f('nadie_cancelo')];

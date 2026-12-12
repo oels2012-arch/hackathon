@@ -10,8 +10,9 @@ const DATOS = `
          (SELECT n.zona_horaria FROM negocio n WHERE n.id = cl.negocio_id) AS zona,
          count(c.id) FILTER (WHERE c.estado = 'atendida')::int AS atendidas,
          count(c.id) FILTER (WHERE c.estado = 'no_vino')::int AS no_vino,
-         count(c.id) FILTER (WHERE c.estado = 'cancelada')::int AS canceladas,
-         coalesce(sum(c.precio_centavos) FILTER (WHERE c.estado = 'atendida'), 0)::bigint AS gastado,
+         count(c.id) FILTER (WHERE c.estado = 'cancelada' AND c.reagendada_a IS NULL)::int AS canceladas,
+         (SELECT coalesce(sum(v.monto_centavos), 0)::bigint FROM venta v
+           WHERE v.negocio_id = cl.negocio_id AND v.cliente_id = cl.id) AS gastado,  -- T-108: tabla venta
          max(c.inicio) FILTER (WHERE c.estado = 'atendida') AS ultima,
          min(c.inicio) FILTER (WHERE c.estado = 'confirmada' AND c.inicio > $3::timestamptz) AS proxima,
          to_char(max(c.inicio) FILTER (WHERE c.estado = 'atendida') AT TIME ZONE

@@ -100,6 +100,8 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   };
 
   const tocar = () => {
+    // Vibración corta donde exista (Android/Chrome). iOS Safari no tiene API web de vibración: ahí no se hace nada.
+    try { navigator.vibrate?.(12); } catch { /* sin vibración */ }
     if (modoVoz || !conMenu) { onVoz(); return; }
     setMenu((m) => !m);
   };
@@ -110,7 +112,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
 
   return (
     <div className={`orbe orbe--${modo}${menu ? ' orbe--menu' : ''}`} data-estado={estado}>
-      {grande && saludo && <p className="orbe__saludo">{saludo}</p>}
+      {grande && saludo && <p className="orbe__saludo escalon" style={{ '--i': 0 } as CSSProperties}>{saludo}</p>}
       <div className="orbe__escena">
         <button
           ref={bola}
@@ -145,14 +147,14 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             ))}
           </ul>
         ) : conLinea ? (
-          <div className="orbe__linea">
+          <div className="orbe__linea escalon" style={{ '--i': 1 } as CSSProperties}>
             {subtitulo
               ? <p key={subtitulo} className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>
               : preguntas ? <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} /> : null}
             {!subtitulo && <p className="visually-hidden" role="status" aria-live="polite" />}
           </div>
         ) : null}
-        <form className="orbe__forma" onSubmit={enviar} role="search">
+        <form className="orbe__forma escalon" style={{ '--i': 2 } as CSSProperties} onSubmit={enviar} role="search">
           <label className="visually-hidden" htmlFor={`pregunta-${modo}`}>Pregúntale a tu asistente</label>
           <input
             id={`pregunta-${modo}`}
@@ -160,7 +162,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             type="text"
             autoComplete="off"
             enterKeyHint="send"
-            placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Pregúntale algo…'}
+            placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Escribe aquí…'}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             disabled={ocupado}

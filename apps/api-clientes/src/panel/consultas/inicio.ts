@@ -12,8 +12,8 @@ const CONSULTA = `
     coalesce((SELECT s.moneda FROM servicio s WHERE s.negocio_id = $1::uuid ORDER BY s.activo DESC, s.nombre, s.id LIMIT 1), 'MXN') AS moneda,
     (SELECT count(*)::int FROM cita c WHERE c.negocio_id = $1::uuid AND c.estado <> 'cancelada' AND c.inicio >= rr.ini AND c.inicio < rr.fin) AS citas_hoy,
     (SELECT count(*)::int FROM cita c WHERE c.negocio_id = $1::uuid AND c.estado = 'confirmada' AND c.fin <= $2::timestamptz) AS por_marcar,
-    (SELECT coalesce(sum(c.precio_centavos), 0)::bigint FROM cita c
-      WHERE c.negocio_id = $1::uuid AND c.estado = 'atendida' AND c.inicio >= rr.ini AND c.inicio < rr.fin) AS vendido,
+    (SELECT coalesce(sum(v.monto_centavos), 0)::bigint FROM venta v
+      WHERE v.negocio_id = $1::uuid AND v.fecha >= rr.ini AND v.fecha < rr.fin) AS vendido,  -- T-108: tabla venta
     (SELECT count(*)::int FROM lista_espera le
       WHERE le.negocio_id = $1::uuid AND le.estado = 'activa' AND (le.hasta_fecha IS NULL OR le.hasta_fecha >= rr.hoy)) AS en_espera
     FROM rr`;

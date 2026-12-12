@@ -39,3 +39,27 @@
 
 ## Datos de salud (dentistas, clínicas)
 El consultorio es el responsable: pide permiso por escrito al paciente (LFPDPPP art. 8) y tiene su aviso de privacidad. Nosotros somos encargados: cuidamos y usamos sólo para el servicio. Los términos no nos eximen del todo (art. 53). Falta abogado.
+
+## Recepcionista por WhatsApp con Forja (propuesta de Diego, 11-dic; falta el sí de Eddy)
+- **Tres piezas:** el panel (dueño), la página de citas (cliente) y, como servicio aparte, el agente de WhatsApp: la "Recepcionista".
+- **Proveedor:** Forja (forjabots.com, de Horizontes IA), con marca blanca incluida en Forja+ ($64 USD/mes).
+- **Lo que hace el bot:** corre en el Cloudflare del negocio y agenda con Cal.com.
+- **Hueco para conectarlo:** no tiene API pública. El webhook para Zapier, Make y n8n aparece como "próxima". Para que agende en Yakédo hay que modificar el código del bot y que llame a `api-clientes` con 4 acciones: ver horarios libres, apartar, cancelar y anotar en la lista de espera.
+- **Número de WhatsApp:**
+  - Forja no lo conecta por ti.
+  - Usa la Cloud API oficial, Twilio o ManyChat.
+  - El número no puede estar en la app de WhatsApp; no documenta coexistencia.
+  - Hay que verificar el negocio con Meta. Al inicio el límite es de 250 conversaciones al día.
+- **Costo por mensaje:** el cliente es quien escribe primero, así que la conversación entra como servicio (ventana de 24 h). Según la investigación (ronda 9c), son 1,000 mensajes de servicio gratis por número al mes. Los recordatorios que mandamos nosotros sí se cobran como plantilla.
+
+### Para el aviso de privacidad (cuando lo haga el abogado)
+- **Responsable:** cada negocio. **Encargado:** Yakédo.
+- **Proveedores que reciben datos:**
+  - Forja (Horizontes IA).
+  - Meta (WhatsApp).
+  - Cloudflare.
+  - Neon.
+  - Anthropic y MiniMax (la IA que usa Forja).
+- **Transferencias fuera de México:** sí, a los proveedores de EE. UU. Se avisa al cliente y se pide su consentimiento.
+- **Conversaciones:** se guardan en el Cloudflare del negocio mientras su cuenta siga activa.
+- **Ojo:** el aviso de Forja dice que su app intermedia los mensajes, pero su página de membresía dice que no ve las conversaciones. Hay que pedirles que lo aclaren por escrito.

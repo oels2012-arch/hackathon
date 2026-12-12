@@ -13,7 +13,7 @@
 | Pregunta | Piezas | Se oye |
 |---|---|---|
 | ¿Cuántas citas tengo hoy? | `f-va` · `f-hoy_tienes` · `n-8` · `f-citas` · `f-la_siguiente_es` · `nom-juan` · `h-16-30` | ¡Va! Hoy tienes 8 citas. La siguiente es Juan a las cuatro y media. |
-| Cancela la de las 4 | `f-listo` · `f-cancele_la_cita` · `h-16-00` · `f-se_libero_un_lugar` · `h-16-00` · `f-con` · `nom-luis` · `f-actualizo_la_lista` | ¡Listo! Cancelé la cita a las cuatro. ¡Se liberó un lugar a las cuatro con Luis! ¿Actualizo la lista de espera? |
+| Cancela la de las 4 | `f-listo` · `f-cancele_la_cita` · `h-16-00` · `f-se_libero_un_lugar` · `h-16-00` · `f-con` · `nom-luis` | ¡Listo! Cancelé la cita a las cuatro. ¡Se liberó un lugar a las cuatro con Luis! (la pregunta la hace el aviso) |
 | ¿Cuánto vendí esta semana? | `f-va` · `f-p_semana` · `f-llevas` · `n-8` · `n-mil` · `c-400` · `n-50` · `f-pesos` | ¡Va! Esta semana llevas ocho mil cuatrocientos cincuenta pesos. |
 
 ## 1. Frases fijas (93)

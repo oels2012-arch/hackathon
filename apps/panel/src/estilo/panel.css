@@ -60,7 +60,8 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* ── Orbe de partículas con ojos ────────────────────────────── */
 .orbe { display: flex; flex-direction: column; align-items: center; gap: var(--esp-4); }
 .orbe--grande { margin: auto; width: min(100%, 44rem); padding: var(--esp-2) 0; text-align: center; gap: var(--esp-3); }
-.orbe__saludo { font-family: var(--letra-titulo); font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -0.015em; line-height: 1.1; animation: entra var(--dur-lenta) var(--curva-entra) both; }
+.orbe--grande .orbe__entrada { text-align: center; padding-left: calc(var(--esp-7) + var(--esp-1)); }
+.orbe__saludo { font-family: var(--letra-titulo); font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -0.015em; line-height: 1.1; }
 .orbe__bola {
   position: relative; border: 0; padding: 0; border-radius: 50%; background: transparent;
   width: var(--orbe-grande); aspect-ratio: 1; view-transition-name: orbe;
@@ -78,20 +79,23 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .orbe__dicho { min-height: 1.3em; max-width: 30ch; font-size: var(--texto-l); color: var(--color-texto); line-height: 1.3; }
 
 .orbe__forma { position: relative; width: 100%; display: flex; }
+/* T-038 · Caja minimalista: una sola línea, sin caja pesada. Al enfocar, la línea toma el color de la sección. */
 .orbe__entrada {
-  width: 100%; border: 1px solid var(--color-linea); background: var(--color-superficie);
-  border-radius: var(--radio-total); padding: var(--esp-3) calc(var(--esp-7) + var(--esp-2)) var(--esp-3) var(--esp-5);
-  font-size: var(--texto-m); min-height: 3.5rem; box-shadow: var(--sombra-flota);
-  transition: border-color var(--dur-rapida);
+  width: 100%; border: 0; border-bottom: 2px solid var(--color-linea); background: transparent; border-radius: 0;
+  padding: var(--esp-3) calc(var(--esp-7) + var(--esp-1)) var(--esp-3) 0;
+  font-size: var(--texto-m); min-height: 3.25rem;
+  transition: border-color var(--dur-media) var(--curva-entra);
 }
 .orbe__entrada::placeholder { color: var(--color-texto-suave); }
-.orbe__entrada:focus-visible { outline: none; border-color: var(--color-foco); box-shadow: 0 0 0 3px var(--tono-ventas-suave), var(--sombra-flota); }
+.orbe__entrada:focus-visible { outline: none; border-bottom-color: var(--sec, var(--color-foco)); }
 .orbe__enviar {
-  position: absolute; right: var(--esp-2); top: 50%; translate: 0 -50%;
+  position: absolute; right: 0; top: 50%; translate: 0 -50%;
   width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 0;
-  background: var(--color-acento); color: var(--color-acento-texto); display: grid; place-items: center;
-  transition: opacity var(--dur-rapida);
+  background: transparent; color: var(--sec, var(--color-acento)); display: grid; place-items: center;
+  transition: opacity var(--dur-rapida), transform var(--dur-rapida);
 }
+.orbe__enviar svg { width: 1.5rem; height: 1.5rem; stroke-width: 2; }
+.orbe__enviar:not(:disabled):hover { transform: scale(1.1); }
 .orbe__enviar:disabled { opacity: 0.35; }
 
 .orbe--chico { flex-direction: row; flex: 1; min-width: 0; gap: var(--esp-3); }
@@ -102,13 +106,12 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 /* ── Aviso de reagendamiento ────────────────────────────────── */
 .aviso {
   --tono: var(--tono-espera); --tono-suave: var(--tono-espera-suave);
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3) var(--esp-4);
-  background: var(--tono-suave); border: 1px solid var(--tono); border-radius: var(--radio-l); padding: var(--esp-3) var(--esp-4);
-  margin-bottom: var(--esp-3); box-shadow: var(--sombra-flota);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-2) 0; margin-bottom: var(--esp-3);
   animation: baja var(--dur-media) var(--curva-entra) both;
 }
 .aviso__icono { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--tono); flex: none; animation: late 1.6s ease-in-out infinite; }
-.aviso__texto { flex: 1 1 14rem; }
+.aviso__texto { flex: 1 1 14rem; font-weight: var(--peso-medio); }
 .aviso__etiqueta { color: var(--tono); font-weight: var(--peso-fuerte); }
 .aviso__botones { display: flex; gap: var(--esp-2); }
 .aviso--hecho { --tono: var(--tono-ventas); --tono-suave: var(--tono-ventas-suave); }
@@ -160,7 +163,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .estrella { animation: gira-lento 40s linear infinite; }
 
 /* Tabla (huecos, citas, clientes) */
-.tabla__marco { width: 100%; overflow-x: auto; background: var(--color-superficie); border-radius: var(--radio-l); box-shadow: var(--sombra-flota); border-top: 0.35rem solid var(--tono); }
+.tabla__marco { width: 100%; overflow-x: auto; }
 .tabla { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--texto-m); }
 .tabla th { font-weight: var(--peso-fuerte); color: var(--tono); padding: var(--esp-4) var(--esp-4) var(--esp-3); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
 .tabla td { padding: var(--esp-3) var(--esp-4); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
@@ -233,7 +236,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .lista__num { font-family: var(--letra-titulo); color: var(--tono, var(--color-texto-suave)); width: 1.75rem; }
 .lista--grande .lista__fila { padding: var(--esp-4) 0; font-size: var(--texto-l); animation: entra var(--dur-media) var(--curva-entra) both; }
 
-.propuesta { display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-5); border-radius: var(--radio-l); background: var(--tono-suave); border: 1px solid var(--tono); }
+.propuesta { display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4) 0; }
 .propuesta__texto { font-size: var(--texto-l); }
 .propuesta__botones { display: flex; gap: var(--esp-2); }
 

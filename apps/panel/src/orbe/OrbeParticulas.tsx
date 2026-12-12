@@ -48,7 +48,7 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     const tema = new MutationObserver(() => { [c1, c2, c3] = colores(c); });
     // A dónde mira: el cursor (en coordenadas de la pantalla). null = no se ha movido.
     let cursor: { x: number; y: number } | null = null;
-    let mirX = 0, mirY = 0, abre = 0;
+    let mirX = 0, mirY = 0, abre = 0, apertura = 0;
     const mover = (ev: PointerEvent) => { cursor = { x: ev.clientX, y: ev.clientY }; };
     addEventListener('pointermove', mover, { passive: true });
     const boton = c.closest('button');
@@ -64,11 +64,15 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
       const vol = Math.min(1, volumen() * 2.2);
       const meta = e === 'hablando' || e === 'escuchando' ? 0.15 + vol : e === 'pensando' ? 0.55 : 0.08;
       energia += (meta - energia) * 0.12;
+      // Apertura: el cursor encima la abre un poco; la voz (nivel del micrófono) la abre según qué tan fuerte se oye.
+      const cerca = !!boton?.matches(':hover');
+      const metaAbre = Math.max(cerca ? 0.35 : 0, e === 'escuchando' || e === 'hablando' ? vol : 0);
+      apertura += (metaAbre - apertura) * 0.14;
       const dt = (t - t0) / 1000;
       t0 = t;
       ang += dt * (e === 'pensando' ? 1.6 : 0.35 + energia * 0.8);
       const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
-      const R = w * 0.5 * respira;
+      const R = w * 0.5 * respira * 1.6; // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
       const cx = w / 2;
       const cy = w / 2;
       const ca = Math.cos(ang);
@@ -77,6 +81,10 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
       const ci = Math.cos(inc);
       const si = Math.sin(inc);
       const tt = t / 1000;
+      // El cursor dentro del lienzo empuja a las partículas cercanas (reaccionan a él).
+      let ux = -1e4, uy = -1e4;
+      if (cursor && cerca) { const rr = c.getBoundingClientRect(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
+      const alcance = w * 0.22;
       for (const p of pts) {
         // rotación en Y y una inclinación fija en X
         const x = p.x * ca - p.z * sa;
@@ -84,9 +92,19 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
         const y = p.y * ci - z * si;
         z = p.y * si + z * ci;
         const ola = 1 + energia * 0.22 * Math.sin(tt * 6 + p.s * 12 + p.y * 4);
-        const k = (R * ola) / (1.9 - z * 0.6);
-        const px = cx + x * k;
-        const py = cy + y * k;
+        // Al abrirse, cada partícula se separa del centro a su propio ritmo (no todas igual): se ve "esponjarse".
+        const abreK = 1 + apertura * (0.04 + p.s * 0.1);
+        const k = (R * ola * abreK) / (1.9 - z * 0.6);
+        let px = cx + x * k;
+        let py = cy + y * k;
+        const dx = px - ux, dy = py - uy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < alcance * alcance) {
+          const d = Math.sqrt(d2) || 1;
+          const f = (1 - d / alcance) * w * 0.06;
+          px += (dx / d) * f;
+          py += (dy / d) * f;
+        }
         const prof = (z + 1) / 2; // 0 atrás, 1 adelante
         ctx.globalAlpha = 0.18 + prof * 0.82;
         ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
@@ -98,7 +116,6 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
       ctx.globalAlpha = 1;
       // Los ojos siguen al cursor (o pasean solos si no hay cursor); con el cursor cerca, se abren más.
       if (ojos.current) {
-        const cerca = !!boton?.matches(':hover');
         let mx = Math.sin(tt * 0.7) * 3;
         let my = Math.cos(tt * 0.5) * 2;
         if (e === 'pensando') { mx = 6; my = -7; }

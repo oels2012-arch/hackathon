@@ -1,4 +1,12 @@
 # Estado actual (handoff)
+
+## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
+- **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
+- **Fuera de main todavía (no se perdió, está en su pestaña):**
+  1. **T-037 planes finales** — rama `worktree-agent-a83f7998158204ca0` (609fd50). **Revisor: CAMBIOS NECESARIOS (2 huecos de dinero)**: (a) prueba vencida con cobro fallido se queda en Pro → tratar prueba vencida como Gratis al leer plan, gastar créditos y pedir voz + escuchar `customer.subscription.updated`; (b) dos pagos de prueba en dos pestañas → la 2ª suscripción queda viva y cobra $349 sin Pro → cancelarla en Stripe cuando la base diga "ya usó prueba/ya paga". Menor: `/oir` debe exigir WAV PCM (byte 20 = 1). **Ojo demo:** `/gratis` y `/pro` sin sesión pierden Whisper (`/oir` da 401) → probar antes o darles sesión de ejemplo. Después de arreglar: integrar y 📣 al panel (detalle al final de este archivo).
+  2. **T-038 panel minimalista alrededor del orbe** — rama `worktree-agent-a106f0b5669da2913` (25d1187), commit hecho, sin revisar ni integrar. Una sesión de Claude seguía abierta al cierre (pid 89033).
+  3. **Pestaña web** (`~/deskathon-wt/web`, rama `t-050-web`): 26 archivos cambiados sin guardar (último cambio 9:47 pm: loader, orbe, chispas, lluvia; borra `lib/voz.ts`). No se tocaron: los guarda quien los hizo.
+- Las ~22 carpetas de subagentes en `.claude/worktrees/` ya están en main salvo las 2 de arriba; se pueden limpiar cuando T-037 y T-038 entren.
 - Fecha: 2026-12-10, día 1. **Entrega: sábado 12 dic, 12:00 p.m.** (repo público + video máx. 2 min + descripción).
 - Tema: "Agentes para todos": producto para alguien que no programa, donde agentes de IA hacen un trabajo completo. No otro chat.
 - Fase: elegir idea. Análisis en `investigacion/06-ideas-producto.md`.
@@ -14,6 +22,13 @@
 - Entrega en repo público NUEVO y limpio; este sigue privado (propuesta, falta aprobación).
 - Repo: https://github.com/oels2012-arch/hackathon (privado). Diego = `gorra2451-ai`.
 - **Infra (11 dic, tarde):** Neon creado en org Typegreen (`deskathon-interno`, `deskathon-clientes`). Cloudflare: cuenta `Deskathon` creada (será Deskathon Clientes); Deskathon clientes y Deskathon Interno ya creadas. Diego: sí en GitHub; NO en Neon ni Cloudflare. Plan en `specs/00-plan.md` (falta aprobación y nombre).
+
+## 📣 Arreglos del panel (T-037, 11 dic noche) → INFRAESTRUCTURA
+- Hecho y en main: estados de cita = shared (`confirmada/atendida/cancelada/no_vino`); `apps/panel/.env.example`; una sola puerta a la API (`src/config.ts`: `/api` en la nube, `localhost:8787` en la Mac, `VITE_API` opcional; `npm run build` ya no pone variables a mano y `VITE_STRIPE_PK` se toma de `.env`).
+- **api-clientes cambió (NO publicado; publícalo tú):** conexiones guardan en la tabla `conexion` (0801) cuando hay base; webhook de Meta montado (`GET/POST /meta/webhook`, dentro de `conexiones/`); nuevo `GET /demo/gasto` (sin sesión, solo `DEMO=1`, en `plan/demo-gasto.ts`).
+- **Variables nuevas de api-clientes** (declararlas en `env.d.ts` / `.dev.vars.example`, que no son de mi carril): `DEMO_TOPE_USD` (def. 20), `DEMO_DESDE` (ISO o epoch; desde cuándo cuenta la demo), `VOZ_USD_MINUTO` (def. 0.10), `ELEVENLABS_AGENTE` (no secreto), y secreto `ELEVENLABS_API_KEY` (solo leer conversaciones). Sin la llave, la voz la estima el navegador.
+- Demo /pro: abre `/sesion/demo`, pide `/ia/pase` y lo manda en `customLlmExtraBody`; contador discreto de gasto (IA, voz) junto al distintivo; al tope cuelga la voz y contesta con el panel. El tope es "de puerta" en el navegador: el candado de servidor sigue siendo `ia_tope` + límite de la llave de OpenRouter. Para que IA cuente de verdad, el agente de ElevenLabs debe usar la pasarela (Custom LLM, T-012).
+- Punto visual (calendario 1440, sillas y respuesta en 390) pasó al agente de diseño. Capturas: `progress/capturas/t037-pro-{gasto,tope}-{390,1440}.png`.
 
 ## HANDOFF infraestructura (11 dic, noche) — retomar desde aquí
 - ✅ T-010 Cimientos (PR #1) y T-011 Herramientas del asistente (PR #2) en main. API: https://deskathon-api-clientes.deskathon-clientes.workers.dev
@@ -136,3 +151,33 @@ Safari ya mantiene la sesión (el proxy /api funciona). Lo que Eddy pide cambiar
 10. **Menú circular del orbe:** se encima con lo de abajo (Histórico/Ventas quedan debajo) y los botones son círculos de color. Prefiere el ícono gráfico del color de la sección, sin círculo.
 11. **Hablar:** partículas que reaccionan a la voz según qué tanto la detectan (nivel del micrófono).
 12. **"Las ventas de ayer":** la UI no cambió nada y no respondió. Debe cambiar en tiempo real y contestar. Se nota que no está conectada a la voz real. **El demo debe funcionar de punta a punta.**
+## 📣 Diego → Eddy: cambio en apps/shared (11 dic noche)
+- `apps/shared/src/reservas.ts`: `CrearCitaEntradaEsquema.llave_intento` (UUID opcional) y `CitaCreadaEsquema.repetida` (opcional). Nada se rompe para quien no los manda. Migración nueva `0202_reservas_llave.sql` (función `reservar_publico_llave`; `reservar_publico` intacta para el llenahuecos).
+- `apps/api-clientes/wrangler.jsonc`: ORIGENES sin localhost. Ojo: mientras DEMO=1, `base/cors.ts` sigue dejando pasar localhost (T-010 R23); se cierra al apagar DEMO.
+- **Listo lo que pidió el panel** (migración `0502_panel_acciones.sql`, formas en `apps/shared/src/panel.ts`, 7 rutas en `rutas.ts`, 42 tests):
+  `POST /panel/citas/:id/mover` · `POST /panel/ventas` · `POST /panel/clientes` · `GET/POST /panel/lugares` · `PATCH /panel/lugares/:id` · `POST /panel/citas/:id/lugar`.
+  Para el panel: reagendar crea una cita NUEVA (id viejo en `antes`; la vieja queda cancelada→avisa al llenahuecos). Ventas ahora salen de la tabla `venta` (centavos enteros; una cita `atendida` crea su venta sola). El estado es `atendida`, no `hecha`. Teléfono guardado como 10 dígitos (igual que reservas), no E.164. Si el negocio no tiene sillas, `GET /panel/lugares` da `[]`.
+
+## 📣 PLANES FINALES (Eddy, 11 dic noche) — para TODAS las sesiones y Diego
+Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido.
+- **Gratis $0:** agenda, reservas, panel programado (sin IA ni voz), recordatorios por correo. Whisper 3 min/día por negocio + tope global diario = cuota gratis de Cloudflare (~214 min). 1 sucursal, 3 personas.
+- **Prueba Pro 14 días con tarjeta** (trial de Stripe); tope de gasto IA + voz $40 MXN durante la prueba.
+- **Pro $349/mes:** voz IQUORA, IA (180 créditos), cobrar en línea, recordatorios WhatsApp, lista de espera automática, reseñas, Google Calendar, alma y memoria. Hasta 3 personas.
+- **Negocio $899/mes:** todo Pro + chatbot WhatsApp/Instagram (1,500 mensajes) + hasta 3 sucursales + hasta 10 personas + 350 créditos.
+- **Créditos:** 1 crédito = costo máximo $0.10 MXN; paquete extra 100 créditos $119 a la siguiente factura; no se acumulan.
+**Quién cambia qué:**
+- **Infraestructura:** precios del plan y del webhook (299/698 → 349/899), quitar "Recepcionista" como extra, trial de Stripe con tope $40, contador de Whisper por negocio y global.
+- **Panel (paywall):** pantallas de planes con Gratis / Pro $349 / Negocio $899, prueba de 14 días.
+- **Web:** "Con voz $349" → "Pro $349"; "Negocio $899" con lo de arriba.
+- **Diego:** límites de personas y sucursales por plan donde aplique (alta, equipo); el chatbot es del plan Negocio.
+- **Video:** el guion menciona $299; cambiar a Pro $349.
+
+## HANDOFF INFRAESTRUCTURA (11 dic, noche) — retomar desde aquí
+**Meta de Eddy:** el demo funciona en PRODUCCIÓN (desplegado) para que los jueces lo prueben. Absorbemos el costo de prueba con topes de tokens/créditos. Eddy autorizó: migrar Neon `main` (producción), publicar api-clientes y panel en Deskathon Clientes cuando algo pase pruebas + revisor (regresar versión si falla), ajustar el agente ElevenLabs (primero en copia/rama), crear bucket R2 `deskathon-archivos`. Confirmar estos permisos con Eddy en una línea al retomar si hay duda.
+**Forma de trabajo:** orquestador + subagentes con encargo propio (`docs/orquestacion.md`), revisor independiente en todo lo de dinero/permisos, `scripts/revisar-carril.sh`. Integrar y subir desde `~/deskathon-wt/integracion` (worktree en origin/main) porque la carpeta principal tiene un cambio ajeno sin guardar en `.claude/hooks/novedades-main.sh` (NO tocarlo ni correr `closure.sh` ahí: hace `git add -A`; Eddy no ha dicho si lo sube). Subir solo si `bash init.sh` sale verde (comprobar el código de salida, no un grep). api-interna a veces falla por carga: repetir.
+**En main ya:** T-012 (escalera, tope, bitácora, puerto OpenRouter, pasarela de voz montada con excepción CSRF `/ia/v1*`), T-013/T-016 (sesión; proxy `/api` en el panel, ya publicado y probado por Eddy en Safari), T-014/T-015 (candados negocio/alta), T-033 (plan con créditos endurecido, rol `app_stripe`, conexión, historial), T-035 spec finanzas (APROBADA por Eddy), T-036 modelo de créditos, planes finales en `PRODUCT.md` + 📣, variables declaradas en `env.d.ts`, `PANEL_URL`.
+**Subagentes corriendo al cerrar:** T-037 planes finales (worktree `.claude/worktrees/agent-a83f7998158204ca0`: Pro $349/Negocio $899, prueba 14 días con tope, Whisper 3 min/día + global) y borrador legal (`.claude/worktrees/agent-a4d211a9e6936290b`, carril `docs/legal/`: términos, aviso de privacidad LFPDPPP, uso aceptable de IA). Al terminar: revisar carril, revisor independiente para T-037, integrar.
+**Siguiente tanda (orden):** 1) llaves de Eddy (lista abajo) → probar Stripe, OpenRouter, Composio reales; 2) crear rol `app_stripe` en Neon main y migrar producción (0001→0803) + secreto `DATABASE_URL_STRIPE`; 3) generar y poner `PASARELA_IA_SECRETO`, `PASE_IA_SECRETO`, `SESSION_SECRET` si falta; 4) ElevenLabs: Custom LLM → pasarela, liga firmada, secreto en ElevenLabs; panel pide `/ia/pase`; 5) R2 + IA del Lector en la nube; 6) conexiones a la tabla `conexion` + montar `crearWebhookMeta` (carril conexiones/panel: avisar 📣); 7) publicar API y panel; 8) recorrido completo del demo en iPhone con capturas; 9) contrato `RUTAS` de `apps/shared` alineado (sí de Eddy y Diego).
+**Llaves que pone Eddy** (`cd apps/api-clientes && npx wrangler secret put …`): STRIPE_SECRET_KEY (sk_test), STRIPE_WEBHOOK_SECRET (whsec; endpoint `/stripe/webhook` con checkout.session.completed, checkout.session.async_payment_succeeded, customer.subscription.deleted, invoice.paid), OPENROUTER_LLAVE_ASISTENTE ($10), OPENROUTER_LLAVE_LECTOR ($5), COMPOSIO_API_KEY. Por chat (no secretos): `pk_test`, ids `ac_…` de Composio WhatsApp/Instagram.
+**Pendientes de Eddy:** decidir créditos (con crédito = $0.10, 180 créditos ≈ 11 min de plática en vivo); nombre del aviso ("Reagendamiento" vs "Actualizar lista de espera"); 3 preguntas de finanzas (IVA incluido en precios, comisión única del equipo, paso de gastos antes de clientes); 3 preguntas del guion; datos legales `[POR DEFINIR]`.
+- **Actualización handoff:** T-037 terminado en rama `worktree-agent-a83f7998158204ca0` (commit 609fd50; api 936/936, panel 393/393, db dev 53/53), carril OK, **en revisor independiente**. Si aprueba: integrar desde `~/deskathon-wt/integracion` y dejar 📣 al panel: planes `gratis|pro|negocio` (quitar `pro_recepcionista` de `App.tsx`, `acciones.ts`, `useCerebro.ts`), `POST /plan/pago {compra:'prueba_pro'|'pro'|'negocio'}` (409 si ya usó la prueba), nueva forma de `GET /plan`, `/oir` ahora exige sesión (riesgo: alta por voz sin sesión → 401) y `useVozGratis.ts` debe mostrar el `error` del 429. Legal ya en main (`docs/legal/`).

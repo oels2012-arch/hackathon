@@ -5,8 +5,9 @@
  * Requisito: los negocios se conectan con NUESTRA app de Meta (auth config "use your own credentials" en Composio),
  * así Meta manda los mensajes al webhook de nuestra app. Con la app de Composio, los avisos se irían a Composio.
  *
- * Aquí: piezas puras (firma y lectura del aviso) + el router. AÚN NO ESTÁ MONTADO: el candado CSRF global de
- * src/index.ts (base) rechaza un POST sin Origin, y Meta no manda Origin. Exentar `/meta/webhook` es cambio de base/.
+ * Aquí: piezas puras (firma y lectura del aviso) + el router. MONTADO dentro de conexiones/index.ts (GET y POST
+ * /meta/webhook, sin sesión). El candado CSRF de base (csrf.ts, WEBHOOKS_FIRMADOS) deja pasar SOLO POST /meta/webhook;
+ * aquí la firma X-Hub-Signature-256 se revisa antes de leer nada. Sin META_APP_SECRET todo POST → 403.
  */
 import { Hono } from 'hono';
 import { FalloApi, registrar, type Entorno } from '../base';

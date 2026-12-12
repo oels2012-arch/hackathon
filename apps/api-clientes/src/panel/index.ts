@@ -6,6 +6,8 @@
  */
 import { Hono } from 'hono';
 import {
+  AgregarClienteEntradaEsquema, AsignarLugarEntradaEsquema, CrearLugarEntradaEsquema, EditarLugarEntradaEsquema,
+  MoverCitaEntradaEsquema, RegistrarVentaEntradaEsquema,
   CitaMarcadaEsquema, NotaClienteEsquema, NotaEntradaEsquema, PanelClientesEntradaEsquema, PanelDatosEntradaEsquema,
   PanelFichaEntradaEsquema, PanelListaEsperaEntradaEsquema, PanelVentanaEntradaEsquema, PanelVistaEntradaEsquema,
   VistaPorRutaEsquema,
@@ -21,6 +23,10 @@ import { verListaEspera } from './consultas/espera';
 import { verVentas } from './consultas/ventas';
 import { marcarCita } from './marcar';
 import { agregarNota } from './notas';
+import { moverCita } from './acciones/mover';
+import { registrarVenta } from './acciones/ventas';
+import { agregarCliente } from './acciones/clientes';
+import { asignarLugar, crearLugar, editarLugar, verLugares } from './acciones/lugares';
 
 export const panel = new Hono<Entorno>();
 panel.use('/panel/*', requiereSesion);
@@ -61,3 +67,28 @@ panel.post('/panel/clientes/:id/notas', async (c) => {
 });
 panel.post('/panel/citas/:id/atendida', async (c) => c.json(validarSalida(CitaMarcadaEsquema, await marcarCita(c, idDe(c, NO_CITA), 'atendida'))));
 panel.post('/panel/citas/:id/no-vino', async (c) => c.json(validarSalida(CitaMarcadaEsquema, await marcarCita(c, idDe(c, NO_CITA), 'no_vino'))));
+
+// ── T-108 · Acciones del dueño que pide el panel (mover, vender, agregar cliente, sillas) ─────────────────────────
+panel.post('/panel/citas/:id/mover', async (c) => {
+  const id = idDe(c, NO_CITA);
+  return c.json(await moverCita(c, id, await validarCuerpo(c, MoverCitaEntradaEsquema)));
+});
+panel.post('/panel/ventas', async (c) => {
+  const r = await registrarVenta(c, await validarCuerpo(c, RegistrarVentaEntradaEsquema));
+  return c.json(r.cuerpo, r.nuevo ? 201 : 200);
+});
+panel.post('/panel/clientes', async (c) => {
+  const r = await agregarCliente(c, await validarCuerpo(c, AgregarClienteEntradaEsquema));
+  return c.json(r, r.nuevo ? 201 : 200);
+});
+panel.get('/panel/lugares', async (c) => c.json(await verLugares(c)));
+panel.post('/panel/lugares', async (c) => c.json(await crearLugar(c, await validarCuerpo(c, CrearLugarEntradaEsquema)), 201));
+panel.patch('/panel/lugares/:id', async (c) => {
+  const id = idDe(c, 'Esa silla no existe.');
+  return c.json(await editarLugar(c, id, await validarCuerpo(c, EditarLugarEntradaEsquema)));
+});
+panel.post('/panel/citas/:id/lugar', async (c) => {
+  const id = idDe(c, NO_CITA);
+  const { lugar_id } = await validarCuerpo(c, AsignarLugarEntradaEsquema);
+  return c.json(await asignarLugar(c, id, lugar_id));
+});

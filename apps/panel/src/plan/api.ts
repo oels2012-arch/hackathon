@@ -5,11 +5,11 @@
 export type Plan = 'gratis' | 'pro' | 'pro_recepcionista';
 export type Compra = Exclude<Plan, 'gratis'>;
 
-/** En la nube: /api del mismo dominio (el Worker del panel lo pasa a api-clientes, T-016). En la Mac: la API local. */
-const API_LOCAL = typeof location !== 'undefined' && location.hostname === 'localhost' ? 'http://localhost:8787' : '/api';
-export const API = ((import.meta.env.VITE_API as string | undefined) ?? API_LOCAL).replace(/\/$/, '');
+import { API, LLAVE_STRIPE } from '../config';
+
+export { API };
 /** Llave PUBLICABLE de prueba (pk_test_…). No es secreta, pero vive en .env, no en el código. */
-export const LLAVE_PUBLICA = import.meta.env.VITE_STRIPE_PK as string | undefined;
+export const LLAVE_PUBLICA = LLAVE_STRIPE;
 
 async function pedir<T>(ruta: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(`${API}${ruta}`, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...init.headers } });

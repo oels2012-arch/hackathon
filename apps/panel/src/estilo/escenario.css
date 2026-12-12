@@ -30,44 +30,13 @@
 .escenario-marco { width: min(100%, 64rem); }
 .escenario-conexiones { width: min(100%, 34rem); animation: entra var(--dur-media) var(--curva-entra) both; }
 
-/* ── Fondo: 3 capas ─────────────────────────────────────────── */
+/* ── Fondo (T-038): solo polvo de partículas diminutas en 3 capas (Fondo.tsx), del color de la sección ── */
 .fondo {
   position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
-  --mx: 0; --my: 0;
   --fondo-tono: var(--sec-luz);
   transition: --fondo-tono var(--dur-lenta) var(--curva-entra);
 }
-.fondo__capa { position: absolute; inset: -6%; }
-.fondo__capa--lejos { transform: translate3d(calc(var(--mx) * var(--parallax-1) * -1), calc(var(--my) * var(--parallax-1) * -1), 0); }
-.fondo__capa--medio { transform: translate3d(calc(var(--mx) * var(--parallax-2) * -1), calc(var(--my) * var(--parallax-2) * -1), 0); }
-.fondo__capa--cerca { transform: translate3d(calc(var(--mx) * var(--parallax-3) * -1), calc(var(--my) * var(--parallax-3) * -1), 0); }
-.fondo__luces {
-  position: absolute; inset: 0;
-  background:
-    radial-gradient(55vmax 45vmax at 15% 5%, var(--fondo-tono), transparent 65%),
-    radial-gradient(50vmax 40vmax at 100% 45%, var(--fondo-tono), transparent 60%),
-    radial-gradient(45vmax 40vmax at 40% 110%, var(--fondo-luz-3), transparent 60%),
-    radial-gradient(120% 90% at 50% 40%, transparent 55%, var(--fondo-sombra));
-  animation: flota-lejos 26s ease-in-out infinite alternate;
-}
-.fondo__reja {
-  position: absolute; inset: 0;
-  background-image: radial-gradient(circle, var(--fondo-reja) 1.5px, transparent 1.7px);
-  background-size: var(--fondo-paso-reja) var(--fondo-paso-reja);
-  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, black, transparent 80%);
-  animation: flota-medio 34s linear infinite;
-}
-.fondo__anillos { position: absolute; left: 50%; top: 32%; width: 0; height: 0; }
-.fondo__anillos::before, .fondo__anillos::after {
-  content: ''; position: absolute; border-radius: 50%; translate: -50% -50%;
-  border: 1px dashed color-mix(in oklch, var(--fondo-tono), var(--color-texto) 25%);
-  transition: border-color var(--dur-lenta);
-}
-.fondo__anillos::before { width: 62vmax; height: 62vmax; animation: gira-lento 140s linear infinite; }
-.fondo__anillos::after { width: 38vmax; height: 38vmax; border-style: solid; opacity: 0.5; animation: respira-anillo 9s ease-in-out infinite; }
-@keyframes flota-lejos { to { translate: 2% 3%; scale: 1.04; } }
-@keyframes flota-medio { to { background-position: var(--fondo-paso-reja) var(--fondo-paso-reja); } }
-@keyframes respira-anillo { 50% { scale: 1.06; } }
+.fondo__polvo { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--sec); }
 
 /* ── Barrido de video al cambiar de sección ───────────────────── */
 .barrido {
@@ -97,9 +66,8 @@
 .particulas { transition: scale var(--dur-media) var(--curva-entra), opacity var(--dur-media); }
 .particulas__ojos { transition: none; }
 .orbe__bola::before { transition: opacity var(--dur-media), scale var(--dur-media) var(--curva-entra); opacity: 0.7; }
-.orbe__bola:not(:disabled):hover .particulas { scale: var(--orbe-cerca); }
 .orbe__bola:not(:disabled):hover::before { opacity: 1; scale: 1.35; }
-.orbe--menu .particulas { scale: 0.62; opacity: 0.45; }
+.orbe--menu .particulas { scale: 0.9; }
 
 /* Señal: el anillo que marca lo que el orbe está explicando */
 .senal {
@@ -112,43 +80,55 @@
 /* Lo que una tarea está tocando late mientras se trabaja */
 [data-trabajando] { animation: late 1s ease-in-out infinite; outline: var(--senal-borde) dashed var(--sec); outline-offset: var(--esp-1); }
 
-/* ── Menú circular ──────────────────────────────────────────── */
-/* Modal al centro de la pantalla, con un velo: nada queda encimado a medias */
-.menu-circular { position: fixed; inset: 0; z-index: 50; background: var(--velo); animation: aparece var(--dur-media) var(--curva-entra) both; }
+/* ── Menú circular (T-038): vidrio líquido; cada opción es su ícono del color de su sección, sin círculo ── */
+/* Toma toda la pantalla: lo de abajo (histórico, chips, caja) se esconde mientras está abierto (ver .panel:has) */
+.menu-circular {
+  position: fixed; inset: 0; z-index: 50;
+  background: color-mix(in oklch, var(--color-fondo) 35%, transparent);
+  backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(1.3); -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(1.3);
+  animation: aparece var(--dur-media) var(--curva-entra) both;
+}
 .menu-circular::before {
   content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%;
-  width: calc(var(--menu-radio) * 2 + var(--menu-boton) * 2); aspect-ratio: 1; border-radius: 50%;
-  background: var(--color-fondo);
-  box-shadow: var(--sombra-flota);
-  animation: disco-abre var(--dur-media) var(--curva-entra) both;
+  width: calc(var(--menu-radio) * 2 + var(--menu-boton) * 2.2); aspect-ratio: 1; border-radius: 50%;
+  background:
+    radial-gradient(120% 90% at 30% 12%, var(--vidrio-brillo), transparent 45%),
+    radial-gradient(90% 90% at 70% 100%, color-mix(in oklch, var(--sec) 18%, transparent), transparent 60%),
+    var(--vidrio);
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), inset 0 -10px 30px -12px var(--vidrio-sombra), var(--sombra-flota);
+  backdrop-filter: blur(var(--vidrio-desenfoque)); -webkit-backdrop-filter: blur(var(--vidrio-desenfoque));
+  animation: disco-abre var(--dur-lenta) var(--curva-entra) both;
 }
-@keyframes disco-abre { from { scale: 0.3; opacity: 0; } }
+@keyframes disco-abre { from { scale: 0.2; opacity: 0; } }
 .menu-circular__item {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%;
   transform: translate(calc(var(--x) * var(--menu-radio)), calc(var(--y) * var(--menu-radio)));
-  animation: sale-del-orbe var(--dur-media) var(--curva-entra) both; animation-delay: calc(var(--i) * 35ms);
+  animation: sale-del-orbe var(--dur-lenta) var(--curva-entra) both; animation-delay: calc(80ms + var(--i) * 45ms);
 }
-@keyframes sale-del-orbe { from { transform: translate(0, 0) scale(0.3); opacity: 0; } }
+@keyframes sale-del-orbe { from { transform: translate(0, 0) scale(0.2); opacity: 0; } }
 .menu-circular__op, .menu-circular__hablar {
   display: flex; flex-direction: column; align-items: center; gap: var(--esp-1);
-  border: 0; background: none; padding: var(--esp-1); border-radius: var(--radio-m);
+  border: 0; background: none; padding: var(--esp-2); border-radius: var(--radio-m);
   color: var(--color-texto); font-weight: var(--peso-fuerte); font-size: var(--texto-s); line-height: 1.1; white-space: nowrap;
 }
-.menu-circular__icono {
-  width: var(--menu-boton); height: var(--menu-boton); border-radius: 50%; display: grid; place-items: center;
-  background: var(--sec); color: var(--sec-tinta); box-shadow: var(--sombra-flota);
-  transition: transform var(--dur-rapida) var(--curva-entra);
-}
-.menu-circular__icono svg { width: 1.6rem; height: 1.6rem; stroke-width: 2; }
-.menu-circular__op:hover .menu-circular__icono { transform: scale(1.08); }
-.menu-circular__op[aria-current='page'] .menu-circular__icono { box-shadow: 0 0 0 var(--esp-1) var(--color-fondo), 0 0 0 var(--esp-2) var(--sec); }
+.menu-circular__icono { display: grid; place-items: center; color: var(--sec); transition: transform var(--dur-media) var(--curva-entra); }
+.menu-circular__icono svg, .menu-circular__hablar svg { width: var(--menu-icono); height: var(--menu-icono); stroke-width: 1.9; filter: drop-shadow(0 2px 8px color-mix(in oklch, var(--sec) 35%, transparent)); }
+.menu-circular__op:hover .menu-circular__icono { transform: translateY(-3px) scale(1.06); }
+.menu-circular__op[aria-current='page'] .menu-circular__texto { text-decoration: underline; text-decoration-color: var(--sec); text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
 .menu-circular__hablar {
-  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
-  width: calc(var(--menu-boton) * 1.45); aspect-ratio: 1; border-radius: 50%; justify-content: center;
-  background: var(--color-texto); color: var(--color-fondo);
-  animation: disco-abre var(--dur-media) var(--curva-entra) both;
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; justify-content: center;
+  --sec: var(--seccion-hoy);
+  animation: disco-abre var(--dur-lenta) var(--curva-entra) both;
 }
-.menu-circular__hablar svg { width: 1.6rem; height: 1.6rem; }
+.menu-circular__hablar svg { color: var(--sec); width: calc(var(--menu-icono) * 1.25); height: calc(var(--menu-icono) * 1.25); }
+.menu-circular__hablar:hover svg { transform: scale(1.06); }
+/* Mientras el menú está abierto, nada de abajo se encima ni compite */
+.panel:has(.menu-circular) :is(.pie, .historico, .lados, .subsecciones, .barra) { opacity: 0; pointer-events: none; transition: opacity var(--dur-rapida); }
+.panel:has(.menu-circular) .orbe--dock { opacity: 1; }
+.panel:has(.menu-circular) .pie:has(.orbe--menu) { opacity: 1; pointer-events: auto; }
+.panel:has(.menu-circular) .pie:has(.orbe--menu) > :not(.orbe) { opacity: 0; pointer-events: none; }
+.panel:has(.menu-circular) .orbe--menu .orbe__lado { opacity: 0; pointer-events: none; }
 
 /* ── Preguntas que pasan ────────────────────────────────────── */
 .preguntas { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 0 var(--esp-2); width: 100%; min-width: 0; }
@@ -189,52 +169,48 @@
 .lado {
   display: flex; flex-direction: column; align-items: center; gap: var(--esp-1);
   color: var(--color-texto); text-decoration: none; font-weight: var(--peso-fuerte); font-size: var(--texto-s); line-height: 1.1;
-  padding: var(--esp-1); border-radius: var(--radio-m);
+  padding: var(--esp-1) var(--esp-2); border-radius: var(--radio-m);
 }
-.lado__icono {
-  width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center;
-  background: var(--sec); color: var(--sec-tinta);
-  transition: transform var(--dur-media) var(--curva-entra), box-shadow var(--dur-media);
-}
-.lado__icono svg { stroke-width: 2; }
-.lado:hover .lado__icono { transform: scale(1.08); }
-.lado[aria-current='page'] .lado__icono { box-shadow: 0 0 0 3px var(--color-fondo), 0 0 0 6px var(--sec); }
+/* T-038: sin círculo de color. Solo el ícono, grande, del color de su sección; su texto debajo. */
+.lado__icono { display: grid; place-items: center; color: var(--sec); transition: transform var(--dur-media) var(--curva-entra); }
+.lado__icono svg { width: var(--lado-icono); height: var(--lado-icono); stroke-width: 1.9; }
+.lado:hover .lado__icono { transform: translateY(-2px) scale(1.06); }
+.lado[aria-current='page'] .lado__texto { text-decoration: underline; text-decoration-color: var(--sec); text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
 
 /* ── Pie: aviso + carril de tareas + dock del orbe (fijo; su alto se reserva abajo) ── */
 .pie {
   position: fixed; inset: auto 0 calc(var(--barra-movil) + env(safe-area-inset-bottom)) 0; z-index: 21; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: var(--esp-2);
   padding: var(--esp-4) var(--margen-lado) var(--esp-2);
-  background: linear-gradient(transparent, var(--color-fondo) var(--esp-5));
+  background: linear-gradient(transparent, var(--color-fondo) var(--esp-4));
 }
 .pie:not(:has(.orbe, .carril__lista, .aviso)) { padding: 0; background: none; }
 .pie > * { pointer-events: auto; }
 .pie > .aviso-zona { width: min(100%, var(--ancho-dock)); padding: 0; }
 .pie > .aviso-zona:empty { display: none; }
-.pie .aviso { margin: 0; padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4); flex-wrap: nowrap; animation: sube var(--dur-media) var(--curva-entra) both; }
-.pie .aviso__texto { flex: 1 1 auto; line-height: 1.3; }
+.pie .aviso { margin: 0; padding: var(--esp-2) 0; animation: sube var(--dur-media) var(--curva-entra) both; }
+.pie .aviso__texto { flex: 1 1 16rem; line-height: 1.35; }
 .pie .aviso__botones { flex: none; }
 .pie .aviso .boton { padding-inline: var(--esp-4); }
 @keyframes sube { from { opacity: 0; translate: 0 var(--esp-4); } }
 .carril { width: min(100%, var(--ancho-dock)); }
 .carril:not(:has(li)) { display: none; }
 
-/* Dock: el orbe pequeño con su línea y la caja de texto */
+/* Dock (T-038): el orbe pequeño, su línea y la caja de texto. Sin caja pesada: solo una línea. */
 .orbe--dock {
   flex-direction: row; align-items: center; gap: var(--esp-3); width: min(100%, var(--ancho-dock));
-  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-3); border-radius: var(--radio-l);
-  background: var(--color-superficie); border: 1px solid var(--color-linea); box-shadow: var(--sombra-flota);
+  padding: var(--esp-1) 0;
   animation: sube var(--dur-media) var(--curva-entra) both;
 }
 .orbe--dock .orbe__escena { width: var(--orbe-dock); flex: none; }
 .orbe--dock .orbe__lado { gap: var(--esp-1); }
-.orbe--dock .orbe__linea { min-height: 1.6rem; place-items: center start; padding-left: var(--esp-2); }
-.orbe--dock .orbe__dicho { font-size: var(--texto-m); line-height: 1.3; max-width: none; width: 100%; text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.orbe--dock .orbe__linea { min-height: 1.6rem; place-items: center start; }
+.orbe--dock .orbe__dicho { font-size: var(--texto-m); line-height: 1.35; max-width: none; width: 100%; text-align: left; }
 .orbe--dock .preguntas { justify-content: flex-start; }
 .orbe--dock .preguntas__pista { display: none; }
-.orbe--dock .preguntas__op { font-size: var(--texto-m); padding: 0 var(--esp-1); color: var(--color-texto-suave); }
-.orbe--dock .orbe__entrada { min-height: 2.75rem; padding-block: var(--esp-2); padding-left: var(--esp-3); box-shadow: none; background: var(--color-fondo); }
-.orbe--dock .orbe__enviar { width: 2.25rem; height: 2.25rem; right: var(--esp-1); }
+.orbe--dock .preguntas__op { font-size: var(--texto-m); padding: 0; color: var(--color-texto-suave); }
+.orbe--dock .orbe__entrada { min-height: 2.75rem; padding-block: var(--esp-2); }
+.orbe--dock .orbe__enviar { width: 2.25rem; height: 2.25rem; right: 0; }
 .orbe--dock .sugeridas { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: var(--esp-1); }
 .orbe--dock .sugeridas__op { white-space: nowrap; min-height: 2.5rem; padding-block: var(--esp-1); }
 .carril__lista { display: flex; flex-direction: column; gap: var(--esp-2); }
@@ -282,7 +258,7 @@
   border: 0; background: none; padding: var(--esp-1) var(--esp-2); border-radius: var(--radio-m);
   font-weight: var(--peso-fuerte); font-size: var(--texto-s); line-height: 1.1; color: var(--color-texto);
 }
-.historico__boton > svg { width: 1.6rem; height: 1.6rem; }
+.historico__boton > svg { width: 1.6rem; height: 1.6rem; color: var(--seccion-config); }
 .historico__cuenta {
   position: absolute; top: 0; right: 0; min-width: 1.5rem; height: 1.5rem; padding: 0 var(--esp-1); border-radius: var(--radio-total);
   display: grid; place-items: center; background: var(--color-acento); color: var(--color-acento-texto); font-size: var(--texto-xs);
@@ -333,18 +309,15 @@
   }
   .lado--izq { left: var(--margen-lado); }
   .lado--der { right: var(--margen-lado); }
-  .lado__icono { width: var(--lado-boton); height: var(--lado-boton); box-shadow: var(--sombra-flota); }
-  .lado__icono svg { width: 1.75rem; height: 1.75rem; }
+  .lado__icono svg { width: var(--lado-icono-grande); height: var(--lado-icono-grande); }
   .panel { padding-bottom: calc(var(--alto-pie, 0px) + var(--esp-5)); }
   .pie { bottom: 0; padding-bottom: var(--esp-4); }
   .pie > .aviso-zona, .carril, .orbe--dock { width: min(var(--ancho-dock), 100% - 2 * (var(--ancho-historico) + var(--esp-4))); }
   .historico { position: fixed; height: auto; left: auto; margin: 0; right: var(--margen-lado); bottom: var(--esp-5); }
-  .historico__boton {
-    flex-direction: row; gap: var(--esp-2); padding: var(--esp-2) var(--esp-4);
-    border: 1px solid var(--color-linea); border-radius: var(--radio-total);
-    background: color-mix(in oklch, var(--color-superficie) 90%, transparent); backdrop-filter: blur(10px); box-shadow: var(--sombra-flota);
-  }
-  .historico__boton > svg { width: 1.25rem; height: 1.25rem; }
+  /* T-038: no parece botón (sin borde ni fondo): ícono + texto */
+  .historico__boton { flex-direction: row; gap: var(--esp-2); padding: var(--esp-2) var(--esp-3); }
+  .historico__boton > svg { width: 1.5rem; height: 1.5rem; color: var(--seccion-config); }
+  .historico__boton:hover { color: var(--color-texto-suave); }
   .historico__cuenta { position: static; }
   .historico__pulso { border-radius: var(--radio-total); }
   .historico__hoja {
@@ -363,6 +336,9 @@
   .preguntas__op--sale { animation: desvanece var(--dur-media) linear both !important; }
   .historico__pulso, .anillo--gira svg { animation: none !important; }
   .orbe__cuerpo, .particulas { transition: none; }
+  .escalon { animation: aparece var(--dur-media) linear both !important; }
+  .menu-circular, .menu-circular::before { animation: aparece var(--dur-media) linear both !important; }
+  .loader { display: none; }
 }
 
 .sugeridas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-2); }
@@ -393,3 +369,107 @@
 .barra__saltar:hover { color: var(--color-texto-suave); }
 @media (max-width: 767px) { .barra__plan { gap: var(--esp-2); } .barra__distintivo { border-color: transparent; padding-inline: 0; } }
 @media (min-width: 768px) { .barra__creditos { display: inline; } }
+
+/* ── Gasto de la demo Pro (T-037): cifra discreta + desglose al tocarla ── */
+.gasto { position: relative; }
+.gasto__cifra {
+  font: inherit; font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums;
+  background: none; border: 0; padding: var(--esp-1) var(--esp-2); min-height: 2.75rem; cursor: pointer; border-radius: var(--radio-s);
+}
+.gasto__cifra:hover { color: var(--color-texto); }
+.gasto__de { opacity: 0.7; }
+.gasto[data-agotado] .gasto__cifra { color: var(--tono-alerta); font-weight: var(--peso-medio); }
+.gasto__caja {
+  position: absolute; inset-block-start: calc(100% + var(--esp-2)); inset-inline-end: 0; z-index: 40;
+  inline-size: min(20rem, calc(100vw - 2 * var(--margen-lado)));
+  background: var(--color-superficie); border: 1px solid var(--color-linea); border-radius: var(--radio-m);
+  box-shadow: var(--sombra-flota); padding: var(--esp-4); display: grid; gap: var(--esp-3);
+  white-space: normal; font-size: var(--texto-s); color: var(--color-texto);
+  animation: entra var(--dur-media) var(--curva-entra) both;
+}
+.gasto__titulo { font-weight: var(--peso-fuerte); }
+.gasto__barra { block-size: 0.5rem; border-radius: var(--radio-total); background: var(--color-superficie-2); overflow: hidden; }
+.gasto__barra > span { display: block; block-size: 100%; background: var(--seccion-equipo); border-radius: inherit; transition: inline-size var(--dur-lenta) var(--curva-entra); }
+.gasto[data-agotado] .gasto__barra > span { background: var(--tono-alerta); }
+.gasto__lista { display: grid; gap: var(--esp-1); margin: 0; }
+.gasto__lista > div { display: flex; justify-content: space-between; gap: var(--esp-3); }
+.gasto__lista dt { color: var(--color-texto-suave); }
+.gasto__lista dd { margin: 0; font-variant-numeric: tabular-nums; }
+.gasto__total { border-block-start: 1px solid var(--color-linea); padding-block-start: var(--esp-2); font-weight: var(--peso-medio); }
+.gasto__nota { color: var(--color-texto-suave); }
+@media (max-width: 767px) {
+  .gasto { position: static; }
+  .gasto__de { display: none; }
+  .gasto__cifra { padding-inline: var(--esp-1); }
+  .gasto__caja { position: fixed; inset-block-start: 4.5rem; inset-inline: var(--margen-lado); inline-size: auto; }
+  .barra__largo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .gasto__caja { animation: none; } .gasto__barra > span { transition: none; } }
+
+/* ── T-038 · Escalera: el mensaje, la pregunta y la caja se arman una tras otra, cada línea sube desde abajo ── */
+.escalon { animation: escalon var(--dur-lenta) var(--curva-entra) both; animation-delay: calc(var(--retraso-escalera, 0ms) + var(--i, 0) * var(--paso-escalera)); }
+@keyframes escalon { from { opacity: 0; translate: 0 var(--esp-6); } }
+.panel[data-cargando] .escalon { animation-play-state: paused; }
+
+/* ── Logo con las manos en pistolita en lugar de ¡ y ! ── */
+.logo { display: inline-flex; align-items: center; gap: 0.18em; font-family: var(--letra-titulo); line-height: 1; letter-spacing: -0.01em; color: var(--color-texto); }
+.logo__palabra { display: inline-flex; align-items: baseline; }
+.logo__e { display: inline-block; width: 0.82em; margin-inline: 0.03em; translate: 0 0.1em; }
+.logo__e .erelo { width: 100%; height: auto; display: block; }
+.logo__mano { width: 1.45em; height: auto; flex: none; }
+.mano { fill: none; }
+.mano__palma { fill: var(--tinta-clara); stroke: var(--tinta-oscura); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.mano__dedos { fill: none; stroke: var(--tinta-oscura); stroke-width: 4; stroke-linecap: round; }
+.mano--espejo { scale: -1 1; }
+.erelo__anillo { fill: none; stroke: var(--color-acento); stroke-width: 15; stroke-linecap: butt; }
+.erelo line { stroke: var(--color-acento); stroke-width: 8; stroke-linecap: round; }
+.erelo__centro { fill: var(--color-acento); stroke: none; }
+.erelo__horas, .erelo__minutos { transform-box: view-box; transform-origin: 50px 55px; }
+.erelo--gira .erelo__minutos { animation: gira-reloj 0.7s linear infinite; }
+.erelo--gira .erelo__horas { animation: gira-reloj 4.2s linear infinite; }
+.barra__marca { display: inline-flex; font-size: var(--texto-l); }
+
+/* ── Loader de inicio ── */
+.loader { position: fixed; inset: 0; z-index: 90; background: var(--color-fondo); display: grid; justify-items: center; align-content: start; cursor: progress; }
+.loader--sale { animation: desvanece var(--dur-lenta) var(--curva-sale) both; pointer-events: none; }
+.loader__logo { margin-top: max(12dvh, calc(env(safe-area-inset-top) + var(--esp-7))); font-size: var(--texto-xl); animation: aparece var(--dur-media) var(--curva-entra) both; position: relative; z-index: 2; }
+.loader__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.loader__ojos { position: absolute; fill: var(--orbe-ojos); --abre: 0; }
+.loader__ojos ellipse { transform-box: fill-box; transform-origin: center; scale: 1 var(--abre); }
+
+/* ── T-038 · Safari / iPhone: alto real y zonas seguras ── */
+.barra { padding-top: max(var(--esp-4), env(safe-area-inset-top)); padding-inline: max(var(--margen-lado), env(safe-area-inset-left)) max(var(--margen-lado), env(safe-area-inset-right)); }
+.subsecciones { padding: 0; }
+.subsecciones__lista {
+  justify-content: flex-start; scroll-snap-type: x proximity; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  padding-inline: var(--margen-lado);
+  mask-image: linear-gradient(90deg, transparent, black var(--margen-lado), black calc(100% - var(--margen-lado)), transparent);
+}
+.subsecciones__lista > li { flex: none; scroll-snap-align: center; }
+@media (min-width: 768px) { .subsecciones__lista { justify-content: safe center; } }
+
+/* ── T-038 · Orbe más grande en escritorio ── */
+@media (min-width: 768px) {
+  .orbe--grande { width: min(100%, 40rem); }
+  .orbe__escena { width: var(--orbe-escenario-grande); }
+  .orbe--dock .orbe__escena { width: var(--orbe-dock); }
+}
+
+/* ── T-038 · Celular: nada amontonado ── */
+@media (max-width: 767px) {
+  :root { --menu-radio: min(31vw, 9.5rem); }
+  .menu-circular::before { width: calc(var(--menu-radio) * 2 + var(--menu-icono) * 3.4); }
+  .barra { gap: var(--esp-2); }
+  .barra__marca { font-size: var(--texto-s); }
+  .logo__mano { width: 1.2em; }
+  .barra__plan { gap: var(--esp-2); }
+  /* En Pro el contador de gasto y "Ver gratis" ya dicen dónde estás: el distintivo se guarda para que nada se encime */
+  .barra__plan[data-plan='pro'] .barra__distintivo { display: none; }
+  /* El aviso: texto y, a su derecha, los dos botones apilados */
+  .pie .aviso { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--esp-3); }
+  .pie .aviso__botones { flex-direction: column; gap: var(--esp-1); }
+  .pie .aviso .boton { min-height: 2.75rem; padding-inline: var(--esp-3); }
+  /* Con aviso, la línea del orbe se guarda (ya se dijo): queda el orbe y la caja */
+  .pie:has(.aviso:not(.aviso--hecho)) .orbe--dock .orbe__linea { display: none; }
+  .pie { gap: var(--esp-1); padding-top: var(--esp-3); }
+}

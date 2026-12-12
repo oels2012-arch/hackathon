@@ -187,7 +187,7 @@
       "owner": "diego",
       "module": "reservas",
       "title": "Reservas: página apps/reservas + cajón reservas/ (disponibilidad, crear, cancelar) + tabla cita sin traslapes (test)",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -197,7 +197,8 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-020/"
+      "spec": "specs/T-020/",
+      "evidencia": "Back en main (t-100-back, tests con PGlite). Pantalla apps/reservas en main: typecheck/build verdes, capturas 390/1440 y recorrido con teclado contra datos de ejemplo. Falta: llave por intento, pruebas contra Neon dev, migración en producción y publicar deskathon-reservas."
     },
     {
       "id": "T-021",
@@ -240,7 +241,7 @@
       "owner": "diego",
       "module": "llenahuecos",
       "title": "Llenahuecos (regla sin IA): cancelación → candidatos → aprobación → aviso; el aviso lo pinta Eddy",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -249,7 +250,8 @@
       "depends_on": [
         "T-020"
       ],
-      "spec": "specs/T-040/"
+      "spec": "specs/T-040/",
+      "evidencia": "Back en main: alCancelar real, rutas del dueño y públicas, pruebas de punta a punta con PGlite. Falta: pruebas contra Neon dev y publicar con el back unificado."
     },
     {
       "id": "T-050",
@@ -270,7 +272,7 @@
       "owner": "diego",
       "module": "interno",
       "title": "Panel interno + api-interna + base interna + aviso firmado",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P2",
       "lane": [
@@ -280,7 +282,8 @@
       "depends_on": [
         "T-020"
       ],
-      "spec": "specs/T-060/"
+      "spec": "specs/T-060/",
+      "evidencia": "api-interna en main: avisos firmados con reintentos y cola, métricas y sesión demo. Falta: pantalla apps/interno (solo esqueleto), base interna en Neon y publicar."
     },
     {
       "id": "T-070",
@@ -418,6 +421,30 @@
       ],
       "depends_on": [],
       "spec": "investigacion/09-modelo-de-negocio.md"
+    },
+    {
+      "id": "T-037",
+      "owner": "claude",
+      "module": "cobro",
+      "title": "Planes finales: Pro $349 / Negocio $899 (sin Recepcionista extra), prueba Pro 14 días con tarjeta y tope $40, contador de Whisper por negocio (3 min/día) y global (~214 min/día)",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "apps/api-clientes/src/plan/",
+        "apps/api-clientes/src/voz/",
+        "apps/api-clientes/src/index.ts",
+        "apps/api-clientes/test/",
+        "db/clientes/migraciones/0803_planes_finales.sql",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md",
+        "apps/panel/worker/",
+        "apps/panel/wrangler.jsonc"
+      ],
+      "depends_on": [
+        "T-033"
+      ],
+      "spec": "PRODUCT.md"
     },
     {
       "id": "T-101",

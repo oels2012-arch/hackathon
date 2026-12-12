@@ -3,15 +3,18 @@
  * Un solo proyecto nuestro en Composio; cada negocio es un usuario (`user_id` = negocioId de la sesión, nunca del cuerpo).
  *
  * OJO (investigacion/10-composio-whatsapp-instagram.md): Composio conecta y MANDA, pero no avisa cuando llega
- * un mensaje. Recibir va por el webhook oficial de Meta (otra tarea). Aquí solo: pedir la liga y ver el estado.
+ * un mensaje. Recibir va por el webhook oficial de Meta (meta.ts), montado aquí mismo.
  *
  * - GET  /conexiones                 → estado de whatsapp e instagram del negocio de la sesión.
  * - POST /conexiones/:app/iniciar    → liga de Composio para dar permiso; al volver, GET confirma.
+ * - GET/POST /meta/webhook           → webhook de Meta (SIN sesión; su candado es la firma X-Hub-Signature-256).
+ * Estado guardado en la tabla `conexion` (0801) cuando hay base; en memoria solo sin DATABASE_URL (pruebas/local).
  */
 import { Hono, type Context } from 'hono';
 import { FalloApi, registrar, requiereSesion, validarSalida, type Entorno } from '../base';
 import { APPS, AppEsquema, ConexionesEsquema, LigaConexionEsquema, type App, type Conexion } from './esquemas';
-import { almacenEnMemoria, composioPorFetch, type AlmacenConexiones, type ClienteComposio, type RegistroConexion } from './puertos';
+import { almacenEnMemoria, almacenNeon, composioPorFetch, type AlmacenConexiones, type ClienteComposio, type RegistroConexion } from './puertos';
+import { crearWebhookMeta, type MensajeEntrante } from './meta';
 
 /** Variables de este cajón (se suman a env.d.ts cuando infra lo autorice). Nombres, nunca valores. */
 export interface EnvConexiones {
@@ -26,7 +29,10 @@ export interface EnvConexiones {
 }
 
 export interface DependenciasConexiones {
-  almacen?: AlmacenConexiones;
+  /** Fijo (pruebas) o por petición. Por defecto: la base si hay (DATABASE_URL o inyectada), si no memoria. */
+  almacen?: AlmacenConexiones | ((c: Context<Entorno>) => AlmacenConexiones);
+  /** Qué hacer con los mensajes que llegan por el webhook de Meta. Por defecto solo se registran (el Recepcionista es otra tarea). */
+  alRecibir?: (m: MensajeEntrante[]) => Promise<void>;
   /** Pruebas: un cliente falso. Producción: se arma con COMPOSIO_API_KEY. */
   composio?: (env: EnvConexiones) => ClienteComposio | null;
 }
@@ -50,8 +56,12 @@ function vuelta(env: EnvConexiones, app: App): string {
   return u.toString();
 }
 
+const memoriaCompartida = almacenEnMemoria();
+const almacenPorDefecto = (c: Ctx): AlmacenConexiones => (c.get('sql') || c.env.DATABASE_URL ? almacenNeon(c) : memoriaCompartida);
+
 export function crearConexiones(dep: DependenciasConexiones = {}): Hono<Entorno> {
-  const almacen = dep.almacen ?? almacenEnMemoria();
+  const dado = dep.almacen;
+  const almacenDe = (c: Ctx): AlmacenConexiones => (typeof dado === 'function' ? dado(c) : dado ?? almacenPorDefecto(c));
   const cliente = dep.composio ?? ((env: EnvConexiones) => (env.COMPOSIO_API_KEY ? composioPorFetch(env.COMPOSIO_API_KEY) : null));
 
   /** Si estaba "conectando", pregunta a Composio. Una cuenta de otro user_id NUNCA cuenta como conectada (R7). */
@@ -74,18 +84,20 @@ export function crearConexiones(dep: DependenciasConexiones = {}): Hono<Entorno>
     }
     if (!nuevo) return r;
     const hecho = { ...r, estado: nuevo, desde: new Date().toISOString() };
-    await almacen.guardar(negocioId, hecho);
+    await almacenDe(c).guardar(negocioId, hecho);
     return hecho;
   }
 
   const r = new Hono<Entorno>();
+  // Webhook de Meta: fuera de /conexiones (sin sesión). El candado CSRF de base ya deja pasar POST /meta/webhook; su candado es la firma.
+  r.route('/', crearWebhookMeta(dep.alRecibir ?? (async () => {})));
   r.use('/conexiones', requiereSesion);
   r.use('/conexiones/*', requiereSesion);
 
   r.get('/conexiones', async (c) => {
     const negocioId = c.var.negocioId;
     const env = envDe(c);
-    const guardadas = await almacen.leer(negocioId);
+    const guardadas = await almacenDe(c).leer(negocioId);
     const conexiones: Conexion[] = [];
     for (const app of APPS) {
       const g = guardadas.find((x) => x.app === app);
@@ -112,12 +124,12 @@ export function crearConexiones(dep: DependenciasConexiones = {}): Hono<Entorno>
       throw new FalloApi(NO_DISPONIBLE, { mensaje: 'No pudimos abrir el permiso. Intenta de nuevo en un momento.', causa: e });
     }
     if (!liga.cuentaId) throw new FalloApi('INTERNO', { causa: 'Composio no devolvió connected_account_id' });
-    await almacen.guardar(c.var.negocioId, { app: app.data, estado: 'conectando', cuentaId: liga.cuentaId, desde: new Date().toISOString() });
+    await almacenDe(c).guardar(c.var.negocioId, { app: app.data, estado: 'conectando', cuentaId: liga.cuentaId, desde: new Date().toISOString() });
     return c.json(validarSalida(LigaConexionEsquema, { app: app.data, liga: liga.liga, vence: liga.vence }));
   });
 
   return r;
 }
 
-/** La instancia que monta src/index.ts (memoria + Composio real). */
+/** La instancia que monta src/index.ts (base si hay + Composio real + webhook de Meta). */
 export const conexiones = crearConexiones();

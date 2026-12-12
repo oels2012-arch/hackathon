@@ -3,6 +3,11 @@
  * - Voz: sesión con micrófono; el agente escucha, llama herramientas del navegador y contesta en voz.
  * - Texto: sesión `textOnly`; mismas herramientas, contesta por escrito.
  * Si ElevenLabs no responde (sin internet, sin agente), cae al catálogo local: la demo nunca se queda muda.
+ *
+ * T-038 · Con `conVoz` (demo /pro) el asistente SIEMPRE contesta hablando con la voz IQUORA, también cuando el dueño
+ * ESCRIBE: el texto se manda con sendUserMessage a la sesión de VOZ (webrtc) con el micrófono silenciado
+ * (setMicMuted(true)) mientras el dueño no esté hablando. `decir(texto)` hace que el asistente lea en voz una frase
+ * que ya armó el panel (respuestas del catálogo, aviso de la lista de espera). En /gratis nunca hay voz.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Conversation } from '@elevenlabs/client';
@@ -12,7 +17,7 @@ import { preguntar as preguntarLocal } from '../orbe/catalogo';
 import { palabras } from '../palabras';
 import { ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
 
-export const AGENTE_ID = (import.meta.env.VITE_ELEVENLABS_AGENTE as string | undefined) ?? 'agent_2801m9kr7mgheqrvwst1360z4yk8';
+export const AGENTE_ID = (import.meta.env.VITE_ELEVENLABS_AGENTE as string | undefined) || 'agent_2801m9kr7mgheqrvwst1360z4yk8';
 const LIMITE_MS = 12_000;
 
 export type EstadoAsistente = 'reposo' | 'conectando' | 'escuchando' | 'pensando' | 'hablando';
@@ -26,7 +31,16 @@ export interface Manos {
   abrirVista: (v: VistaPedida) => string;
   /** Contesta el aviso de reagendamiento pendiente. */
   contestarReagendamiento: (avisar: boolean) => Promise<string>;
+  /** Lo que el asistente oyó decir al dueño por voz (para que el panel cambie la escena al instante). */
+  alOir?: (texto: string) => void;
 }
+
+/** Mensaje al agente para que lea una frase ya armada por el panel (no es una pregunta del dueño). */
+const PREFIJO_LEER = 'Lee en voz alta exactamente esta frase, sin agregar nada y sin usar herramientas:';
+export const pedirLectura = (texto: string) => `${PREFIJO_LEER} «${texto}»`;
+export const esPedidoDeLectura = (m: string) => m.startsWith(PREFIJO_LEER);
+
+export interface Boca { termino: Promise<void>; callar: () => void }
 
 function variables(d: Datos) {
   const v = palabras(d.negocio.vocabulario);
@@ -43,7 +57,22 @@ function variables(d: Datos) {
   };
 }
 
-export function useAsistente(datos: Datos, manos: Manos) {
+/** Demo Pro (T-037): pase para la pasarela, tope de gasto y medición de la voz. Todo opcional. */
+export interface OpcionesAsistente {
+  /** Pase del negocio (/ia/pase) que se manda a ElevenLabs en `customLlmExtraBody`. null = sin pase. */
+  pase?: () => Promise<string | null>;
+  /** true = se llegó al tope: no se abre ElevenLabs; las preguntas las contesta el catálogo local. */
+  bloqueado?: boolean;
+  /** Cada 5 s de voz abierta se avisa (para el contador de gasto). */
+  alGastarVoz?: (segundos: number) => void;
+  /** T-038: true = todo se contesta en voz por la sesión webrtc (demo /pro), también lo escrito. */
+  conVoz?: boolean;
+}
+
+const PASO_VOZ_S = 5;
+
+export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsistente = {}) {
+  const conVoz = !!opciones.conVoz;
   const [estado, setEstado] = useState<EstadoAsistente>('reposo');
   const [dicho, setDicho] = useState(''); // lo último que dijo el asistente
   const [oido, setOido] = useState(''); // lo último que entendió del dueño
@@ -55,6 +84,18 @@ export function useAsistente(datos: Datos, manos: Manos) {
   const esperando = useRef<((ok: boolean) => void) | null>(null);
   const manosRef = useRef(manos);
   manosRef.current = manos;
+  const opcionesRef = useRef(opciones);
+  opcionesRef.current = opciones;
+  /** El dueño está hablando (micrófono abierto). Si no, la sesión de voz solo se usa para que el asistente hable. */
+  const microAbierto = useRef(false);
+  /** Quien espera a que el asistente termine de hablar (decir). */
+  const alCallar = useRef<(() => void) | null>(null);
+  const abriendo = useRef<Promise<Sesion> | null>(null);
+  const cola = useRef<Promise<void>>(Promise.resolve());
+  /** Frases del panel que el asistente está leyendo (sus mensajes no reemplazan el texto en pantalla). */
+  const leyendo = useRef(0);
+  /** Desde cuándo habla el asistente (para el contador de gasto de voz cuando el micrófono está cerrado). */
+  const hablaDesde = useRef(0);
 
   const herramientas = useCallback(() => ({
     responder_en_pantalla: async (p: ParamsResponder) => {
@@ -77,22 +118,38 @@ export function useAsistente(datos: Datos, manos: Manos) {
   const eventos = useCallback((cual: 'voz' | 'texto') => ({
     onMessage: ({ message, source, role }: { message: string; source?: string; role?: string }) => {
       const quien = role ?? source;
-      if (quien === 'user') { setOido(message); ultimaPregunta.current = message; setEstado('pensando'); }
+      if (quien === 'user') {
+        if (esPedidoDeLectura(message)) return;
+        setOido(message); ultimaPregunta.current = message; setEstado('pensando');
+        if (cual === 'voz' && microAbierto.current) manosRef.current.alOir?.(message);
+      }
+      // Si el asistente solo está leyendo una frase del panel, en pantalla queda la del panel (con cifras, no en letras).
+      else if (cual === 'voz' && leyendo.current > 0) leyendo.current--;
       else { setDicho(message); esperando.current?.(true); if (cual === 'texto') setEstado('reposo'); }
     },
     onModeChange: ({ mode }: { mode: 'speaking' | 'listening' }) => {
-      if (cual === 'voz') setEstado(mode === 'speaking' ? 'hablando' : 'escuchando');
+      if (cual !== 'voz') return;
+      if (mode === 'speaking') { setEstado('hablando'); hablaDesde.current = performance.now(); return; }
+      // Con el micrófono cerrado (contesta lo escrito) la voz también cuesta: se suma lo que habló.
+      if (hablaDesde.current && !microAbierto.current) opcionesRef.current.alGastarVoz?.(Math.ceil((performance.now() - hablaDesde.current) / 1000));
+      hablaDesde.current = 0;
+      setEstado(microAbierto.current ? 'escuchando' : 'reposo');
+      alCallar.current?.();
+      alCallar.current = null;
     },
     onDisconnect: () => {
-      if (cual === 'voz') { voz.current = null; setModoVoz(false); setEstado('reposo'); }
+      if (cual === 'voz') { voz.current = null; microAbierto.current = false; setModoVoz(false); setEstado('reposo'); alCallar.current?.(); alCallar.current = null; }
       else texto.current = null;
     },
     onError: () => setSinRed(true),
   }), []);
 
   const iniciar = useCallback(async (cual: 'voz' | 'texto') => {
+    if (opcionesRef.current.bloqueado) throw new Error('tope');
+    const pase = opcionesRef.current.pase ? await opcionesRef.current.pase() : null;
     return Conversation.startSession({
       agentId: AGENTE_ID,
+      ...(pase ? { customLlmExtraBody: { pase } } : {}),
       connectionType: cual === 'voz' ? 'webrtc' : 'websocket',
       textOnly: cual === 'texto',
       dynamicVariables: variables(datos),
@@ -109,38 +166,105 @@ export function useAsistente(datos: Datos, manos: Manos) {
     setEstado('reposo');
   }, [datos]);
 
+  /** Sesión de VOZ (webrtc) lista para hablar; si el dueño no está hablando, con el micrófono silenciado. */
+  const abrirBoca = useCallback(async (): Promise<Sesion> => {
+    if (voz.current) return voz.current;
+    abriendo.current ??= (async () => {
+      setEstado('conectando');
+      const s = await Promise.race([iniciar('voz'), new Promise<never>((_, no) => setTimeout(() => no(new Error('tiempo')), LIMITE_MS))]);
+      if (!microAbierto.current) s.setMicMuted(true);
+      voz.current = s;
+      setSinRed(false);
+      return s;
+    })().finally(() => { abriendo.current = null; });
+    return abriendo.current;
+  }, [iniciar]);
+
   const preguntarTexto = useCallback(async (pregunta: string) => {
     ultimaPregunta.current = pregunta;
     setOido(pregunta);
     setEstado('pensando');
-    if (voz.current) { voz.current.sendUserMessage(pregunta); return; }
+    if (opcionesRef.current.bloqueado) { local(pregunta); return; }
     try {
-      if (!texto.current) texto.current = await Promise.race([iniciar('texto'), new Promise<never>((_, no) => setTimeout(() => no(new Error('tiempo')), LIMITE_MS))]);
+      let s: Sesion;
+      if (voz.current) s = voz.current;
+      else if (conVoz) s = await abrirBoca();
+      else {
+        if (!texto.current) texto.current = await Promise.race([iniciar('texto'), new Promise<never>((_, no) => setTimeout(() => no(new Error('tiempo')), LIMITE_MS))]);
+        s = texto.current;
+      }
+      setEstado('pensando');
       const llego = new Promise<boolean>((si) => { esperando.current = si; setTimeout(() => si(false), LIMITE_MS); });
-      texto.current.sendUserMessage(pregunta);
+      s.sendUserMessage(pregunta);
       if (!(await llego)) { setSinRed(true); local(pregunta); }
       esperando.current = null;
     } catch {
       setSinRed(true);
       local(pregunta);
     }
-  }, [iniciar, local]);
+  }, [iniciar, local, abrirBoca, conVoz]);
+
+  /**
+   * El asistente dice en voz una frase que ya armó el panel. Termina cuando el agente deja de hablar
+   * (o a los pocos segundos si no hay red). Sin `conVoz` no hace nada.
+   */
+  const decir = useCallback(async (frase: string): Promise<Boca> => {
+    const silencio = (): Boca => {
+      let fin!: () => void;
+      const termino = new Promise<void>((ok) => { fin = ok; });
+      const t = setTimeout(() => fin(), Math.min(4000, 600 + frase.length * 35));
+      return { termino, callar: () => { clearTimeout(t); fin(); } };
+    };
+    if (!conVoz || opcionesRef.current.bloqueado) return silencio();
+    // Una frase a la vez: si el asistente aún está diciendo otra, espera su turno (no se enciman).
+    const antes = cola.current;
+    let soltar!: () => void;
+    cola.current = new Promise<void>((ok) => { soltar = ok; });
+    await antes;
+    try {
+      const s = await abrirBoca();
+      alCallar.current?.();
+      let fin!: () => void;
+      const termino = new Promise<void>((ok) => { fin = ok; });
+      // Por si el agente no avisa que terminó: tiempo de sobra según el largo de la frase.
+      const tope = setTimeout(() => { leyendo.current = 0; fin(); }, 2500 + frase.length * 90);
+      alCallar.current = () => { clearTimeout(tope); fin(); };
+      void termino.then(soltar);
+      setDicho('');
+      leyendo.current++;
+      s.sendUserMessage(pedirLectura(frase));
+      return { termino, callar: () => { clearTimeout(tope); fin(); } };
+    } catch {
+      soltar();
+      setSinRed(true);
+      setEstado('reposo');
+      return silencio();
+    }
+  }, [abrirBoca, conVoz]);
 
   const alternarVoz = useCallback(async () => {
-    if (voz.current) { await voz.current.endSession(); voz.current = null; setModoVoz(false); setEstado('reposo'); return; }
+    // Ya habla el dueño: se cierra la plática (y el micrófono).
+    if (voz.current && microAbierto.current) {
+      microAbierto.current = false;
+      await voz.current.endSession(); voz.current = null; setModoVoz(false); setEstado('reposo'); return;
+    }
+    if (opcionesRef.current.bloqueado) return;
     setEstado('conectando');
     try {
+      microAbierto.current = true;
       await navigator.mediaDevices.getUserMedia({ audio: true });
-      voz.current = await iniciar('voz');
+      const s = voz.current ?? await abrirBoca();
+      s.setMicMuted(false);
       setModoVoz(true);
       setSinRed(false);
       setEstado('escuchando');
     } catch {
+      microAbierto.current = false;
       setSinRed(true);
       setEstado('reposo');
       setDicho('No pude abrir el micrófono o la conexión. Escribe tu pregunta.');
     }
-  }, [iniciar]);
+  }, [abrirBoca]);
 
   /** Volumen 0–1 para que las partículas se muevan con la voz. */
   const volumen = useCallback((): number => {
@@ -151,5 +275,19 @@ export function useAsistente(datos: Datos, manos: Manos) {
 
   useEffect(() => () => { void voz.current?.endSession(); void texto.current?.endSession(); }, []);
 
-  return { estado, dicho, oido, modoVoz, sinRed, preguntarTexto, alternarVoz, volumen };
+  // Mientras la voz está abierta, cuenta los segundos (el tope de la demo los suma).
+  useEffect(() => {
+    if (!modoVoz) return;
+    const t = setInterval(() => opcionesRef.current.alGastarVoz?.(PASO_VOZ_S), PASO_VOZ_S * 1000);
+    return () => clearInterval(t);
+  }, [modoVoz]);
+
+  // Al llegar al tope se cuelga lo que esté abierto.
+  useEffect(() => {
+    if (!opciones.bloqueado) return;
+    if (voz.current) { void voz.current.endSession(); voz.current = null; microAbierto.current = false; setModoVoz(false); setEstado('reposo'); }
+    if (texto.current) { void texto.current.endSession(); texto.current = null; }
+  }, [opciones.bloqueado]);
+
+  return { estado, dicho, oido, modoVoz, sinRed, preguntarTexto, alternarVoz, volumen, decir };
 }

@@ -1,5 +1,5 @@
 # 0007 · IA por OpenRouter: escalera de modelos, bitácora y auto-mejora
-**Estado:** aceptada (Eddy, 11 dic 2026) · falta el sí de Diego
+**Estado:** aceptada (Eddy, 11 dic 2026) · aceptada (Diego, 11 dic 2026)
 **Viene de:** UNIR-C (`docs/planes/productos-ia.md` §6), adaptado al hackathon.
 
 **Contexto:** cada llamada a IA nos cuesta. Queremos usar el modelo más barato que haga bien cada tarea, y aprender del uso real de los clientes para mejorar el producto.
