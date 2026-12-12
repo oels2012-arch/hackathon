@@ -49,6 +49,7 @@ function errorDeReserva(e: unknown): unknown {
     case 'RS004': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa hora ya pasó. Elige otra.' });
     case 'RS005': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Revisa el nombre y el teléfono (10 dígitos).' });
     case 'RS006': return new FalloApi('CONFLICTO', { mensaje: 'Ese intento ya apartó otra cita. Vuelve a elegir la hora.' });
+    case 'RS007': return new FalloApi('CONFLICTO', { mensaje: 'Ese teléfono ya está registrado con otro nombre. Usa el nombre con el que te registraste.' });
     default: return e;
   }
 }
@@ -178,16 +179,18 @@ reservas.post('/negocios/:slug/citas', async (c) => {
   exigirFutura(c, e.inicio, MARGEN_RESERVA_MIN);
   let filas: Fila[][];
   try {
+    // 0807: en el negocio de ejemplo, un teléfono ajeno con otro nombre falla antes de apartar (RS007).
     filas = await sinSesion(c, (sql) => [
+      sql`select demo_revisar_telefono(${slug}, ${e.nombre}, ${e.telefono})`,
       sql`select * from reservar_publico_llave(${slug}, ${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.nombre}, ${e.telefono}, ${e.llave_intento ?? null})`,
       sql`select negocio_publico(${slug}) as datos`,
     ]);
   } catch (err) {
     throw errorDeReserva(err);
   }
-  const f = filas[0]?.[0] as FilaReserva | undefined;
+  const f = filas[1]?.[0] as FilaReserva | undefined;
   if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_publico_llave no devolvió fila' });
-  const n = validarSalida(NegocioPublicoEsquema, filas[1]?.[0]?.datos);
+  const n = validarSalida(NegocioPublicoEsquema, filas[2]?.[0]?.datos);
   return c.json(citaCreada(f, e, {
     persona: n.personas.find((p) => p.id === f.persona_id)?.nombre ?? '',
     servicio: n.servicios.find((s) => s.id === e.servicio_id)?.nombre ?? '',
@@ -253,6 +256,7 @@ reservas.post('/citas', requiereSesion, async (c) => {
   try {
     // Tres consultas en un lote (no un JOIN con la función: el planeador podría no llegar a ejecutarla).
     filas = await porNegocio(c, (sql) => [
+      sql`select demo_revisar_telefono((select n.slug from negocio n), ${e.nombre}, ${e.telefono})`,
       sql`select * from reservar_dueno(${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.nombre}, ${e.telefono})`,
       sql`select id, nombre from persona`,
       sql`select nombre from servicio where id = ${e.servicio_id}`,
@@ -260,10 +264,10 @@ reservas.post('/citas', requiereSesion, async (c) => {
   } catch (err) {
     throw errorDeReserva(err);
   }
-  const f = filas[0]?.[0] as FilaReserva | undefined;
+  const f = filas[1]?.[0] as FilaReserva | undefined;
   if (!f) throw new FalloApi('INTERNO', { causa: 'reservar_dueno no devolvió fila' });
-  const persona = String(filas[1]?.find((p) => p.id === f.persona_id)?.nombre ?? '');
-  return c.json(citaCreada(f, e, { persona, servicio: String(filas[2]?.[0]?.nombre ?? '') }), 201);
+  const persona = String(filas[2]?.find((p) => p.id === f.persona_id)?.nombre ?? '');
+  return c.json(citaCreada(f, e, { persona, servicio: String(filas[3]?.[0]?.nombre ?? '') }), 201);
 });
 
 // R14: el dueño cancela una cita de su negocio (la de otro negocio "no existe", por RLS).

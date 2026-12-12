@@ -127,3 +127,36 @@ describe('rutas con datos de clientes, con la sesión de demostración', () => {
     expect(f.cliente.nombre).toBe('Nuevo Demo');
   });
 });
+
+// Revisión de seguridad (12 dic): con un teléfono ajeno y un nombre inventado, la cita o la lista de espera quedaban
+// a nombre del cliente real y /citas o /lista-espera lo mostraban (y abrían su ficha). En el negocio de ejemplo,
+// un teléfono que ya es de alguien con otro nombre se rechaza sin decir de quién es.
+describe('negocio de ejemplo: un teléfono ajeno no revela el nombre de su dueño', () => {
+  const manana = (h: number, d = 2) => { const t = new Date(Date.now() + d * 864e5); t.setUTCHours(h, 0, 0, 0); return t.toISOString(); };
+  async function apartar(ruta: string, nombre: string, telefono: string, cookie = '') {
+    for (let d = 2; d < 12; d++) for (const h of [16, 17, 18, 19, 20, 21]) {
+      const r = await pedir(ruta, post({ servicio_id: SC, persona_id: null, inicio: manana(h, d), nombre, telefono }, cookie));
+      if (r.status !== 409 || !(await r.clone().text()).includes('hora')) return r;
+    }
+    throw new Error('no hubo hora libre');
+  }
+  const sinNombreReal = async (r: Response) => {
+    expect(r.status).toBe(409);
+    expect(await r.text()).not.toContain(clienteConTel.nombre);
+  };
+  it('POST /citas (sesión demo) con el teléfono de otro y otro nombre: 409 sin su nombre', async () => {
+    await sinNombreReal(await apartar('/citas', 'Atacante', clienteConTel.telefono, demo));
+  });
+  it('POST /negocios/:slug/citas (página pública) igual: 409 sin su nombre', async () => {
+    await sinNombreReal(await apartar('/negocios/el-guero-barberia/citas', 'Atacante', clienteConTel.telefono));
+  });
+  it('POST /lista-espera (sesión demo) igual: 409 sin su nombre', async () => {
+    await sinNombreReal(await pedir('/lista-espera', post({
+      servicio_id: SC, persona_id: null, dias_semana: [1], hora_desde: '10:00', hora_hasta: '18:00', nombre: 'Atacante', telefono: clienteConTel.telefono,
+    }, demo)));
+  });
+  it('el mismo cliente que regresa (mismo nombre, otras mayúsculas o espacios) sí aparta', async () => {
+    const r = await apartar('/negocios/el-guero-barberia/citas', `  ${clienteConTel.nombre.toUpperCase()} `, clienteConTel.telefono);
+    expect(r.status).toBe(201);
+  });
+});

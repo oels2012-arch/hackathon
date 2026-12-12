@@ -40,8 +40,14 @@ function errorDeLista(e: unknown): unknown {
     case 'RS002': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Esa persona no hace ese servicio.' });
     case 'RS005': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Revisa el nombre y el teléfono (10 dígitos).' });
     case 'RS006': return new FalloApi('DATOS_INVALIDOS', { mensaje: 'Revisa los días y la franja de horas.' });
+    case 'RS007': return new FalloApi('CONFLICTO', { mensaje: 'Ese teléfono ya está registrado con otro nombre. Usa el nombre con el que te registraste.' });
     default: return e;
   }
+}
+
+/** 0807: en el negocio de ejemplo, un teléfono ajeno con otro nombre falla (RS007) sin decir de quién es. */
+function revisarTelefono(sql: SqlTx, slug: string | null, e: AnotarListaEsperaEntrada) {
+  return sql`select demo_revisar_telefono(coalesce(${slug}::text, (select n.slug from negocio n)), ${e.nombre}, ${e.telefono})`;
 }
 
 /** `slug` null = el negocio de la sesión (dueño, por RLS). */
@@ -70,11 +76,11 @@ llenahuecos.post('/negocios/:slug/lista-espera', async (c) => {
   const e = await validarCuerpo(c, AnotarListaEsperaEntradaEsquema);
   let filas: Fila[][];
   try {
-    filas = await sinSesion(c, (sql) => [anotar(sql, slug.data, e)]);
+    filas = await sinSesion(c, (sql) => [revisarTelefono(sql, slug.data, e), anotar(sql, slug.data, e)]);
   } catch (err) {
     throw errorDeLista(err);
   }
-  return c.json(validarSalida(AnotadoEsquema, { ok: true, id: filas[0]?.[0]?.id }), 201);
+  return c.json(validarSalida(AnotadoEsquema, { ok: true, id: filas[1]?.[0]?.id }), 201);
 });
 
 // R21: la liga del candidato muestra solo su oferta (vence al leer si el hueco ya empezó).
@@ -254,11 +260,11 @@ llenahuecos.post('/lista-espera', requiereSesion, async (c) => {
   const e = await validarCuerpo(c, AnotarListaEsperaEntradaEsquema);
   let filas: Fila[][];
   try {
-    filas = await porNegocio(c, (sql) => [anotar(sql, null, e)]);
+    filas = await porNegocio(c, (sql) => [revisarTelefono(sql, null, e), anotar(sql, null, e)]);
   } catch (err) {
     throw errorDeLista(err);
   }
-  return c.json(validarSalida(AnotadoEsquema, { ok: true, id: filas[0]?.[0]?.id }), 201);
+  return c.json(validarSalida(AnotadoEsquema, { ok: true, id: filas[1]?.[0]?.id }), 201);
 });
 
 llenahuecos.delete('/lista-espera', requiereSesion, async (c) => {
