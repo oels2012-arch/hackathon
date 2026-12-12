@@ -1,5 +1,6 @@
 // BaseDatos simulada de la base INTERNA: PGlite en memoria con db/interno aplicado (el mismo SQL que va a Neon).
-// La base interna no tiene RLS ni roles por negocio, así que aquí no se simulan roles: solo migraciones y semillas, en orden.
+// La base interna no tiene RLS ni roles por negocio. Solo se crea app_interno (en Neon lo crea db/roles.mjs) para que
+// los GRANT de las migraciones (0602, 0603) corran igual que allá; luego migraciones y semillas, en orden.
 import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +32,7 @@ function sqlEn(carpeta: string): string[] {
 /** Aplica db/interno (migraciones y, si se pide, semillas) en orden. Todo el SQL es idempotente. Devuelve los archivos corridos. */
 export async function aplicarInterno(bd: Pick<BaseDatos, 'ejecutar'>, op: { semillas?: boolean } = {}): Promise<string[]> {
   const hechos: string[] = [];
+  await bd.ejecutar(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_interno') THEN CREATE ROLE app_interno NOLOGIN; END IF; END $$`);
   const carpetas = op.semillas === false ? ['migraciones'] : ['migraciones', 'semilla'];
   for (const carpeta of carpetas) {
     for (const nombre of sqlEn(carpeta)) {
