@@ -44,7 +44,7 @@ export interface Paso {
   /** Es de paga: se abre el paywall con este motivo. */
   paga?: { motivo: string; recomendado?: 'pro' | 'negocio' };
   /** Abre algo de Configuración. */
-  abrir?: 'conexiones' | 'pagina-citas';
+  abrir?: 'conexiones' | 'pagina-citas' | 'proximamente';
   liberado?: Liberado;
   deshacer?: () => void;
 }
@@ -273,9 +273,8 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       const paso = consulta(i, id, serv ? { precio: serv.precio_centavos / 100 } : {});
       if (x.opcion === 'plan') return { ...paso, paga: { motivo: 'Tu plan' } };
       if (x.opcion === 'alma') return { ...paso, paga: { motivo: 'El alma de tu asistente' } };
-      if (x.opcion === 'conexiones') {
-        return op.plan === 'gratis' ? { ...paso, paga: { motivo: 'Conectar tu WhatsApp e Instagram', recomendado: 'negocio' } } : { ...paso, abrir: 'conexiones' };
-      }
+      // Pendiente 8 (Eddy, 12 dic) · WhatsApp e Instagram todavía no se conectan: "Próximamente…" + sus dos ventanas.
+      if (x.opcion === 'conexiones') return { ...paso, abrir: 'proximamente' };
       // T-051 · "pásame mi liga", "mi QR": abre Tu página de citas (Gratis y Pro).
       if (x.opcion === 'reservas') return { ...paso, abrir: 'pagina-citas' };
       return paso;

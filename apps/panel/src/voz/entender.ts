@@ -299,6 +299,9 @@ const RE_FIN_RESUMEN = /\bcomo (?:va|esta|anda|vamos con) (?:el|mi) negocio\b|\b
 const RE_FIN_MARGEN = /\bmargen\b|\brentab/;
 const RE_FIN_GASTOS = /\bgast(?:e|o|os|amos|aste|ado|ar)\b|\begresos?\b|\bpague (?:de|en|por)\b|\ben que se (?:me )?(?:va|fue) (?:el dinero|la lana)\b/;
 const RE_FIN_UTILIDAD = /\butilidad\b|\bganancias?\b|\b(?:me|nos) (?:queda|quedan|quedo|quedaron)\b|\b(?:neto|neta)\b|\ben limpio\b|\blimpi[oa]s?\b/;
+const RE_QUEDA = /\b(?:me|nos) (?:queda|quedan)\b/;
+const RE_AGENDA = /\b(?:lugar(?:es)?|huecos?|espacios?|libres?|tiempo|horas?|citas?|turnos?|pendientes?|atender|clientes?|gente|personas|disponib\w*)\b|@[hcsp]\d/;
+const RE_DINERO = /\b(?:dinero|lana|pesos|ganancias?|utilidad|limpio|neto|despues de gastos)\b|@m\d/;
 const RUBROS = /\b(luz|renta|agua|gas|internet|telefono|contador|insumos|navajas|cera|shampoo|toallas|limpieza|mantenimiento|publicidad|anuncios|redes|comisiones|sueldos|nomina|imss|terminal|software|suscripciones)\b/;
 
 /** "¿Cuál es mi margen?", "¿cuánto gasté en luz?", "¿cómo va el negocio?" → finanzas (en la escena de ventas). */
@@ -308,7 +311,8 @@ function finanzasDe(seg: string): Pick<DatosIntencion, 'finanzas' | 'rubro'> | u
   if (RE_FIN_MARGEN.test(seg)) return { finanzas: 'margen' };
   if (RE_FIN_RESUMEN.test(seg)) return { finanzas: 'resumen' };
   if (RE_FIN_GASTOS.test(seg) || (rubro && /\b(?:cuanto|que tanto) (?:pague|pagamos|pago|me cuesta|nos cuesta|me sale|se fue)\b/.test(seg))) return { finanzas: 'gastos', ...conRubro };
-  if (RE_FIN_UTILIDAD.test(seg)) return { finanzas: 'utilidad' };
+  // Pendiente 9 · "¿cuántos lugares me quedan?", "¿qué citas me quedan?": es la agenda, no la utilidad.
+  if (RE_FIN_UTILIDAD.test(seg) && !(RE_QUEDA.test(seg) && RE_AGENDA.test(seg) && !RE_DINERO.test(seg))) return { finanzas: 'utilidad' };
   return undefined;
 }
 
@@ -392,13 +396,13 @@ function completarAccion(id: IdIntencion, seg: string, d: DatosIntencion, ents: 
   }
   if (id === 'config.inicio') Object.assign(d, accionConfig(seg, d, ents));
   if (id === 'config.inicio' && !d.accion) {
-    if (/\bplan\b|suscripcion|mensualidad|\bpro\b/.test(seg)) d.opcion = 'plan';
-    else if (/conexion|conecta|whatsapp|instagram|google/.test(seg)) d.opcion = 'conexiones';
+    if (/conexion|conect|whatsapp|instagram|facebook|messenger|redes sociales|google/.test(seg)) d.opcion = 'conexiones';
+    else if (/\bplan\b|suscripcion|mensualidad|\bpro\b/.test(seg)) d.opcion = 'plan';
     else if (/pagina de reservas|liga|link|enlace|\bqr\b/.test(seg)) d.opcion = 'reservas';
     else if (/\balma\b/.test(seg)) d.opcion = 'alma';
     else if (/precio|tarifa|costo|servicio/.test(seg)) d.opcion = 'servicios';
     else if (/\bpersonas?\b|equipo/.test(seg)) d.opcion = 'equipo';
-    else if (/negocio|direccion|lugares|horario/.test(seg)) d.opcion = 'negocio';
+    else if (/negocio|direccion|lugares|horario|abrimos|abro|abren|cerramos|cierro|cierran/.test(seg)) d.opcion = 'negocio';
   }
 }
 
@@ -460,7 +464,9 @@ function accionConfig(seg: string, d: DatosIntencion, ents: Entidad[]): Partial<
   const r = rango(seg, ents);
   const dia = seg.match(DIA_RE)?.[1];
   const diaSemana = dia ? DIAS.indexOf(dia) : /\b(?:todos los dias|diario|entre semana|siempre)\b/.test(seg) ? ('todos' as const) : undefined;
-  if (!/@p\d/.test(seg) && (r.abre || diaSemana !== undefined) && VERBOS_HORARIO.test(seg)) {
+  // Pendiente 9 · "¿A qué hora abrimos el sábado?" es una pregunta, no un cambio de horario.
+  const pregunta = !r.abre && /\b(?:a que hora|que dias|cuando|que horario|cual es el horario)\b/.test(seg);
+  if (!/@p\d/.test(seg) && !pregunta && (r.abre || diaSemana !== undefined) && VERBOS_HORARIO.test(seg)) {
     const cerrado = !r.abre && VERBOS_CERRAR.test(seg);
     return { accion: 'horario', ...(diaSemana !== undefined ? { diaSemana } : {}), ...r, ...(cerrado ? { cerrado: true } : {}) };
   }

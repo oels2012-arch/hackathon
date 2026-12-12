@@ -47,6 +47,8 @@ import { escenaDeSeccion, seccionDeRespuesta } from '../vistas/tema';
 import { preguntar as preguntarAlCatalogo } from '../orbe/catalogo';
 import { entender } from '../voz/entender';
 import { contextoDemo, esDePaga } from './acciones';
+import { respuestaLocal } from '../asistente/enrutar';
+import { FIJAS } from '../voz/respuestas';
 import { HAY_API } from '../config';
 import { traerCitasReales } from '../datos/citasReales';
 // T-053 · Marco en vidrio líquido: va al final para ganarle a escenario.css (que trae el Orbe).
@@ -61,6 +63,10 @@ const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
   lista_espera: 'citas.espera',
   ventas: 'ventas.dia',
 };
+/** Pendiente 10 · Lo que se espera, ya asentado el panel, antes de presentarse. */
+const PRESENTACION_MS = 1500;
+/** Pendiente 9 · Órdenes que cambian algo: esas las hace siempre el panel (escena + confirmación), nunca el catálogo de respuestas. */
+const ES_ORDEN = new Set(['citas.agendar', 'citas.reagendar', 'ventas.registrar']);
 /** Créditos de IA del plan Pro al mes (plan/planes.ts). */
 const CREDITOS_PRO = 180;
 
@@ -285,6 +291,14 @@ export function App() {
     abrirPaginaCitas: () => { if (escena !== 'config.inicio') ir('config.inicio'); setRespuesta(null); setConexiones(false); setPaginaCitas(true); },
     alLiberar: (l: Liberado) => { const p = propuestaPara(l); if (p) setOferta(p); },
     alCambiarPlan: setPlan,
+    // Pendiente 9 · Lo que la voz no entendió pero sí tiene respuesta ("¿cuál fue mi mejor día?"): en pantalla, con su tema.
+    consultar: (t: string) => {
+      const r = respuestaLocal(t, fuente.datos());
+      if (!r) return null;
+      setRespuesta({ r, pregunta: t }); setConexiones(false); setPaginaCitas(false);
+      if (escena === null) ir(ESCENA_INICIO);
+      return r.frase;
+    },
   });
 
   // Demo Pro: el asistente de ElevenLabs (voz IQUORA) contesta hablando y mueve las escenas con sus herramientas.
@@ -335,16 +349,51 @@ export function App() {
   useEffect(() => {
     if (DEMO === 'pro' && asistente.vozCaida && !cerebro.escuchando) cerebro.alternarVoz();
   }, [asistente.vozCaida]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** Pro: lo del catálogo lo hace el panel al instante; lo libre lo contesta la IA. */
+  /**
+   * Pro: lo del catálogo lo hace el panel al instante; lo libre lo contesta la IA.
+   * Pendiente 9 (Eddy, 12 dic) · Cada pregunta contesta LO QUE SE PREGUNTÓ: las órdenes y lo que la voz entiende
+   * con su escena van al panel; lo que el catálogo de respuestas sabe (precios, horario, mejor día, "¿cuántos
+   * clientes tengo?"…) se arma aquí con su tema y el asistente solo lo dice; a la IA llega lo que nadie sabe.
+   */
   const preguntar = useCallback((t: string) => {
     interactuo.current = true;
     if (DEMO !== 'pro') { cerebro.escribir(t); return; }
     const e = entender(t, contextoDemo(idSeccion));
-    // T-044: precios y "este mes" los contesta la IA (con datos_negocio/ventas del mes): la escena local no los explica bien.
+    const paga = esDePaga(e.normal);
+    const [i0] = e.intenciones;
+    const orden = e.ok && e.intenciones.some((i) => ES_ORDEN.has(i.id) || (i.datos.accion !== undefined && i.datos.accion !== 'consultar'));
+    // Configuración "a secas" (precios, horario, servicios): la escena dice "Aquí está tu configuración", no lo preguntado.
+    const generica = e.ok && e.intenciones.length === 1 && i0?.id === 'config.inicio' && !i0.datos.accion
+      && (!i0.datos.opcion || ['servicios', 'negocio', 'equipo'].includes(i0.datos.opcion)) && !(i0.datos.servicio && /\b(?:cuesta|vale|precio)/i.test(t));
+    // T-044: precios y "este mes" no los explica bien la escena local.
     const libre = /cu[aá]nto (?:cuesta|vale|cobr)|precio|este mes|mes pasado/i.test(t);
-    if (((e.ok && !esDePaga(e.normal)) && !libre) || topado || asistente.vozCaida) cerebro.escribir(t);
+    if (orden || i0?.datos.opcion === 'conexiones' || (e.ok && !paga && !libre && !generica)) { cerebro.escribir(t); return; }
+    const r = paga ? null : respuestaLocal(t, fuente.datos());
+    if (r) {
+      setRespuesta({ r, pregunta: t }); setConexiones(false); setPaginaCitas(false);
+      if (escena === null) ir(ESCENA_INICIO);
+      if (!topado && !asistente.vozCaida) void asistente.decir(r.frase);
+      return;
+    }
+    if (topado || asistente.vozCaida) cerebro.escribir(t);
     else void asistente.preguntarTexto(t);
-  }, [cerebro, asistente, idSeccion, topado]);
+  }, [cerebro, asistente, idSeccion, topado, fuente, escena, ir]);
+
+  // Pendiente 10 · Al abrir, ya asentado el panel, se presenta una vez para quien nunca lo ha usado (qué es y qué pedirle).
+  // Si al abrir sale primero el onboarding o un pago, espera a que se cierre (no se enciman).
+  useEffect(() => {
+    if (!asentado) return;
+    const tapado = () => !!document.querySelector('.modo-alta, [data-paywall]');
+    let t = 0;
+    const revisar = window.setInterval(() => {
+      if (tapado()) { clearTimeout(t); t = 0; return; }
+      t ||= window.setTimeout(() => {
+        clearInterval(revisar);
+        if (!interactuo.current && !tapado()) cerebro.presentar(FIJAS.presentacion);
+      }, PRESENTACION_MS);
+    }, 250);
+    return () => { clearInterval(revisar); clearTimeout(t); };
+  }, [asentado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opciones grandes de Configuración.
   const elegirOpcion = useCallback(async (id: IdOpcion) => {
@@ -396,7 +445,7 @@ export function App() {
     (window as unknown as { yakedo: unknown }).yakedo = {
       iniciarTarea, anotarCambio, volarOrbeA, regresarOrbe, senalar, ir: irA, escribir: cerebro.escribir, cerebro,
       // T-052 · Arma la respuesta del catálogo como si la contestara el asistente, y simula que la dice.
-      responder: (p: string) => { setRespuesta({ r: preguntarAlCatalogo(p, fuente.datos()), pregunta: p }); if (escena === null) ir(ESCENA_INICIO); },
+      responder: (p: string) => { setRespuesta({ r: respuestaLocal(p, fuente.datos()) ?? preguntarAlCatalogo(p, fuente.datos()), pregunta: p }); if (escena === null) ir(ESCENA_INICIO); },
       hablar: (t: string, ms = 8000) => { setEnsayo(t); setTimeout(() => setEnsayo(null), ms); },
     };
   }, [irA, cerebro, fuente, escena, ir]);
