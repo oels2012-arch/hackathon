@@ -102,6 +102,20 @@ export const mensajesSinConectar: Mensajes = {
   },
 };
 
+/**
+ * Envío "de demo": NO manda nada real (aún no hay WhatsApp conectado). Solo deja constancia en el log de que se
+ * mandaría, SIN datos personales (ni teléfono, ni nombre, ni el texto: solo canal y largo). El flujo sigue: por
+ * ejemplo "sí, avísale" del llenahuecos deja la oferta como enviada en vez de deshacerla con un 500.
+ * Es el valor por defecto en producción mientras no exista un envío real; cuando exista, se cambia aquí.
+ */
+export const mensajesDemo: Mensajes = {
+  async enviar(m) {
+    const id = `demo-${crypto.randomUUID()}`;
+    registrar('info', 'mensaje_demo_no_enviado', { id, canal: m.canal, caracteres: m.texto.length });
+    return { id };
+  },
+};
+
 /** Sin api-interna conectada: deja constancia en el log (sin datos) y no falla. */
 export const avisoSinConectar: AvisoInterno = {
   async avisar(e) {
@@ -113,7 +127,7 @@ export const PUERTOS_POR_DEFECTO: Puertos = {
   reloj: relojSistema,
   ia: iaSinConectar,
   archivos: archivosSinConectar,
-  mensajes: mensajesSinConectar,
+  mensajes: mensajesDemo,   // sin WhatsApp real: no manda nada, solo lo anota (sin datos personales)
   avisoInterno: avisoSinConectar,
 };
 

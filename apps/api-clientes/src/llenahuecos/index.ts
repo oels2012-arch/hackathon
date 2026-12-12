@@ -151,7 +151,8 @@ async function avisar(c: Ctx, id: string) {
     throw new FalloApi('DATOS_INVALIDOS', { mensaje: 'Ese cliente no tiene teléfono.' });
   }
   try {
-    // Sin WhatsApp real en el hackathon: el puerto simulado lo guarda y la liga se muestra en el panel.
+    // Sin WhatsApp real en el hackathon: en la nube va el envío de demo (no manda nada, solo lo anota en el log sin
+    // datos personales; base/puertos.ts mensajesDemo); en pruebas, el puerto simulado. La liga se muestra en el panel.
     await puertosDe(c).mensajes.enviar({ a: String(hecho.telefono), texto: `${hecho.texto_cliente} ${ligaDemo(String(hecho.token))}`, canal: 'whatsapp' });
   } catch (e) {
     await deshacer(); // no queda "enviada" sin mensaje: el dueño puede volver a intentar
