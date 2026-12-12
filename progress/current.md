@@ -333,3 +333,4 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - Orden: `cd db && node aplicar.mjs --rama main` (aplica **0807** primero, como pidió el revisor) → `cd apps/api-clientes && npx wrangler deploy`.
 - Entra: avisos a interno (`cita_creada` + solo campos del contrato), 0807 (teléfono ajeno no revela nombre) y mover en Gratis sin prometer aviso (16f3cae). main en verde (`init.sh`, api-clientes 1142+).
 - Si da tiempo: conectar `EmisorAviso` con `INTERNA_URL` + `AVISO_SECRETO` para que interno se mueva solo.
+- ✅ **Hecho (12 dic, sesión de Eddy):** `init.sh` verde → 0807 aplicada en Neon main (era la única pendiente) → api-clientes publicada, versión `b960a607` (antes `aa18e273`, para regresar si falla). Comprobado en vivo: `/salud` 200, `/sesion/demo` desde el panel nuevo 200, `/negocios/el-guero-barberia` 200, pantalla de reservas 200. **No se hizo** lo de `EmisorAviso` (sigue pendiente).
