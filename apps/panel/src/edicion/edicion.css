@@ -1,0 +1,140 @@
+/*
+ * Pendiente 7 · Ventana de vidrio de las ediciones en vivo. Mismo vidrio que "Próximamente" (conexiones/proximamente.css):
+ * velo casi opaco con el tinte de la sección para que el panel de atrás no se encime. Solo tokens (tokens.css).
+ * Sin cajas detrás de las palabras: la fila del cambio se marca con una línea del color de la sección y su texto en ese
+ * color. Nada menor a 16 px. Reduced motion: panel.css apaga los movimientos (quedan fundidos).
+ */
+.edicion { --sec: var(--seccion-config); --tinta: var(--seccion-config-tinta); }
+.edicion[data-sec='ventas'] { --sec: var(--seccion-ventas); --tinta: var(--seccion-ventas-tinta); }
+.edicion[data-sec='equipo'] { --sec: var(--seccion-equipo); --tinta: var(--seccion-equipo-tinta); }
+.edicion { --tono: var(--sec); }
+
+.edicion {
+  position: fixed; inset: 0; z-index: 70;
+  display: grid; place-items: center; padding: var(--esp-4);
+  background: color-mix(in oklch, color-mix(in oklch, var(--sec) 32%, var(--color-fondo)) 97%, transparent);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)); backdrop-filter: blur(var(--vidrio-desenfoque-ventana));
+  animation: aparece var(--dur-rapida) var(--curva-entra) both;
+}
+.edicion[data-saliendo] { animation: edicion-sale var(--dur-media) var(--curva-sale) both; }
+
+.edicion__ventana {
+  width: min(100%, 34rem);
+  display: flex; flex-direction: column; gap: var(--esp-5);
+  padding: var(--esp-6) var(--esp-5) var(--esp-5);
+  border-radius: var(--radio-l);
+  color: var(--color-texto); font-family: var(--letra-texto); font-size: var(--texto-m);
+  background:
+    radial-gradient(80% 55% at 50% 0%, color-mix(in oklch, var(--sec) 22%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--vidrio-luz), transparent 45%),
+    color-mix(in oklch, var(--sec) 20%, var(--vidrio-ventana));
+  border: 1px solid color-mix(in oklch, var(--sec) 35%, var(--vidrio-borde));
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), var(--sombra-flota);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  animation: edicion-emerge var(--dur-media) var(--curva-resorte) both;
+}
+.edicion[data-saliendo] .edicion__ventana { animation: edicion-se-va var(--dur-media) var(--curva-sale) both; }
+
+.edicion__titulo {
+  margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-xl); letter-spacing: var(--tracking-titulo);
+  line-height: 1.1; color: var(--color-texto);
+}
+
+/* ── Filas: la sección editándose ── */
+.edicion__filas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.edicion__fila {
+  position: relative;
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-2) var(--esp-3) var(--esp-4);
+  border-bottom: 1px solid color-mix(in oklch, var(--sec) 18%, var(--color-linea));
+  animation: edicion-fila var(--dur-media) var(--curva-resorte) both;
+  animation-delay: var(--t, 0s);
+}
+.edicion__fila:last-child { border-bottom: 0; }
+.edicion__fila[data-modo='igual'] { color: var(--color-texto-suave); }
+.edicion__etiqueta { font-weight: var(--peso-medio); min-width: 0; overflow-wrap: anywhere; }
+
+/* La fila del cambio: se enciende con la línea del color de la sección (a la izquierda) y su texto toma ese color. */
+.edicion__fila:not([data-modo='igual'])::before {
+  content: ''; position: absolute; left: 0; top: var(--esp-2); bottom: var(--esp-2);
+  width: 3px; border-radius: var(--radio-total); background: var(--sec);
+  transform-origin: 50% 0; animation: edicion-linea var(--dur-media) var(--curva-entra) both;
+  animation-delay: calc(var(--t, 0s) + 180ms);
+}
+.edicion__fila:not([data-modo='igual']) .edicion__etiqueta { color: var(--sec); animation: edicion-enciende var(--dur-media) var(--curva-entra) both; animation-delay: calc(var(--t, 0s) + 180ms); }
+.edicion__fila[data-modo='sale'] .edicion__etiqueta { text-decoration: line-through; text-decoration-color: var(--sec); }
+
+.edicion__valor {
+  display: inline-flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 0 var(--esp-3);
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+/* Lo viejo: se tacha (la línea crece) y se aparta, tenue. */
+.edicion__viejo {
+  position: relative; display: inline-block; transform-origin: 100% 60%; text-decoration: none; color: var(--color-texto-suave);
+  animation: edicion-aparta var(--dur-media) var(--curva-entra) both; animation-delay: calc(var(--t, 0s) + 160ms);
+}
+.edicion__viejo::after {
+  content: ''; position: absolute; left: -0.1em; right: -0.1em; top: 55%; height: 2px;
+  background: currentColor; transform-origin: 0 50%;
+  animation: edicion-tacha var(--dur-rapida) var(--curva-entra) both; animation-delay: var(--t, 0s);
+}
+.edicion__nuevo { color: var(--sec); font-weight: var(--peso-fuerte); }
+.edicion__nuevo--cifra { font-family: var(--letra-dato); font-size: var(--texto-l); letter-spacing: var(--tracking-cifra); text-shadow: var(--brillo-dato); }
+
+/* ── Cifra que rueda ── */
+.rueda__cifras { display: inline-flex; align-items: baseline; line-height: 1.2; }
+.rueda__col {
+  display: inline-block; height: 1.2em; width: 1ch; overflow: hidden; vertical-align: bottom;
+  transition: width var(--dur-media) var(--curva-entra), opacity var(--dur-media);
+}
+.rueda__col[data-vacio] { width: 0; opacity: 0; }
+.rueda__tira {
+  display: flex; flex-direction: column;
+  transform: translateY(calc(var(--v, 0) * -1.2em));
+  transition: transform var(--dur-lenta) var(--curva-rebote);
+  transition-delay: calc(var(--k, 0) * 70ms);
+}
+.rueda__tira > span { height: 1.2em; }
+
+/* ── Pie: pregunta + botones, o "Guardado" ── */
+.edicion__pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--esp-3); }
+.edicion__pregunta, .edicion__hecho { font-family: var(--letra-titulo); font-size: var(--texto-l); }
+.edicion__hecho { display: inline-flex; align-items: center; gap: var(--esp-2); color: var(--sec); }
+.edicion__palomita { width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.edicion__palomita path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: edicion-trazo var(--dur-media) var(--curva-entra) 80ms forwards; }
+.edicion__botones { display: inline-flex; gap: var(--esp-2); margin-left: auto; }
+.edicion__boton {
+  min-height: 2.75rem; padding: var(--esp-2) var(--esp-5);
+  border: 1px solid var(--vidrio-borde); border-radius: var(--radio-total);
+  background: var(--vidrio); color: var(--color-texto);
+  font: inherit; font-size: var(--texto-m); font-weight: var(--peso-medio);
+  transition: transform var(--dur-rapida), border-color var(--dur-rapida);
+}
+.edicion__boton--principal { background: var(--sec); border-color: var(--sec); color: var(--tinta); }
+.edicion__boton:hover { border-color: var(--sec); transform: translateY(-1px); }
+.edicion__boton:active { transform: scale(0.97); }
+.edicion__boton:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 3px; }
+.edicion[data-fase='aplicada'] .edicion__boton--principal { margin-left: auto; }
+
+@media (min-width: 40rem) {
+  .edicion__ventana { padding: var(--esp-7) var(--esp-6) var(--esp-6); }
+  .edicion__fila { padding-block: var(--esp-4); }
+}
+
+@keyframes edicion-emerge { from { opacity: 0; transform: translateY(1.5rem) scale(0.92); } 40% { opacity: 1; } }
+@keyframes edicion-se-va { to { opacity: 0; transform: translateY(-0.75rem) scale(0.97); } }
+@keyframes edicion-sale { to { opacity: 0; } }
+@keyframes edicion-fila { from { opacity: 0; transform: translateY(0.9rem); } }
+@keyframes edicion-linea { from { transform: scaleY(0); } }
+@keyframes edicion-enciende { from { color: var(--color-texto-suave); } }
+@keyframes edicion-tacha { from { transform: scaleX(0); } }
+@keyframes edicion-aparta { to { opacity: 0.55; transform: scale(0.9); } }
+@keyframes edicion-trazo { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .edicion, .edicion__ventana, .edicion__fila { animation: aparece var(--dur-rapida) linear both; animation-delay: 0s; }
+  .edicion[data-saliendo], .edicion[data-saliendo] .edicion__ventana { animation: none; opacity: 0; }
+  .rueda__tira, .rueda__col { transition: none; }
+  .edicion__boton:hover { transform: none; }
+}

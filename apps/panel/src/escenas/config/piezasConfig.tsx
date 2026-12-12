@@ -126,7 +126,8 @@ export function Confirmar({ cual, alConfirmar, textoSi = 'Sí, guardar' }: { cua
   useEffect(() => {
     if (!visible) return;
     si.current?.focus({ preventScroll: true });
-    const t = setTimeout(() => si.current?.closest('.confirmar')?.scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' }), 700);
+    // Con la ventana de edición en vivo abierta, no se mueve la página de atrás (el sí se da en la ventana).
+    const t = setTimeout(() => !document.querySelector('.edicion') && si.current?.closest('.confirmar')?.scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' }), 700);
     return () => clearTimeout(t);
   }, [visible]);
   return (
