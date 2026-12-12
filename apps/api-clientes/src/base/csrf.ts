@@ -11,6 +11,7 @@
  *     antes de CORS/CSRF, así que esta excepción es solo un respaldo).
  *   - POST /meta/webhook   → `X-Hub-Signature-256` con META_APP_SECRET (conexiones/meta.ts, T-034).
  * Solo esas rutas EXACTAS y solo POST. Agregar otra aquí exige que su ruta verifique una firma antes de leer nada.
+ * (Aparte, src/index.ts salta este candado para /ia/v1* con `exentoDeCsrf` de src/ia: su candado es la llave Bearer.)
  */
 import { createMiddleware } from 'hono/factory';
 import { origenPermitido } from './cors';
