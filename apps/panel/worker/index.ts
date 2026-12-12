@@ -179,12 +179,15 @@ export async function oir(req: Request, env: Env): Promise<Response> {
 }
 
 // ── T-047 · /decir ───────────────────────────────────────────────────────────
-export const MODELO_TTS = 'eleven_flash_v2_5';
+// 12 dic (Eddy): flash sonaba robótico. Multilingual v2 es el más expresivo; como cada frase se cachea, su latencia se paga una vez.
+export const MODELO_TTS = 'eleven_multilingual_v2';
+/** Voz natural y entusiasta: estabilidad baja (más expresión), estilo alto, misma voz IQUORA. */
+export const AJUSTES_VOZ = { stability: 0.32, similarity_boost: 0.8, style: 0.55, use_speaker_boost: true } as const;
 export const FORMATO_TTS = 'mp3_44100_64';
 const MAX_CUERPO_DECIR = 2_000;
 
 async function huella(texto: string): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${VOZ_IQUORA}|${MODELO_TTS}|${FORMATO_TTS}|${texto}`));
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${VOZ_IQUORA}|${MODELO_TTS}|${JSON.stringify(AJUSTES_VOZ)}|${FORMATO_TTS}|${texto}`));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -225,7 +228,7 @@ export async function decir(req: Request, env: Env, ctx?: Ctx): Promise<Response
     r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOZ_IQUORA}?output_format=${FORMATO_TTS}`, {
       method: 'POST',
       headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
-      body: JSON.stringify({ text: frase, model_id: MODELO_TTS, language_code: 'es' }),
+      body: JSON.stringify({ text: frase, model_id: MODELO_TTS, voice_settings: AJUSTES_VOZ }),
     });
   } catch {
     return json(req, { error: 'Voz no disponible', motivo: 'sin_red' }, 503);

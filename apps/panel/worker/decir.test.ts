@@ -72,7 +72,7 @@ describe('/decir', () => {
     expect(VOZ_IQUORA).toBe('5Fn67DOUB7bmJYb8tMaH');
     const cuerpo = JSON.parse(String(llamadas[0]!.init!.body)) as { text: string; model_id: string };
     expect(cuerpo).toMatchObject({ text: PRIMERA, model_id: MODELO_TTS });
-    expect(MODELO_TTS).toBe('eleven_flash_v2_5');
+    expect(MODELO_TTS).toBe('eleven_multilingual_v2');
     expect((llamadas[0]!.init!.headers as Record<string, string>)['xi-api-key']).toBe(LLAVE);
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
   });
