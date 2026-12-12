@@ -11,6 +11,9 @@ import {
   PanelDatosEntradaEsquema, PanelDatosEsquema, PanelFichaEntradaEsquema, PanelFichaEsquema, PanelInicioEsquema,
   PanelListaEsperaEntradaEsquema, PanelListaEsperaEsquema, PanelVentanaEntradaEsquema, PanelVentasEsquema, PanelVistaEntradaEsquema,
   PanelVistaEsquema,
+  AgregarClienteEntradaEsquema, AsignarLugarEntradaEsquema, CitaEnLugarEsquema, CitaMovidaEsquema, ClienteAgregadoEsquema,
+  CrearLugarEntradaEsquema, EditarLugarEntradaEsquema, LugarPanelEsquema, MoverCitaEntradaEsquema, PanelLugaresEsquema,
+  RegistrarVentaEntradaEsquema, VentaRegistradaEsquema,
 } from './panel';
 import {
   AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
@@ -115,6 +118,14 @@ export const RUTAS = {
   marcarAtendida: { metodo: 'POST', ruta: '/panel/citas/:id/atendida', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Marca una cita que ya empezó como atendida (repetirlo es seguro).', parametros: IdParam, salida: CitaMarcadaEsquema },
   marcarNoVino: { metodo: 'POST', ruta: '/panel/citas/:id/no-vino', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Marca una cita que ya empezó como no vino (repetirlo es seguro).', parametros: IdParam, salida: CitaMarcadaEsquema },
   agregarNota: { metodo: 'POST', ruta: '/panel/clientes/:id/notas', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Agrega una nota con fecha a la ficha del cliente.', parametros: IdParam, entrada: NotaEntradaEsquema, salida: NotaClienteEsquema },
+  // T-108 · acciones del dueño que pide el panel (Diego)
+  moverCita: { metodo: 'POST', ruta: '/panel/citas/:id/mover', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Mueve o reagenda una cita (hora y/o persona) con las reglas de apartar; si libera la hora, avisa a la lista de espera sin esperar.', parametros: IdParam, entrada: MoverCitaEntradaEsquema, salida: CitaMovidaEsquema },
+  registrarVenta: { metodo: 'POST', ruta: '/panel/ventas', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Registra una venta en centavos (MXN), ligada a una cita (pasa a atendida) o suelta. Las ventas del panel salen de aquí.', entrada: RegistrarVentaEntradaEsquema, salida: VentaRegistradaEsquema },
+  agregarCliente: { metodo: 'POST', ruta: '/panel/clientes', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Agrega un cliente con nombre y teléfono; si el teléfono ya existe, regresa el que ya estaba.', entrada: AgregarClienteEntradaEsquema, salida: ClienteAgregadoEsquema },
+  verLugares: { metodo: 'GET', ruta: '/panel/lugares', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Sillas del local con su persona, posición en el mapa y estado de ahora (ocupado, reservado, libre).', salida: PanelLugaresEsquema },
+  crearLugar: { metodo: 'POST', ruta: '/panel/lugares', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Agrega una silla.', entrada: CrearLugarEntradaEsquema, salida: LugarPanelEsquema },
+  editarLugar: { metodo: 'PATCH', ruta: '/panel/lugares/:id', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Renombra, mueve en el mapa, cambia de persona o apaga una silla.', parametros: IdParam, entrada: EditarLugarEntradaEsquema, salida: LugarPanelEsquema },
+  asignarLugar: { metodo: 'POST', ruta: '/panel/citas/:id/lugar', cajon: 'panel', dueno: 'Diego', acceso: 'dueno', descripcion: 'Sienta una cita en una silla (null la quita); una silla no tiene dos citas encimadas.', parametros: IdParam, entrada: AsignarLugarEntradaEsquema, salida: CitaEnLugarEsquema },
   preguntarPanel: { metodo: 'POST', ruta: '/panel/preguntar', cajon: 'panel', dueno: 'Eddy', acceso: 'dueno', descripcion: 'El orbe convierte una pregunta en una pantalla de respuesta.', entrada: PreguntaPanelEsquema, salida: RespuestaPanelEsquema },
 
   // ── Llenahuecos (Diego) ────────────────────────────────────────────────────
