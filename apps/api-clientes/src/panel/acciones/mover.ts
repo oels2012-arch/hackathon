@@ -5,6 +5,7 @@ import { CitaMovidaEsquema, type CitaMovida, type MoverCitaEntrada } from '@desk
 import { enSegundoPlano, FalloApi, porNegocio, validarSalida, type Fila } from '../../base';
 import { alCancelar } from '../../reservas/eventos';
 import { ahoraDe, iso, type Ctx } from '../comun';
+import { leerPlanLista } from '../../llenahuecos/plan';
 import { errorDeAccion } from './errores';
 
 const NUEVA = `
@@ -50,6 +51,7 @@ export async function moverCita(c: Ctx, citaId: string, e: MoverCitaEntrada): Pr
       cliente: { id: n.k_id, nombre: n.k_nombre }, lugar: n.l_id ? { id: n.l_id, nombre: n.l_nombre } : null,
     },
     antes: { id: m.r_vieja, inicio: iso(m.r_vieja_inicio), fin: iso(m.r_vieja_fin), persona_id: m.r_vieja_persona },
-    aviso_lista_espera: libera,
+    // Gratis no tiene lista automática (T-111): no prometer un aviso que no va a salir.
+    aviso_lista_espera: libera && (await leerPlanLista(c, String(m.r_negocio))).automatica,
   });
 }

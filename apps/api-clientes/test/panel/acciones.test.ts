@@ -36,7 +36,10 @@ async function montarConServicios(): Promise<Montaje> {
 // ── 1. Mover / reagendar ──────────────────────────────────────────────────────────────────────────────────────
 describe('mover / reagendar cita', () => {
   let m: Montaje;
-  beforeAll(async () => { m = await montarConServicios(); });
+  const ponerPlan = (plan: string) => m.comoDueno(
+    `INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, $2) ON CONFLICT (negocio_id) DO UPDATE SET plan = excluded.plan, estado = 'activa', prueba_hasta = NULL`, [A, plan]);
+  // Con plan de paga la lista de espera es automática (T-111); el caso Gratis va al final.
+  beforeAll(async () => { m = await montarConServicios(); await ponerPlan('pro'); });
   afterAll(async () => { await m.b.cerrar(); });
 
   const fila = async (id: string) => (await m.comoDueno<{
@@ -113,6 +116,21 @@ describe('mover / reagendar cita', () => {
     const b = CitaMovidaEsquema.parse(await r.json());
     expect(b.aviso_lista_espera).toBe(false);
     nueva = b.cita.id;
+  });
+
+  it('plan Gratis: libera la hora vieja pero NO promete aviso a la lista de espera (no es automática)', async () => {
+    await ponerPlan('gratis');
+    try {
+      const r = await post(m, `/panel/citas/${nueva}/mover`, { inicio: mx(HOY, '18:30') });
+      expect(r.status).toBe(200);
+      const b = CitaMovidaEsquema.parse(await r.json());
+      expect(b.aviso_lista_espera).toBe(false);
+      // Se regresa a las 17:15 para que las pruebas que siguen partan de la misma cita.
+      const de = CitaMovidaEsquema.parse(await (await post(m, `/panel/citas/${b.cita.id}/mover`, { inicio: mx(HOY, '17:15') })).json());
+      nueva = de.cita.id;
+    } finally {
+      await ponerPlan('pro');
+    }
   });
 
   it('reglas de crear: fuera de horario, hora pasada, sin cambio y cuerpo vacío → 400', async () => {
