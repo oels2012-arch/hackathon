@@ -35,10 +35,6 @@ import { mayuscula, numero, palabras } from '../palabras';
 import { citasDeUnDia, entidadDeTexto, esSerieDeTiempo, fechasDeSerie, fichaDe } from './detalle';
 import { useExplicando } from './explicando';
 import { FichaPlana, FichaViva, TablaViva } from './TablaViva';
-import { seccionDeRespuesta } from './tema';
-import { Capa3D } from '../tres/Capa3D';
-import { planPara } from '../tres/elegir';
-import { motorListo, precargar, tresPosible } from '../tres/estado';
 import './datosVivos.css';
 
 interface Props {
@@ -104,13 +100,6 @@ export function Respuesta(props: Props) {
   const v = palabras(d.negocio.vocabulario);
   const forma = useMemo(() => formaDe(r, d), [r, d]);
   const ahora = useMemo(() => new Date(), [r]); // eslint-disable-line react-hooks/exhaustive-deps
-  // T-055 · La coreografía 3D que acompaña a esta respuesta (rota para no repetir). Sin 3D: null (queda el CSS).
-  useEffect(() => { precargar(); }, []);
-  const plan = useMemo(() => {
-    if (quieto || !tresPosible() || !motorListo()) return null;
-    const dinero = (r.tipo === 'cifra' || r.tipo === 'grafica') && r.datos.unidad === 'dinero';
-    return planPara(r, { forma, tema: seccionDeRespuesta(r) ?? r.tono, dinero, protagonista: forma !== 'tabla' && forma !== 'lista' && forma !== 'sugeridas', conHueco: true });
-  }, [r, forma, quieto]);
 
   // La tabla: la de la respuesta o, si es una lista sencilla (nombres), una tabla de una columna.
   const tabla = r.tipo === 'lista' && forma === 'tabla'
@@ -158,9 +147,7 @@ export function Respuesta(props: Props) {
       data-explicando={explicando?.parte}
       style={{ '--t-grafico': `${tGrafico}s` } as CSSProperties}
     >
-      <Capa3D llave={`${pregunta}|${r.titulo}`} fase={fase} plan={plan} salida={SALIDA_MS - 20} />
       <TextoArmado como="p" className="respuesta__pregunta" texto={`“${pregunta}”`} retraso={T.pregunta} acento={false} />
-      {plan?.emblema && <span className="tres-emblema" aria-hidden="true" />}
       {/* La línea guía se traza de lado a lado al entrar (como en las escenas) y se apaga: une la salida con la entrada. */}
       <span className="respuesta__guia" aria-hidden="true" />
       <header className="respuesta__encabezado">
