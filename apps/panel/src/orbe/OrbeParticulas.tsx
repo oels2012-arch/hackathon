@@ -145,10 +145,6 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const ka = quieto || ent === undefined ? 1 : ent === 'espera' ? 0 : Math.min(1, (t - (armaDesde.current ?? t)) / ARMA_MS);
       const armando = ka < 1;
       if (armando !== ('armando' in caja.dataset)) { if (armando) caja.dataset.armando = ''; else delete caja.dataset.armando; }
-      // 12 dic · Al hablar el lienzo también se agranda hacia afuera: la esfera late y chispea sin chocar con la orilla
-      // (antes se recortaba y se veía cuadrada).
-      const amplio = !armando && (estadoRef.current === 'hablando' || luzHabla > 0.02);
-      if (amplio !== ('amplio' in caja.dataset)) { if (amplio) caja.dataset.amplio = ''; else delete caja.dataset.amplio; }
       const w = caja.clientWidth || c.clientWidth;
       // Mientras se arma, el lienzo es más grande que el orbe (las partículas llegan de afuera); W = lado del lienzo.
       const W = Math.max(w, c.clientWidth); // el lienzo siempre es más grande que el orbe: nada se recorta
@@ -218,7 +214,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       // Brillo: prendido = partículas más grandes y opacas; tenue = chicas y transparentes.
       // 12 dic · Hablando BRILLA: partículas más opacas y grandes, y más aún en cada sílaba.
       const alfaK = (1 + prendido * 0.25 + luzHabla * (0.35 + golpe * 0.5)) * (1 - tenue * 0.55);
-      const tamK = (1 + prendido * 0.18 + luzHabla * (0.12 + golpe * 0.55)) * (1 - tenue * 0.3);
+      const tamK = (1 + prendido * 0.18 + luzHabla * (0.08 + golpe * 0.4)) * (1 - tenue * 0.3);
       // El cursor dentro del lienzo empuja a las partículas cercanas (reaccionan a él).
       let ux = -1e4, uy = -1e4;
       if (cursor && cerca) { const rr = c.getBoundingClientRect(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
@@ -334,7 +330,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       if (!quieto) raf = requestAnimationFrame(dibujar);
     };
     raf = requestAnimationFrame(dibujar);
-    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz'); delete caja.dataset.amplio; };
+    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz'); };
   }, [chico, quieto, volumen]);
 
   // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel (envolvente lenta).
