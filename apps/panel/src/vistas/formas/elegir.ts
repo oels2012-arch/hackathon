@@ -94,12 +94,33 @@ export function huella(texto: string): number {
   return h >>> 0;
 }
 
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[¿?¡!.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
+
 /**
- * La forma para ESTA pregunta: rota de forma determinista por la pregunta y nunca repite la forma de la respuesta
- * anterior si hay otra que le quede bien al dato. Pura.
+ * Segunda parte del pendiente 6 · La forma que PIDE la pregunta concreta (lo que se preguntó manda):
+ * margen / qué tan llena → medidor · quién o qué vende más → ranking · citas de hoy → línea del día ·
+ * día más fuerte / cuándo vendo más → mapa de calor · ¿cómo voy? → tendencia · contra la semana pasada → antes → ahora.
+ * null = la pregunta no pide una forma (rota como siempre). Pura.
+ */
+export function formaPedida(pregunta: string): Forma | null {
+  const t = sinAcentos(pregunta);
+  if (/\bmargen\b|\bque tan (?:llen|ocupad)|\bocupacion\b/.test(t)) return 'medidor';
+  if (/\b(?:dia mas fuerte|mejor dia|dias? fuertes?)\b|\b(?:que dia|cuando|a que hora|que hora|que horario|en que horario)\b.*\bvend\w*\s+mas\b/.test(t)) return 'calor';
+  if (/\b(?:quien|quienes|que|cual|cuales)\b.*\b(?:vend\w*|gan\w*|dej\w*|pid\w*|factur\w*)\s+mas\b|\blo mas vendido\b|\bmas vendid|\bmas pedid|\bmas popular|\branking\b/.test(t)) return 'ranking';
+  if (/\b(?:citas?|quien viene|quienes vienen)\b.*\bhoy\b|\bhoy\b.*\bcitas?\b/.test(t)) return 'linea-dia';
+  if (/\b(?:vs|versus|contra)\b|\b(?:que|a) (?:la semana pasada|el mes pasado|ayer)\b|\bmas que (?:la|el|ayer)\b/.test(t)) return 'antes-ahora';
+  if (/\bcomo (?:voy|vamos|va el negocio|va mi negocio|me va|nos va)\b|\btendencia\b|\bmes (?:a|por) mes\b/.test(t)) return 'linea';
+  return null;
+}
+
+/**
+ * La forma para ESTA pregunta: si la pregunta pide una forma que le queda al dato, esa; si no, rota de forma
+ * determinista por la pregunta y nunca repite la forma de la respuesta anterior si hay otra que le quede bien. Pura.
  */
 export function elegirForma(r: RespuestaCompleta, d: Datos, pregunta: string, anterior?: Forma | null): Forma {
   const opciones = formasPosibles(r, d);
+  const pedida = formaPedida(pregunta);
+  if (pedida && opciones.includes(pedida)) return pedida;
   if (opciones.length === 1) return opciones[0]!;
   let i = huella(pregunta) % opciones.length;
   if (opciones[i] === anterior) i = (i + 1) % opciones.length;

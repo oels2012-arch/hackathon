@@ -85,15 +85,14 @@ describe('rotación determinista: dos preguntas seguidas del mismo tipo → form
     for (const p of PREGUNTAS) expect(elegirForma(r(p), d, p)).toBe(elegirForma(r(p), d, p));
     expect(huella('¿Cuánto vendí?')).toBe(huella('cuanto vendi'));
   });
-  it('pares del mismo tipo, uno tras otro, nunca repiten', () => {
+  it('pares del mismo tipo, uno tras otro, nunca repiten (si la pregunta no pide una forma concreta)', () => {
     const pares: [string, string][] = [
       ['¿Cuánto vendí esta semana?', '¿Cuánto vendí este mes?'],
       ['¿Cuánto vendí este mes?', '¿Cuál es mi ticket promedio?'],
+      ['¿Cuál es mi ticket promedio?', '¿Cuánto llevo hoy?'],
       ['¿Cuánto vendí ayer?', '¿Cuánto vendí cada día este mes?'],
       ['¿Quién vendió más esta semana?', '¿Cuáles son mis gastos?'],
-      ['¿Qué es lo más vendido?', '¿Quién vendió más esta semana?'],
-      ['¿Cuál es mi margen neto este mes?', '¿Cuál es mi margen neto este mes, otra vez?'],
-      ['¿Qué citas tengo hoy?', '¿Cuántas citas tengo hoy?'],
+      ['¿Cuántas citas me cancelaron?', '¿Cuántas citas me cancelaron este mes?'],
     ];
     for (const [a, b] of pares) {
       const fa = elegirForma(r(a), d, a);

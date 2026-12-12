@@ -46,6 +46,7 @@ import { Respuesta } from '../vistas/Respuesta';
 import { escenaDeSeccion, seccionDeRespuesta } from '../vistas/tema';
 import { preguntar as preguntarAlCatalogo } from '../orbe/catalogo';
 import { entender } from '../voz/entender';
+import { respuestaConcreta } from '../vistas/formas/concreta';
 import { contextoDemo, esDePaga } from './acciones';
 import { respuestaLocal } from '../asistente/enrutar';
 import { FIJAS } from '../voz/respuestas';
@@ -315,7 +316,12 @@ export function App() {
       if (performance.now() - ultimaLocal.current > 5000) irA(ESCENA_DE_VISTA[vista]);
       return 'Listo, ya está en pantalla.';
     },
-    alOir: (t) => { if (cerebro.mostrarSolo(t)) ultimaLocal.current = performance.now(); },
+    alOir: (t) => {
+      // Pendiente 6 (2.ª parte) · Lo que se oye y es una pregunta concreta se pinta con su forma (no la escena).
+      const c = !esDePaga(t) ? respuestaConcreta(t, fuente.datos()) : null;
+      if (c) { setRespuesta({ r: c.r, pregunta: t }); setConexiones(false); setPaginaCitas(false); if (escena === null) ir(ESCENA_INICIO); ultimaLocal.current = performance.now(); return; }
+      if (cerebro.mostrarSolo(t)) ultimaLocal.current = performance.now();
+    },
     mostrarEscena: (e, d) => { setDatos(d); setRespuesta(null); setConexiones(false); setPaginaCitas(false); setClave((c) => c + 1); ir(e); ultimaLocal.current = performance.now(); }, // T-054
     // Auditoría 11 dic (prompt injection): la voz NO contesta el aviso. Solo lo enseña; el sí o el no es un toque del
     // dueño en "Sí, dáselo" / "No" (los agentes proponen, el dueño decide). `avisar` se ignora a propósito.
@@ -357,11 +363,21 @@ export function App() {
    */
   const preguntar = useCallback((t: string) => {
     interactuo.current = true;
-    if (DEMO !== 'pro') { cerebro.escribir(t); return; }
     const e = entender(t, contextoDemo(idSeccion));
     const paga = esDePaga(e.normal);
     const [i0] = e.intenciones;
     const orden = e.ok && e.intenciones.some((i) => ES_ORDEN.has(i.id) || (i.datos.accion !== undefined && i.datos.accion !== 'consultar'));
+    // Pendiente 6 (2.ª parte) · La pregunta CONCRETA ("¿cuál es mi margen?", "¿quién vendió más?", "¿qué citas hay
+    // hoy?", "¿cuál es mi día más fuerte?", "¿cómo voy?", "…contra la semana pasada") se contesta con SU forma, no con
+    // la escena de la sección. Las órdenes y la navegación por secciones siguen igual.
+    const concreta = !orden && !paga ? respuestaConcreta(t, fuente.datos()) : null;
+    if (concreta) {
+      setRespuesta({ r: concreta.r, pregunta: t }); setConexiones(false); setPaginaCitas(false);
+      if (escena === null) ir(ESCENA_INICIO);
+      if (DEMO === 'pro' && !topado && !asistente.vozCaida) void asistente.decir(concreta.r.frase);
+      return;
+    }
+    if (DEMO !== 'pro') { cerebro.escribir(t); return; }
     // Configuración "a secas" (precios, horario, servicios): la escena dice "Aquí está tu configuración", no lo preguntado.
     const generica = e.ok && e.intenciones.length === 1 && i0?.id === 'config.inicio' && !i0.datos.accion
       && (!i0.datos.opcion || ['servicios', 'negocio', 'equipo'].includes(i0.datos.opcion)) && !(i0.datos.servicio && /\b(?:cuesta|vale|precio)/i.test(t));

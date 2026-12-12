@@ -55,6 +55,18 @@ export function intencionPregunta(pregunta: string, d: Datos, ahora: Date = new 
   if (/\b(?:quien sigue|que sigue|a quien le toca|quien le toca|siguiente cita|proxima cita|quien viene ahora)\b/.test(t)) {
     return { consulta: 'proximas_citas', persona_id: persona?.id };
   }
+  // Pendiente 6 (2.ª parte) · "¿Cuándo / a qué hora vendo más?": el promedio por día de la semana (mapa de calor),
+  // no lo vendido hoy.
+  if (/\b(?:cuando|a que hora|que hora|que horario|en que horario)\b.*\bvend\w*\s+mas\b/.test(t)) return { consulta: 'mejor_dia' };
+  // "¿Vendí más que la semana pasada?", "¿cuánto llevo hoy vs ayer?", "¿cómo voy contra el mes pasado?": lo de AHORA
+  // contra lo de antes (el catálogo contestaba solo el periodo de antes).
+  const contra = /\b(?:vs|versus|contra|que|a)\s+(?:la semana pasada|el mes pasado|ayer)\b/.exec(t);
+  if (contra && (DINERO.test(t) || /\bcomo (?:voy|vamos)\b/.test(t))) {
+    const antes = contra[0];
+    return { consulta: 'ventas_total', periodo: /semana/.test(antes) ? 'semana' : /mes/.test(antes) ? 'mes' : 'hoy', persona_id: persona?.id };
+  }
+  // "¿Cómo voy?", "¿cómo va el negocio?" (sin día): la tendencia de los últimos meses.
+  if (/^(?:y )?como (?:voy|vamos|va el negocio|va mi negocio|me va|nos va)(?: en general)?$/.test(t)) return { consulta: 'resumen_negocio' };
   // "¿Cuál es el servicio más pedido / más popular?"
   if (/\bmas (?:pedid|solicitad|popular)/.test(t)) return { consulta: 'servicio_top', periodo: /\bsemana\b/.test(t) ? 'semana' : 'mes' };
   // "¿Quién atiende más clientes?" → qué tan llena va la agenda de cada quien.
