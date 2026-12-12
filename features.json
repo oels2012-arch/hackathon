@@ -336,12 +336,17 @@
       "owner": "infra",
       "module": "cimientos",
       "title": "Base para cobro y conexiones: plan del negocio + Stripe, conexiones de Composio por negocio, histórico de cambios (antes → después)",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "HIGH",
       "priority": "P1",
       "lane": [
-        "db/",
-        "apps/api-clientes/src/base/"
+        "db/clientes/migraciones/0801_cobro_conexiones_historial.sql",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md",
+        "apps/api-clientes/src/base/",
+        "apps/api-clientes/src/index.ts",
+        "apps/api-clientes/env.d.ts",
+        "apps/api-clientes/test/"
       ],
       "depends_on": [
         "T-010"
