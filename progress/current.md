@@ -41,3 +41,4 @@
 - **Migraciones nuevas sin aplicar en Neon:** 0201, 0301, 0401, 0501 y `db/interno/0601`. Antes de aplicar en `dev`, revisar con Diego.
 - Diego aún no da el sí a adr/0007 (OpenRouter); el puerto IA del back ya es neutral al proveedor.
 - **Panel T-030 (11 dic noche):** publicado en https://deskathon-panel.deskathon-clientes.workers.dev con datos de ejemplo. Asistente real en ElevenLabs (`agent_2801m9kr7mgheqrvwst1360z4yk8`, voz IQUORA `5Fn67DOUB7bmJYb8tMaH`, LLM claude-haiku-5-5) con 3 client tools; texto probado en la nube (~1 s, cifras exactas). Voz con micrófono: falta prueba humana. Eddy decidió: el **alta la hacemos nosotros** (antes Diego) y en el panel se dice **Reagendamiento**. Pendiente: loader, alta por voz/texto, candado de dominio del agente, cambiar LLM a OpenRouter cuando esté T-012.
+- **Traspaso de la sesión panel (11 dic noche):** ver `progress/handoff-panel.md` (alta por subagente, Whisper + voz IQUORA, motion graphics, tipografía).
