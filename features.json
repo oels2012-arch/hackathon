@@ -146,7 +146,7 @@
       "owner": "claude",
       "module": "cimientos",
       "title": "Candado en tabla alta: la app no cambia paso/version/publicado_en/negocio_id; publicar_alta se niega si el negocio ya estuvo publicado + tests",
-      "status": "in_progress",
+      "status": "review",
       "risk_level": "HIGH",
       "priority": "P1",
       "lane": [
@@ -157,7 +157,8 @@
       "depends_on": [
         "T-014"
       ],
-      "spec": "db/clientes/MAPEO.md"
+      "spec": "db/clientes/MAPEO.md",
+      "evidencia": "db 37/37 en dev; api-clientes 598/598; revisor independiente APROBAR. Pendiente: quitar transiciones a \"lugares\" (0602:69-71), distinguir AL423 en pausa (avance.ts:81), candado en archivo/alta_dato"
     },
     {
       "id": "T-020",
