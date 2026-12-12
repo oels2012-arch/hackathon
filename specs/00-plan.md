@@ -8,9 +8,9 @@ Resumen para presentar: `docs/arranque-equipo.md` · Producto: `PRODUCT.md` · D
 |---|---|---|---|---|---|---|---|
 | 0 | **Cimientos** | — | `base/` (router, BD, errores, correlation ID, sesión del dueño) | negocio, persona, servicio, horario, cliente | — | Claude (sesión infraestructura) | 🔴 primero |
 | 1 | **Reservas** | `apps/reservas` | `reservas/` (disponibilidad, crear y cancelar cita) | cita (sin traslapes) | — | Diego | 🔴 |
-| 2 | **Alta platicada** | `apps/panel/src/alta/` | `alta/`, `lector/` | alta (avance), archivo | Lector + Configurador | Diego | 🔴 |
+| 2 | **Alta platicada** | `apps/panel/src/alta/` | `alta/`, `lector/` | alta (avance), archivo | Lector + Configurador | Eddy (pantalla + modo alta) · Diego (Lector) — cambio 11 dic | 🔴 |
 | 3 | **Panel del cliente** | `apps/panel` (orbe + 4 esquinas) | `panel/` (vistas + pregunta → pantalla) | solo lee | Agente del panel | Eddy | 🔴 |
-| 4 | **Llenahuecos** | el aviso se ve en `apps/panel` (lo pinta Eddy) | `llenahuecos/` | lista_espera, oferta | Llenahuecos | Diego | 🔴 |
+| 4 | **Actualizar lista de espera** (antes "llenahuecos"; solo planes de paga, adr/0008) | el aviso se ve en `apps/panel` (lo pinta Eddy) | `llenahuecos/` | lista_espera, oferta | Llenahuecos | Diego | 🔴 |
 | 5 | **Web de presentación** | `apps/web` | — | — | — | Eddy | 🟡 |
 | 6 | **Panel interno** | `apps/interno` | `apps/api-interna` (+ aviso firmado desde clientes) | negocio_registrado, evento (base interna) | — | Diego | 🟢 si alcanza |
 | 7 | **Video** | `video/` | — | — | — | Eddy | 🔴 |
@@ -20,16 +20,21 @@ Resumen para presentar: `docs/arranque-equipo.md` · Producto: `PRODUCT.md` · D
 |---|---|---|---|---|---|
 | **Asistente del dueño** — núcleo (voz/texto + ElevenLabs + enrutador de herramientas) | Sí | Externo (habla con el dueño) | Un solo agente; entiende y llama herramientas | **Eddy** | ✅ |
 | Asistente — modo **panel** (herramientas: mostrar vista, responder cifra/gráfica/lista) | Sí (misma llamada) | Externo | La pregunta se vuelve pantalla | **Eddy** | ✅ |
-| Asistente — modo **alta** (herramientas: guardar dato, pedir archivo, siguiente pregunta, aplicar plantilla de giro) | Sí (misma llamada) | Externo | Guía el alta; solo pregunta lo que falta | **Diego** | ✅ |
+| Asistente — modo **alta** (herramientas: guardar dato, pedir archivo, siguiente pregunta, aplicar plantilla de giro, avanzar/publicar T-105) | Sí (misma llamada) | Externo | Guía el alta; solo pregunta lo que falta | **Eddy** (herramientas de back T-105: Diego) | ✅ |
 | **Lector** | Sí (foto/PDF); Excel sin IA | Interno | Saca servicios, precios, horarios y clientes de un archivo | **Diego** | ✅ |
 | Lista "qué falta" del alta + plantillas por giro | No | Interno | Regla: compara la ficha con lo obligatorio; plantilla da palabras y ejemplos | **Diego** | ✅ |
 | **Llenahuecos** | No | Interno (automatización) | Cancelación → candidatos de la lista de espera por servicio/horario/orden → el dueño aprueba | **Diego** (aviso lo pinta Eddy) | ✅ |
 | Recordatorios | No | Interno | Mensaje un día antes | — | ❌ después (Meta) |
-| Recepcionista WhatsApp | Sí | Externo (cliente final) | Contesta y agenda | — | ❌ después (Meta) |
+| Chatbot WhatsApp/Instagram (plan Negocio, adr/0008; antes "Recepcionista") | Sí | Externo (cliente final) | Contesta y agenda | Diego (T-090/T-091) | ❌ después; ADR nuevo por adr/0006 |
 **Orden para construirlos sin cruzarse:** 1) contrato de herramientas en `apps/shared/src/herramientas.ts` (infraestructura, ya) → 2) Eddy: núcleo del asistente + modo panel en `apps/panel/src/asistente/` → 3) Diego: modo alta (sus herramientas en `apps/panel/src/alta/`) + Lector + reglas, enchufándose al núcleo. Un solo agente en ElevenLabs, dos modos.
 Regla: los agentes proponen, el dueño decide lo importante.
 
 Design system (`design-system/`, Eddy) va antes de las pantallas. Archivos subidos: R2 `deskathon-archivos` (cuenta clientes).
+
+## 1b. Quién publica (Eddy, 12 dic madrugada)
+- **Neon `main` (producción) y `deskathon-api-clientes`:** solo la sesión de infraestructura, desde `main`, antes del congelado de las 9:00, con `init.sh` verde y revisor independiente. Orden: rol `app_stripe` → migraciones 0001→0804.
+- **Diego:** migra y prueba en Neon `dev`; publica `deskathon-reservas` (y su `apps/interno`/`api-interna` en la cuenta Interno).
+- **Panel y web:** las sesiones de Eddy.
 
 ## 2. Dónde vive cada cosa
 | Pieza | Cuenta Cloudflare | Base Neon |
