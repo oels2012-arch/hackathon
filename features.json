@@ -151,7 +151,8 @@
         "T-010",
         "T-001"
       ],
-      "spec": "specs/T-030/"
+      "spec": "specs/T-030/",
+      "evidencia": "74 tests panel; capturas 390/1440 día/noche; asistente ElevenLabs probado por texto en https://deskathon-panel.deskathon-clientes.workers.dev"
     },
     {
       "id": "T-040",

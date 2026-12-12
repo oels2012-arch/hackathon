@@ -32,3 +32,4 @@
 - Aprobar spec T-050 (web) y contestar las 5 preguntas del loader.
 - Guion del video T-070 antes de gastar créditos.
 - Pedir a Diego: sí a `apps/shared/src/vistas.ts` (T-030 #1) y a adr/0007.
+- **Panel T-030 (11 dic noche):** publicado en https://deskathon-panel.deskathon-clientes.workers.dev con datos de ejemplo. Asistente real en ElevenLabs (`agent_2801m9kr7mgheqrvwst1360z4yk8`, voz IQUORA `5Fn67DOUB7bmJYb8tMaH`, LLM claude-haiku-5-5) con 3 client tools; texto probado en la nube (~1 s, cifras exactas). Voz con micrófono: falta prueba humana. Eddy decidió: el **alta la hacemos nosotros** (antes Diego) y en el panel se dice **Reagendamiento**. Pendiente: loader, alta por voz/texto, candado de dominio del agente, cambiar LLM a OpenRouter cuando esté T-012.
