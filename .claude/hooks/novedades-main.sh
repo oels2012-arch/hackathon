@@ -15,8 +15,13 @@ nuevos=$(git log --format='%h %an: %s' HEAD..origin/main 2>/dev/null | head -10)
 [ -z "$nuevos" ] && exit 0
 n=$(git rev-list --count HEAD..origin/main)
 
+recados=$(git diff --name-only HEAD...origin/main 2>/dev/null | grep -E '^(progress/current\.md|progress/history\.md|features\.json|AGENTS\.md|DESIGN\.md|apps/shared/)' | tr '\n' ' ')
+leer=""
+[ -n "$recados" ] && leer="
+Cambiaron archivos de coordinación ($recados). Después de traer main, lee en progress/current.md las secciones con 📣 dirigidas a quien usa esta sesión (Eddy o Diego) y lo nuevo al final de progress/history.md; si cambió apps/shared, revisa que tu carril siga compilando. Resume al usuario en 2 líneas lo que le toca."
+
 contexto="Hay $n cambio(s) nuevos en main que esta carpeta no tiene:
-$nuevos
+$nuevos$leer
 Antes de seguir: si no hay cambios sin guardar, trae main (git pull --rebase origin main; en una pestaña con rama: git rebase origin/main). Después de traer, corre npm install si cambió algún package.json. Si hay choque, avisa al usuario en palabras simples. Díselo al usuario en una línea."
 jq -n --arg e "$evento" --arg c "$contexto" --arg m "↓ $n cambio(s) nuevos en main" \
   '{systemMessage: $m, hookSpecificOutput: {hookEventName: $e, additionalContext: $c}}'
