@@ -16,6 +16,7 @@ import { Orbe } from '../orbe/Orbe';
 import { regresarOrbe, senalar, volarOrbeA } from '../orbe/vuelo';
 import { Aviso, textoAviso } from '../aviso/Aviso';
 import { Historico } from '../historico/Historico';
+import { AltaEnPanel } from '../pendientes/AltaEnPanel';
 import { anotarCambio } from '../historico/registro';
 import { CarrilTareas } from '../tareas/CarrilTareas';
 import { Chispas } from '../tareas/Chispas';
@@ -378,6 +379,7 @@ export function App() {
         {!reposo && <Orbe {...propsOrbe} modo="dock" />}
       </footer>
       <Historico />
+      <AltaEnPanel vocabulario={negocio.vocabulario} listo={!cargando} />
 
       <Chispas />
       <Barrido seccion={idSeccion} />

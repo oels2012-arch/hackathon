@@ -617,6 +617,23 @@
         "apps/panel/test/",
         "progress/capturas/"
       ]
+    },
+    {
+      "id": "T-046",
+      "title": "Alta dentro del panel: voz o texto la primera vez, \"Para después\" en cada pregunta, aviso discreto de pendientes que abre el modo onboarding a pantalla completa, ventana para arrastrar archivos",
+      "status": "done",
+      "owner": "claude",
+      "risk_level": "LOW",
+      "priority": "P1",
+      "spec": "specs/T-046-alta-en-panel/",
+      "approved_by": "eddy (12 dic: hacer todo esto)",
+      "lane": [
+        "apps/panel/src/pendientes/",
+        "apps/panel/src/alta/useVozPlatica.ts",
+        "apps/panel/src/app/App.tsx",
+        "apps/panel/test/t046-pendientes.test.ts",
+        "progress/capturas/"
+      ]
     }
   ]
 }

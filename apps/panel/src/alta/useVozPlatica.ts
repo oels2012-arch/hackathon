@@ -43,6 +43,10 @@ interface Opciones {
   alOir: (texto: string) => Promise<unknown>;
   bloqueado: boolean;
   alGastarVoz?: (segundos: number) => void;
+  /** T-046: false = sin boca (demo Gratis): la pregunta solo se muestra y se escucha la respuesta. */
+  boca?: boolean;
+  /** T-046: true mientras no hay que cortar por silencio (p. ej. la ventana de archivos está abierta). */
+  paciencia?: () => boolean;
 }
 
 export function useVozPlatica(op: Opciones) {
@@ -90,6 +94,7 @@ export function useVozPlatica(op: Opciones) {
 
   /** Dice la frase con la voz IQUORA y espera a que termine (o un tiempo de sobra). */
   const decir = useCallback(async (frase: string) => {
+    if (opRef.current.boca === false) { await new Promise((ok) => setTimeout(ok, 400)); return; }
     const s = await abrirBoca();
     const t0 = performance.now();
     await new Promise<void>((ok) => {
@@ -132,7 +137,11 @@ export function useVozPlatica(op: Opciones) {
       setOido('');
       const t = await oir();
       if (!activaRef.current) break;
-      if (!t) { if (++silencios >= 2) break; continue; }
+      if (!t) {
+        if (++silencios >= 2 && !opRef.current.paciencia?.()) break;
+        await new Promise((ok) => setTimeout(ok, 500)); // si el oído se corta solo, no gira en vacío
+        continue;
+      }
       silencios = 0;
       setEstado('pensando');
       await opRef.current.alOir(t);
@@ -153,7 +162,8 @@ export function useVozPlatica(op: Opciones) {
         const permiso = await navigator.mediaDevices.getUserMedia({ audio: true });
         permiso.getTracks().forEach((x) => x.stop());
       }
-      await abrirBoca();
+      if (opRef.current.boca !== false) await abrirBoca();
+      else if (!hayOido()) throw new Error('sin oído');
       void ciclo();
     } catch {
       await cerrar();

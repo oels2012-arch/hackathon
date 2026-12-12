@@ -274,3 +274,9 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - **Lista de espera automática solo en planes de paga — ya en main local** (antes "SIN unir"; ahora sí, con la semilla `0501_demo_pro.sql` de infraestructura El Güero sigue en Pro). Lee el plan con la misma regla de `plan/almacen.ts` (`pruebaVencida`: prueba vencida sin cobro = Gratis). Pruebas ajustadas al plan `negocio` (ya no `pro_recepcionista`) y a la semilla. Para el panel: si `GET /llenahuecos/avisos` trae `no_ofrecido_por_plan`, pintar candado/paywall.
 - **Pantalla interno:** sin "huecos": dice "citas recuperadas con la lista de espera".
 - **No hice:** límite de personas/sucursales (es de infraestructura, 0805), ni publicar api-clientes ni tocar Neon de producción.
+
+## T-046 · Alta dentro del panel (12 dic, subagente)
+- Primera vez en /pro, /gratis o el panel: se abre el modo onboarding (¿hablando o escribiendo?); cada pregunta con "Para después"; las que piden archivo abren la ventana de arrastrar / tocar para elegir.
+- Lo saltado queda como "Te faltan N cosas" (arriba a la izquierda en celular, abajo a la izquierda en escritorio); al tocarlo, pantalla completa con solo lo pendiente.
+- Demo: todo vive en el navegador (`yakedo.alta-panel.v1.<pro|gratis|panel>`). `?alta=no` no lo ofrece (útil para capturas y el video).
+- No requiere publicar api-clientes. Capturas `progress/capturas/t046-*`.

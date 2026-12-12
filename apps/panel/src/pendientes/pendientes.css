@@ -1,0 +1,154 @@
+/*
+ * T-046 · Alta dentro del panel. Solo variables de tokens.css. Sin cards, sin cajas pesadas, sin círculos
+ * decorativos, nada menor a 16 px. Móvil primero; Safari iPhone (dvh + safe-area).
+ */
+
+/* ── Partecita discreta de pendientes ───────────────────────── */
+.pendientes {
+  position: fixed; z-index: 23;
+  left: var(--margen-lado); top: calc(env(safe-area-inset-top) + 4.25rem);
+  display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: var(--esp-2); row-gap: var(--esp-1);
+  padding: var(--esp-2) 0; min-height: 2.75rem; border: 0; background: transparent; cursor: pointer;
+  color: var(--color-texto); font: inherit; font-size: var(--texto-m); font-weight: var(--peso-medio);
+  animation: pendientes-entra var(--dur-lenta) var(--curva-entra) both;
+}
+.pendientes__texto { grid-row: 1; }
+.pendientes__flecha { grid-row: 1; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--dur-rapida) var(--curva-entra); }
+.pendientes:hover .pendientes__flecha, .pendientes:focus-visible .pendientes__flecha { translate: 3px 0; }
+.pendientes__linea { grid-column: 1 / -1; grid-row: 2; display: block; height: 3px; border-radius: var(--radio-total); background: var(--color-linea); overflow: hidden; }
+.pendientes__linea > span { display: block; height: 100%; background: var(--color-acento); transform-origin: left center; transition: transform var(--dur-lenta) var(--curva-entra); }
+/* En celular solo vive en el inicio (con escena arriba van las subsecciones) */
+.panel[data-modo='escena'] .pendientes { display: none; }
+@media (min-width: 48rem) {
+  .pendientes { top: auto; bottom: calc(var(--esp-6) + env(safe-area-inset-bottom)); }
+  .panel[data-modo='escena'] .pendientes { display: inline-grid; }
+}
+@keyframes pendientes-entra { from { opacity: 0; translate: 0 var(--esp-3); } }
+
+/* ── Modo onboarding a pantalla completa ────────────────────── */
+.modo-alta {
+  position: fixed; inset: 0; z-index: 80; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; grid-template-rows: auto auto 1fr;
+  background: var(--color-fondo); color: var(--color-texto);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.modo-alta::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 45% at 12% 8%, var(--fondo-luz-1), transparent 70%),
+    radial-gradient(55% 45% at 92% 92%, var(--fondo-luz-2), transparent 70%),
+    radial-gradient(40% 35% at 85% 15%, var(--fondo-luz-3), transparent 70%);
+}
+.modo-alta__barra {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3);
+  padding: calc(env(safe-area-inset-top) + var(--esp-3)) var(--margen-lado) var(--esp-3);
+}
+.modo-alta__marca { margin: 0; font-family: var(--letra-texto); font-size: var(--texto-m); font-weight: var(--peso-medio); color: var(--color-texto-suave); }
+.modo-alta__der { display: flex; align-items: center; gap: var(--esp-2); margin-inline-start: auto; }
+.modo-alta:focus { outline: none; }
+@media (max-width: 30rem) { .modo-alta[data-fase='pregunta'] .modo-alta__marca { display: none; } }
+.modo-alta__cerrar, .modo-alta__cambiar {
+  border: 0; background: transparent; color: var(--color-texto-suave); font: inherit; font-size: var(--texto-m);
+  min-height: 2.75rem; padding: var(--esp-2); cursor: pointer; white-space: nowrap; transition: color var(--dur-rapida);
+}
+.modo-alta__cerrar:hover, .modo-alta__cambiar:hover { color: var(--color-texto); }
+.modo-alta__cambiar { color: var(--color-acento); font-weight: var(--peso-medio); }
+.modo-alta__avance { height: 3px; margin-inline: var(--margen-lado); border-radius: var(--radio-total); background: var(--color-linea); overflow: hidden; }
+.modo-alta__avance > span { display: block; height: 100%; background: var(--color-acento); transform-origin: left center; transition: transform var(--dur-lenta) var(--curva-entra); }
+
+.modo-alta__centro { display: grid; place-items: center; padding: var(--esp-6) var(--margen-lado) var(--esp-7); min-height: 0; }
+.modo-alta__paso { width: min(100%, 44rem); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--esp-5); }
+.modo-alta__tema { margin: 0; font-family: var(--letra-texto); font-size: var(--texto-l); color: var(--color-texto-suave); }
+.modo-alta__pregunta {
+  margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-xl); font-weight: var(--peso-fuerte);
+  letter-spacing: var(--tracking-titulo); line-height: 1.12; text-wrap: balance;
+}
+.modo-alta__opciones { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-3); }
+.modo-alta__forma { animation: none; }
+.modo-alta__archivo { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--esp-3); }
+.modo-alta__archivo svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.modo-alta__recibidos { flex-basis: 100%; margin: 0; font-size: var(--texto-m); color: var(--color-bien); font-weight: var(--peso-medio); }
+.modo-alta__cuenta { margin: 0; font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); }
+.modo-alta .boton--grande, .ventana .boton--grande {
+  min-height: 3.25rem; padding-inline: var(--esp-6); font-size: var(--texto-m);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); cursor: pointer;
+}
+.modo-alta .boton--principal.boton--grande, .ventana .boton--principal.boton--grande { color: var(--color-fondo); }
+
+/* Orbe en modo voz (el protagonista de la plática) */
+.modo-alta__orbe { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); }
+.modo-alta__bola {
+  position: relative; border: 0; padding: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  width: clamp(8rem, 30vw, var(--orbe-escenario)); aspect-ratio: 1; transition: transform var(--dur-media) var(--curva-entra);
+}
+.modo-alta__bola:hover { transform: scale(1.03); }
+.modo-alta__bola:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 6px; }
+.modo-alta__oido { margin: 0; min-height: 1.5em; font-size: var(--texto-m); color: var(--color-texto); font-weight: var(--peso-medio); max-width: 32ch; }
+
+/* ¿Hablando o escribiendo? Dos formas grandes, sin tarjetas: ícono de línea + nombre + nota */
+.modo-alta__formas { display: grid; grid-template-columns: 1fr; gap: var(--esp-4); width: 100%; margin-top: var(--esp-3); }
+.forma {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--esp-4); align-items: center; text-align: left;
+  padding: var(--esp-4) 0; border: 0; border-top: 1px solid var(--color-linea); background: transparent; color: var(--color-texto); font: inherit; cursor: pointer;
+}
+.forma svg { grid-row: 1 / 3; width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--dur-media) var(--curva-entra), color var(--dur-rapida); }
+.forma__nombre { font-family: var(--letra-titulo); font-size: var(--texto-l); font-weight: var(--peso-fuerte); letter-spacing: var(--tracking-titulo); }
+.forma__nota { font-size: var(--texto-m); color: var(--color-texto-suave); }
+.forma:hover svg, .forma:focus-visible svg { color: var(--color-acento); translate: 0 -3px; }
+.forma:hover .forma__nombre { color: var(--color-acento); }
+@media (min-width: 48rem) {
+  .modo-alta__formas { grid-template-columns: 1fr 1fr; gap: var(--esp-6); }
+  .forma { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: var(--esp-2); padding: var(--esp-5) 0; }
+  .forma svg { grid-row: auto; width: 3rem; height: 3rem; }
+}
+
+/* "Para después": discreto, con flechita */
+.despues {
+  display: inline-flex; align-items: center; gap: var(--esp-2); min-height: 2.75rem; padding: var(--esp-2) var(--esp-3);
+  border: 0; background: transparent; color: var(--color-texto-suave); font: inherit; font-size: var(--texto-m); font-weight: var(--peso-medio); cursor: pointer;
+  transition: color var(--dur-rapida);
+}
+.despues svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--dur-rapida) var(--curva-entra); }
+.despues:hover { color: var(--color-texto); }
+.despues:hover svg, .despues:focus-visible svg { translate: 3px 0; }
+
+.modo-alta__palomita { width: 4.5rem; height: 4.5rem; fill: none; stroke: var(--color-bien); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── Ventana para arrastrar archivos ────────────────────────── */
+.ventana {
+  position: fixed; inset: 0; z-index: 85; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; place-items: center; padding: calc(env(safe-area-inset-top) + var(--esp-5)) var(--margen-lado) calc(env(safe-area-inset-bottom) + var(--esp-5));
+  background: radial-gradient(60% 45% at 12% 8%, var(--fondo-luz-1), transparent 70%), radial-gradient(55% 45% at 92% 92%, var(--fondo-luz-2), transparent 70%), var(--color-fondo);
+  transition: background-color var(--dur-media) var(--curva-entra);
+}
+/* Al arrastrar encima: el fondo se tiñe y aparece el borde punteado de "aquí" (solo mientras arrastras) */
+.ventana::after {
+  content: ''; position: fixed; inset: var(--esp-4); border: 2px dashed transparent; border-radius: var(--radio-l); pointer-events: none;
+  transition: border-color var(--dur-media), inset var(--dur-media) var(--curva-entra);
+}
+.ventana[data-encima] { background: var(--tono-ventas-suave); }
+.ventana[data-encima]::after { border-color: var(--color-acento); inset: var(--esp-3); }
+.ventana__centro { width: min(100%, 36rem); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--esp-4); }
+.ventana__icono { width: 4.5rem; height: 4.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--dur-media) var(--curva-entra), color var(--dur-rapida); }
+.ventana[data-encima] .ventana__icono { color: var(--color-acento); translate: 0 calc(var(--esp-2) * -1); }
+.ventana__titulo { margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-xl); font-weight: var(--peso-fuerte); letter-spacing: var(--tracking-titulo); line-height: 1.12; text-wrap: balance; }
+.ventana__ayuda { margin: 0; font-size: var(--texto-m); color: var(--color-texto-suave); }
+.ventana__elegir { margin-top: var(--esp-2); }
+.ventana__lista { list-style: none; margin: 0; padding: 0; width: min(100%, 28rem); display: flex; flex-direction: column; }
+.ventana__archivo {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--esp-3);
+  padding-block: var(--esp-3); border-bottom: 1px solid var(--color-linea); font-size: var(--texto-m); text-align: left;
+}
+.ventana__palomita { width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--color-bien); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ventana__nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--peso-medio); }
+.ventana__peso { font-family: var(--letra-dato); color: var(--color-texto-suave); }
+.ventana__aviso { margin: 0; min-height: 1.5em; font-size: var(--texto-m); color: var(--color-texto-suave); }
+.ventana__botones { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--esp-3); }
+/* En celular toda la ventana invita a tocar: el botón crece */
+.ventana[data-tactil] .ventana__elegir .boton { min-width: min(100%, 16rem); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pendientes { animation: none; }
+  .pendientes__linea > span, .modo-alta__avance > span, .ventana, .ventana::after, .forma svg, .despues svg, .pendientes__flecha, .modo-alta__bola { transition: none; }
+  .forma:hover svg, .forma:focus-visible svg, .ventana[data-encima] .ventana__icono { translate: none; }
+}
