@@ -67,3 +67,10 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - **Espera:** voz del alta → Eddy aprueba `specs/T-021/prompt-modo-alta.md`, se crea la rama de ElevenLabs y su id va en `VITE_ELEVENLABS_RAMA_ALTA`. `avanzar`/`publicar` por voz → T-105 (Diego), listos con `CON_P1 = false`.
 - **Fuera del carril (mínimo):** `apps/panel/src/main.tsx` monta `/alta` (carga aparte). `useAsistente.ts` NO se tocó (la voz del alta vive en `alta/useVozAlta.ts`).
 - **No verificado:** voz real (sin rama), la API desplegada aún no tiene `/alta` (404), y la liga usa `deskathon-reservas…/negocios/<slug>` (la app de reservas aún no existe).
+
+## T-032 Paywall con Stripe (11 dic noche) — en revisión
+- Hecho: `apps/panel/src/plan/` (`abrirPaywall(motivo, { recomendado })`, 3 escenas: planes → pago embebido → "¡Ya eres Pro!") y `apps/api-clientes/src/plan/` (`GET /plan`, `POST /plan/pago`, `GET /plan/pago/:sesion`, `POST /stripe/webhook` con firma verificada). 27 tests de dinero en `apps/api-clientes/test/plan/`. Capturas `progress/capturas/t032-*.png`. Vista previa: `/src/plan/vista-previa.html?escena=planes|pago|listo`.
+- El webhook se registra en `src/index.ts` ANTES de CORS/CSRF (Stripe no manda Origin; su candado es la firma).
+- Falta (infra, T-033): aplicar `specs/T-032/migracion-propuesta.sql` y cambiar el almacén a `almacenNeon` (hoy memoria: se borra al reciclar el Worker).
+- Falta (Eddy): llaves de prueba (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), webhook en Stripe, `VITE_STRIPE_PK` y `VITE_API` en el panel. Sin probar contra Stripe real todavía.
+- Falta (panel): llamar `abrirPaywall` donde se pide algo de paga; rutas de plan en `apps/shared/src/rutas.ts` (necesita el sí de los dos).

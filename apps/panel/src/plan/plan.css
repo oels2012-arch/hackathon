@@ -1,0 +1,268 @@
+/*
+ * Paywall (T-032). Todo valor visual sale de estilo/tokens.css. Nada menor a 16 px. Móvil primero.
+ * Coreografía (ritmo medio): fondo que se abre en círculo → candado + motivo → título → tarjetas una por una
+ * → beneficios en cascada. Salida: todo baja y se desvanece. Sin movimiento: aparece directo.
+ */
+.paywall {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--color-texto);
+  font-family: var(--letra-texto);
+  font-size: var(--texto-m);
+  padding: var(--esp-8) var(--margen-lado) var(--esp-7);
+  isolation: isolate;
+}
+
+/* ── Fondo que cambia ─────────────────────────────────────────────────────── */
+.paywall__fondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-fondo);
+  overflow: hidden;
+  clip-path: circle(150% at 50% 0%);
+  animation: pw-abre var(--dur-lenta) var(--curva-entra) both;
+}
+.paywall__luz {
+  position: absolute;
+  width: 70vmax;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.75;
+  animation: pw-flota 14s ease-in-out infinite alternate;
+}
+.paywall__luz--1 { background: var(--tono-ventas-suave); top: -30vmax; left: -20vmax; }
+.paywall__luz--2 { background: var(--tono-espera-suave); bottom: -35vmax; right: -25vmax; animation-delay: -5s; }
+.paywall__luz--3 { background: var(--tono-agenda-suave); top: 30%; left: 40%; width: 40vmax; animation-delay: -9s; }
+.paywall--pago .paywall__luz--1, .paywall--listo .paywall__luz--1 { background: var(--fondo-luz-1); }
+
+.paywall__cerrar {
+  position: fixed;
+  top: var(--esp-4);
+  right: var(--margen-lado);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--color-linea);
+  border-radius: var(--radio-total);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  cursor: pointer;
+  animation: aparece var(--dur-media) var(--curva-entra) both;
+  animation-delay: 300ms;
+}
+.paywall__cerrar:focus-visible, .paywall :focus-visible { outline: 3px solid var(--color-foco); outline-offset: 3px; }
+
+.pw-icono { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ── Escena: planes ──────────────────────────────────────────────────────── */
+.pw-planes { max-width: 72rem; margin: 0 auto; }
+.pw-planes__encabezado { text-align: center; margin-bottom: var(--esp-6); }
+.pw-motivo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  margin: 0 0 var(--esp-3);
+  padding: var(--esp-2) var(--esp-4);
+  border-radius: var(--radio-total);
+  border: 1px solid var(--color-linea);
+  background: var(--color-superficie);
+  color: var(--color-texto-suave);
+  font-size: var(--texto-m);
+  font-weight: var(--peso-medio);
+  animation: entra var(--dur-media) var(--curva-entra) both;
+  animation-delay: 260ms;
+}
+.pw-motivo .pw-icono { color: var(--tono-alerta); width: 1.25rem; height: 1.25rem; }
+.pw-titulo {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-weight: var(--peso-normal);
+  font-size: var(--texto-xl);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  animation: pw-sube var(--dur-lenta) var(--curva-entra) both;
+  animation-delay: 380ms;
+}
+.pw-titulo:focus { outline: none; }
+
+.pw-tarjetas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--esp-5);
+  grid-template-columns: 1fr;
+}
+.pw-tarjeta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-6) var(--esp-5) var(--esp-5);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  box-shadow: var(--sombra-flota);
+  overflow: hidden;
+  animation: pw-tarjeta var(--dur-lenta) var(--curva-entra) both;
+  animation-delay: calc(620ms + var(--i) * 170ms);
+}
+/* El orden del DOM es: recomendado → el otro de paga → Gratis (móvil y Tab empiezan por lo recomendado). */
+.pw-tarjeta--recomendada { border: 2px solid var(--tono); }
+.pw-tarjeta__estrella {
+  position: absolute;
+  width: 15rem;
+  height: auto;
+  aspect-ratio: 1;
+  top: -5rem;
+  right: -5rem;
+  z-index: 0;
+  opacity: 0.9;
+}
+.pw-tarjeta > :not(.pw-tarjeta__estrella) { position: relative; z-index: 1; }
+.pw-tarjeta__sello {
+  align-self: flex-start;
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--radio-total);
+  background: var(--tono);
+  color: var(--color-acento-texto);
+  font-weight: var(--peso-fuerte);
+  font-size: var(--texto-s);
+  animation: late 1.6s var(--curva-entra) 1.6s 2;
+}
+.pw-tarjeta__nombre { margin: 0; font-family: var(--letra-titulo); font-weight: var(--peso-normal); font-size: var(--texto-l); color: var(--tono); }
+.pw-tarjeta__precio { margin: 0; display: flex; align-items: baseline; gap: var(--esp-2); }
+.pw-tarjeta__cifra { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1; }
+.pw-tarjeta__periodo { color: var(--color-texto-suave); font-size: var(--texto-m); }
+
+.pw-beneficios, .pw-desbloqueado { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-3); }
+.pw-beneficio {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  font-size: var(--texto-m);
+  font-weight: var(--peso-medio);
+  animation: entra var(--dur-media) var(--curva-entra) both;
+  animation-delay: calc(900ms + var(--i, 0) * 170ms + var(--j) * 90ms);
+}
+.pw-beneficio__icono {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radio-m);
+  background: var(--tono-suave, var(--tono-ventas-suave));
+  color: var(--tono, var(--tono-ventas));
+  flex: none;
+}
+
+.pw-boton {
+  margin-top: auto;
+  min-height: 3.25rem;
+  padding: var(--esp-3) var(--esp-5);
+  border: 0;
+  border-radius: var(--radio-total);
+  background: var(--tono, var(--color-acento));
+  color: var(--color-acento-texto);
+  font: inherit;
+  font-weight: var(--peso-fuerte);
+  font-size: var(--texto-m);
+  cursor: pointer;
+  transition: transform var(--dur-rapida) var(--curva-entra), box-shadow var(--dur-rapida) var(--curva-entra);
+}
+.pw-boton:hover { transform: translateY(-2px); box-shadow: var(--sombra-flota); }
+.pw-boton:active { transform: translateY(0) scale(0.98); }
+.pw-boton--suave { background: transparent; color: var(--color-texto); border: 1px solid var(--color-linea); }
+
+/* ── Escena: pago ────────────────────────────────────────────────────────── */
+.pw-pago { max-width: 40rem; margin: 0 auto; display: grid; gap: var(--esp-5); animation: pw-sube var(--dur-lenta) var(--curva-entra) both; }
+.pw-pago__encabezado { display: grid; gap: var(--esp-2); justify-items: start; }
+.pw-titulo--chico { font-size: var(--texto-xl); animation: none; }
+.pw-pago__total { margin: 0; font-size: var(--texto-l); font-weight: var(--peso-fuerte); color: var(--tono-ventas); }
+.pw-volver {
+  display: inline-flex; align-items: center; gap: var(--esp-1);
+  padding: var(--esp-2) var(--esp-3) var(--esp-2) var(--esp-1);
+  border: 0; background: none; color: var(--color-texto-suave);
+  font: inherit; font-weight: var(--peso-medio); cursor: pointer; border-radius: var(--radio-s);
+}
+.pw-pago__marco {
+  min-height: 24rem;
+  padding: var(--esp-4);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  box-shadow: var(--sombra-flota);
+  display: grid;
+  align-content: center;
+}
+.pw-pago__stripe { min-height: 22rem; }
+.pw-pago__estado { margin: 0; display: flex; align-items: center; justify-content: center; gap: var(--esp-3); font-size: var(--texto-m); color: var(--color-texto-suave); text-align: center; }
+.pw-pago__prueba { margin: 0; text-align: center; color: var(--color-texto-suave); font-size: var(--texto-s); }
+.pw-girando {
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  border: 3px solid var(--tono-ventas-suave); border-top-color: var(--tono-ventas);
+  animation: gira-lento 0.9s linear infinite;
+}
+
+/* ── Escena: ya eres Pro ─────────────────────────────────────────────────── */
+.pw-listo { max-width: 36rem; margin: 0 auto; display: grid; justify-items: center; gap: var(--esp-5); text-align: center; }
+.pw-listo__escena { position: relative; width: min(70vw, 18rem); aspect-ratio: 1; display: grid; place-items: center; --tono: var(--tono-ventas); --tono-suave: var(--tono-ventas-suave); }
+.pw-listo__estrella { width: 100%; height: auto; animation: pw-estalla 1.1s var(--curva-entra) both, gira-lento 40s linear 1.1s infinite; }
+.pw-chispa {
+  position: absolute;
+  width: 0.75rem; height: 0.75rem; border-radius: 50%;
+  background: var(--tono-ventas);
+  animation: pw-chispa 1.2s var(--curva-entra) 0.35s both;
+}
+.pw-chispa:nth-child(3n) { background: var(--tono-espera); }
+.pw-chispa:nth-child(3n + 1) { background: var(--tono-clientes); }
+.pw-titulo--listo { animation-delay: 500ms; }
+.pw-beneficio--listo { --tono: var(--tono-ventas); --tono-suave: var(--tono-ventas-suave); animation-delay: calc(900ms + var(--j) * 120ms); }
+.pw-desbloqueado { justify-items: start; }
+.pw-boton--listo { --tono: var(--tono-ventas); min-width: 12rem; animation: entra var(--dur-media) var(--curva-entra) 1.5s both; }
+
+/* ── Salida ──────────────────────────────────────────────────────────────── */
+.paywall--sale .pw-planes, .paywall--sale .pw-pago, .paywall--sale .pw-listo, .paywall--sale .paywall__cerrar { animation: sale var(--dur-media) var(--curva-sale) both; }
+.paywall--sale .paywall__fondo { animation: pw-cierra var(--dur-media) var(--curva-sale) both; }
+
+/* ── Escritorio: 3 columnas, Pro al centro y más alto ───────────────────── */
+@media (min-width: 60rem) {
+  .paywall { display: grid; align-content: center; }
+  .pw-planes__encabezado { margin-bottom: var(--esp-7); }
+  .pw-tarjetas { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+  .pw-tarjeta--gratis { order: -1; } /* escritorio: Gratis a la izquierda */
+  .pw-tarjeta--recomendada { transform: translateY(calc(-1 * var(--esp-5))); }
+  .pw-tarjeta--recomendada { animation-name: pw-tarjeta-alta; }
+}
+
+@keyframes pw-abre { from { clip-path: circle(0% at 50% 0%); } }
+@keyframes pw-cierra { to { clip-path: circle(0% at 50% 0%); } }
+@keyframes pw-flota { to { translate: 6vmax 4vmax; scale: 1.1; } }
+@keyframes pw-sube { from { opacity: 0; transform: translateY(24px); } }
+@keyframes pw-tarjeta { from { opacity: 0; transform: translateY(48px) scale(0.94); } }
+@keyframes pw-tarjeta-alta { from { opacity: 0; transform: translateY(48px) scale(0.94); } to { transform: translateY(calc(-1 * var(--esp-5))); } }
+@keyframes pw-estalla { 0% { opacity: 0; transform: scale(0.1) rotate(-120deg); } 70% { transform: scale(1.12) rotate(8deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes pw-chispa {
+  0% { opacity: 0; transform: rotate(var(--ang)) translateX(0) scale(0.4); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--ang)) translateX(min(42vw, 11rem)) scale(1); }
+}
+
+/* La estrella de graficas/Estrella.tsx (por si el paywall se abre sin panel.css) */
+.paywall .estrella path { fill: var(--tono-suave); stroke: none; }
+.paywall .estrella .estrella__hueco { fill: var(--tono); opacity: 0.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .paywall *, .paywall *::before, .paywall *::after, .paywall__fondo {
+    animation: none !important;
+    transition: none !important;
+  }
+  .pw-chispa { display: none; }
+}
