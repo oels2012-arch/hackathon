@@ -3,6 +3,8 @@ import { FalloApi } from '../base';
 
 export type TipoArchivo = 'imagen' | 'pdf' | 'excel' | 'csv';
 export const LIMITE_BYTES = 10 * 1024 * 1024;
+/** S43: una lista de precios cabe en pocas páginas; más es costo de IA sin valor (y superficie para instrucciones escondidas). */
+export const MAX_PAGINAS_PDF = 10;
 
 const empieza = (b: Uint8Array, firma: number[], desde = 0) => firma.every((x, i) => b[desde + i] === x);
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -40,6 +42,15 @@ export function detectarTipo(b: Uint8Array): { tipo: TipoArchivo; mime: string }
   return null;
 }
 
+/**
+ * Páginas de un PDF contando los objetos `/Type /Page` (no `/Pages`). Si las páginas vienen comprimidas en
+ * object streams no se ven y sale 0: en ese caso manda el tope de bytes.
+ */
+export function paginasPdf(b: Uint8Array): number {
+  const texto = new TextDecoder('latin1').decode(b);
+  return texto.match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length ?? 0;
+}
+
 const invalido = (mensaje: string) => new FalloApi('DATOS_INVALIDOS', { mensaje, campos: [{ campo: 'contenido_base64', mensaje }] });
 
 /** Revisa tamaño y tipo (R17). Lanza DATOS_INVALIDOS con mensaje simple; no guarda nada. */
@@ -48,6 +59,9 @@ export function revisarArchivo(bytes: Uint8Array): { tipo: TipoArchivo; mime: st
   if (bytes.length > LIMITE_BYTES) throw invalido('El archivo pesa más de 10 MB.');
   const t = detectarTipo(bytes);
   if (!t) throw invalido('Solo puedo leer foto (JPG, PNG, WEBP), PDF, Excel (XLSX) o CSV.');
+  if (t.tipo === 'pdf' && paginasPdf(bytes) > MAX_PAGINAS_PDF) {
+    throw invalido(`El PDF tiene más de ${MAX_PAGINAS_PDF} páginas. Sube solo la lista de precios.`);
+  }
   return t;
 }
 
