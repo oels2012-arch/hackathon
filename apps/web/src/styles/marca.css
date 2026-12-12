@@ -36,6 +36,14 @@
   /* acento único de "fácil." (verde del reloj, versión título) */
   --acento-facil: var(--verde-titulo);
 
+  /* v8 (Eddy, 12 dic: "colores más vivos"): versión encendida de cada color, SOLO para íconos de línea (decorativos).
+     Nunca para texto. Más croma y un poco más de luz que el color medido del logo. */
+  --verde-ico: #00b877;
+  --azul-ico: #0a93d6;
+  --uva-ico: #6f52e6;
+  --rosa-ico: #ec4a95;
+  --miel-ico: #db8b0f;
+
   /* Velos de color para gráficos (nunca detrás de palabras) */
   --verde-velo: color-mix(in oklch, var(--verde) 16%, transparent);
   --azul-velo: color-mix(in oklch, var(--azul) 16%, transparent);
@@ -61,6 +69,7 @@
   --trazo: 1.75px; /* trazo de los íconos de línea, a cualquier tamaño */
   --trazo-grueso: 2.4px; /* íconos grandes */
   --trazo-portada: 3px; /* v5: íconos que flotan en la portada */
+  --trazo-factor: 1.3; /* v8: todos los íconos de línea ~30% más gruesos (se multiplica en Icono.astro) */
   --trazo-mano: 4.8; /* v6: contorno de la mano en pistolita (unidades del dibujo, crece con la mano) */
   --trazo-ruta: 2.5px; /* v6: línea que une Hablas → Apartan → ¡Ya quedó! */
 

@@ -1,5 +1,7 @@
-// Generado por scripts/iconos.mjs desde lucide-static (licencia ISC/MIT). No editar a mano.
-export const iconos: Record<string, string> = {
+// Base generada por scripts/iconos.mjs desde lucide-static (licencia ISC/MIT).
+// v8 (Eddy, 12 dic: "más gruesos y con más detalles dentro"): abajo, `detalles` agrega trazos internos a mano
+// (mismo estilo de línea redondeada). Si se regenera la base, conservar el bloque `detalles`.
+const base: Record<string, string> = {
   "calendar": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" />",
   "calendar-check": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"m9 15 2 2 4-4\" />",
   "calendar-x": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"m14 13-4 4\" /> <path d=\"m10 13 4 4\" />",
@@ -70,3 +72,44 @@ export const iconos: Record<string, string> = {
   "sparkle": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" />",
   "phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\" />"
 };
+
+const d = (...trazos: string[]) => trazos.map((t) => (t.startsWith("<") ? t : `<path d="${t}" />`)).join(" ");
+/** detalles internos que se suman al dibujo base (se agregan al final) */
+const detalles: Record<string, string> = {
+  calendar: d("M8 13h.01", "M12 13h.01", "M16 13h.01", "M8 17h.01", "M12 17h.01"),
+  "calendar-plus": d("M8 13h.01", "M12 13h.01", "M8 17h.01"),
+  "calendar-sync": d("M7 13h.01", "M7 17h.01"),
+  "calendar-clock": d("M7 13h.01", "M7 17h.01"),
+  clock: d("M19 12h-1", "M12 19v-1", "M5 12h1", "M12 5v.01"),
+  timer: d("M12 8v1", "M18 14h-1", "M12 20v-1", "M6 14h1"),
+  scissors: d('<circle cx="12" cy="12" r="1.1" fill="currentColor" />', '<circle cx="6" cy="6" r=".6" />', '<circle cx="6" cy="18" r=".6" />'),
+  bell: d("M22 8c0-2.3-.8-4.3-2-6", "M4 2C2.8 3.7 2 5.7 2 8", "M9 8.5a3 3 0 0 1 2.5-3"),
+  "bell-ring": d("M9 8.5a3 3 0 0 1 2.5-3"),
+  mic: d("M10.6 6.5h2.8", "M10.6 9.5h2.8", "M9 22h6"),
+  user: d("M10.4 8.2a2.2 2.2 0 0 0 3.2 0"),
+  star: d("M20 1.5v3", "M18.5 3h3"),
+  "message-circle": d("M8 10h8", "M8 14h5"),
+  "map-pin": d("M12 10h.01"),
+  "credit-card": d('<rect x="5" y="13" width="4" height="3" rx="1" />', "M13 14.5h2", "M17.5 14.5h1"),
+  stethoscope: d("M20 10h.01"),
+  "flower-2": d("M12 8h.01"),
+  sparkles: d("M12 12h.01"),
+  hand: d("M3.5 3v3", "M2 4.5h3", "M10.5 16.5a3 3 0 0 0 3.5 0"),
+  "pen-tool": d("M11 11h.01"),
+  "paw-print": d('<circle cx="4.5" cy="6.5" r="1.6" />'),
+  apple: d("M13 4c1-1.5 3-2 4.5-1.3-.7 1.6-2.7 2.2-4.5 1.3", "M6 11.5a3 3 0 0 1 2-2.6"),
+  wrench: d("M4.5 19.5h.01"),
+  leaf: d("M11 13c2.3-1.9 4.2-4.2 5.6-7", "M13.6 10.4l2.8.4", "M12.2 8l.6 2.5"),
+  music: d("M9 9.5l12-3.5"),
+  camera: d("M18 10h.01"),
+  car: d("M9 7v3", "M3 10h13"),
+  "book-open": d("M5 7h3.5", "M5 11h3.5", "M15.5 7H19", "M15.5 11H19"),
+  glasses: d("M4 14.5a2 2 0 0 1 1.8-2", "M16 14.5a2 2 0 0 1 1.8-2"),
+  heart: d("M6 8.5a2.5 2.5 0 0 1 2.5-2"),
+  phone: d("M15 2a7 7 0 0 1 7 7", "M15 6a3 3 0 0 1 3 3"),
+  "chart-column": d("M8 10.5h.01"),
+};
+
+export const iconos: Record<string, string> = Object.fromEntries(
+  Object.entries(base).map(([k, v]) => [k, detalles[k] ? `${v} ${detalles[k]}` : v]),
+);

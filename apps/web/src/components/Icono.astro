@@ -1,5 +1,6 @@
 ---
-// Ícono de línea (Lucide, MIT) inline. Trazo fino constante a cualquier tamaño (ver .ico en base.css).
+// Ícono de línea (Lucide, MIT, + detalles internos v8) inline. Trazo constante a cualquier tamaño (ver .ico en base.css).
+// v8 (Eddy): trazo ~30% más grueso en todos (mismo factor para todos) y colores más vivos (tokens --*-ico de marca.css).
 // `dibujo`: cada trazo lleva pathLength="1" para dibujarse con el scroll (stroke-dashoffset 1 → 0);
 // esos íconos usan trazo en unidades del dibujo (engorda con el tamaño: protagonistas grandes).
 import { iconos } from "../iconos";
@@ -31,3 +32,15 @@ if (dibujo) html = html.replace(/<(path|rect|circle|line|polyline|ellipse)\b/g, 
   {...resto}
   set:html={html}
 />
+
+<style is:global>
+  /* v8: más grueso, igual en todos: el token de trazo que toque (--trazo, --trazo-grueso, --trazo-portada) × 1.3 */
+  svg.ico { stroke-width: calc(var(--trazo) * var(--trazo-factor)); }
+  svg.ico.ico--dibujo { stroke-width: calc(1.7 * var(--trazo-factor)); }
+  /* v8: tonos más vivos solo en íconos (las palabras de color siguen con sus tonos de texto) */
+  svg.ico.c-verde { color: var(--verde-ico); }
+  svg.ico.c-azul { color: var(--azul-ico); }
+  svg.ico.c-uva { color: var(--uva-ico); }
+  svg.ico.c-rosa { color: var(--rosa-ico); }
+  svg.ico.c-miel { color: var(--miel-ico); }
+</style>
