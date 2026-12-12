@@ -1,23 +1,24 @@
 ---
-// "Pregúntale. La pantalla responde.": carril curvo arrastrable (WebGL) con capturas reales del panel.
-// Sin WebGL, sin JS o con reduced motion: carril nativo con scroll-snap horizontal de marcos iguales.
+// "Pregúntale. La pantalla responde.": carril curvo (WebGL) grande, con pantallas de EJEMPLO dibujadas en código.
+// El scroll lo avanza pantalla por pantalla (la sección se queda fija); también se arrastra y se mueve con flechas.
+// Sin WebGL o con reduced motion: carril nativo con scroll-snap. Sin JS: la lista de pantallas en texto.
 import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
 import { panel } from "../contenido";
 ---
-<section class="momento panel" style="--fondo-momento: var(--fondo-uva)" data-fondo="--fondo-uva" aria-labelledby="t-panel">
-  <div class="contenedor panel__caja" data-salida>
+<section class="momento panel" data-pin-panel aria-labelledby="t-panel">
+  <div class="contenedor panel__caja">
     <Titulo id="t-panel" texto={panel.titulo} class="panel__titulo" />
     <p class="insight panel__sub" data-entra="sube">{panel.sub}</p>
   </div>
   <div class="carril" data-carril>
-    <ul class="carril__nativo" data-carril-nativo aria-label="Pantallas del panel">
-      {panel.capturas.map((c, i) => (
+    <ul class="carril__nativo" data-carril-nativo aria-label="Pantallas de ejemplo del panel">
+      {panel.pantallas.map((c, i) => (
         <li class="carril__item">
-          <a class="carril__marco" href={c.src} data-carril-abrir={i}>
-            <img src={c.src} alt={c.alt} width="1600" height="900" loading="lazy" decoding="async" />
-            <span class="sr-only">(ampliar)</span>
-          </a>
+          <button class="carril__marco" type="button" data-carril-abrir={i}>
+            <span class="carril__img" data-carril-img={i}></span>
+            <span class="carril__alt">{c.alt}</span>
+          </button>
         </li>
       ))}
     </ul>
@@ -27,41 +28,52 @@ import { panel } from "../contenido";
       tabindex="0"
       role="group"
       aria-roledescription="carrusel"
-      aria-label="Pantallas del panel. Flechas para moverte, Enter para ampliar."
+      aria-label="Pantallas de ejemplo del panel. Flechas para moverte, Enter para ampliar."
       hidden
     ></div>
     <p class="sr-only" aria-live="polite" data-carril-vivo></p>
   </div>
-  <dialog class="amplia" data-amplia aria-label="Pantalla del panel ampliada">
+  <dialog class="amplia" data-amplia aria-label="Pantalla de ejemplo ampliada">
     <button class="amplia__cerrar" type="button" data-amplia-cerrar><Icono nombre="x" /><span class="sr-only">Cerrar</span></button>
-    <img class="amplia__img" data-amplia-img src={panel.capturas[0]!.src} alt="" width="1600" height="900" />
+    <img class="amplia__img" data-amplia-img alt="" width="1600" height="900" />
   </dialog>
-  <script type="application/json" data-carril-datos set:html={JSON.stringify(panel.capturas)} />
+  <script type="application/json" data-carril-datos set:html={JSON.stringify(panel.pantallas)} />
 </section>
 
 <style>
   .panel { padding-inline: 0; }
-  .panel__caja { display: grid; gap: var(--e-4); padding-inline: var(--orilla); justify-items: center; text-align: center; }
-  .panel__titulo { max-width: 14ch; }
-  .panel__sub { font-family: var(--letra-titulo); font-weight: 400; font-size: var(--t-subtitulo); line-height: 1.05; max-width: 16ch; }
+  .panel__caja { display: grid; gap: var(--e-3); padding-inline: var(--orilla); justify-items: center; text-align: center; }
+  .panel__titulo { max-width: 14ch; font-size: clamp(2rem, 5.6vw, 4.6rem); }
   .carril { position: relative; margin-top: var(--e-6); }
   .carril__nativo {
     display: flex;
-    gap: var(--e-4);
+    gap: var(--e-5);
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     padding: var(--e-2) var(--orilla) var(--e-4);
     scroll-padding-inline: var(--orilla);
     overscroll-behavior-x: contain;
   }
-  .carril__item { flex: 0 0 min(86%, 44rem); scroll-snap-align: center; }
-  .carril__marco { display: block; border-radius: var(--r-medio); overflow: hidden; box-shadow: var(--tarjeta-sombra); border: 0.25rem solid var(--blanco); }
-  .carril__marco img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .carril__item { flex: 0 0 min(86%, 46rem); scroll-snap-align: center; }
+  .carril__marco {
+    display: grid;
+    gap: var(--e-3);
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: zoom-in;
+  }
+  .carril__img { display: block; aspect-ratio: 16 / 9; border-radius: var(--r-medio); border: var(--grosor) solid var(--linea); background: var(--superficie); overflow: hidden; }
+  .carril__img :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .carril__alt { font-size: var(--t-chico); color: var(--tinta-suave); }
   .carril__gl {
     position: relative;
     width: 100%;
-    height: clamp(15rem, 62vw, 40rem);
-    max-height: 72svh;
+    height: clamp(14rem, 58vw, 44rem);
+    max-height: 66svh;
     cursor: grab;
     touch-action: pan-y;
     outline-offset: -4px;
@@ -70,18 +82,22 @@ import { panel } from "../contenido";
   .carril__gl :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   :global(.carril--gl) .carril__nativo { display: none; }
   :global(.carril--gl) .carril__gl { display: block; }
+  :global(html.mov) .panel { min-height: 100svh; display: grid; align-content: center; padding-block: var(--e-7) var(--e-5); }
+  @media (max-width: 47.99rem) {
+    .carril__gl { height: 38svh; }
+  }
 
   .amplia {
     width: min(96vw, 90rem);
     max-width: none;
     padding: 0;
-    border: 0.35rem solid var(--blanco);
+    border: var(--grosor) solid var(--linea);
     border-radius: var(--r-medio);
-    background: var(--blanco);
+    background: var(--superficie);
     overflow: visible;
   }
-  .amplia::backdrop { background: color-mix(in oklch, var(--tinta) 78%, transparent); }
-  .amplia__img { width: 100%; height: auto; border-radius: calc(var(--r-medio) - 0.35rem); }
+  .amplia::backdrop { background: color-mix(in oklch, var(--tinta) 72%, transparent); }
+  .amplia__img { width: 100%; height: auto; border-radius: var(--r-medio); }
   .amplia__cerrar {
     position: absolute;
     right: -0.6rem;
@@ -90,7 +106,7 @@ import { panel } from "../contenido";
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    border: 0.2rem solid var(--blanco);
+    border: 0;
     border-radius: 50%;
     background: var(--tinta);
     color: var(--blanco);

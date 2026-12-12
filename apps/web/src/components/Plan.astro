@@ -1,47 +1,67 @@
 ---
+// Plan: tres columnas con líneas finas y grano sutil, sin cajas de color. Se revela por pasos con el scroll:
+// primero Gratis, luego "Con voz" (destacado con una línea verde), luego Negocio. Máximo 3 cosas por plan.
+import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
 import { plan } from "../contenido";
 ---
-<section class="momento plan" style="--fondo-momento: var(--fondo-menta)" data-fondo="--fondo-menta" aria-label="Precios">
-  <div class="contenedor plan__caja" data-salida>
+<section class="momento plan" data-pin-plan aria-labelledby="t-plan">
+  <div class="contenedor plan__caja">
+    <Titulo id="t-plan" texto={plan.titulo} class="plan__titulo" />
     <ul class="plan__columnas">
       {plan.planes.map((p) => (
-        <li class:list={["plan__col", p.destacado && "plan__col--destacado"]} data-entra="sube">
-          <h2 class="plan__nombre">{p.nombre}</h2>
+        <li class:list={["plan__col", p.destacado && "plan__col--destacado"]} data-plan-col>
+          <span class="plan__raya" data-plan-raya aria-hidden="true" />
+          <h3 class="plan__nombre">{p.nombre}</h3>
           <p class="plan__precio"><span class="plan__monto">{p.precio}</span> <span class="plan__moneda">{plan.moneda}</span></p>
           <ul class="plan__incluye">
-            {p.incluye.map((x) => <li><Icono nombre="check" /> {x}</li>)}
+            {p.incluye.map((x) => <li data-plan-item><Icono nombre="check" color={p.destacado ? "verde" : "tinta"} /> {x}</li>)}
           </ul>
         </li>
       ))}
     </ul>
-    <p class="plan__linea" data-entra="sube">{plan.linea}</p>
+    <p class="plan__linea">{plan.linea}</p>
   </div>
 </section>
 
 <style>
-  .plan__caja { display: grid; gap: var(--e-6); }
-  .plan__columnas { display: grid; gap: var(--e-4); }
-  .plan__col {
-    display: grid; align-content: start; gap: var(--e-3);
-    padding: var(--e-6) var(--e-5);
-    border-radius: var(--r-grande);
-    border: 2px solid var(--menta-2);
-    background: var(--blanco);
+  .plan__caja { display: grid; gap: var(--e-7); }
+  .plan__titulo { text-align: center; justify-self: center; }
+  .plan__columnas {
+    display: grid;
+    border-block: var(--grosor) solid var(--linea-fuerte);
+    background-image: var(--grano);
+    border-radius: var(--r-chico);
   }
-  .plan__col--destacado { background: var(--tinta); color: var(--blanco); border-color: var(--tinta); }
-  .plan__nombre { font-family: var(--letra-titulo); font-size: var(--t-insight); font-weight: 400; }
-  .plan__col--destacado .plan__nombre { color: var(--verde); }
+  .plan__col {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--e-4);
+    padding: var(--e-7) var(--e-5);
+  }
+  .plan__col + .plan__col { border-top: var(--grosor) solid var(--linea); }
+  .plan__raya { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--verde); transform-origin: left center; display: none; }
+  .plan__col--destacado .plan__raya { display: block; }
+  .plan__nombre { font-size: var(--t-insight); font-weight: var(--peso-medio); letter-spacing: -0.02em; }
+  .plan__col--destacado .plan__nombre { color: var(--verde-texto); }
   .plan__precio { display: flex; align-items: baseline; gap: var(--e-2); flex-wrap: wrap; }
-  .plan__monto { font-family: var(--letra-titulo); font-size: clamp(2.75rem, 9vw, 4rem); line-height: 1; }
-  .plan__moneda { font-size: var(--t-chico); font-weight: 600; }
-  .plan__incluye { display: grid; gap: var(--e-2); margin-top: var(--e-2); }
-  .plan__incluye li { display: flex; align-items: center; gap: var(--e-2); }
-  .plan__incluye :global(.ico) { width: 1.1rem; height: 1.1rem; color: var(--verde-texto); }
-  .plan__col--destacado .plan__incluye :global(.ico) { color: var(--verde); }
-  .plan__linea { font-weight: 600; text-align: center; }
+  .plan__monto { font-size: clamp(3rem, 7vw, 5.2rem); font-weight: var(--peso-titulo); letter-spacing: var(--tracking-gigante); line-height: 1; font-variant-numeric: tabular-nums; }
+  .plan__moneda { font-size: var(--t-chico); color: var(--tinta-suave); }
+  .plan__incluye { display: grid; gap: var(--e-3); margin-top: var(--e-2); }
+  .plan__incluye li { display: flex; align-items: center; gap: var(--e-3); }
+  .plan__incluye :global(.ico) { width: 1.1rem; height: 1.1rem; }
+  .plan__linea { text-align: center; color: var(--tinta-suave); }
   @media (min-width: 60rem) {
-    .plan__columnas { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
-    .plan__col--destacado { transform: translateY(-1rem); }
+    .plan__columnas { grid-template-columns: repeat(3, 1fr); }
+    .plan__col { padding: var(--e-8) var(--e-6); }
+    .plan__col + .plan__col { border-top: 0; border-left: var(--grosor) solid var(--linea); }
+  }
+  :global(html.mov) .plan { min-height: 100svh; display: grid; align-content: center; padding-block: var(--e-6); }
+  @media (max-width: 59.99rem) {
+    :global(html.mov) .plan__col { padding-block: var(--e-5); gap: var(--e-2); }
+    :global(html.mov) .plan__caja { gap: var(--e-5); }
+    :global(html.mov) .plan__monto { font-size: 2.6rem; }
+    :global(html.mov) .plan__incluye { gap: var(--e-1); font-size: var(--t-chico); }
   }
 </style>

@@ -1,9 +1,9 @@
 ---
 // Momento grande: el reloj de la agenda tiene un hueco; Carlos se cae, Luis entra y el arco se llena de verde.
-// (El video ya mostró la agenda y el chat; aquí el protagonista es el reloj.) Fondo tinta, el verde brilla.
+// Único contraste deliberado: fondo tinta. Nombres sueltos, sin pastillas.
 import { reagenda } from "../contenido";
 ---
-<section class="momento reagenda sobre-tinta" style="--fondo-momento: var(--fondo-tinta)" data-fondo="--fondo-tinta" data-pin-reagenda aria-labelledby="t-reagenda">
+<section class="momento reagenda" data-pin-reagenda aria-labelledby="t-reagenda">
   <div class="contenedor reagenda__caja">
     <div class="reagenda__texto">
       <h2 class="titulo reagenda__titulo" id="t-reagenda">
@@ -13,50 +13,40 @@ import { reagenda } from "../contenido";
     </div>
     <div class="reloj" aria-hidden="true">
       <svg class="reloj__svg" viewBox="0 0 200 200" focusable="false">
-        <circle cx="100" cy="100" r="78" fill="none" stroke="var(--blanco-10)" stroke-width="24" />
-        <path data-arco d="M100 22 A78 78 0 0 1 172.6 71.5" pathLength="1" fill="none" stroke="var(--azul)" stroke-width="24" />
-        <path data-arco d="M176.6 90 A78 78 0 0 1 160.5 149.3" pathLength="1" fill="none" stroke="var(--uva)" stroke-width="24" />
-        <path class="reloj__hueco" data-hueco d="M149 160.6 A78 78 0 0 1 88 177.1" fill="none" stroke="var(--rosa)" stroke-width="20" stroke-dasharray="4 5" />
-        <path class="reloj__lleno" data-lleno d="M149 160.6 A78 78 0 0 1 88 177.1" pathLength="1" fill="none" stroke="var(--verde)" stroke-width="24" stroke-dasharray="1 1" />
-        <path data-arco d="M70 172 A78 78 0 0 1 25 120" pathLength="1" fill="none" stroke="var(--miel)" stroke-width="24" />
-        <path data-arco d="M23 88 A78 78 0 0 1 84 23.6" pathLength="1" fill="none" stroke="var(--rosa)" stroke-width="24" />
-        <g data-aguja><line x1="100" y1="100" x2="100" y2="44" stroke="var(--blanco)" stroke-width="9" stroke-linecap="round" /></g>
-        <line x1="100" y1="100" x2="136" y2="100" stroke="var(--verde)" stroke-width="9" stroke-linecap="round" />
-        <circle cx="100" cy="100" r="8" fill="var(--blanco)" />
+        <circle cx="100" cy="100" r="78" fill="none" stroke="var(--blanco-10)" stroke-width="2" />
+        <path data-arco d="M100 22 A78 78 0 0 1 172.6 71.5" pathLength="1" fill="none" stroke="var(--azul)" stroke-width="10" stroke-linecap="round" />
+        <path data-arco d="M176.6 90 A78 78 0 0 1 160.5 149.3" pathLength="1" fill="none" stroke="var(--uva)" stroke-width="10" stroke-linecap="round" />
+        <path class="reloj__hueco" data-hueco d="M149 160.6 A78 78 0 0 1 88 177.1" fill="none" stroke="var(--rosa)" stroke-width="2" stroke-dasharray="3 4" />
+        <path data-lleno d="M149 160.6 A78 78 0 0 1 88 177.1" pathLength="1" fill="none" stroke="var(--verde)" stroke-width="10" stroke-linecap="round" stroke-dasharray="1 1" />
+        <path data-arco d="M70 172 A78 78 0 0 1 25 120" pathLength="1" fill="none" stroke="var(--miel)" stroke-width="10" stroke-linecap="round" />
+        <path data-arco d="M23 88 A78 78 0 0 1 84 23.6" pathLength="1" fill="none" stroke="var(--rosa)" stroke-width="10" stroke-linecap="round" />
+        <g data-aguja><line x1="100" y1="100" x2="100" y2="48" stroke="var(--blanco)" stroke-width="4" stroke-linecap="round" /></g>
+        <line x1="100" y1="100" x2="134" y2="100" stroke="var(--verde)" stroke-width="4" stroke-linecap="round" />
+        <circle cx="100" cy="100" r="4.5" fill="var(--blanco)" />
       </svg>
-      <span class="reloj__chip reloj__chip--sale" data-sale>{reagenda.sale}</span>
-      <span class="reloj__chip reloj__chip--entra" data-entra-luis>{reagenda.entra}</span>
+      <span class="reloj__nombre reloj__nombre--sale" data-sale>{reagenda.sale}</span>
+      <span class="reloj__nombre reloj__nombre--entra" data-entra-luis>{reagenda.entra}</span>
       <span class="reloj__hora">4:00</span>
     </div>
   </div>
 </section>
 
 <style>
-  .reagenda { color: var(--blanco); background: var(--tinta) !important; }
-  .reagenda__caja { display: grid; gap: var(--e-6); justify-items: center; }
-  .reagenda__texto { display: grid; gap: var(--e-4); }
+  .reagenda { color: var(--blanco); background: var(--tinta); }
+  .reagenda__caja { display: grid; gap: var(--e-7); justify-items: center; }
+  .reagenda__texto { display: grid; gap: var(--e-5); }
   .reagenda__titulo { color: var(--blanco); max-width: 11ch; }
-  .reagenda__titulo .palabra:last-child { color: var(--verde); }
-  .reagenda__sub { color: color-mix(in oklch, var(--blanco) 85%, var(--tinta)); }
-  .reloj { position: relative; width: min(82vw, 30rem, 46svh); aspect-ratio: 1; }
+  .reagenda__titulo .palabra-caja:last-child .palabra { color: var(--verde); }
+  .reagenda__sub { color: color-mix(in oklch, var(--blanco) 78%, var(--tinta)); }
+  .reloj { position: relative; width: min(80vw, 30rem, 46svh); aspect-ratio: 1; }
   .reloj__svg { width: 100%; height: 100%; overflow: visible; }
-  .reloj__lleno { stroke-dashoffset: 0; }
-  .reloj__chip {
-    position: absolute;
-    padding: 0.45em 1em;
-    border-radius: var(--r-pastilla);
-    font-family: var(--letra-titulo);
-    font-size: clamp(0.95rem, 2.6vw, 1.3rem);
-    border: 0.18em solid var(--blanco);
-    box-shadow: var(--sticker-sombra);
-  }
-  .reloj__chip--sale { left: 4%; bottom: 2%; background: var(--rosa); color: var(--tinta); text-decoration: line-through; rotate: -8deg; opacity: 0.55; }
-  .reloj__chip--entra { left: 50%; bottom: -4%; translate: -50% 0; background: var(--verde); color: var(--tinta); rotate: 3deg; }
-  .reloj__hora { position: absolute; right: 2%; bottom: 14%; font-family: var(--letra-titulo); color: color-mix(in oklch, var(--blanco) 80%, var(--tinta)); }
-  :global(html.mov) .reloj__chip--sale { text-decoration: none; opacity: 1; }
-  :global(html.mov) .reagenda { min-height: 100svh; display: grid; align-items: center; padding-block: 4.5rem var(--e-5); }
+  .reloj__nombre { position: absolute; font-size: clamp(1.1rem, 2.6vw, 1.5rem); font-weight: var(--peso-titulo); letter-spacing: -0.02em; }
+  .reloj__nombre--sale { left: 2%; bottom: 4%; color: var(--rosa); text-decoration: line-through; opacity: 0.7; }
+  .reloj__nombre--entra { left: 50%; bottom: -6%; translate: -50% 0; color: var(--verde); }
+  .reloj__hora { position: absolute; right: 4%; bottom: 14%; font-weight: var(--peso-medio); color: color-mix(in oklch, var(--blanco) 70%, var(--tinta)); }
+  :global(html.mov) .reloj__nombre--sale { text-decoration: none; opacity: 1; }
+  :global(html.mov) .reagenda { min-height: 100svh; display: grid; align-items: center; padding-block: var(--e-7) var(--e-6); }
   @media (min-width: 60rem) {
     .reagenda__caja { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--e-8); }
-    .reagenda__titulo { font-size: clamp(3.5rem, 6.5vw, 6.5rem); }
   }
 </style>

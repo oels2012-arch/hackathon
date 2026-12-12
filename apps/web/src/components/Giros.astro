@@ -1,23 +1,23 @@
 ---
-// "Si das citas, es para ti.": 14 tarjetas-sticker de giros. Empieza como matriz compacta y, al bajar,
-// se abre en dos filas muy espaciadas (la de arriba anclada arriba, la de abajo abajo). Mismos elementos todo el tiempo.
+// "Si das citas, es para ti.": 14 giros como ícono de línea grande + nombre, sin tarjeta ni fondo.
+// Empiezan como matriz compacta al centro y al bajar se abren en dos filas muy separadas: la de arriba cuelga
+// de una línea fina desde arriba, la de abajo se apoya en una línea desde abajo (alturas variadas).
 // Sin JS o con reduced motion: estado final directo.
-import Sticker from "./Sticker.astro";
+import Icono from "./Icono.astro";
 import { todos, giros } from "../contenido";
 const catorce = giros.slice(0, 14);
 const altos = [1.35, 1.0, 1.6, 1.15, 1.45, 0.95, 1.25, 1.1, 1.5, 0.95, 1.3, 1.6, 1.05, 1.4];
-const fondos = ["verde", "azul", "rosa", "uva", "miel"] as const;
 ---
-<section class="momento giros" style="--fondo-momento: var(--fondo-miel)" data-fondo="--fondo-miel" aria-labelledby="t-giros">
+<section class="momento giros" aria-labelledby="t-giros">
   <div class="coleccion" data-coleccion>
     <div class="coleccion__escena" data-coleccion-escena>
       <h2 class="titulo coleccion__titulo" id="t-giros" data-coleccion-titulo>{todos.titulo}</h2>
       <ul class="coleccion__lista" aria-label="Negocios que agendan citas">
         {catorce.map((g, i) => (
-          <li class:list={["tarjeta-giro", `tarjeta-giro--${fondos[i % fondos.length]}`, i < 7 ? "fila-arriba" : "fila-abajo"]} style={`--alto:${altos[i]}`} data-giro-t>
-            <span class="tarjeta-giro__dentro" data-giro-dentro>
-              <Sticker nombre={g.icono} color={g.color} class="tarjeta-giro__st" />
-              <span class="tarjeta-giro__nombre">{g.nombre}</span>
+          <li class:list={["giro", i < 7 ? "fila-arriba" : "fila-abajo"]} style={`--alto:${altos[i]}`} data-giro-t>
+            <span class="giro__dentro" data-giro-dentro>
+              <Icono nombre={g.icono} color={g.color} class="giro__ico" />
+              <span class="giro__nombre">{g.nombre}</span>
             </span>
           </li>
         ))}
@@ -27,68 +27,58 @@ const fondos = ["verde", "azul", "rosa", "uva", "miel"] as const;
 </section>
 
 <style>
-  .giros { padding-inline: 0; padding-bottom: var(--e-6); }
+  .giros { padding-inline: 0; padding-block: var(--e-7); }
   .coleccion__escena {
     position: relative;
     display: grid;
-    grid-template-rows: auto auto auto;
-    gap: var(--e-5);
-    padding: var(--e-4) var(--orilla);
-  }
-  .coleccion__titulo { text-align: center; max-width: 12ch; justify-self: center; grid-row: 2; }
-  .coleccion__lista {
-    display: contents;
-  }
-  /* Final: dos filas de 7, alturas variadas; arriba anclada arriba, abajo anclada abajo */
-  .coleccion__escena {
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    column-gap: clamp(0.35rem, 1.6vw, 1.5rem);
+    grid-template-rows: auto auto auto;
+    column-gap: clamp(0.25rem, 1.4vw, 1.5rem);
+    row-gap: var(--e-6);
+    padding: var(--e-4) var(--orilla);
+    max-width: 92rem;
+    margin-inline: auto;
   }
-  .coleccion__titulo { grid-column: 1 / -1; }
+  .coleccion__titulo { grid-column: 1 / -1; grid-row: 2; text-align: center; max-width: 12ch; justify-self: center; }
+  .coleccion__lista { display: contents; }
   .fila-arriba { grid-row: 1; align-self: start; }
   .fila-abajo { grid-row: 3; align-self: end; }
-  .tarjeta-giro {
-    --base: clamp(5.5rem, 14vw, 11rem);
+  .giro {
+    --base: clamp(6rem, 13vw, 11rem);
     height: calc(var(--base) * var(--alto));
-    border-radius: clamp(0.6rem, 1.4vw, 1.2rem);
-    border: clamp(0.18rem, 0.5vw, 0.35rem) solid var(--blanco);
-    box-shadow: var(--tarjeta-sombra);
-    overflow: hidden;
-    background: var(--t-fondo);
     transform-origin: 0 0;
   }
-  .tarjeta-giro--verde { --t-fondo: color-mix(in oklch, var(--verde) 34%, var(--blanco)); }
-  .tarjeta-giro--azul { --t-fondo: color-mix(in oklch, var(--azul) 30%, var(--blanco)); }
-  .tarjeta-giro--rosa { --t-fondo: color-mix(in oklch, var(--rosa) 30%, var(--blanco)); }
-  .tarjeta-giro--uva { --t-fondo: color-mix(in oklch, var(--uva) 28%, var(--blanco)); }
-  .tarjeta-giro--miel { --t-fondo: color-mix(in oklch, var(--miel) 32%, var(--blanco)); }
-  .tarjeta-giro__dentro {
+  .giro__dentro {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: var(--e-2);
     width: 100%;
     height: 100%;
-    padding: var(--e-2);
     text-align: center;
     transform-origin: 50% 50%;
   }
-  .tarjeta-giro :global(.tarjeta-giro__st) { font-size: clamp(1.4rem, 4.2vw, 3.4rem); }
-  .tarjeta-giro__nombre { font-weight: 700; font-size: clamp(0.75rem, 1.5vw, 1rem); line-height: 1.1; }
+  /* la línea fina que los ancla: arriba cuelgan, abajo se apoyan */
+  .giro__dentro::before { content: ""; flex: 1; width: var(--grosor); background: var(--linea-fuerte); min-height: var(--e-3); }
+  .giro :global(.giro__ico) { width: clamp(1.9rem, 4.6vw, 4rem); height: clamp(1.9rem, 4.6vw, 4rem); --trazo: 2px; flex: none; }
+  .giro__nombre { font-weight: var(--peso-medio); font-size: clamp(0.72rem, 1.3vw, 1.05rem); letter-spacing: -0.01em; line-height: 1.15; flex: none; }
+  /* abajo (de arriba hacia abajo): ícono, nombre, línea */
+  .fila-abajo .giro__dentro { flex-direction: column-reverse; }
+  .fila-abajo .giro__nombre { order: 1; }
+  .fila-abajo :global(.giro__ico) { order: 2; }
   @media (max-width: 47.99rem) {
-    .tarjeta-giro { --base: 7.6rem; }
-    .tarjeta-giro :global(.tarjeta-giro__st) { font-size: 1.15rem; }
-    .tarjeta-giro__nombre { writing-mode: vertical-rl; rotate: 180deg; font-size: 0.72rem; line-height: 1.05; max-height: 100%; overflow: hidden; }
-    .tarjeta-giro__dentro { justify-content: flex-start; padding-block: var(--e-2); }
+    .giro { --base: 7.4rem; }
+    .giro__nombre { writing-mode: vertical-rl; rotate: 180deg; font-size: 0.72rem; max-height: 6.5rem; overflow: hidden; }
   }
   /* Con movimiento: escenario fijo de una pantalla dentro de un recorrido de 220svh */
+  :global(html.mov) .giros { padding-block: 0; }
   :global(html.mov) .coleccion { height: 220svh; }
   :global(html.mov) .coleccion__escena {
     position: sticky;
     top: 0;
     height: 100svh;
-    padding-block: 4.5rem var(--e-5);
+    padding-block: var(--e-6);
     grid-template-rows: 1fr auto 1fr;
     align-content: stretch;
   }

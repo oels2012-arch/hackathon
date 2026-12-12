@@ -1,17 +1,16 @@
 ---
-// Cinta que corre sola con todos los giros. Se pausa con el botón, al pasar el puntero o con foco.
-// Con reduced motion (o sin JS) se queda quieta y se acomoda en varias líneas.
-import Sticker from "./Sticker.astro";
+// Cinta que corre sola con todos los giros: ícono de línea de color + nombre. Sin círculos ni stickers.
+// Se pausa con el botón, al pasar el puntero o con foco. Con reduced motion (o sin JS) se queda quieta en varias líneas.
 import Icono from "./Icono.astro";
 import { giros } from "../contenido";
 ---
 <div class="cinta" data-cinta>
   <div class="cinta__pista">
-    <ul class="cinta__lista" aria-label="Más giros que agendan citas">
-      {giros.map((g) => <li class="cinta__giro"><Sticker nombre={g.icono} color={g.color} forma="redondo" /> {g.nombre}</li>)}
+    <ul class="cinta__lista" aria-label="Negocios que agendan citas">
+      {giros.map((g) => <li class="cinta__giro"><Icono nombre={g.icono} color={g.color} /> {g.nombre}</li>)}
     </ul>
     <ul class="cinta__lista cinta__lista--copia" aria-hidden="true">
-      {giros.map((g) => <li class="cinta__giro"><Sticker nombre={g.icono} color={g.color} forma="redondo" /> {g.nombre}</li>)}
+      {giros.map((g) => <li class="cinta__giro"><Icono nombre={g.icono} color={g.color} /> {g.nombre}</li>)}
     </ul>
   </div>
   <button class="cinta__pausa" type="button" data-cinta-pausa aria-pressed="false">
@@ -22,16 +21,24 @@ import { giros } from "../contenido";
 </div>
 
 <style>
-  .cinta { position: relative; padding: var(--e-4) var(--orilla); }
+  .cinta { position: relative; min-width: 0; padding: var(--e-2) var(--orilla); }
   .cinta__pista { display: flex; }
-  .cinta__lista { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-3) var(--e-5); }
+  .cinta__lista { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-4) var(--e-7); }
   .cinta__lista--copia { display: none; }
-  .cinta__giro { display: inline-flex; align-items: center; gap: var(--e-2); font-family: var(--letra-titulo); font-size: clamp(1.05rem, 2.6vw, 1.6rem); white-space: nowrap; }
-  .cinta__giro :global(.sticker) { font-size: 1.15em; }
+  .cinta__giro {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--e-3);
+    font-weight: var(--peso-medio);
+    letter-spacing: -0.02em;
+    font-size: clamp(1.15rem, 2.4vw, 1.6rem);
+    white-space: nowrap;
+  }
+  .cinta__giro :global(.ico) { width: 1.35em; height: 1.35em; }
   .cinta__pausa { display: none; }
-  :global(html.mov) .cinta { padding: var(--e-4) 0 4rem; overflow: clip; }
-  :global(html.mov) .cinta__pista { width: max-content; animation: cinta-corre 60s linear infinite; }
-  :global(html.mov) .cinta__lista { flex-wrap: nowrap; padding-right: var(--e-5); }
+  :global(html.mov) .cinta { padding: var(--e-2) 0 3.5rem; overflow: clip; }
+  :global(html.mov) .cinta__pista { width: max-content; animation: cinta-corre 70s linear infinite; }
+  :global(html.mov) .cinta__lista { flex-wrap: nowrap; padding-right: var(--e-7); }
   :global(html.mov) .cinta__lista--copia { display: flex; }
   :global(html.mov) .cinta:hover .cinta__pista,
   :global(html.mov) .cinta:focus-within .cinta__pista,
@@ -39,19 +46,19 @@ import { giros } from "../contenido";
   :global(html.mov) .cinta__pausa {
     position: absolute;
     right: var(--orilla);
-    bottom: var(--e-2);
+    bottom: 0;
     display: grid;
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    border: 0.18rem solid var(--blanco);
+    border: var(--grosor) solid var(--linea-fuerte);
     border-radius: 50%;
-    background: var(--tinta);
-    color: var(--blanco);
+    background: transparent;
+    color: var(--tinta);
     cursor: pointer;
   }
   .cinta__ico { grid-area: 1 / 1; display: grid; }
-  .cinta__ico :global(.ico) { width: 1.1rem; height: 1.1rem; fill: currentColor; }
+  .cinta__ico :global(.ico) { width: 1rem; height: 1rem; }
   .cinta__ico--play { display: none; }
   .cinta__pausa[aria-pressed="true"] .cinta__ico--play { display: grid; }
   .cinta__pausa[aria-pressed="true"] .cinta__ico--pausa { display: none; }

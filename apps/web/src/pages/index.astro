@@ -1,8 +1,6 @@
 ---
-import "@fontsource/archivo/400.css";
-import "@fontsource/archivo/500.css";
-import "@fontsource/archivo/600.css";
-import "@fontsource/archivo/700.css";
+import "@fontsource-variable/geist/wght.css";
+// Archivo Black: SOLO dentro del wordmark del logo
 import "@fontsource/archivo-black/400.css";
 import "../styles/marca.css";
 import "../styles/base.css";
@@ -16,7 +14,6 @@ import Video from "../components/Video.astro";
 import Gigantes from "../components/Gigantes.astro";
 import Reservan from "../components/Reservan.astro";
 import Reagenda from "../components/Reagenda.astro";
-import Crece from "../components/Crece.astro";
 import Panel from "../components/Panel.astro";
 import Giros from "../components/Giros.astro";
 import Plan from "../components/Plan.astro";
@@ -30,7 +27,7 @@ import Cierre from "../components/Cierre.astro";
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>¡YAKéDO! · El panel que se adapta a ti</title>
     <meta name="description" content="Citas que se manejan hablando, para cualquier negocio que agenda citas. Pruébalo gratis." />
-    <meta name="theme-color" content="#092727" />
+    <meta name="theme-color" content="#f4f8f6" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- Movimiento solo si la persona no pidió reducirlo. Si el JS principal falla, el loader se quita solo por CSS. -->
     <script is:inline>
@@ -50,7 +47,6 @@ import Cierre from "../components/Cierre.astro";
       <Gigantes />
       <Reservan />
       <Reagenda />
-      <Crece />
       <Panel />
       <Giros />
       <Plan />

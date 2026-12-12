@@ -2,7 +2,7 @@
 import Icono from "./Icono.astro";
 import { preguntas } from "../contenido";
 ---
-<section class="momento preguntas" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" aria-label="Preguntas frecuentes">
+<section class="momento preguntas" aria-label="Preguntas frecuentes">
   <div class="contenedor preguntas__caja" data-salida>
     {preguntas.map((q) => (
       <details class="pregunta" data-entra="sube">
@@ -18,13 +18,13 @@ import { preguntas } from "../contenido";
 
 <style>
   .preguntas__caja { max-width: 46rem; display: grid; }
-  .pregunta { border-bottom: 2px solid var(--menta-2); }
+  .pregunta { border-bottom: var(--grosor) solid var(--linea-fuerte); }
   .pregunta summary {
     display: flex; align-items: center; justify-content: space-between; gap: var(--e-4);
     padding: var(--e-5) 0;
     cursor: pointer;
     list-style: none;
-    font-family: var(--letra-titulo);
+    font-weight: var(--peso-medio); letter-spacing: -0.02em;
     font-size: clamp(1.15rem, 3.6vw, 1.6rem);
     line-height: 1.15;
   }

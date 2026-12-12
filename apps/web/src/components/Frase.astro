@@ -1,0 +1,43 @@
+---
+// "¡YAKéDO! aprende tu [ícono] negocio, tus [ícono] precios…": la frase se arma PASO A PASO con el scroll
+// (cada tramo agrega una pieza: palabras que se encienden, íconos de línea que llegan girando a su lugar).
+// Sin JS o con reduced motion: la frase completa, quieta.
+import Icono from "./Icono.astro";
+import { frase } from "../contenido";
+const texto = frase.map((f) => f.texto).join(" ");
+---
+<section class="frase" aria-label={texto} data-frase>
+  <div class="frase__escena">
+    <p class="contenedor frase__texto" aria-hidden="true">
+      {frase.map((f) => (
+        <span class="frase__paso" data-frase-paso>
+          {f.texto.split(" ").map((p, j) =>
+            j === 0 && f.icono ? (
+              <><span class="frase__junto"><span class="frase__ico" data-frase-ico><Icono nombre={f.icono.nombre} color={f.icono.color} /></span><span class="frase__p" data-frase-p>{p}</span></span>{" "}</>
+            ) : (
+              <><span class="frase__p" data-frase-p>{p}</span>{" "}</>
+            ),
+          )}
+        </span>
+      ))}
+    </p>
+  </div>
+</section>
+
+<style>
+  .frase { position: relative; padding: var(--e-9) var(--orilla); }
+  .frase__texto {
+    font-weight: var(--peso-titulo);
+    font-size: clamp(2.1rem, 6.6vw, 5.4rem);
+    line-height: 1.12;
+    letter-spacing: var(--tracking-titulo);
+    text-wrap: balance;
+    max-width: 17ch;
+  }
+  .frase__p { display: inline-block; }
+  .frase__junto { white-space: nowrap; }
+  .frase__ico { display: inline-block; vertical-align: middle; margin-inline: 0.04em 0.16em; translate: 0 -0.06em; }
+  .frase__ico :global(.ico) { width: 0.9em; height: 0.9em; --trazo: 2.25px; }
+  :global(html.mov) .frase { padding: 0 var(--orilla); }
+  :global(html.mov) .frase__escena { min-height: 100svh; display: grid; align-items: center; }
+</style>

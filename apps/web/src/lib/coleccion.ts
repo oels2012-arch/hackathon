@@ -1,4 +1,4 @@
-// "Room Collection": la colección se abre al bajar. Mismas 14 tarjetas todo el tiempo.
+// "Room Collection": la colección se abre al bajar. Mismos 14 giros (ícono + nombre, sin tarjeta) todo el tiempo.
 // Inicio: matriz compacta centrada de miniaturas. Final: el acomodo del CSS (dos filas muy espaciadas).
 // Se miden ambos rectángulos al cargar y al cambiar el viewport (nunca dentro del cuadro a cuadro).
 // Scroll nativo → progreso acotado, suavizado exponencial (76 ms). Cada tarjeta: ventana de 1 s,
@@ -37,7 +37,7 @@ export function montarColeccion(raiz: HTMLElement) {
       return { x: r.left - re.left, y: r.top - re.top, w: r.width, h: r.height };
     });
     // matriz compacta 7×2, centrada en el escenario
-    const lado = Math.min(re.width * 0.075, 54);
+    const lado = Math.min(re.width * 0.085, 64);
     const sep = lado * 0.14;
     const col = 7;
     const anchoM = col * lado + (col - 1) * sep;

@@ -1,98 +1,99 @@
 ---
-// Tarjetas tipo bento con mini pantallas de la app (Genie "There's more"). Únicas cards permitidas:
-// cada una es un pedacito de la app. Al bajar caen como stickers sobre la mesa y su mini pantalla se mueve.
+// Clientes reservan: UNA interfaz limpia que se transforma con el scroll (elige servicio → hora → listo →
+// agregar al calendario → llega el recordatorio). Al lado, una frase corta por paso. Nada de tarjetas.
+// Sin movimiento: las frases en lista y las pantallas una debajo de otra.
 import Titulo from "./Titulo.astro";
-import Sticker from "./Sticker.astro";
 import Icono from "./Icono.astro";
 import { reservan, video } from "../contenido";
-const t = reservan.tarjetas;
 ---
-<section class="momento reservan" style="--fondo-momento: var(--fondo-azul)" data-fondo="--fondo-azul" aria-labelledby="t-reservan">
-  <div class="contenedor reservan__caja" data-salida>
-    <Titulo id="t-reservan" texto={reservan.titulo} class="reservan__titulo" />
-    <ul class="bento" data-bento>
-      <li class="bento__t bento__t--azul bento__t--alta" data-bento-t style="--inclina:-2deg">
-        <p class="bento__titulo">{t.toques}</p>
-        <div class="bento__mini mini-pasos" aria-hidden="true">
-          <div class="mini-pasos__fila" data-paso-1>
-            {video.servicios.map((s, i) => <span class:list={["chip", i === 0 && "chip--elegido"]}>{s.nombre}</span>)}
-          </div>
-          <div class="mini-pasos__fila mini-pasos__horas" data-paso-2>
-            {reservan.horas.map((h) => <span class:list={["chip", h === "4:00" && "chip--elegido"]}>{h}</span>)}
-          </div>
-          <div class="mini-pasos__listo" data-paso-3><Sticker nombre="check" color="verde" forma="redondo" /> ¡Listo!</div>
-        </div>
-      </li>
-      <li class="bento__t bento__t--verde" data-bento-t style="--inclina:2deg">
-        <p class="bento__titulo">{t.calendario}</p>
-        <div class="bento__mini mini-cal" aria-hidden="true">
-          {reservan.calendarios.map((c, i) => <span class="mini-cal__b" data-bento-pop><Sticker nombre="calendar-plus" color={i ? "tinta" : "azul"} forma="redondo" /> {c}</span>)}
-        </div>
-      </li>
-      <li class="bento__t bento__t--miel" data-bento-t style="--inclina:-1.5deg">
-        <p class="bento__titulo">{t.recordatorio}</p>
-        <div class="bento__mini mini-aviso" aria-hidden="true">
-          <span class="mini-aviso__hora">9:41</span>
-          <p class="mini-aviso__noti" data-bento-baja><Sticker nombre="bell" color="miel" /> <span><b>¡YAKéDO!</b> {reservan.aviso}</span></p>
-        </div>
-      </li>
-      <li class="bento__t bento__t--uva bento__t--ancha" data-bento-t style="--inclina:1deg">
-        <p class="bento__titulo">{t.pagina}</p>
-        <div class="bento__mini mini-pagina" aria-hidden="true">
-          <span class="mini-pagina__url" data-bento-pop><Icono nombre="map-pin" /> yakedo.mx/el-guero</span>
-          <span class="mini-pagina__cta" data-bento-pop>Apartar cita</span>
-        </div>
-      </li>
-    </ul>
+<section class="momento reservan" data-pin-reservan aria-labelledby="t-reservan">
+  <div class="contenedor reservan__caja">
+    <div class="reservan__texto">
+      <Titulo id="t-reservan" texto={reservan.titulo} class="reservan__titulo" />
+      <ol class="reservan__frases">
+        {reservan.pasos.map((p) => <li class="reservan__frase" data-r-frase>{p}</li>)}
+      </ol>
+    </div>
+    <div class="tel" aria-hidden="true">
+      <div class="tel__capa" data-r-capa>
+        <p class="tel__nombre">{video.negocio.nombre}</p>
+        <ul class="tel__lista">
+          {video.servicios.map((s, i) => <li class:list={[i === 0 && "es-elegido"]} data-r-elige={i === 0 ? "" : undefined}><span>{s.nombre}</span><b>{s.precio}</b></li>)}
+        </ul>
+      </div>
+      <div class="tel__capa" data-r-capa>
+        <p class="tel__nombre">{reservan.dia}</p>
+        <ul class="tel__horas">
+          {reservan.horas.map((h) => <li class:list={[h === "4:00" && "es-elegido"]} data-r-elige={h === "4:00" ? "" : undefined}>{h}</li>)}
+        </ul>
+      </div>
+      <div class="tel__capa tel__capa--centro" data-r-capa>
+        <span class="tel__check" data-r-pop><Icono nombre="check" color="verde" /></span>
+        <p class="tel__nombre">{reservan.listo}</p>
+        <p class="tel__dato">{video.cita} · {video.cuando}</p>
+      </div>
+      <div class="tel__capa tel__capa--centro" data-r-capa>
+        <Icono nombre="calendar-plus" color="azul" class="tel__grande" />
+        {reservan.calendarios.map((c) => <span class="tel__boton" data-r-pop>{c}</span>)}
+      </div>
+      <div class="tel__capa tel__capa--bloqueo" data-r-capa>
+        <p class="tel__hora">{reservan.hora}</p>
+        <p class="tel__aviso" data-r-aviso><Icono nombre="bell" color="miel" /><span><b>¡YAKéDO!</b> {reservan.aviso}</span></p>
+      </div>
+    </div>
   </div>
 </section>
 
 <style>
   .reservan__caja { display: grid; gap: var(--e-7); }
-  .reservan__titulo { max-width: 13ch; }
-  .bento { display: grid; gap: var(--e-4); }
-  .bento__t {
+  .reservan__texto { display: grid; gap: var(--e-6); align-content: start; }
+  .reservan__titulo { max-width: 12ch; }
+  .reservan__frases { display: grid; gap: var(--e-3); counter-reset: paso; }
+  .reservan__frase { font-size: var(--t-insight); font-weight: var(--peso-medio); letter-spacing: -0.02em; padding-block: var(--e-2); border-bottom: var(--grosor) solid var(--linea); }
+  .tel {
+    justify-self: center;
+    width: min(18rem, 76vw);
     display: grid;
-    align-content: space-between;
     gap: var(--e-5);
-    padding: var(--e-5);
-    min-height: 15rem;
-    border-radius: var(--r-grande);
-    background: var(--b-fondo);
-    color: var(--b-tinta, var(--tinta));
-    border: 0.35rem solid var(--blanco);
-    box-shadow: var(--tarjeta-sombra);
-    rotate: var(--inclina);
-    overflow: hidden;
+    padding: var(--e-7) var(--e-5) var(--e-6);
+    background: var(--superficie);
+    border: var(--grosor) solid var(--linea);
+    border-radius: 2.2rem;
   }
-  .bento__t--azul { --b-fondo: color-mix(in oklch, var(--azul) 30%, var(--blanco)); }
-  .bento__t--verde { --b-fondo: color-mix(in oklch, var(--verde) 32%, var(--blanco)); }
-  .bento__t--miel { --b-fondo: color-mix(in oklch, var(--miel) 32%, var(--blanco)); }
-  .bento__t--uva { --b-fondo: color-mix(in oklch, var(--uva) 30%, var(--blanco)); }
-  .bento__titulo { font-family: var(--letra-titulo); font-size: clamp(1.25rem, 3.2vw, 1.75rem); line-height: 1.08; max-width: 16ch; }
-  .bento__mini { font-size: var(--t-chico); }
-  .chip { display: inline-block; padding: 0.5em 0.9em; border-radius: var(--r-pastilla); background: var(--blanco); font-weight: 600; }
-  .chip--elegido { background: var(--tinta); color: var(--blanco); }
-  .mini-pasos { display: grid; gap: var(--e-3); }
-  .mini-pasos__fila { display: flex; flex-wrap: wrap; gap: var(--e-2); }
-  .mini-pasos__listo { display: inline-flex; align-items: center; gap: var(--e-2); font-family: var(--letra-titulo); font-size: 1.4rem; }
-  .mini-cal { display: grid; gap: var(--e-2); justify-items: start; }
-  .mini-cal__b { display: inline-flex; align-items: center; gap: var(--e-2); padding: 0.4em 1em 0.4em 0.4em; border-radius: var(--r-pastilla); background: var(--blanco); font-weight: 700; }
-  .mini-aviso { position: relative; display: grid; gap: var(--e-2); justify-items: center; padding: var(--e-3); border-radius: var(--r-medio); background: color-mix(in oklch, var(--tinta) 88%, var(--miel)); color: var(--blanco); }
-  .mini-aviso__hora { font-family: var(--letra-titulo); font-size: 1.6rem; }
-  .mini-aviso__noti { display: flex; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-3); border-radius: var(--r-medio); background: var(--blanco); color: var(--tinta); font-size: var(--t-mini); line-height: 1.3; }
-  .mini-aviso__noti b { display: block; }
-  .mini-pagina { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
-  .mini-pagina__url { display: inline-flex; align-items: center; gap: var(--e-2); padding: 0.55em 1em; border-radius: var(--r-pastilla); background: var(--blanco); font-weight: 700; }
-  .mini-pagina__url :global(.ico) { width: 1rem; height: 1rem; color: var(--uva); }
-  .mini-pagina__cta { padding: 0.55em 1.2em; border-radius: var(--r-pastilla); background: var(--tinta); color: var(--blanco); font-weight: 700; }
-  @media (min-width: 40rem) {
-    .bento { grid-template-columns: 1fr 1fr; }
-    .bento__t--ancha { grid-column: 1 / -1; }
+  .tel__capa { display: grid; gap: var(--e-3); align-content: start; }
+  .tel__capa + .tel__capa { padding-top: var(--e-5); border-top: var(--grosor) solid var(--linea); }
+  .tel__capa--centro { justify-items: center; text-align: center; }
+  .tel__nombre { font-size: 1.25rem; font-weight: var(--peso-titulo); letter-spacing: -0.03em; }
+  .tel__dato { color: var(--tinta-suave); font-size: var(--t-chico); }
+  .tel__lista li { display: flex; justify-content: space-between; padding: 0.7rem 0.8rem; border-radius: var(--r-medio); font-weight: var(--peso-medio); }
+  .tel__lista b { font-weight: var(--peso-titulo); }
+  .tel__horas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-2); }
+  .tel__horas li { text-align: center; padding: 0.7rem; border: var(--grosor) solid var(--linea); border-radius: var(--r-pastilla); font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; }
+  .es-elegido { background: var(--tinta); color: var(--blanco); border-color: var(--tinta) !important; }
+  .tel__check :global(.ico) { width: 3.4rem; height: 3.4rem; --trazo: 2.5px; }
+  .tel__capa :global(.tel__grande) { width: 2.6rem; height: 2.6rem; --trazo: 2px; }
+  .tel__boton { width: 100%; padding: 0.7rem; border: var(--grosor) solid var(--linea-fuerte); border-radius: var(--r-pastilla); font-size: var(--t-chico); font-weight: var(--peso-medio); }
+  .tel__capa--bloqueo { justify-items: center; }
+  .tel__hora { font-size: 3.4rem; font-weight: 300; letter-spacing: -0.04em; line-height: 1; }
+  .tel__aviso { display: flex; gap: var(--e-2); align-items: flex-start; padding: var(--e-3); border: var(--grosor) solid var(--linea); border-radius: var(--r-medio); font-size: var(--t-chico); line-height: 1.35; }
+  .tel__aviso b { display: block; }
+  @media (min-width: 60rem) {
+    .reservan__caja { grid-template-columns: 1fr auto; align-items: center; column-gap: var(--e-9); }
   }
-  @media (min-width: 64rem) {
-    .bento { grid-template-columns: 1.1fr 1fr 1fr; }
-    .bento__t--alta { grid-row: span 2; }
-    .bento__t--ancha { grid-column: 2 / span 2; }
+
+  /* Con movimiento: fija, una frase a la vez y una sola pantalla que cambia */
+  :global(html.mov) .reservan { min-height: 100svh; display: grid; align-items: center; padding-block: var(--e-7) var(--e-5); }
+  :global(html.mov) .reservan__frases { display: grid; }
+  :global(html.mov) .reservan__frase { grid-area: 1 / 1; border: 0; font-size: clamp(1.35rem, 3vw, 2.2rem); font-weight: var(--peso-titulo); letter-spacing: -0.03em; line-height: 1.15; max-width: 16ch; color: var(--verde-texto); }
+  :global(html.mov) .reservan__frase:not(:first-child) { opacity: 0; }
+  :global(html.mov) .tel { position: relative; height: min(30rem, 54svh); width: min(18rem, 76vw, 54svh * 0.56); padding: 0; }
+  :global(html.mov) .tel__capa,
+  :global(html.mov) .tel__capa + .tel__capa { position: absolute; inset: 0; padding: var(--e-7) var(--e-5) var(--e-5); border: 0; }
+  :global(html.mov) .tel__capa:not(:first-child) { opacity: 0; }
+  :global(html.mov) .tel__capa--centro { align-content: center; }
+  :global(html.mov) .tel__capa--bloqueo { align-content: start; padding-top: var(--e-8); gap: var(--e-6); }
+  @media (max-width: 59.99rem) {
+    :global(html.mov) .reservan__caja { gap: var(--e-5); }
+    :global(html.mov) .reservan__texto { gap: var(--e-4); }
   }
 </style>

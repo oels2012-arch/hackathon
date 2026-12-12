@@ -1,16 +1,22 @@
-// El orbe: esfera de partículas con ojos (personaje de la marca). Adaptado de apps/panel/src/orbe/OrbeParticulas.tsx
-// sin voz: respira suave, gira un poco con el scroll y mira hacia el puntero.
-// `armado` 0 = partículas regadas por toda la pantalla, 1 = esfera (lo usa el loader).
-// Colores desde los tokens --orbe-1…3 (nada suelto).
+// El orbe: esfera de partículas con ojos (personaje de la marca). Adaptado del orbe del panel, sin voz.
+// - Respira suave, gira un poco con el scroll.
+// - Las partículas se apartan del puntero (fuerza con caída por distancia) y regresan con resorte. En táctil, con el dedo.
+// - Los ojos se dibujan en el mismo lienzo y tienen expresión: parpadeo, sorpresa (crecen), pensando (se encogen y miran arriba),
+//   feliz (arco ^ ^) y mirar a los lados. En reposo cambian solos, suave; en el video se fijan según la escena.
+// Colores desde los tokens --orbe-1…3 y --orbe-ojos (nada suelto).
 
-interface Punto { x: number; y: number; z: number; s: number; rx: number; ry: number; d: number }
+interface Punto { x: number; y: number; z: number; s: number }
 
-export interface OpcionesOrbe {
-  n?: number;
-  /** centro y radio en px del lienzo; si no se da, círculo centrado que llena el lienzo */
-  zona?: () => { cx: number; cy: number; r: number };
-  armado?: number;
-}
+export type Expresion = "normal" | "sorpresa" | "pensando" | "feliz" | "lados";
+interface Ojos { abre: number; tam: number; feliz: number; lx: number; ly: number }
+
+const EXPRESIONES: Record<Expresion, Ojos & { mira: boolean }> = {
+  normal: { abre: 1, tam: 1, feliz: 0, lx: 0, ly: 0, mira: false },
+  sorpresa: { abre: 1.16, tam: 1.32, feliz: 0, lx: 0, ly: -0.15, mira: false },
+  pensando: { abre: 0.5, tam: 0.8, feliz: 0, lx: -0.6, ly: -0.75, mira: true },
+  feliz: { abre: 1, tam: 1.06, feliz: 1, lx: 0, ly: 0, mira: false },
+  lados: { abre: 1, tam: 1, feliz: 0, lx: 0, ly: 0.1, mira: true },
+};
 
 function esfera(n: number): Punto[] {
   const pts: Punto[] = [];
@@ -19,48 +25,89 @@ function esfera(n: number): Punto[] {
     const y = 1 - (i / (n - 1)) * 2;
     const r = Math.sqrt(1 - y * y);
     const t = ga * i;
-    // posición regada (en unidades de radio) y retraso propio para que lleguen escalonadas
-    const ang = Math.random() * Math.PI * 2;
-    const dist = 1.6 + Math.random() * 3.4;
-    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random(), rx: Math.cos(ang) * dist, ry: Math.sin(ang) * dist, d: Math.random() * 0.35 });
+    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random() });
   }
   return pts;
 }
 
-const suave = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+/* Puntero compartido por todos los orbes (coordenadas de la ventana) */
+const puntero = { x: 0, y: 0, activo: false };
+let escuchando = false;
+function escucharPuntero() {
+  if (escuchando) return;
+  escuchando = true;
+  const pon = (x: number, y: number) => {
+    puntero.x = x;
+    puntero.y = y;
+    puntero.activo = true;
+  };
+  addEventListener("pointermove", (e) => pon(e.clientX, e.clientY), { passive: true });
+  addEventListener("pointerdown", (e) => pon(e.clientX, e.clientY), { passive: true });
+  addEventListener("touchmove", (e) => e.touches[0] && pon(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  const fuera = () => (puntero.activo = false);
+  addEventListener("touchend", fuera, { passive: true });
+  document.addEventListener("mouseleave", fuera);
+  addEventListener("blur", fuera);
+}
+
+const azar = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Orbe {
-  armado: number;
   private ctx: CanvasRenderingContext2D;
   private pts: Punto[];
+  private ox: Float32Array;
+  private oy: Float32Array;
+  private vx: Float32Array;
+  private vy: Float32Array;
   private raf = 0;
   private ang = 0;
   private energia = 0;
   private impulsoMeta = 0;
   private miraX = 0;
   private miraY = 0;
-  private miraMetaX = 0;
-  private miraMetaY = 0;
   private t0 = 0;
   private colores: [string, string, string];
+  private colorOjos: string;
   private corriendo = false;
+  // ojos
+  private ojo: Ojos = { ...EXPRESIONES.normal };
+  private actual: Expresion = "normal";
+  private fija = false;
+  private proximo = 0;
+  private hastaNormal = 0;
+  private parpadeoT = -1;
+  private proximoParpadeo = 0;
+  private cercaAntes = false;
 
   constructor(
     private lienzo: HTMLCanvasElement,
-    private ojos: HTMLElement | SVGElement | null,
-    private opc: OpcionesOrbe = {},
+    n = 900,
   ) {
     this.ctx = lienzo.getContext("2d")!;
-    this.pts = esfera(opc.n ?? 900);
-    this.armado = opc.armado ?? 1;
+    this.pts = esfera(n);
+    this.ox = new Float32Array(n);
+    this.oy = new Float32Array(n);
+    this.vx = new Float32Array(n);
+    this.vy = new Float32Array(n);
     const cs = getComputedStyle(lienzo);
     this.colores = [1, 2, 3].map((i) => cs.getPropertyValue(`--orbe-${i}`).trim() || "#01a66e") as [string, string, string];
+    this.colorOjos = cs.getPropertyValue("--orbe-ojos").trim() || "#092727";
   }
 
-  /** x, y en -1…1 (dónde está el puntero respecto al orbe) */
-  mirar(x: number, y: number) {
-    this.miraMetaX = Math.max(-1, Math.min(1, x));
-    this.miraMetaY = Math.max(-1, Math.min(1, y));
+  /** Fija una expresión (el video la usa por escena). `fija=false` la muestra y luego regresa al ciclo solo. */
+  expresion(e: Expresion, fija = true) {
+    if (e !== this.actual) this.parpadear();
+    this.actual = e;
+    this.fija = fija;
+    if (!fija) this.hastaNormal = performance.now() + azar(1300, 2300);
+  }
+  /** Regresa al ciclo de expresiones en reposo */
+  libre() {
+    this.fija = false;
+    this.proximo = performance.now() + azar(1200, 2400);
+  }
+  parpadear() {
+    this.parpadeoT = performance.now();
   }
   /** energía extra por scroll (0…1); se apaga sola */
   impulso(v: number) {
@@ -85,10 +132,29 @@ export class Orbe {
   /** Un cuadro quieto (reduced motion) */
   quieto() {
     this.t0 = performance.now();
-    this.dibujar(this.t0);
+    this.dibujar(this.t0, true);
   }
 
-  private dibujar(t: number) {
+  private cicloOjos(t: number, cerca: boolean) {
+    if (!this.fija) {
+      // el puntero encima: se pone feliz (como si lo acariciaran)
+      if (cerca && !this.cercaAntes) this.expresion("feliz", false);
+      if (this.actual !== "normal" && t > this.hastaNormal && !cerca) {
+        this.actual = "normal";
+        this.proximo = t + azar(1800, 4200);
+      } else if (this.actual === "normal" && t > this.proximo && !cerca) {
+        const opciones: Expresion[] = ["sorpresa", "pensando", "feliz", "lados", "feliz"];
+        this.expresion(opciones[Math.floor(Math.random() * opciones.length)]!, false);
+      }
+    }
+    this.cercaAntes = cerca;
+    if (t > this.proximoParpadeo) {
+      this.parpadear();
+      this.proximoParpadeo = t + azar(2200, 5200);
+    }
+  }
+
+  private dibujar(t: number, quieto = false) {
     const c = this.lienzo;
     const ctx = this.ctx;
     const dpr = Math.min(2, devicePixelRatio || 1);
@@ -102,45 +168,84 @@ export class Orbe {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const zona = this.opc.zona?.() ?? { cx: w / 2, cy: h / 2, r: Math.min(w, h) / 2 };
+    // el lienzo mide 1.5× el orbe: el orbe ocupa el centro
+    const S = Math.min(w, h) / 1.5;
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = (S / 2) * 0.9;
     const dt = Math.min(0.05, (t - this.t0) / 1000);
+    const s = Math.min(3, Math.max(0.2, dt * 60));
     this.t0 = t;
     const tt = t / 1000;
-    this.impulsoMeta *= 0.94;
-    const respira = 0.1 + Math.sin(tt * 1.3) * 0.04;
-    this.energia += (respira + this.impulsoMeta * 0.6 - this.energia) * 0.08;
-    this.miraX += (this.miraMetaX - this.miraX) * 0.08;
-    this.miraY += (this.miraMetaY - this.miraY) * 0.08;
-    this.ang += dt * (0.32 + this.energia * 0.9) + this.miraX * dt * 0.25;
 
-    const R = zona.r;
-    const { cx, cy } = zona;
+    // puntero en coordenadas del lienzo (el orbe puede estar escalado por GSAP)
+    let lx = -1e5;
+    let ly = -1e5;
+    let cerca = false;
+    if (puntero.activo && !quieto) {
+      const r = c.getBoundingClientRect();
+      const kx = w / (r.width || 1);
+      const ky = h / (r.height || 1);
+      lx = (puntero.x - r.left) * kx;
+      ly = (puntero.y - r.top) * ky;
+      const cxv = r.left + r.width / 2;
+      const cyv = r.top + r.height / 2;
+      const mx = (puntero.x - cxv) / (innerWidth / 2);
+      const my = (puntero.y - cyv) / (innerHeight / 2);
+      this.miraX += (Math.max(-1, Math.min(1, mx)) - this.miraX) * 0.08 * s;
+      this.miraY += (Math.max(-1, Math.min(1, my)) - this.miraY) * 0.08 * s;
+      cerca = Math.hypot(lx - cx, ly - cy) < R * 1.05;
+    } else {
+      this.miraX += (0 - this.miraX) * 0.03 * s;
+      this.miraY += (0 - this.miraY) * 0.03 * s;
+    }
+    if (!quieto) this.cicloOjos(t, cerca);
+
+    this.impulsoMeta *= Math.pow(0.94, s);
+    const respira = 0.1 + Math.sin(tt * 1.3) * 0.04;
+    this.energia += (respira + this.impulsoMeta * 0.6 - this.energia) * 0.08 * s;
+    this.ang += dt * (0.3 + this.energia * 0.9) + this.miraX * dt * 0.25;
+
     const ca = Math.cos(this.ang);
     const sa = Math.sin(this.ang);
     const inc = 0.35 + this.miraY * 0.25;
     const ci = Math.cos(inc);
     const si = Math.sin(inc);
     const [c1, c2, c3] = this.colores;
-    const arm = this.armado;
+    const RF = R * 0.62; // radio de la fuerza del puntero
+    const RF2 = RF * RF;
+    const fuerza = R * 0.05;
+    const resorte = 0.05 * s;
+    const freno = Math.pow(0.84, s);
 
-    for (const p of this.pts) {
+    for (let i = 0; i < this.pts.length; i++) {
+      const p = this.pts[i]!;
       const x = p.x * ca - p.z * sa;
       let z = p.x * sa + p.z * ca;
       const y = p.y * ci - z * si;
       z = p.y * si + z * ci;
       const ola = 1 + this.energia * 0.22 * Math.sin(tt * 6 + p.s * 12 + p.y * 4);
       const k = (R * 1.45 * ola) / (1.9 - z * 0.6);
-      let px = cx + x * k;
-      let py = cy + y * k;
-      const prof = (z + 1) / 2;
-      let alfa = 0.18 + prof * 0.82;
-      if (arm < 1) {
-        const a = suave((arm - p.d) / (1 - 0.35));
-        px = cx + p.rx * R * (1 - a) + (px - cx) * a;
-        py = cy + p.ry * R * (1 - a) + (py - cy) * a;
-        alfa *= 0.35 + a * 0.65;
+      let px = cx + x * k + this.ox[i]!;
+      let py = cy + y * k + this.oy[i]!;
+      // repulsión con caída por distancia + regreso con resorte
+      const dx = px - lx;
+      const dy = py - ly;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < RF2) {
+        const d = Math.sqrt(d2) + 0.001;
+        const f = (1 - d / RF) ** 2 * fuerza * s;
+        this.vx[i]! += (dx / d) * f;
+        this.vy[i]! += (dy / d) * f;
       }
-      ctx.globalAlpha = alfa;
+      this.vx[i] = (this.vx[i]! - this.ox[i]! * resorte) * freno;
+      this.vy[i] = (this.vy[i]! - this.oy[i]! * resorte) * freno;
+      this.ox[i]! += this.vx[i]! * s;
+      this.oy[i]! += this.vy[i]! * s;
+      px = cx + x * k + this.ox[i]!;
+      py = cy + y * k + this.oy[i]!;
+      const prof = (z + 1) / 2;
+      ctx.globalAlpha = 0.18 + prof * 0.82;
       ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
       const r = (R / 160) * (0.9 + prof * 1.7 + this.energia * 1.2);
       ctx.beginPath();
@@ -148,36 +253,76 @@ export class Orbe {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+    this.dibujarOjos(ctx, cx, cy, S, tt, s);
+  }
 
-    if (this.ojos) {
-      const ox = this.miraX * 9 + Math.sin(tt * 0.7) * 1.5;
-      const oy = this.miraY * 7 + Math.cos(tt * 0.5) * 1;
-      this.ojos.style.transform = `translate(${ox}%, ${oy}%) scale(${1 + this.energia * 0.12})`;
+  private dibujarOjos(ctx: CanvasRenderingContext2D, cx: number, cy: number, S: number, tt: number, s: number) {
+    const meta = EXPRESIONES[this.actual];
+    const o = this.ojo;
+    const a = 1 - Math.pow(1 - 0.14, s); // suavizado de la expresión
+    o.abre += (meta.abre - o.abre) * a;
+    o.tam += (meta.tam - o.tam) * a;
+    o.feliz += (meta.feliz - o.feliz) * a;
+    let mlx = meta.lx;
+    if (this.actual === "lados") mlx = Math.sin(tt * 2.1) > 0 ? 0.85 : -0.85;
+    const lxMeta = meta.mira ? mlx : this.miraX;
+    const lyMeta = meta.mira ? meta.ly : this.miraY + meta.ly;
+    o.lx += (lxMeta - o.lx) * a * 0.9;
+    o.ly += (lyMeta - o.ly) * a * 0.9;
+
+    // parpadeo: 180 ms
+    let parp = 1;
+    if (this.parpadeoT > 0) {
+      const e = (performance.now() - this.parpadeoT) / 180;
+      if (e < 1) parp = 1 - Math.sin(Math.PI * e) * 0.94;
+      else this.parpadeoT = -1;
     }
+    const bx = o.lx * 0.055 * S + Math.sin(tt * 0.7) * 0.004 * S;
+    const by = o.ly * 0.045 * S + Math.cos(tt * 0.5) * 0.003 * S;
+    const crece = 1 + this.energia * 0.1;
+    const ojos: [number, number, number, number, number][] = [
+      [-0.0672, 0.019, 0.0312, 0.0408, -0.21],
+      [0.0576, -0.0192, 0.0432, 0.0504, -0.14],
+    ];
+    ctx.fillStyle = this.colorOjos;
+    ctx.strokeStyle = this.colorOjos;
+    ctx.lineCap = "round";
+    for (const [ex, ey, rx0, ry0, rot] of ojos) {
+      const x = cx + ex * S * crece + bx;
+      const y = cy + ey * S * crece + by;
+      const rx = rx0 * S * o.tam * crece;
+      const ry = ry0 * S * o.tam * crece;
+      // ojo abierto (se aplasta al ponerse feliz)
+      const alto = Math.max(0.6, ry * o.abre * parp * (1 - 0.8 * o.feliz));
+      ctx.globalAlpha = Math.max(0, 1 - o.feliz * 1.15);
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, alto, rot, 0, Math.PI * 2);
+      ctx.fill();
+      // feliz: arco ^ ^
+      if (o.feliz > 0.02) {
+        ctx.globalAlpha = Math.min(1, o.feliz * 1.2);
+        ctx.lineWidth = rx * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(x, y + ry * 0.35, rx * 0.95, ry * 0.7 * Math.max(0.25, parp), rot, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 }
 
-/** Conecta un orbe del DOM: [data-orbe] > canvas + [data-orbe-ojos]. Se pausa fuera de pantalla. */
+/** Conecta un orbe del DOM: [data-orbe] > canvas. Se pausa fuera de pantalla. */
 export function montarOrbe(raiz: HTMLElement, conMov: boolean, n = 900): Orbe | null {
   const lienzo = raiz.querySelector<HTMLCanvasElement>("canvas");
   if (!lienzo || !lienzo.getContext) return null;
-  const ojos = raiz.querySelector<HTMLElement>("[data-orbe-ojos]");
-  const orbe = new Orbe(lienzo, ojos, { n });
+  const orbe = new Orbe(lienzo, n);
   raiz.classList.add("orbe--vivo");
   if (!conMov) {
     orbe.quieto();
     addEventListener("resize", () => orbe.quieto());
     return orbe;
   }
+  escucharPuntero();
   new IntersectionObserver(([e]) => (e!.isIntersecting ? orbe.iniciar() : orbe.detener())).observe(raiz);
-  addEventListener(
-    "pointermove",
-    (e) => {
-      const r = raiz.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) return;
-      orbe.mirar((e.clientX - (r.left + r.width / 2)) / (innerWidth / 2), (e.clientY - (r.top + r.height / 2)) / (innerHeight / 2));
-    },
-    { passive: true },
-  );
   return orbe;
 }

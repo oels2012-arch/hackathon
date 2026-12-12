@@ -1,373 +1,237 @@
 ---
-// "Video de ejemplo": la historia de El Güero Barbería de punta a punta, animada en código dentro de un reproductor.
-// Con movimiento: el momento se queda fijo, cada escena corre al bajar y la barra de progreso avanza; el botón
-// play/pausa lo reproduce solo. Sin movimiento o sin JS: las escenas quedan como tira quieta y legible.
+// "Video de ejemplo" de El Güero Barbería, llevado por el scroll (sin botón de play).
+// Una sola composición que se transforma: a un lado el orbe y lo que se dice (transcripción palabra por palabra,
+// el dictado como partículas finas que fluyen hacia el orbe); al otro, UNA pantalla limpia donde pasa la acción.
+// Sin movimiento o sin JS: tira quieta y legible de las 7 escenas.
 // Regla: el HTML trae el ESTADO FINAL de cada escena; el JS anima "desde" el inicio.
 import Orbe from "./Orbe.astro";
-import Sticker from "./Sticker.astro";
 import Icono from "./Icono.astro";
 import { video } from "../contenido";
 const max = Math.max(...video.barras.map((b) => b.valor));
 const fmt = (n: number) => "$" + n.toLocaleString("es-MX");
+const quien = (h: string) => (h === "orbe" ? video.orbe : video.dueno);
 const e = video.escenas;
 ---
-<section class="momento video" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" data-pin-video aria-labelledby="t-video">
-  <div class="contenedor video__caja">
-    <h2 class="sr-only" id="t-video">{video.etiqueta}, de punta a punta</h2>
-    <div class="video__marco" data-video-marco>
-      <ol class="video__escenas">
-        <!-- 0 · Le habla al orbe -->
-        <li class="escena escena--verde" data-escena>
-          <div class="escena__vista v-voz">
-            <Orbe class="v-voz__orbe" n={420} data-v-orbe />
-            <div class="v-voz__onda" data-v-onda aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i style={`--h:${30 + ((i * 37) % 70)}%`} />)}</div>
-            <p class="globo globo--tu" data-v-globo>“{video.voz}”</p>
-          </div>
-          <p class="escena__sub">{e[0]}</p>
-        </li>
-        <!-- 1 · La foto de la lista se vuelve servicios -->
-        <li class="escena escena--miel" data-escena>
-          <div class="escena__vista v-lista">
-            <div class="v-lista__foto" data-v-foto aria-hidden="true">
-              <Sticker nombre="camera" color="azul" class="v-lista__cam" />
-              {video.lista.map((l) => <p>{l}</p>)}
-            </div>
-            <ul class="v-lista__servicios">
-              {video.servicios.map((s) => (
-                <li data-v-servicio><Sticker nombre="scissors" color="verde" forma="redondo" /><span>{s.nombre}</span><b>{s.precio}</b></li>
-              ))}
-            </ul>
-          </div>
-          <p class="escena__sub">{e[1]}</p>
-        </li>
-        <!-- 2 · Tu página ya quedó -->
-        <li class="escena escena--uva" data-escena>
-          <div class="escena__vista v-pagina">
-            <div class="mini-cel" data-v-cel>
-              <div class="v-pagina__portada" data-v-arma><Sticker nombre="scissors" color="verde" forma="redondo" class="v-pagina__avatar" /></div>
-              <p class="v-pagina__nombre" data-v-arma>El Güero Barbería</p>
-              <p class="v-pagina__datos" data-v-arma><Icono nombre="star" color="miel" /> 4.9 · Centro</p>
-              <ul class="v-pagina__lista">{video.servicios.map((s) => <li data-v-arma><span>{s.nombre}</span><b>{s.precio}</b></li>)}</ul>
-              <span class="v-pagina__cta" data-v-arma>Apartar cita</span>
-            </div>
-          </div>
-          <p class="escena__sub">{e[2]}</p>
-        </li>
-        <!-- 3 · Carlos aparta + botones de calendario -->
-        <li class="escena escena--azul" data-escena>
-          <div class="escena__vista v-aparta">
-            <div class="v-aparta__ok" data-v-ok>
-              <Sticker nombre="calendar-check" color="verde" class="v-aparta__check" />
-              <p class="v-aparta__cita">{video.cita}</p>
-              <p class="v-aparta__cuando">{video.cuando}</p>
-              <p class="v-aparta__quien">Carlos</p>
-            </div>
-            <div class="v-aparta__cals">
-              {video.calendarios.map((c, i) => <span class="v-aparta__cal" data-v-cal><Sticker nombre="calendar-plus" color={i ? "tinta" : "azul"} forma="redondo" /> {c}</span>)}
-            </div>
-          </div>
-          <p class="escena__sub">{e[3]}</p>
-        </li>
-        <!-- 4 · Carlos cancela -->
-        <li class="escena escena--rosa" data-escena>
-          <div class="escena__vista v-agenda">
-            <ol class="agenda-mini">
-              {video.agenda.map((c) => (
-                <li class:list={["agenda-mini__fila", c.hueco && "es-hueco"]} data-v-fila={c.hueco ? "hueco" : undefined}>
-                  <span class="agenda-mini__hora">{c.hora}</span>
-                  <span class="agenda-mini__slot">
-                    {c.hueco ? (<><s class="agenda-mini__sale" data-v-sale>{c.quien}</s><span class="agenda-mini__libre" data-v-libre>Libre</span></>) : c.quien}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <p class="escena__sub">{e[4]}</p>
-        </li>
-        <!-- 5 · La lista de espera llena el hueco -->
-        <li class="escena escena--uva" data-escena>
-          <div class="escena__vista v-llena">
-            <div class="v-llena__chat">
-              <p class="globo globo--orbe" data-v-msg><Orbe vivo={false} class="globo__orbe" /> <span>{video.aviso}</span></p>
-              <p class="globo globo--si" data-v-si>Sí</p>
-            </div>
-            <ol class="agenda-mini">
-              {video.agenda.map((c) => (
-                <li class:list={["agenda-mini__fila", c.hueco && "es-lleno"]}>
-                  <span class="agenda-mini__hora">{c.hora}</span>
-                  <span class="agenda-mini__slot" data-v-slot={c.hueco ? "" : undefined}>
-                    {c.hueco ? <span class="agenda-mini__entra" data-v-entra><Icono nombre="check" /> {c.entra}</span> : c.quien}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <p class="escena__sub">{e[5]}</p>
-        </li>
-        <!-- 6 · ¿Cómo nos fue? → gráfica -->
-        <li class="escena escena--verde" data-escena>
-          <div class="escena__vista v-ventas">
-            <Orbe class="v-ventas__orbe" n={320} data-v-orbe2 />
-            <figure class="v-ventas__grafica">
-              <figcaption class="v-ventas__cap">Ventas por barbero · esta semana</figcaption>
-              <ul>
-                {video.barras.map((b) => (
-                  <li class="v-ventas__fila">
-                    <span class="v-ventas__quien">{b.quien}</span>
-                    <span class="v-ventas__pista"><span class:list={["v-ventas__barra", `b-${b.color}`]} data-v-barra style={`--v:${(b.valor / max).toFixed(3)}`} /></span>
-                    <span class="v-ventas__valor">{fmt(b.valor)}</span>
+<section class="video" data-pin-video aria-labelledby="t-video">
+  <h2 class="sr-only" id="t-video">{video.etiqueta}, de punta a punta</h2>
+  <div class="video__escenario">
+    <p class="video__etiqueta etiqueta-ejemplo">{video.etiqueta}</p>
+    <div class="video__fijo video__grid" aria-hidden="true">
+      <div class="video__orbe"><Orbe id="orbe-video" n={560} /></div>
+      <div class="video__boca" data-boca></div>
+      <div class="video__pantalla"></div>
+    </div>
+    <canvas class="video__voz" data-voz aria-hidden="true"></canvas>
+    <ol class="video__escenas">
+      {e.map((esc, i) => (
+        <li class="escena video__grid" data-escena={i}>
+          <p class="escena__sub" data-v-sub>{esc.sub}</p>
+          <p class:list={["escena__habla", `escena__habla--${esc.habla}`]}>
+            <span class="escena__quien">{quien(esc.habla)}</span>
+            <span class="escena__dice">{esc.dice.split(" ").map((w) => <><span class="w" data-w>{w}</span>{" "}</>)}</span>
+            {esc.responde && <span class="escena__resp" data-v-resp><span class="escena__quien">{video.dueno}</span> {esc.responde}</span>}
+          </p>
+          <div class="escena__vista">
+            {i === 0 && (
+              <div class="v v-negocio">
+                <p class="v-titulo" data-v>{video.negocio.nombre}</p>
+                <p class="v-fila" data-v><Icono nombre="users" color="verde" /> {video.negocio.barberos}</p>
+                <p class="v-fila" data-v><Icono nombre="clock" color="verde" /> {video.negocio.horario}</p>
+              </div>
+            )}
+            {i === 1 && (
+              <div class="v v-lista">
+                <div class="v-foto" data-v-foto aria-hidden="true">
+                  <Icono nombre="camera" color="tinta" class="v-foto__cam" />
+                  {video.lista.map((l) => <p>{l}</p>)}
+                  <span class="v-foto__escaneo" data-v-escaneo />
+                </div>
+                <ul class="v-servicios">
+                  {video.servicios.map((s) => <li data-v><span>{s.nombre}</span><b>{s.precio}</b></li>)}
+                </ul>
+              </div>
+            )}
+            {i === 2 && (
+              <div class="v v-pagina">
+                <p class="v-url" data-v><Icono nombre="map-pin" color="verde" /> {video.pagina}</p>
+                <p class="v-titulo" data-v>{video.negocio.nombre}</p>
+                <ul class="v-servicios v-servicios--pagina">
+                  {video.servicios.map((s) => <li data-v><span>{s.nombre}</span><b>{s.precio}</b></li>)}
+                </ul>
+                <span class="v-cta" data-v>{video.cta}</span>
+              </div>
+            )}
+            {i === 3 && (
+              <div class="v v-aparta">
+                <span class="v-aparta__ico" data-v><Icono nombre="calendar-check" color="verde" /></span>
+                <p class="v-titulo" data-v>{video.cita}</p>
+                <p class="v-fila" data-v>{video.cuando} · {video.quien}</p>
+                <div class="v-aparta__cals">
+                  {video.calendarios.map((c) => <span class="v-boton" data-v><Icono nombre="calendar-plus" color="tinta" /> {c}</span>)}
+                </div>
+              </div>
+            )}
+            {(i === 4 || i === 5) && (
+              <ol class="v v-agenda">
+                {video.agenda.map((c) => (
+                  <li class:list={["v-agenda__fila", c.hueco && (i === 4 ? "es-hueco" : "es-lleno")]} data-v-fila={c.hueco ? "hueco" : ""}>
+                    <span class="v-agenda__hora">{c.hora}</span>
+                    {!c.hueco && <span class="v-agenda__quien">{c.quien}</span>}
+                    {c.hueco && i === 4 && (<><span class="v-agenda__quien v-agenda__sale"><s>{c.quien}</s><span class="v-tacha" data-v-tacha /></span><span class="v-agenda__libre" data-v-libre>{video.libre}</span></>)}
+                    {c.hueco && i === 5 && (<><span class="v-agenda__quien v-agenda__entra" data-v-entra><Icono nombre="check" color="verde" /> {c.entra}</span><span class="v-agenda__marca" data-v-marca /></>)}
                   </li>
                 ))}
-              </ul>
-            </figure>
+              </ol>
+            )}
+            {i === 6 && (
+              <figure class="v v-grafica">
+                <figcaption class="etiqueta-ejemplo" data-v>{video.grafica}</figcaption>
+                <ul>
+                  {video.barras.map((b, j) => (
+                    <li class="v-grafica__fila">
+                      <span>{b.quien}</span>
+                      <span class="v-grafica__pista"><span class:list={["v-grafica__barra", j === 0 && "es-top"]} data-v-barra style={`--v:${(b.valor / max).toFixed(3)}`} /></span>
+                      <b>{fmt(b.valor)}</b>
+                    </li>
+                  ))}
+                </ul>
+              </figure>
+            )}
           </div>
-          <p class="escena__sub">{e[6]}</p>
         </li>
-      </ol>
-      <span class="video__etiqueta">{video.etiqueta}</span>
-      <div class="video__controles">
-        <button class="video__play" type="button" data-video-play aria-pressed="false">
-          <span class="video__play-ico video__play-ico--play"><Icono nombre="play" /></span>
-          <span class="video__play-ico video__play-ico--pausa"><Icono nombre="pause" /></span>
-          <span class="sr-only" data-video-play-texto>Reproducir el ejemplo</span>
-        </button>
-        <span class="video__pista" aria-hidden="true"><span class="video__progreso" data-video-progreso /></span>
-      </div>
-    </div>
+      ))}
+    </ol>
   </div>
 </section>
 
 <style>
   /* ---------- Tira quieta (sin JS o con reduced motion) ---------- */
-  .video__caja { display: grid; justify-items: center; width: 100%; }
-  .video__marco { width: 100%; }
+  .video { position: relative; padding: var(--e-9) var(--orilla); }
+  .video__escenario { position: relative; max-width: var(--ancho); margin-inline: auto; display: grid; gap: var(--e-6); }
+  .video__etiqueta { text-align: center; }
+  .video__fijo { display: grid; justify-items: center; }
+  .video__orbe { width: 8rem; }
+  .video__boca, .video__pantalla, .video__voz { display: none; }
   .video__escenas {
     display: grid;
-    gap: var(--e-4);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    width: 100%;
+    gap: var(--e-7) var(--e-6);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   }
-  .escena {
+  .escena { display: grid; align-content: start; gap: var(--e-4); }
+  .escena__sub { font-weight: var(--peso-titulo); font-size: var(--t-insight); letter-spacing: -0.025em; line-height: 1.2; }
+  .escena__habla { display: grid; gap: var(--e-1); font-size: 1.05rem; line-height: 1.35; letter-spacing: -0.015em; }
+  .escena__quien { display: block; font-size: var(--t-mini); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-suave); }
+  .escena__habla--orbe > .escena__quien { color: var(--verde-texto); }
+  .escena__dice { font-weight: var(--peso-medio); }
+  .escena__resp { margin-top: var(--e-2); font-weight: var(--peso-titulo); }
+  .w { display: inline-block; }
+  .escena__vista {
     container-type: inline-size;
     display: grid;
-    grid-template-rows: 1fr auto;
-    gap: var(--e-3);
-    padding: var(--e-5) var(--e-4) var(--e-4);
-    border-radius: var(--r-grande);
-    background: var(--esc-fondo);
-    min-height: 22rem;
-  }
-  .escena--verde { --esc-fondo: var(--fondo-verde); }
-  .escena--miel { --esc-fondo: var(--fondo-miel); }
-  .escena--uva { --esc-fondo: var(--fondo-uva); }
-  .escena--azul { --esc-fondo: var(--fondo-azul); }
-  .escena--rosa { --esc-fondo: var(--fondo-rosa); }
-  .escena__vista {
-    display: grid;
     place-items: center;
-    align-content: center;
-    gap: 0.9em;
-    font-size: clamp(0.8rem, 0.55rem + 1.6cqi, 1.25rem);
-  }
-  .escena__sub {
-    text-align: center;
-    font-family: var(--letra-titulo);
-    font-size: clamp(0.95rem, 0.6rem + 2.2cqi, 1.6rem);
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .video__etiqueta { display: block; margin-top: var(--e-3); text-align: center; font-size: var(--t-mini); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta-suave); }
-  .video__controles { display: none; }
-
-  /* ---------- Piezas de las escenas ---------- */
-  .globo {
-    max-width: 22em;
-    padding: 0.7em 1em;
-    border-radius: 1.1em 1.1em 1.1em 0.35em;
-    background: var(--blanco);
-    box-shadow: var(--sombra);
-    font-weight: 600;
-    line-height: 1.3;
-  }
-  .globo--si { justify-self: end; border-radius: 1.1em 1.1em 0.35em 1.1em; background: var(--tinta); color: var(--blanco); font-family: var(--letra-titulo); padding-inline: 1.4em; }
-  .globo--orbe { display: flex; align-items: center; gap: 0.6em; }
-  .globo :global(.globo__orbe) { width: 2.6em; flex: none; }
-  .v-voz :global(.v-voz__orbe) { width: min(9.5em, 42cqi); }
-  .v-voz__onda { display: flex; align-items: center; gap: 0.22em; height: 2em; }
-  .v-voz__onda i { width: 0.28em; height: var(--h); border-radius: 0.2em; background: var(--verde-texto); }
-
-  .v-lista { grid-auto-flow: column; gap: 1.6em; }
-  .v-lista__foto {
-    position: relative;
-    padding: 1.2em 1.2em 0.9em;
-    background: var(--blanco);
-    border-radius: 0.4em;
-    box-shadow: var(--sombra);
-    font-style: italic;
-    font-size: 0.85em;
-    line-height: 1.8;
-    rotate: -5deg;
-    background-image: repeating-linear-gradient(to bottom, transparent 0 1.75em, var(--linea) 1.75em 1.8em);
-    background-position: 0 0.9em;
-  }
-  .v-lista :global(.v-lista__cam) { position: absolute; right: -0.8em; top: -0.9em; font-size: 1.4em; }
-  .v-lista__servicios { display: grid; gap: 0.5em; min-width: 12em; }
-  .v-lista__servicios li, .v-pagina__lista li {
-    display: flex; align-items: center; gap: 0.5em;
-    padding: 0.55em 0.8em; border-radius: 0.6em; background: var(--blanco); font-weight: 600; box-shadow: var(--sombra);
-  }
-  .v-lista__servicios :global(.sticker) { font-size: 0.8em; }
-  .v-lista__servicios b, .v-pagina__lista b { margin-left: auto; color: var(--verde-texto); }
-
-  .mini-cel {
-    width: 13em;
-    display: grid;
-    gap: 0.5em;
-    padding: 0 0.9em 1em;
-    border: 0.45em solid var(--tinta);
-    border-radius: 1.6em;
-    background: var(--blanco);
-    overflow: hidden;
-    box-shadow: var(--sombra);
-  }
-  .v-pagina__portada { margin-inline: -0.9em; height: 4em; background: var(--uva); display: grid; place-items: end start; padding: 0 0.9em; }
-  .v-pagina :global(.v-pagina__avatar) { font-size: 1.5em; translate: 0 45%; }
-  .v-pagina__nombre { margin-top: 1em; font-family: var(--letra-titulo); }
-  .v-pagina__datos { display: flex; align-items: center; gap: 0.3em; font-size: 0.8em; }
-  .v-pagina__datos :global(.ico) { width: 1em; height: 1em; }
-  .v-pagina__lista { display: grid; gap: 0.35em; font-size: 0.85em; }
-  .v-pagina__lista li { box-shadow: none; background: var(--menta); }
-  .v-pagina__cta { text-align: center; padding: 0.6em; border-radius: var(--r-pastilla); background: var(--tinta); color: var(--blanco); font-weight: 700; font-size: 0.85em; }
-
-  .v-aparta__ok {
-    display: grid; justify-items: center; gap: 0.15em; text-align: center;
-    padding: 1.2em 2em; border-radius: 1.2em; background: var(--blanco); box-shadow: var(--sombra);
-  }
-  .v-aparta :global(.v-aparta__check) { font-size: 2.2em; margin-bottom: 0.25em; }
-  .v-aparta__cita { font-family: var(--letra-titulo); font-size: 1.25em; }
-  .v-aparta__cuando { font-weight: 600; }
-  .v-aparta__quien { font-size: 0.85em; color: var(--tinta-suave); }
-  .v-aparta__cals { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; }
-  .v-aparta__cal { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.45em 0.9em 0.45em 0.45em; border-radius: var(--r-pastilla); background: var(--blanco); font-weight: 700; font-size: 0.85em; box-shadow: var(--sombra); }
-  .v-aparta__cal :global(.sticker) { font-size: 0.85em; }
-
-  .agenda-mini { display: grid; gap: 0.45em; width: min(18em, 100%); }
-  .agenda-mini__fila { display: grid; grid-template-columns: 3em 1fr; align-items: center; gap: 0.6em; }
-  .agenda-mini__hora { font-family: var(--letra-titulo); }
-  .agenda-mini__slot {
-    position: relative; display: flex; align-items: center; gap: 0.6em; min-height: 2.6em; padding: 0 0.9em;
-    border-radius: 0.7em; background: var(--blanco); font-weight: 600; border: 0.14em solid transparent;
-  }
-  .es-hueco .agenda-mini__slot { background: transparent; border: 0.14em dashed var(--rosa); }
-  .agenda-mini__sale { color: var(--tinta-suave); text-decoration-color: var(--rosa); text-decoration-thickness: 0.14em; }
-  .agenda-mini__libre { margin-left: auto; font-family: var(--letra-titulo); color: var(--tinta); }
-  .es-lleno .agenda-mini__slot { background: var(--verde); color: var(--tinta); }
-  .agenda-mini__entra { display: inline-flex; align-items: center; gap: 0.3em; font-family: var(--letra-titulo); }
-  .agenda-mini__entra :global(.ico) { width: 1.1em; height: 1.1em; }
-  .v-llena { gap: 1.2em; }
-  .v-llena__chat { display: grid; gap: 0.5em; width: min(22em, 100%); }
-
-  .v-ventas { grid-auto-flow: column; gap: 1.6em; }
-  .v-ventas :global(.v-ventas__orbe) { width: 5.5em; }
-  .v-ventas__grafica { display: grid; gap: 0.7em; width: min(20em, 62cqi); padding: 1em 1.2em; border-radius: 1em; background: var(--blanco); box-shadow: var(--sombra); }
-  .v-ventas__cap { font-size: 0.8em; font-weight: 700; color: var(--tinta-suave); }
-  .v-ventas__grafica ul { display: grid; gap: 0.6em; }
-  .v-ventas__fila { display: grid; grid-template-columns: 3.2em 1fr auto; align-items: center; gap: 0.5em; font-weight: 700; }
-  .v-ventas__pista { height: 1.6em; border-radius: 0.4em; background: var(--menta); overflow: hidden; }
-  .v-ventas__barra { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: 0.4em; transform-origin: left center; }
-  .v-ventas__valor { font-family: var(--letra-titulo); font-size: 0.85em; }
-  .b-verde { background: var(--verde); }
-  .b-azul { background: var(--azul); }
-  .b-uva { background: var(--uva); }
-
-  /* En la tira de un solo ancho (móvil), las escenas a lo ancho se apilan */
-  @container (max-width: 26rem) {
-    .v-lista, .v-ventas { grid-auto-flow: row; }
-    .v-ventas__grafica { width: 100%; }
-  }
-
-  /* ---------- Reproductor (con movimiento) ---------- */
-  :global(html.mov) .video {
-    min-height: 100svh;
-    display: grid;
-    align-items: center;
-    padding-block: 4.75rem var(--e-4);
-  }
-  :global(html.mov) .video__marco {
-    position: relative;
-    container-type: size;
-    width: min(100%, calc((100svh - 7rem) * 9 / 16));
-    aspect-ratio: 9 / 16;
-    margin-inline: auto;
-    border: 0.4rem solid var(--tinta);
+    padding: var(--e-6) var(--e-5);
+    min-height: 15rem;
+    background: var(--superficie);
+    border: var(--grosor) solid var(--linea);
     border-radius: var(--r-grande);
-    background: var(--tinta);
-    box-shadow: var(--sombra);
+  }
+
+  /* ---------- Piezas de la pantalla: monocromo + un acento ---------- */
+  .v { width: min(100%, 24em); font-size: clamp(0.85rem, 0.55rem + 2.4cqi, 1.3rem); display: grid; gap: 0.75em; }
+  .v :global(.ico) { width: 1.15em; height: 1.15em; }
+  .v-titulo { font-size: 1.5em; font-weight: var(--peso-titulo); letter-spacing: -0.035em; line-height: 1.1; }
+  .v-fila { display: flex; align-items: center; gap: 0.55em; color: var(--tinta-suave); }
+  .v-lista { width: min(100%, 30em); grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); align-items: center; gap: 1.5em; }
+  .v-foto {
+    position: relative;
+    padding: 1em 1em 0.6em;
+    border: var(--grosor) solid var(--linea-fuerte);
+    border-radius: 0.3em;
+    font-size: 0.8em;
+    font-style: italic;
+    line-height: 2;
+    color: var(--tinta-suave);
+    rotate: -4deg;
     overflow: hidden;
   }
-  @media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
-    :global(html.mov) .video__marco {
-      width: min(100%, 68rem, calc((100svh - 7.5rem) * 16 / 9));
-      aspect-ratio: 16 / 9;
-    }
-  }
-  :global(html.mov) .video__escenas { display: block; position: absolute; inset: 0; }
-  :global(html.mov) .escena {
+  .v-foto :global(.v-foto__cam) { margin-bottom: 0.3em; }
+  .v-foto__escaneo { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--verde); opacity: 0; }
+  .v-servicios { display: grid; }
+  .v-servicios li { display: flex; justify-content: space-between; gap: 1em; padding: 0.6em 0; border-bottom: var(--grosor) solid var(--linea); font-weight: var(--peso-medio); }
+  .v-servicios b { font-weight: var(--peso-titulo); color: var(--verde-texto); }
+  .v-pagina { width: min(100%, 17em); }
+  .v-url { display: flex; align-items: center; gap: 0.4em; font-size: 0.8em; color: var(--tinta-suave); }
+  .v-cta { justify-self: stretch; text-align: center; padding: 0.75em; border-radius: var(--r-pastilla); background: var(--tinta); color: var(--blanco); font-weight: var(--peso-medio); font-size: 0.9em; }
+  .v-aparta { justify-items: center; text-align: center; }
+  .v-aparta__ico :global(.ico) { width: 2.6em; height: 2.6em; --trazo: 2px; }
+  .v-aparta__cals { display: grid; gap: 0.5em; margin-top: 0.4em; justify-items: center; }
+  .v-boton { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.55em 1em; border: var(--grosor) solid var(--linea-fuerte); border-radius: var(--r-pastilla); font-size: 0.85em; font-weight: var(--peso-medio); }
+  .v-agenda { gap: 0; }
+  .v-agenda__fila { position: relative; display: grid; grid-template-columns: 3.4em 1fr auto; align-items: center; min-height: 3em; border-bottom: var(--grosor) solid var(--linea); font-weight: var(--peso-medio); }
+  .v-agenda__hora { color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+  .v-agenda__sale { position: relative; color: var(--tinta-suave); justify-self: start; }
+  .v-agenda__sale s { text-decoration-color: var(--rosa); text-decoration-thickness: 1.5px; }
+  .v-tacha { display: none; }
+  .v-agenda__libre { color: var(--rosa); font-weight: var(--peso-titulo); }
+  .es-hueco { background: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in oklch, var(--rosa) 9%, transparent) 6px 7px); }
+  .v-agenda__entra { display: inline-flex; align-items: center; gap: 0.35em; font-weight: var(--peso-titulo); color: var(--verde-texto); }
+  .v-agenda__marca { position: absolute; left: -0.9em; top: 22%; bottom: 22%; width: 3px; border-radius: 2px; background: var(--verde); }
+  .v-grafica ul { display: grid; gap: 0.9em; margin-top: 0.4em; }
+  .v-grafica__fila { display: grid; grid-template-columns: 3.4em 1fr 4.6em; align-items: center; gap: 0.7em; font-weight: var(--peso-medio); }
+  .v-grafica__fila b { text-align: right; font-weight: var(--peso-titulo); font-variant-numeric: tabular-nums; }
+  .v-grafica__pista { height: 0.7em; }
+  .v-grafica__barra { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: 0.35em; background: var(--tinta); transform-origin: left center; }
+  .v-grafica__barra.es-top { background: var(--verde); }
+
+  /* ---------- Una sola composición fija (con movimiento) ---------- */
+  :global(html.mov) .video { padding: 0; }
+  :global(html.mov) .video__escenario { height: 100svh; max-width: none; display: block; }
+  :global(html.mov) .video__etiqueta { position: absolute; top: var(--e-6); left: 0; right: 0; z-index: 3; }
+  :global(html.mov) .video__grid {
     position: absolute;
     inset: 0;
-    min-height: 0;
-    border-radius: calc(var(--r-grande) - 0.4rem);
-    padding: 3.2rem var(--e-4) 5.6rem;
-    grid-template-rows: 1fr;
-  }
-  :global(html.mov) .escena:not(:first-child) { opacity: 0; }
-  :global(html.mov) .escena__vista { font-size: clamp(0.8rem, 0.35rem + 2.3cqi, 1.7rem); }
-  :global(html.mov) .escena__sub {
-    position: absolute;
-    left: var(--e-4);
-    right: var(--e-4);
-    bottom: 3.6rem;
-    font-size: clamp(0.95rem, 0.5rem + 2.4cqi, 1.75rem);
-  }
-  :global(html.mov) .video__etiqueta {
-    position: absolute;
-    top: var(--e-4);
-    left: 0;
-    right: 0;
-    margin: 0;
-    z-index: 2;
-  }
-  :global(html.mov) .video__controles {
-    position: absolute;
-    left: var(--e-3);
-    right: var(--e-4);
-    bottom: var(--e-3);
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: var(--e-3);
-  }
-  .video__play {
     display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    flex: none;
-    border: 0;
-    border-radius: 50%;
-    background: var(--tinta);
-    color: var(--blanco);
-    cursor: pointer;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    grid-template-rows: 3.4rem 8.5rem minmax(0, 1fr);
+    grid-template-areas: "sub sub" "orbe habla" "vista vista";
+    gap: var(--e-3) var(--e-4);
+    padding: 4.5rem var(--orilla) var(--e-5);
+    max-width: 84rem;
+    margin-inline: auto;
   }
-  .video__play:focus-visible { border-radius: 50%; outline-offset: 2px; }
-  .video__play-ico { grid-area: 1 / 1; display: grid; }
-  .video__play-ico :global(.ico) { width: 1.25rem; height: 1.25rem; fill: currentColor; }
-  .video__play-ico--pausa { display: none; }
-  .video__play[aria-pressed="true"] .video__play-ico--play { display: none; }
-  .video__play[aria-pressed="true"] .video__play-ico--pausa { display: grid; }
-  .video__pista { flex: 1; height: 0.4rem; border-radius: var(--r-pastilla); background: color-mix(in oklch, var(--tinta) 16%, transparent); overflow: hidden; }
-  .video__progreso { display: block; height: 100%; background: var(--tinta); transform-origin: left center; transform: scaleX(0); }
+  :global(html.mov) .video__escenas { position: absolute; inset: 0; z-index: 2; display: block; }
+  :global(html.mov) .escena:not(:first-child) { opacity: 0; }
+  :global(html.mov) .video__fijo { justify-items: stretch; }
+  :global(html.mov) .video__orbe { grid-area: orbe; align-self: center; justify-self: center; width: 100%; }
+  :global(html.mov) .video__boca { display: block; grid-area: habla; }
+  :global(html.mov) .video__pantalla {
+    display: block;
+    grid-area: vista;
+    background: var(--superficie);
+    border: var(--grosor) solid var(--linea);
+    border-radius: var(--r-grande);
+  }
+  :global(html.mov) .video__voz { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  :global(html.mov) .escena__sub { grid-area: sub; align-self: end; font-size: clamp(1.15rem, 3.4vw, 1.9rem); }
+  :global(html.mov) .escena__habla { grid-area: habla; align-self: center; align-content: center; font-size: clamp(1rem, 3.6vw, 1.15rem); }
+  :global(html.mov) .escena__vista { grid-area: vista; min-height: 0; background: none; border: 0; padding: var(--e-5); }
+  :global(html.mov) .v-tacha { display: block; position: absolute; left: -0.1em; right: -0.1em; top: 52%; height: 1.5px; background: var(--rosa); transform-origin: left center; }
+  :global(html.mov) .v-agenda__sale s { text-decoration: none; }
 
+  :global(html.mov) .v { width: min(100%, 26em); font-size: clamp(0.95rem, 0.3rem + 2.6cqi, 1.55rem); }
+  :global(html.mov) .v-lista { width: min(100%, 32em); }
+
+  @media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
+    :global(html.mov) .video__grid {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      grid-template-rows: 5rem minmax(0, 1fr) 10rem;
+      grid-template-areas: "sub vista" "orbe vista" "habla vista";
+      column-gap: clamp(2rem, 6vw, 7rem);
+      padding: 5.5rem var(--orilla) var(--e-7);
+    }
+    :global(html.mov) .video__orbe { width: min(100%, 38svh, 22rem); }
+    :global(html.mov) .escena__sub { font-size: clamp(1.5rem, 2.6vw, 2.4rem); line-height: 1.1; max-width: 16ch; }
+    :global(html.mov) .escena__habla { align-self: start; font-size: clamp(1.15rem, 1.6vw, 1.5rem); }
+    :global(html.mov) .escena__vista { padding: var(--e-7); }
+  }
 </style>

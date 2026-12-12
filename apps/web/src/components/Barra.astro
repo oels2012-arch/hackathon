@@ -1,29 +1,25 @@
 ---
+// Barra integrada a la página: mismo fondo, sin franja ni borde, solo el logo pequeño. El botón vive en la portada y el cierre.
 import Logo from "./Logo.astro";
-import Boton from "./Boton.astro";
 ---
 <header class="barra" data-barra>
   <a class="barra__logo" href="#inicio" aria-label="¡YAKéDO!, ir al inicio"><Logo etiqueta={false} /></a>
-  <Boton tam="chico" />
 </header>
 
 <style>
   .barra {
-    position: sticky;
+    position: absolute;
     top: 0;
-    z-index: 50;
+    left: 0;
+    right: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--e-4);
-    padding: var(--e-3) var(--orilla);
-    background: color-mix(in oklch, var(--blanco) 82%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid color-mix(in oklch, var(--tinta) 6%, transparent);
+    padding: var(--e-5) var(--orilla);
+    background: transparent;
   }
   .barra__logo {
-    font-size: clamp(1.25rem, 4.6vw, 1.6rem);
+    font-size: clamp(1.05rem, 3.4vw, 1.3rem);
     text-decoration: none;
     color: var(--tinta);
     border-radius: var(--r-chico);

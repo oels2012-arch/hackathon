@@ -9,7 +9,7 @@ export const boton = { texto: "Pruébalo gratis", url: APP_URL };
 
 export const marca = { nombre: "¡YAKéDO!", lema: "¿Ya quedó? ¡YAKéDO!" };
 
-// Giros que agendan citas: el titular cambia en su lugar. Ícono = nombre Lucide.
+// Giros que agendan citas (cinta y colección). Ícono = nombre Lucide.
 export const giros: { nombre: string; icono: string; color: ColorIcono }[] = [
   { nombre: "barbería", icono: "scissors", color: "verde" },
   { nombre: "consultorio", icono: "stethoscope", color: "azul" },
@@ -44,8 +44,8 @@ export const cintaGiros = {
 export const portada = {
   titulo: "El panel que se adapta a ti.",
   sub: "Le hablas a tu negocio y la pantalla te responde.",
-  // stickers que flotan alrededor del orbe
-  stickers: [
+  // íconos de línea que flotan alrededor del orbe (el color de cada uno sale del logo)
+  iconos: [
     { icono: "calendar", color: "azul" as ColorIcono },
     { icono: "mic", color: "verde" as ColorIcono },
     { icono: "scissors", color: "rosa" as ColorIcono },
@@ -67,72 +67,84 @@ export const problema = {
   insight: "Cada cita que se cae es dinero que no regresa.",
 };
 
-// Frase con stickers metidos entre las palabras (aprobada por Eddy en su feedback)
-export const frase: { texto: string; sticker?: { icono: string; color: ColorIcono } }[] = [
-  { texto: "Le cuentas tu" },
-  { texto: "negocio,", sticker: { icono: "mic", color: "verde" } },
-  { texto: "subes tus" },
-  { texto: "precios", sticker: { icono: "clipboard-list", color: "miel" } },
-  { texto: "y tu" },
-  { texto: "agenda queda lista.", sticker: { icono: "calendar", color: "azul" } },
-];
-
-// Video de ejemplo: la historia de punta a punta de El Güero Barbería, animada en código.
+// Video de ejemplo: la historia de punta a punta de El Güero Barbería, animada en código y llevada por el scroll.
+// Cada escena: quién habla, qué dice (se transcribe palabra por palabra) y qué pasa en la pantalla.
 export const video = {
-  etiqueta: "Ejemplo: El Güero Barbería",
+  etiqueta: "Ejemplo · El Güero Barbería",
+  dueno: "Don Beto",
+  orbe: "¡YAKéDO!",
+  negocio: { nombre: "El Güero Barbería", barberos: "3 barberos", horario: "Abre de 10:00 a 20:00" },
   servicios: [
     { nombre: "Corte", precio: "$150" },
     { nombre: "Barba", precio: "$100" },
     { nombre: "Corte + barba", precio: "$220" },
   ],
   lista: ["Corte ....... 150", "Barba ...... 100", "Corte+barba . 220"],
-  // subtítulos tipo video: máximo 1 línea
   escenas: [
-    "Don Beto le cuenta su negocio.",
-    "Sube la foto de sus precios.",
-    "Tu página ya quedó.",
-    "Carlos aparta su cita.",
-    "Carlos cancela: hueco a las 4.",
-    "La lista de espera lo llena.",
-    "“¿Cómo nos fue esta semana?”",
+    { sub: "Don Beto le cuenta su negocio.", habla: "dueno", dice: "Tengo una barbería con 3 barberos, abro de 10 a 8." },
+    { sub: "Sube la foto de sus precios.", habla: "dueno", dice: "Aquí está mi lista de precios." },
+    { sub: "Su página ya quedó.", habla: "orbe", dice: "Listo, tu página ya quedó." },
+    { sub: "Carlos aparta su cita.", habla: "orbe", dice: "Carlos apartó el jueves a las 4." },
+    { sub: "Carlos cancela: queda un hueco.", habla: "orbe", dice: "Carlos canceló. Quedó libre a las 4." },
+    { sub: "La lista de espera lo llena.", habla: "orbe", dice: "Luis está en lista de espera y puede a las 4. ¿Le aviso?", responde: "Sí" },
+    { sub: "Y le pregunta cómo le fue.", habla: "dueno", dice: "¿Cómo nos fue esta semana?" },
   ],
-  voz: "Tengo una barbería con 3 barberos, abro de 10 a 8.",
-  aviso: "Luis está en lista de espera y puede a las 4. ¿Le aviso?",
+  pagina: "yakedo.mx/el-guero",
+  cta: "Apartar cita",
   cita: "Corte con Toño",
-  cuando: "Jueves · 4:00 p. m.",
-  calendarios: ["Google Calendar", "Apple Calendar"],
+  cuando: "Jueves · 4:00 p.\u00a0m.",
+  quien: "Carlos",
+  calendarios: ["Agregar a Google Calendar", "Agregar a Apple Calendar"],
   agenda: [
     { hora: "2:00", quien: "Ana" },
     { hora: "3:00", quien: "Pedro" },
     { hora: "4:00", quien: "Carlos", hueco: true, entra: "Luis" },
     { hora: "5:00", quien: "Memo" },
   ],
+  libre: "Libre",
+  grafica: "Ventas por barbero · esta semana",
   barras: [
-    { quien: "Toño", valor: 8400, color: "verde" as ColorIcono },
-    { quien: "Memo", valor: 6100, color: "azul" as ColorIcono },
-    { quien: "Beto", valor: 4700, color: "uva" as ColorIcono },
+    { quien: "Toño", valor: 8400 },
+    { quien: "Memo", valor: 6100 },
+    { quien: "Beto", valor: 4700 },
   ],
 };
 
-// Palabras gigantes, una por pantalla, con cambio de color de fondo (Create / Like / Magic de Genie).
-export const gigantes: { palabra: string; fondo: "uva" | "verde" | "rosa"; sticker: string; color: ColorIcono }[] = [
-  { palabra: "Hablas.", fondo: "uva", sticker: "mic", color: "verde" },
-  { palabra: "Apartan.", fondo: "verde", sticker: "calendar-check", color: "azul" },
-  { palabra: "¡Quedó!", fondo: "rosa", sticker: "star", color: "miel" },
+// Frase que se arma paso a paso con el scroll (Genie "learns your brand, tone of voice…"): cada tramo agrega una pieza.
+export const frase: { texto: string; icono?: { nombre: string; color: ColorIcono } }[] = [
+  { texto: "¡YAKéDO! aprende tu" },
+  { texto: "negocio,", icono: { nombre: "store", color: "verde" } },
+  { texto: "tus" },
+  { texto: "precios,", icono: { nombre: "clipboard-list", color: "miel" } },
+  { texto: "tu" },
+  { texto: "horario", icono: { nombre: "clock", color: "uva" } },
+  { texto: "y te arma tu" },
+  { texto: "agenda.", icono: { nombre: "calendar", color: "azul" } },
 ];
 
-// Tarjetas tipo bento con mini pantallas de la app
+// Palabras gigantes (Create / Like / Magic de Genie): una entra por cada lado y sus letras se arman.
+export const gigantes: { palabra: string; icono: string; color: ColorIcono }[] = [
+  { palabra: "Hablas.", icono: "mic", color: "verde" },
+  { palabra: "Apartan.", icono: "calendar-check", color: "azul" },
+  { palabra: "¡Ya quedó!", icono: "star", color: "miel" },
+];
+
+// Clientes reservan: UNA interfaz limpia que se transforma con el scroll; al lado, una frase corta por paso.
 export const reservan = {
   titulo: "Tus clientes apartan en 3 toques.",
-  tarjetas: {
-    toques: "Apartan solos, de día o de noche.",
-    calendario: "Su cita cae en su calendario.",
-    recordatorio: "Les recordamos un día antes.",
-    pagina: "Tu página, con tu nombre.",
-  },
+  pasos: [
+    "Elige su servicio.",
+    "Escoge su hora.",
+    "Y listo: apartó solo.",
+    "Su cita cae en su calendario.",
+    "Le recordamos un día antes.",
+  ],
   horas: ["12:00", "1:30", "4:00", "5:30"],
+  dia: "Jueves 12",
+  listo: "¡Listo!",
   calendarios: ["Agregar a Google Calendar", "Agregar a Apple Calendar"],
-  aviso: "Mañana 4:00 p. m. · Corte con Toño",
+  aviso: "Mañana 4:00 p.\u00a0m. · Corte con Toño",
+  hora: "9:41",
 };
 
 export const reagenda = {
@@ -142,20 +154,17 @@ export const reagenda = {
   entra: "Luis",
 };
 
-// Botón que crece con el scroll (no es un botón real: es parte de la frase)
-export const crece = { antes: "Puedes", boton: "Hablarle", despues: "y listo." };
-
 export const panel = {
   titulo: "Pregúntale. La pantalla responde.",
   sub: "El panel se adapta a ti.",
-  // capturas reales del panel (modo día, datos de ejemplo)
-  capturas: [
-    { src: "/panel/agenda.webp", alt: "Agenda de hoy por barbero, con huecos libres marcados" },
-    { src: "/panel/clientes.webp", alt: "Clientes: los que más vienen y los que no han vuelto" },
-    { src: "/panel/reagendamiento.webp", alt: "Reagendamiento: se liberó un lugar y la lista de espera puede tomarlo" },
-    { src: "/panel/ventas.webp", alt: "Ventas de la semana con gráfica por día" },
-    { src: "/panel/respuesta.webp", alt: "Respuesta del orbe: ventas por barbero esta semana" },
-    { src: "/panel/inicio.webp", alt: "Inicio del panel: el orbe saluda y espera tu pregunta" },
+  // pantallas de EJEMPLO dibujadas en código (no son capturas reales: el panel va a cambiar)
+  pantallas: [
+    { id: "agenda", alt: "Agenda de hoy por barbero, con un hueco libre marcado" },
+    { id: "clientes", alt: "Clientes: los que más vienen y los que no han vuelto" },
+    { id: "reagenda", alt: "Reagendamiento: se liberó un lugar y la lista de espera puede tomarlo" },
+    { id: "ventas", alt: "Ventas de la semana con gráfica por día" },
+    { id: "respuesta", alt: "Respuesta del orbe: ventas por barbero esta semana" },
+    { id: "inicio", alt: "Inicio del panel: el orbe saluda y espera tu pregunta" },
   ],
 };
 
@@ -164,41 +173,12 @@ export const todos = { titulo: "Si das citas, es para ti." };
 // PROPUESTA: precios en revisión con Eddy (base: investigacion/08-benchmark-precios-citas.md).
 export const plan = {
   esPropuesta: true,
+  titulo: "Empieza gratis.",
   moneda: "MXN al mes",
   planes: [
-    {
-      nombre: "Gratis",
-      precio: "$0",
-      destacado: false,
-      incluye: [
-        "Página de reservas",
-        "Agenda",
-        "Recordatorios",
-        "Botón de calendario",
-        "Reagendamiento automático",
-        "Panel con toques",
-        "1 persona",
-      ],
-    },
-    {
-      nombre: "Con voz",
-      precio: "$349",
-      destacado: true,
-      incluye: [
-        "Todo lo gratis",
-        "Le hablas al panel",
-        "Alta platicada",
-        "Lee tu lista de precios",
-        "300 créditos",
-        "Hasta 3 personas",
-      ],
-    },
-    {
-      nombre: "Negocio",
-      precio: "$899",
-      destacado: false,
-      incluye: ["Todo lo anterior", "1,200 créditos", "Hasta 10 personas"],
-    },
+    { nombre: "Gratis", precio: "$0", destacado: false, incluye: ["Página de reservas", "Agenda y recordatorios", "Reagendamiento automático"] },
+    { nombre: "Con voz", precio: "$349", destacado: true, incluye: ["Le hablas al panel", "Lee tu lista de precios", "300 créditos · 3 personas"] },
+    { nombre: "Negocio", precio: "$899", destacado: false, incluye: ["Todo lo de Con voz", "1,200 créditos", "Hasta 10 personas"] },
   ],
   linea: "Recargas de créditos cuando las necesites.",
 };

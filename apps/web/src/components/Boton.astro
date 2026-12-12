@@ -1,16 +1,15 @@
 ---
-// El único botón de la web: "Pruébalo gratis" → producto en versión gratis.
+// El único botón de la web: "Pruébalo gratis" → producto en versión gratis. Vive en la portada y en el cierre.
 import { boton } from "../contenido";
 interface Props {
-  tam?: "chico" | "grande";
   class?: string;
 }
-const { tam = "grande", class: clase = "" } = Astro.props;
+const { class: clase = "" } = Astro.props;
 ---
-<a class:list={["boton", `boton--${tam}`, clase]} href={boton.url} data-boton>
+<a class:list={["boton", clase]} href={boton.url} data-boton>
   <span>{boton.texto}</span>
   <svg class="boton__flecha" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-    fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
   </svg>
 </a>
@@ -20,36 +19,29 @@ const { tam = "grande", class: clase = "" } = Astro.props;
     display: inline-flex;
     align-items: center;
     gap: var(--e-2);
+    min-height: 3.25rem;
+    padding: 0.85em 1.5em;
     background: var(--tinta);
     color: var(--blanco);
-    font-family: var(--letra-titulo);
+    font-family: var(--letra);
+    font-weight: var(--peso-medio);
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    letter-spacing: -0.01em;
     text-decoration: none;
     border-radius: var(--r-pastilla);
-    border: 2px solid var(--tinta);
-    transition: background-color var(--dur-rapida) var(--curva), transform var(--dur-rapida) var(--curva);
+    transition: background-color var(--dur-media) var(--curva), transform var(--dur-media) var(--curva);
     white-space: nowrap;
-  }
-  .boton--grande {
-    font-size: clamp(1.05rem, 2.4vw, 1.35rem);
-    padding: 0.95em 1.5em;
-    min-height: 3.25rem;
-  }
-  .boton--chico {
-    font-size: var(--t-chico);
-    padding: 0.6em 1.1em;
-    min-height: 2.75rem;
   }
   .boton__flecha {
     width: 1.1em;
     height: 1.1em;
-    transition: transform var(--dur-rapida) var(--curva);
+    transition: transform var(--dur-media) var(--curva);
   }
   .boton:hover {
     background: var(--verde-texto);
-    border-color: var(--verde-texto);
   }
   .boton:hover .boton__flecha {
-    transform: translateX(0.2em);
+    transform: translateX(0.25em);
   }
   .boton:active {
     transform: scale(0.97);
@@ -57,14 +49,5 @@ const { tam = "grande", class: clase = "" } = Astro.props;
   .boton:focus-visible {
     outline-offset: 4px;
     border-radius: var(--r-pastilla);
-  }
-  :global(.sobre-tinta) .boton {
-    background: var(--verde);
-    border-color: var(--verde);
-    color: var(--tinta);
-  }
-  :global(.sobre-tinta) .boton:hover {
-    background: var(--blanco);
-    border-color: var(--blanco);
   }
 </style>

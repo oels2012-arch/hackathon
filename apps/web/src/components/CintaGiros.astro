@@ -4,18 +4,19 @@ import Cinta from "./Cinta.astro";
 import Titulo from "./Titulo.astro";
 import { cintaGiros } from "../contenido";
 ---
-<section class="momento cinta-giros" style="--fondo-momento: var(--fondo-durazno)" data-fondo="--fondo-durazno" aria-labelledby="t-cinta-giros">
+<section class="momento cinta-giros" aria-labelledby="t-cinta-giros">
   <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" />
   <Cinta />
 </section>
 
 <style>
-  .cinta-giros { padding-inline: 0; padding-block: var(--e-4) var(--e-6); display: grid; gap: var(--e-3); }
+  /* minmax(0, 1fr): sin esto la cinta (miles de px de ancho) estiraba la columna y el título se iba a ~5,500 px */
+  .cinta-giros { padding-inline: 0; padding-block: var(--e-7) var(--e-8); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); }
   .cinta-giros :global(.cinta-giros__titulo) {
     text-align: center;
     justify-self: center;
-    max-width: 18ch;
+    max-width: 17ch;
     padding-inline: var(--orilla);
-    font-size: clamp(1.6rem, 5vw, 3rem);
+    font-size: clamp(1.75rem, 4.6vw, 3.4rem);
   }
 </style>

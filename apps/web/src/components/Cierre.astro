@@ -1,18 +1,21 @@
 ---
-// Cierre: el orbe se asoma desde abajo (como la nube de Genie al final) + logo gigante + el único botón.
+// Cierre: lema + el botón; abajo, el wordmark ¡YAKéDO! gigante de borde a borde que se arma letra por letra
+// con el scroll (estilo Savor) y el orbe asomándose por detrás. Pie con línea fina, mismo fondo.
 import Logo from "./Logo.astro";
 import Boton from "./Boton.astro";
 import Orbe from "./Orbe.astro";
 import { marca } from "../contenido";
 ---
-<section class="momento cierre" style="--fondo-momento: var(--fondo-verde)" data-fondo="--fondo-verde" aria-labelledby="t-cierre">
+<section class="momento cierre" aria-labelledby="t-cierre">
   <div class="contenedor cierre__caja">
-    <h2 class="cierre__lema" id="t-cierre" data-entra="sube">{marca.lema}</h2>
-    <div class="cierre__logo" data-logo-gigante><Logo /></div>
+    <h2 class="titulo cierre__lema" id="t-cierre" data-titulo>
+      {marca.lema.split(" ").map((p, i, a) => (<><span class="palabra-caja"><span class="palabra">{p}</span></span>{i < a.length - 1 ? " " : ""}</>))}
+    </h2>
     <div data-boton-crece><Boton /></div>
   </div>
-  <div class="cierre__asoma" data-orbe-asoma>
-    <Orbe class="cierre__orbe" n={900} />
+  <div class="cierre__marca">
+    <div class="cierre__asoma" data-orbe-asoma><Orbe class="cierre__orbe" n={900} /></div>
+    <div class="cierre__logo" data-logo-gigante><Logo /></div>
   </div>
 </section>
 <footer class="pie">
@@ -21,22 +24,18 @@ import { marca } from "../contenido";
 </footer>
 
 <style>
-  .cierre { padding-block: var(--e-9) 0; }
-  .cierre__caja { position: relative; z-index: 1; display: grid; justify-items: center; gap: var(--e-6); text-align: center; }
-  .cierre__lema { font-family: var(--letra-titulo); font-weight: 400; font-size: var(--t-subtitulo); line-height: 1.05; }
-  .cierre__logo { font-size: clamp(3.2rem, 15vw, 16rem); white-space: nowrap; justify-self: center; }
-  .cierre__asoma {
-    position: relative;
-    height: clamp(9rem, 30vw, 20rem);
-    margin-top: var(--e-6);
-    overflow: clip;
-    display: grid;
-    justify-items: center;
-  }
-  .cierre :global(.cierre__orbe) { width: clamp(16rem, 56vw, 38rem); }
+  .cierre { padding: var(--e-9) 0 0; }
+  .cierre__caja { position: relative; z-index: 2; display: grid; justify-items: center; gap: var(--e-6); text-align: center; padding-inline: var(--orilla); }
+  .cierre__lema { max-width: 12ch; }
+  .cierre__marca { position: relative; margin-top: var(--e-8); display: grid; justify-items: center; overflow: clip; padding-top: clamp(6rem, 20vw, 16rem); }
+  .cierre__asoma { position: absolute; left: 0; right: 0; top: 0; display: grid; justify-items: center; z-index: 0; }
+  .cierre :global(.cierre__orbe) { width: clamp(12rem, 34vw, 26rem); }
+  /* de borde a borde: el wordmark mide ~4.9em de ancho */
+  .cierre__logo { position: relative; z-index: 1; font-size: calc((100vw - 2 * var(--orilla)) / 4.9); line-height: 0.82; white-space: nowrap; overflow: clip; padding-bottom: 0.04em; }
   .pie {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e-2);
     padding: var(--e-5) var(--orilla);
-    background: var(--tinta); color: var(--blanco); font-size: var(--t-chico);
+    border-top: var(--grosor) solid var(--linea);
+    color: var(--tinta-suave); font-size: var(--t-chico);
   }
 </style>

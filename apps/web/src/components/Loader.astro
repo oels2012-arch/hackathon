@@ -19,7 +19,7 @@ import Logo from "./Logo.astro";
     z-index: 200;
     display: grid;
     place-items: center;
-    background: var(--fondo-durazno);
+    background: var(--fondo);
     animation: loader-sale 0.3s 2.6s var(--curva) forwards;
   }
   :global(html.mov.cargado) .loader { display: none; }
@@ -38,7 +38,7 @@ import Logo from "./Logo.astro";
     left: 50%;
     top: calc(50% + clamp(2.2rem, 9vw, 5.5rem));
     translate: -50% 0;
-    font-family: var(--letra-titulo);
+    font-weight: var(--peso-titulo);
     font-size: clamp(1.1rem, 3.6vw, 1.6rem);
     color: var(--verde-texto);
     opacity: 0;

@@ -2,9 +2,12 @@
 // Especificación: planos 16:9 subdivididos 26×20, half-width 1.5, half-height 0.84375, centros cada 3.35,
 // índices que se envuelven; x mundial = centro + vértice; z = -0.15·x²; deriva vertical sin(x·0.65)·0.14;
 // cámara a 4.3. Arrastrar un ancho de viewport = 4.2 lugares. Posición mostrada → objetivo con 1-pow(.88, dt/16).
-// Texturas tipo cover. Click amplía en un <dialog>. Se pausa fuera de pantalla.
+// Texturas tipo cover, dibujadas en código (lib/pantallas.ts: pantallas de EJEMPLO, no capturas reales).
+// Además de arrastrar, el scroll mueve el objetivo slot por slot (irA). Click amplía en un <dialog>. Se pausa fuera de pantalla.
+import { generarPantallas } from "./pantallas";
 
-interface Captura { src: string; alt: string }
+interface Pantalla { id: string; alt: string }
+export interface Carril { irA(slot: number): void; total: number }
 
 const COLS = 26;
 const FILAS = 20;
@@ -79,35 +82,52 @@ function malla() {
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-export function montarCarril(raiz: HTMLElement, usarGL: boolean) {
-  const datos = JSON.parse(raiz.closest("section")?.querySelector("[data-carril-datos]")?.textContent || "[]") as Captura[];
-  const dialogo = raiz.closest("section")!.querySelector<HTMLDialogElement>("[data-amplia]")!;
+export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null {
+  const seccion = raiz.closest("section")!;
+  const datos = JSON.parse(seccion.querySelector("[data-carril-datos]")?.textContent || "[]") as Pantalla[];
+  const dialogo = seccion.querySelector<HTMLDialogElement>("[data-amplia]")!;
   const imgGrande = dialogo.querySelector<HTMLImageElement>("[data-amplia-img]")!;
   const vivo = raiz.querySelector<HTMLElement>("[data-carril-vivo]")!;
+  const urls: string[] = [];
+  let lienzos: HTMLCanvasElement[] = [];
 
   const ampliar = (i: number) => {
-    const c = datos[mod(i, datos.length)]!;
-    imgGrande.src = c.src;
-    imgGrande.alt = c.alt;
+    const k = mod(i, datos.length);
+    if (!urls[k]) return;
+    imgGrande.src = urls[k]!;
+    imgGrande.alt = datos[k]!.alt;
     dialogo.showModal();
   };
   dialogo.querySelector("[data-amplia-cerrar]")!.addEventListener("click", () => dialogo.close());
   dialogo.addEventListener("click", (e) => {
     if (e.target === dialogo) dialogo.close(); // clic en el fondo
   });
-  // Carril nativo: los enlaces abren el diálogo (sin JS, abren la imagen)
-  raiz.querySelectorAll<HTMLAnchorElement>("[data-carril-abrir]").forEach((a) =>
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      ampliar(Number(a.dataset.carrilAbrir));
-    }),
+  raiz.querySelectorAll<HTMLButtonElement>("[data-carril-abrir]").forEach((a) =>
+    a.addEventListener("click", () => ampliar(Number(a.dataset.carrilAbrir))),
   );
-  if (!usarGL || !datos.length) return;
+  // Las pantallas de ejemplo se dibujan en código; sirven al carril nativo, al WebGL y al diálogo.
+  const listas = generarPantallas(datos.map((d) => d.id)).then((ls) => {
+    lienzos = ls;
+    ls.forEach((c, i) => {
+      urls[i] = c.toDataURL("image/png");
+      const hueco = raiz.querySelector<HTMLElement>(`[data-carril-img="${i}"]`);
+      if (hueco) {
+        const img = new Image(1600, 900);
+        img.src = urls[i]!;
+        img.alt = "";
+        img.decoding = "async";
+        hueco.replaceChildren(img);
+      }
+    });
+    raiz.classList.add("carril--listo");
+    return ls;
+  });
+  if (!usarGL || !datos.length) return null;
 
   const caja = raiz.querySelector<HTMLElement>("[data-carril-gl]")!;
   const lienzo = document.createElement("canvas");
   const gl = lienzo.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: true });
-  if (!gl) return; // sin WebGL: se queda el carril nativo
+  if (!gl) return null; // sin WebGL: se queda el carril nativo
   caja.hidden = false;
   caja.append(lienzo);
   raiz.classList.add("carril--gl");
@@ -125,7 +145,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
     caja.hidden = true;
     raiz.classList.remove("carril--gl");
-    return;
+    return null;
   }
   gl.useProgram(prog);
   const m = malla();
@@ -152,25 +172,23 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean) {
   gl.clearColor(0, 0, 0, 0);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
-  // Texturas: menta mientras cargan
-  const texturas = datos.map((d) => {
+  // Texturas: menta mientras se dibujan las pantallas
+  const texturas = datos.map((_, i) => {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([218, 229, 225, 255]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([238, 244, 242, 255]));
     const reg = { t, asp: 16 / 9 };
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => {
+    listas.then(() => {
+      const c = lienzos[i]!;
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      reg.asp = img.naturalWidth / img.naturalHeight;
+      reg.asp = c.width / c.height;
       sucio = true;
-    };
-    img.src = d.src;
+    });
     return reg;
   });
 
@@ -195,8 +213,9 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean) {
     proy = perspectiva(FOV, asp, 0.1, 100);
     const medioAlto = Math.tan(FOV / 2) * CAM;
     const medioAncho = medioAlto * asp;
-    // la pantalla central (y un poco de sus vecinas) siempre cabe, aun en pantallas angostas
-    escala = Math.min(1, medioAncho / (HW * 1.28), medioAlto / (HH * 1.32));
+    // más grande: la pantalla central ocupa ~62% del ancho en escritorio y ~86% en móvil, sin pasarse del alto
+    const fraccion = ancho < 700 ? 0.86 : 0.62;
+    escala = Math.min((fraccion * medioAncho) / HW, (0.88 * medioAlto) / HH);
     sucio = true;
   };
   medir();
@@ -341,4 +360,16 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean) {
     e.preventDefault();
     anunciar();
   });
+
+  let ultimoScroll = 0;
+  return {
+    total: datos.length,
+    // solo cuando el scroll cambia de pantalla: el arrastre y las flechas se respetan entre un cambio y otro
+    irA(slot: number) {
+      if (arrastrando || slot === ultimoScroll) return;
+      ultimoScroll = slot;
+      objetivo = slot;
+      anunciar();
+    },
+  };
 }

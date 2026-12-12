@@ -1,124 +1,75 @@
 ---
+// El problema: los mensajes llegan regados y chuecos; al bajar se ordenan solos. Sin globos ni cajas: texto suelto,
+// un ícono de línea y la libreta como renglones finos.
 import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
-import Sticker from "./Sticker.astro";
 import { problema } from "../contenido";
 const giros = [-6, 4, -3, 7];
-const corr = ["-4%", "6%", "-8%", "3%"];
+const corr = ["-4%", "4%", "-6%", "3%"];
 ---
-<section class="momento problema" style="--fondo-momento: var(--fondo-rosa)" data-fondo="--fondo-rosa" aria-labelledby="t-problema">
+<section class="momento problema" aria-labelledby="t-problema">
   <div class="contenedor problema__caja" data-salida>
     <Titulo id="t-problema" texto={problema.titulo} class="problema__titulo" />
     <div class="problema__lio" data-lio>
-      <ul class="problema__burbujas" aria-label="Mensajes de clientes">
+      <ul class="problema__mensajes" aria-label="Mensajes de clientes">
         {problema.burbujas.map((b, i) => (
-          <li class="burbuja" data-desorden style={`--r:${giros[i]}deg;--x:${corr[i]}`}>
+          <li class="mensaje" data-desorden style={`--r:${giros[i]}deg;--x:${corr[i]}`}>
             <Icono nombre="message-circle" color="rosa" />
             <span>{b.texto}</span>
           </li>
         ))}
       </ul>
-      <div class="libreta" data-desorden style="--r:5deg;--x:0%" aria-hidden="true">
+      <div class="libreta" data-desorden style="--r:4deg;--x:0%" aria-hidden="true">
         <Icono nombre="notebook-pen" color="miel" class="libreta__ico" />
         {problema.libreta.map((l, i) => <p class:list={["libreta__linea", (i === 1 || i === 3) && "tachada"]}>{l}</p>)}
       </div>
-      <Sticker nombre="calendar-x" color="rosa" class="problema__flota problema__flota--a" data-vuela />
-      <Sticker nombre="clock" color="miel" forma="redondo" class="problema__flota problema__flota--b" data-vuela />
-      <Sticker nombre="x" color="uva" class="problema__flota problema__flota--c" data-vuela />
+      <span class="problema__flota problema__flota--a" data-vuela aria-hidden="true"><Icono nombre="calendar-x" color="rosa" /></span>
+      <span class="problema__flota problema__flota--b" data-vuela aria-hidden="true"><Icono nombre="clock" color="miel" /></span>
     </div>
-    <p class="insight problema__insight" data-entra="sube">{problema.insight}</p>
+    <p class="problema__insight" data-entra="sube">{problema.insight}</p>
   </div>
 </section>
 
 <style>
-  .problema__caja {
-    display: grid;
-    gap: var(--e-7);
-  }
-  .problema__titulo {
-    max-width: 14ch;
-  }
-  .problema__lio {
-    position: relative;
-    display: grid;
-    gap: var(--e-6);
-    justify-items: center;
-  }
-  .problema__burbujas {
-    display: grid;
-    gap: var(--e-3);
-    width: min(100%, 24rem);
-  }
-  .burbuja {
+  .problema__caja { display: grid; gap: var(--e-8); }
+  .problema__titulo { max-width: 13ch; }
+  .problema__lio { position: relative; display: grid; gap: var(--e-7); justify-items: center; padding-block: var(--e-5); }
+  .problema__mensajes { display: grid; gap: var(--e-5); width: min(100%, 26rem); }
+  .mensaje {
     display: flex;
     align-items: center;
-    gap: var(--e-2);
+    gap: var(--e-3);
     width: fit-content;
     max-width: 100%;
-    padding: var(--e-3) var(--e-4);
-    background: var(--blanco);
-    border-radius: var(--r-grande) var(--r-grande) var(--r-grande) var(--r-chico);
-    box-shadow: var(--sombra);
-    font-weight: 500;
-    transform: translate(var(--x), var(--y, 0px)) rotate(var(--r));
-    position: relative;
-    z-index: 1;
+    font-size: clamp(1rem, 2.4vw, 1.4rem);
+    font-weight: var(--peso-medio);
+    letter-spacing: -0.02em;
   }
-  .burbuja:nth-child(even) {
-    justify-self: end;
-  }
-  .burbuja .ico {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
+  /* el lío (chueco y regado) solo existe con movimiento; quieto se ve ya ordenado */
+  :global(html.mov) .mensaje,
+  :global(html.mov) .libreta { transform: translate(var(--x), var(--y, 0px)) rotate(var(--r)); }
+  .mensaje:nth-child(even) { justify-self: end; }
+  .mensaje :global(.ico) { width: 1.35em; height: 1.35em; }
   .libreta {
-    width: min(15rem, 70%);
-    padding: var(--e-4) var(--e-5);
-    background: var(--blanco);
-    border-radius: var(--r-chico);
-    box-shadow: var(--sombra);
-    background-image: repeating-linear-gradient(to bottom, transparent 0 1.95rem, var(--linea) 1.95rem 2rem);
-    background-position: 0 2.9rem;
+    width: min(16rem, 76%);
     font-size: var(--t-chico);
-    position: relative;
-    z-index: 1;
-    transform: translate(var(--x), var(--y, 0px)) rotate(var(--r));
   }
-  .libreta__ico {
-    width: 1.5rem;
-    height: 1.5rem;
-    margin-bottom: var(--e-2);
-  }
-  .libreta__linea {
-    line-height: 2rem;
-    font-weight: 500;
-  }
-  .tachada {
-    text-decoration: line-through;
-    text-decoration-color: var(--rosa);
-    text-decoration-thickness: 2px;
-    color: var(--tinta-suave);
-  }
-  .problema :global(.problema__flota) {
-    position: absolute;
-    font-size: 2.4rem;
-  }
-  .problema :global(.problema__flota) { z-index: 2; }
-  .problema :global(.problema__flota--a) { right: 0; top: -3.25rem; }
-  .problema :global(.problema__flota--b) { right: 2%; bottom: 4%; }
-  .problema :global(.problema__flota--c) { left: 2%; bottom: 22%; }
+  .libreta :global(.libreta__ico) { width: 1.75rem; height: 1.75rem; margin-bottom: var(--e-2); }
+  .libreta__linea { line-height: 2.4rem; border-bottom: var(--grosor) solid var(--linea); font-weight: var(--peso-medio); }
+  .tachada { text-decoration: line-through; text-decoration-color: var(--rosa); text-decoration-thickness: 1.5px; color: var(--tinta-suave); }
+  .problema__flota { position: absolute; font-size: clamp(2.2rem, 4vw, 3.2rem); }
+  .problema__flota :global(.ico) { width: 1em; height: 1em; --trazo: 2px; }
+  .problema__flota--a { right: 2%; top: -1rem; }
+  .problema__flota--b { left: 2%; bottom: 8%; }
   .problema__insight {
-    font-family: var(--letra-titulo);
-    font-weight: 400;
     font-size: var(--t-subtitulo);
-    line-height: 1.05;
-    max-width: 18ch;
+    font-weight: var(--peso-titulo);
+    letter-spacing: var(--tracking-titulo);
+    line-height: 1.08;
+    max-width: 17ch;
   }
   @media (min-width: 60rem) {
-    .problema__caja {
-      grid-template-columns: 1fr 1fr;
-      align-items: center;
-    }
+    .problema__caja { grid-template-columns: 1fr 1fr; align-items: center; column-gap: var(--e-8); }
     .problema__titulo { grid-column: 1; }
     .problema__lio { grid-column: 2; grid-row: 1 / span 2; }
     .problema__insight { grid-column: 1; }

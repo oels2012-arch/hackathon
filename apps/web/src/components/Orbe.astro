@@ -1,6 +1,7 @@
 ---
-// El orbe con ojos (personaje de la marca). Sin JS se ve un orbe de puntos dibujado con CSS;
-// con JS, el lienzo de partículas toma su lugar (lib/orbe.ts). Siempre decorativo.
+// El orbe con ojos (personaje de la marca). Sin JS se ve un orbe de puntos dibujado con CSS y ojos en SVG;
+// con JS, el lienzo (lib/orbe.ts) dibuja partículas Y ojos con expresión (parpadeo, sorpresa, pensando, feliz, mirar a los lados).
+// El lienzo es más grande que el orbe para que las partículas puedan apartarse del cursor sin cortarse. Siempre decorativo.
 // `vivo={false}`: se queda dibujado con CSS (para orbes chiquitos, sin gastar lienzo).
 interface Props { class?: string; id?: string; n?: number; vivo?: boolean; [k: string]: unknown }
 const { class: clase = "", id, n = 900, vivo = true, ...resto } = Astro.props;
@@ -8,7 +9,7 @@ const { class: clase = "", id, n = 900, vivo = true, ...resto } = Astro.props;
 <span class:list={["orbe", clase]} id={id} data-orbe={vivo ? "" : undefined} data-orbe-n={n} aria-hidden="true" {...resto}>
   <span class="orbe__respaldo" />
   {vivo && <canvas class="orbe__lienzo" />}
-  <svg class="orbe__ojos" data-orbe-ojos viewBox="0 0 100 100" focusable="false">
+  <svg class="orbe__ojos" viewBox="0 0 100 100" focusable="false">
     <g class="orbe__parpado">
       <ellipse cx="36" cy="54" rx="6.5" ry="8.5" transform="rotate(-12 36 54)" />
       <ellipse cx="62" cy="46" rx="9" ry="10.5" transform="rotate(-8 62 46)" />
@@ -24,14 +25,16 @@ const { class: clase = "", id, n = 900, vivo = true, ...resto } = Astro.props;
   }
   .orbe__lienzo {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    inset: -25%;
+    width: 150%;
+    height: 150%;
+    max-width: none;
+    pointer-events: none;
   }
   /* Respaldo sin JS: puntos de los colores del orbe dentro de un círculo */
   .orbe__respaldo {
     position: absolute;
-    inset: 12%;
+    inset: 8%;
     border-radius: 50%;
     background:
       radial-gradient(circle at 50% 50%, var(--orbe-1) 0 1.6px, transparent 2.2px) 0 0 / 9px 9px,
@@ -39,21 +42,14 @@ const { class: clase = "", id, n = 900, vivo = true, ...resto } = Astro.props;
     mask-image: radial-gradient(circle, #000 55%, transparent 71%);
     opacity: 0.85;
   }
-  :global(.orbe--vivo) .orbe__respaldo { display: none; }
   .orbe__ojos {
     position: absolute;
     inset: 26%;
     width: 48%;
     height: 48%;
     fill: var(--orbe-ojos);
-    will-change: transform;
   }
-  .orbe__parpado {
-    transform-origin: 50% 50%;
-    transform-box: fill-box;
-  }
-  :global(html.mov) .orbe__parpado { animation: parpadea 4.8s infinite; }
-  :global(.orbe.parpadea-ya) .orbe__parpado { animation: parpadea-ya 0.32s 1; }
-  @keyframes parpadea { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
-  @keyframes parpadea-ya { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(0.08); } }
+  /* Con lienzo vivo, partículas y ojos los dibuja el JS */
+  :global(.orbe--vivo) .orbe__respaldo,
+  :global(.orbe--vivo) .orbe__ojos { display: none; }
 </style>

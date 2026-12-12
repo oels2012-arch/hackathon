@@ -78,7 +78,7 @@ export function correrLoader(onFin: () => void, alEntrarPortada: () => gsap.core
   const ro = orbePortada?.getBoundingClientRect();
   const ocx = ro ? ro.left + ro.width / 2 : W / 2;
   const ocy = ro ? ro.top + ro.height / 2 : H / 2;
-  const oR = ro ? ro.width / 2 : 120;
+  const oR = ro ? (ro.width / 2) * 0.9 : 120;
   const ga = Math.PI * (3 - Math.sqrt(5));
   const n = logoPts.length;
   const ps: P[] = logoPts.map((lp, i) => {

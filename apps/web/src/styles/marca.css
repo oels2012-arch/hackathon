@@ -1,4 +1,5 @@
 /* Marca ¡YAKéDO! — todo sale del logo (design-system/decisiones.md).
+   v3 (rediseño minimalista, ref. geniestudio.app): un solo fondo, Geist en todo, color con mesura.
    Ningún color o tamaño suelto fuera de estas variables. */
 
 :root {
@@ -13,27 +14,22 @@
   --menta: #eef4f2;
   --menta-2: #dae5e1;
 
-  /* Verde para texto/botones sobre claro (AA 4.6:1 con blanco). El verde del logo solo pasa AA sobre tinta. */
+  /* Un solo fondo para toda la página (menta casi blanco) */
+  --fondo: #f4f8f6;
+  /* Superficie de las mini pantallas de la app (blanco del logo, sin marco pesado) */
+  --superficie: var(--blanco);
+
+  /* Verde para texto sobre el fondo claro: 4.37:1 (pasa AA de texto grande). El verde del logo (2.93:1) solo como gráfico o sobre tinta. */
   --verde-texto: #008556;
-  --blanco-10: rgb(252 254 253 / 0.1); /* superficie sobre tinta */
-  --tinta-suave: color-mix(in oklch, var(--tinta) 72%, var(--blanco));
+  --blanco-10: rgb(252 254 253 / 0.1); /* línea sobre tinta */
+  --tinta-suave: color-mix(in oklch, var(--tinta) 68%, var(--fondo));
+  --tinta-tenue: color-mix(in oklch, var(--tinta) 40%, var(--fondo));
 
-  /* Fondos pastel por momento (derivados del logo; se turnan como en Genie: lavanda / durazno / cielo…) */
-  --fondo-base: var(--blanco);
-  --fondo-menta: var(--menta);
-  --fondo-verde: color-mix(in oklch, var(--verde) 16%, var(--blanco));
-  --fondo-azul: color-mix(in oklch, var(--azul) 15%, var(--blanco));
-  --fondo-uva: color-mix(in oklch, var(--uva) 17%, var(--blanco));
-  --fondo-rosa: color-mix(in oklch, var(--rosa) 15%, var(--blanco));
-  --fondo-miel: color-mix(in oklch, var(--miel) 18%, var(--blanco));
-  --fondo-durazno: color-mix(in oklch, color-mix(in oklch, var(--rosa) 45%, var(--miel)) 17%, var(--blanco));
-  --fondo-tinta: var(--tinta);
-
-  /* Stickers (íconos tipo calcomanía): relleno plano vivo, borde blanco grueso, sombra corta */
-  --sticker-borde: 0.11em;
-  /* sombra PLANA y dura (sin desenfoque): nada de volumen ni brillo */
-  --sticker-sombra: 0.07em 0.09em 0 color-mix(in oklch, var(--tinta) 22%, transparent);
-  --tarjeta-sombra: 0.3rem 0.4rem 0 color-mix(in oklch, var(--tinta) 16%, transparent);
+  /* Líneas finas: el único "contenedor" permitido */
+  --linea: color-mix(in oklch, var(--tinta) 13%, var(--fondo));
+  --linea-fuerte: color-mix(in oklch, var(--tinta) 28%, var(--fondo));
+  --grosor: 1px;
+  --trazo: 1.75px; /* trazo de los íconos de línea, a cualquier tamaño */
 
   /* Orbe (el personaje): mismos tonos que el orbe del panel */
   --orbe-1: var(--verde);
@@ -41,42 +37,24 @@
   --orbe-3: var(--uva);
   --orbe-ojos: var(--tinta);
 
-  /* Tonos por sección, iguales en espíritu a los del panel: agenda azul · clientes miel · espera uva · ventas verde */
-  --tono-agenda: var(--azul);
-  --tono-clientes: var(--miel);
-  --tono-espera: var(--uva);
-  --tono-ventas: var(--verde);
-
-  /* Tintes para pantallas falsas de la app */
-  --linea: color-mix(in oklch, var(--tinta) 14%, var(--blanco));
-  --sombra: 0 1px 0 color-mix(in oklch, var(--tinta) 8%, transparent),
-    0 18px 40px -18px color-mix(in oklch, var(--tinta) 35%, transparent);
-
-  /* Retícula brutalista */
-  --reticula: color-mix(in oklch, var(--tinta) 7%, transparent);
-  --reticula-paso: 3rem;
-
-  /* Bloques planos de color sólido (palabras enormes) */
-  --bloque-verde: var(--verde);
-  --bloque-uva: var(--uva);
-  --bloque-miel: var(--miel);
-  --bloque-rosa: var(--rosa);
-  --bloque-azul: var(--azul);
-
-  /* Letras */
-  --letra-titulo: "Archivo Black", "Archivo", sans-serif;
-  --letra-texto: "Archivo", sans-serif;
+  /* Letras: Geist (OFL) en todo; Archivo Black SOLO dentro del logo */
+  --letra: "Geist Variable", "Geist", sans-serif;
+  --letra-logo: "Archivo Black", sans-serif;
+  --peso-titulo: 560;
+  --peso-medio: 500;
+  --tracking-titulo: -0.042em;
+  --tracking-gigante: -0.05em;
 
   /* Tamaños (móvil primero, crecen con la pantalla) */
-  --t-gigante: clamp(3.4rem, 15vw, 13rem);
-  --t-titulo: clamp(2.25rem, 8.5vw, 6rem);
-  --t-subtitulo: clamp(1.5rem, 5vw, 3rem);
-  --t-insight: clamp(1.125rem, 3.4vw, 1.625rem);
+  --t-gigante: clamp(3.2rem, 13vw, 12rem);
+  --t-titulo: clamp(2.2rem, 7.4vw, 5.6rem);
+  --t-subtitulo: clamp(1.45rem, 4.2vw, 2.6rem);
+  --t-insight: clamp(1.125rem, 2.6vw, 1.5rem);
   --t-texto: 1rem;
   --t-chico: 0.875rem;
   --t-mini: 0.75rem;
 
-  /* Espacios */
+  /* Espacios: mucho aire */
   --e-1: 0.25rem;
   --e-2: 0.5rem;
   --e-3: 0.75rem;
@@ -86,24 +64,24 @@
   --e-7: 3rem;
   --e-8: 5rem;
   --e-9: 8rem;
+  --e-10: 11rem;
   --orilla: 1rem; /* margen lateral móvil */
-  --ancho: 72rem;
+  --ancho: 76rem;
 
   /* Formas */
   --r-chico: 0.5rem;
-  --r-medio: 1rem;
-  --r-grande: 1.75rem;
+  --r-medio: 0.9rem;
+  --r-grande: 1.5rem;
   --r-pastilla: 999px;
-  --trazo-icono: 2;
 
-  /* Movimiento */
+  /* Movimiento: curvas largas y suaves */
   --dur-rapida: 0.25s;
   --dur-media: 0.6s;
-  --dur-lenta: 0.9s;
-  --curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-lenta: 1.1s;
+  --curva: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
 
   /* Foco */
-  --foco: 3px solid var(--uva);
+  --foco: 2px solid var(--uva);
 }
 
 @media (min-width: 48rem) {
@@ -113,6 +91,11 @@
 }
 @media (min-width: 80rem) {
   :root {
-    --orilla: 3rem;
+    --orilla: 3.5rem;
   }
+}
+
+/* Textura de grano sutil (ruido SVG, sin archivos externos): solo para el plan */
+:root {
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.035 0 0 0 0 0.153 0 0 0 0 0.153 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }

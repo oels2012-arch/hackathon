@@ -1,32 +1,37 @@
 ---
-// Portada: el protagonista es el orbe con ojos (como la nube de Genie). Titular + sub + el único botón.
+// Portada: el orbe protagonista (reacciona al cursor y hace gestos), titular en verde de marca, sub y el botón.
+// Alrededor, íconos de línea sueltos que flotan (sin marco, sin fondo, sin sombra).
 import Orbe from "./Orbe.astro";
-import Sticker from "./Sticker.astro";
+import Icono from "./Icono.astro";
 import Boton from "./Boton.astro";
 import { portada } from "../contenido";
 ---
-<section class="momento portada" id="inicio" style="--fondo-momento: var(--fondo-durazno)" data-fondo="--fondo-durazno" aria-labelledby="titulo-portada">
-  <div class="portada__stickers" aria-hidden="true">
-    {portada.stickers.map((s, i) => (
-      <Sticker nombre={s.icono} color={s.color} class={`portada__st portada__st--${i}`} data-portada-st />
+<section class="portada" id="inicio" aria-labelledby="titulo-portada">
+  <div class="portada__iconos" aria-hidden="true">
+    {portada.iconos.map((s, i) => (
+      <span class={`portada__ico portada__ico--${i}`} data-portada-ico>
+        <span class="portada__flota" style={`--d:${6 + (i % 3) * 1.3}s;--r:${i % 2 ? -1 : 1}`}><Icono nombre={s.icono} color={s.color} /></span>
+      </span>
     ))}
   </div>
-  <div class="contenedor portada__caja" data-portada-caja>
-    <Orbe id="orbe-portada" class="portada__orbe" />
+  <div class="contenedor portada__caja">
+    <div class="portada__orbe-caja" data-portada-orbe><Orbe id="orbe-portada" class="portada__orbe" /></div>
     <h1 class="titulo portada__titulo" id="titulo-portada">
       {portada.titulo.split(" ").map((p, i, a) => (<><span class="palabra-caja"><span class="palabra" data-portada-palabra>{p}</span></span>{i < a.length - 1 ? " " : ""}</>))}
     </h1>
     <p class="insight portada__sub" data-portada-sub>{portada.sub}</p>
-    <div data-portada-boton><Boton /></div>
+    <div class="portada__boton" data-portada-boton><Boton /></div>
   </div>
 </section>
 
 <style>
   .portada {
-    min-height: calc(100svh - 4.25rem);
+    position: relative;
+    min-height: 100svh;
     display: grid;
     align-items: center;
-    padding-block: var(--e-5) var(--e-7);
+    padding: 5rem var(--orilla) var(--e-7);
+    overflow: clip;
   }
   .portada__caja {
     position: relative;
@@ -34,28 +39,44 @@ import { portada } from "../contenido";
     display: grid;
     justify-items: center;
     text-align: center;
-    gap: var(--e-4);
+    gap: var(--e-5);
   }
   .portada :global(.portada__orbe) {
-    width: min(68vw, 22rem, 38svh);
-    margin-bottom: calc(var(--e-2) * -1);
+    width: min(62vw, 21rem, 34svh);
+    margin-bottom: var(--e-2);
   }
   .portada__titulo {
-    font-size: clamp(2.4rem, 9.6vw, 6.25rem);
-    max-width: 13ch;
+    font-size: clamp(2.6rem, 9vw, 6.4rem);
+    color: var(--verde-texto);
+    max-width: 12ch;
+    letter-spacing: var(--tracking-gigante);
   }
-  .portada__sub { max-width: 26ch; }
-  .portada__stickers { position: absolute; inset: 0; pointer-events: none; }
-  .portada :global(.portada__st) { position: absolute; font-size: clamp(2.2rem, 6vw, 4.2rem); }
-  .portada :global(.portada__st--0) { left: 6%; top: 12%; }
-  .portada :global(.portada__st--1) { right: 7%; top: 9%; }
-  .portada :global(.portada__st--2) { left: 3%; top: 52%; }
-  .portada :global(.portada__st--3) { right: 4%; top: 48%; }
-  .portada :global(.portada__st--4) { left: 14%; bottom: 7%; }
-  .portada :global(.portada__st--5) { right: 13%; bottom: 9%; }
+  .portada__sub {
+    color: var(--tinta);
+    max-width: 24ch;
+  }
+  .portada__boton { margin-top: var(--e-2); }
+  .portada__iconos { position: absolute; inset: 0; pointer-events: none; }
+  .portada__ico { position: absolute; display: block; font-size: clamp(2.4rem, 5.4vw, 4.6rem); }
+  .portada__flota { display: block; }
+  .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: 2px; }
+  :global(html.mov) .portada__flota { animation: flota var(--d) ease-in-out infinite alternate; }
+  @keyframes flota {
+    from { transform: translate(0, -0.08em) rotate(calc(var(--r) * -4deg)); }
+    to { transform: translate(0.05em, 0.1em) rotate(calc(var(--r) * 5deg)); }
+  }
+  .portada__ico--0 { left: 9%; top: 18%; }
+  .portada__ico--1 { right: 10%; top: 15%; }
+  .portada__ico--2 { left: 5%; top: 54%; }
+  .portada__ico--3 { right: 6%; top: 50%; }
+  .portada__ico--4 { left: 15%; bottom: 10%; }
+  .portada__ico--5 { right: 14%; bottom: 12%; }
   @media (max-width: 40rem) {
-    .portada :global(.portada__st) { font-size: 2rem; }
-    .portada :global(.portada__st--2), .portada :global(.portada__st--3) { top: 34%; }
-    .portada :global(.portada__st--4), .portada :global(.portada__st--5) { display: none; }
+    .portada__ico { font-size: 2rem; }
+    .portada__ico--0 { left: 6%; top: 13%; }
+    .portada__ico--1 { right: 7%; top: 12%; }
+    .portada__ico--2 { left: 4%; top: 34%; }
+    .portada__ico--3 { right: 4%; top: 32%; }
+    .portada__ico--4, .portada__ico--5 { display: none; }
   }
 </style>

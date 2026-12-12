@@ -44,6 +44,16 @@ for (const a of anchos) {
   }
   await p.waitForTimeout(1300);
   await p.screenshot({ path: `${dir}/${a.n}-mov-portada.png` });
+  // el puntero sobre el orbe: las partículas se apartan
+  const ob = await p.locator("#orbe-portada").boundingBox();
+  if (ob) {
+    await p.mouse.move(ob.x + ob.width * 0.3, ob.y + ob.height * 0.35, { steps: 8 });
+    await p.waitForTimeout(250);
+    await p.screenshot({ path: `${dir}/${a.n}-mov-portada-cursor.png` });
+  }
+  const tit = await p.evaluate(() => { const r = document.querySelector("#t-cinta-giros").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; });
+  if (tit[0] < 0 || tit[1] > a.w + 2) errores.push(`[${a.n}] título de la cinta fuera de pantalla ${tit}`);
+  console.log(`[${a.n}] título cinta left/right: ${tit}`);
   const sobra2 = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (sobra2 > 0) errores.push(`[${a.n} mov] scroll horizontal ${sobra2}px`);
   const ir = async (sel, f) => {
@@ -56,21 +66,20 @@ for (const a of anchos) {
     await p.waitForTimeout(1200);
   };
   const paradas = [
-    ["problema", ".problema", 0.2], ["frase", "[data-frase]", 0.25],
-    ["video-0", "[data-pin-video]", 0.03], ["video-1", "[data-pin-video]", 0.2], ["video-2", "[data-pin-video]", 0.33],
-    ["video-3", "[data-pin-video]", 0.47], ["video-4", "[data-pin-video]", 0.6], ["video-5", "[data-pin-video]", 0.76], ["video-6", "[data-pin-video]", 0.95],
-    ["gigantes-a", "[data-pin-gigantes]", 0.1], ["gigantes-b", "[data-pin-gigantes]", 0.5], ["gigantes-c", "[data-pin-gigantes]", 0.95],
-    ["bento", ".reservan", 0.35],
+    ["cinta", "[data-cinta]", 0.0], ["problema", ".problema", 0.25],
+    ["frase-a", "[data-frase]", 0.2], ["frase-b", "[data-frase]", 0.6],
+    ["video-0", "[data-pin-video]", 0.07], ["video-1", "[data-pin-video]", 0.22], ["video-2", "[data-pin-video]", 0.36],
+    ["video-3", "[data-pin-video]", 0.5], ["video-4", "[data-pin-video]", 0.64], ["video-5", "[data-pin-video]", 0.8], ["video-6", "[data-pin-video]", 0.96],
+    ["gigantes-a", "[data-pin-gigantes]", 0.12], ["gigantes-b", "[data-pin-gigantes]", 0.42], ["gigantes-c", "[data-pin-gigantes]", 0.85],
+    ["reservan-a", "[data-pin-reservan]", 0.1], ["reservan-b", "[data-pin-reservan]", 0.45], ["reservan-c", "[data-pin-reservan]", 0.85],
     ["reagenda-a", "[data-pin-reagenda]", 0.25], ["reagenda-b", "[data-pin-reagenda]", 0.6],
-    ["crece-a", "[data-pin-crece]", 0.15], ["crece-b", "[data-pin-crece]", 0.6],
-    ["carril", ".panel .carril", 0.3],
+    ["carril-a", "[data-pin-panel]", 0.1], ["carril-b", "[data-pin-panel]", 0.55], ["carril-c", "[data-pin-panel]", 0.95],
     ["coleccion-0", "[data-coleccion]", 0.0], ["coleccion-50", "[data-coleccion]", 0.45], ["coleccion-100", "[data-coleccion]", 1],
-    ["cinta", "[data-cinta]", 0.0], ["plan", ".plan", 0.1], ["cierre", ".cierre", 0.7],
+    ["plan-a", "[data-pin-plan]", 0.2], ["plan-b", "[data-pin-plan]", 0.8], ["cierre", ".cierre__marca", 0.5], ["fin", "footer", 1],
   ];
+
   for (const [n, sel, f] of paradas) {
     await ir(sel, f);
-    if (n === "carril") await p.evaluate(() => { const c = document.querySelector(".panel .carril"); scrollTo(0, c.getBoundingClientRect().top + scrollY - innerHeight * 0.2); });
-    if (n === "carril") await p.waitForTimeout(1200);
     if (n === "cinta") await p.evaluate(() => { const c = document.querySelector("[data-cinta]"); scrollTo(0, c.getBoundingClientRect().top + scrollY - innerHeight * 0.5); });
     if (n === "cinta") await p.waitForTimeout(800);
     await p.screenshot({ path: `${dir}/${a.n}-mov-${n}.png` });
@@ -78,7 +87,7 @@ for (const a of anchos) {
   // 3) arrastre del carril con eventos de puntero
   const gl = p.locator("[data-carril-gl]");
   if (await gl.isVisible()) {
-    await p.evaluate(() => { const c = document.querySelector("[data-carril-gl]"); scrollTo(0, c.getBoundingClientRect().top + scrollY - (innerHeight - c.offsetHeight) / 2); });
+    await ir("[data-pin-panel]", 0.3);
     await p.waitForTimeout(1000);
     const bx = await gl.boundingBox();
     const y = bx.y + bx.height / 2;
