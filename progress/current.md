@@ -1,5 +1,14 @@
 # Estado actual (handoff)
 
+## 🔧 INFRAESTRUCTURA — noche 11→12 dic (sesión orquestadora, Eddy durmiendo)
+- **Decisión de Eddy:** Stripe se deja para después; el pago del demo es SIMULADO (no cobra, no llama a Stripe). Llaves en `/Users/eddy/deskathon/.llaves.env` (oculto, en .gitignore): OpenRouter (workspace YAKEDO, límite $15) y ElevenLabs.
+- ✅ T-037 planes finales en main (3 rondas de revisor independiente: APROBADO). Pendientes menores M1–M4 (solo con Stripe real): cancelar aunque falle la devolución; marca `reembolso:<sub>`; paginar sesiones abiertas.
+- ✅ Neon **main** (producción): rol `app_stripe` + migraciones 0001→0804 + semillas de ejemplo. `DATABASE_URL_STRIPE` en la nube.
+- ✅ Secretos api-clientes: SESSION_SECRET, DATABASE_URL, DATABASE_URL_STRIPE, PASARELA_IA_SECRETO, PASE_IA_SECRETO, AVISO_SECRETO (valor en `~/.deskathon-secretos/aviso_secreto.env` → Diego lo pone en api-interna cuando la publique en cuenta Interno).
+- ✅ api-clientes publicada desde main 5b4eb42 (con DEMO_TOPE_USD=20, DEMO_DESDE, VOZ_USD_MINUTO, ELEVENLABS_AGENTE). Probado: /salud ok, /sesion/demo → El Güero Barbería, /plan = gratis, /demo/gasto = $0.
+- ✅ Voz de /gratis y /pro: si /oir da 401, entra con la sesión de ejemplo y reintenta (a8b4b4f).
+- ⏳ En curso: (1) GLM 5.3 principal + Haiku 5.5 respaldo si tarda > 2.5 s (subagente, migración 0702); (2) pago simulado + panel alineado a planes gratis|pro|negocio (subagente); (3) faltan llaves de OpenRouter/ElevenLabs → subirlas, agente ElevenLabs → Custom LLM a la pasarela, publicar panel, prueba de punta a punta en /pro con latencia y gasto real.
+
 ## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
 - **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
 - **Actualizado 12 dic, madrugada:** T-038 (panel minimalista) y la web v5 YA están en main. Fuera de main solo queda **T-037 planes finales** (`.claude/worktrees/agent-a83f7998158204ca0`): los 2 arreglos de dinero que pidió el revisor ya están hechos ahí, falta segunda revisión e integrar.
