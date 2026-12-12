@@ -11,6 +11,7 @@ import { alta } from './alta';
 import { lector } from './lector';
 import { llenahuecos } from './llenahuecos';
 import { panel } from './panel';
+import { conexiones } from './conexiones';
 
 /**
  * @param puertos Solo local y pruebas: base PGlite (`sql`) y puertos simulados. En el Worker no se pasa nada
@@ -31,6 +32,7 @@ export function crearApp(puertos: PuertosInyectables = {}): Hono<Entorno> {
   app.route('/', lector); //      Diego
   app.route('/', llenahuecos); // Diego
   app.route('/', panel); //       Eddy
+  app.route('/', conexiones); //  Eddy (T-034)
   return app;
 }
 
