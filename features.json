@@ -101,7 +101,8 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "adr/0007-openrouter-escalera-automejora.md"
+      "spec": "adr/0007-openrouter-escalera-automejora.md",
+      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición."
     },
     {
       "id": "T-013",
