@@ -6,4 +6,4 @@ SESSION_SECRET=
 # 1 = modo demo encendido (solo local y la demo del hackathon).
 DEMO=1
 # Orígenes permitidos, separados por coma (localhost se permite en desarrollo).
-ORIGENES=http://localhost:5173
+ORIGENES=http://localhost:5173,http://localhost:5174,http://localhost:5175
