@@ -42,3 +42,8 @@
 - 2026-12-12 (0:15): Infra integró y publicó las 3 ramas del relevo (backend T-039/R11, seguridad demo, T-022 calendario) con revisores independientes APROBADO, Neon main antes que la API. Prueba E2E real web → /pro (voz) → reservas → cita en /pro: OK. Lecciones: los estáticos del panel no pasaban por el Worker (cabeceras en _headers); un "foco que mueve la página" rompía el primer clic del botón principal; la sesión demo filtraba teléfonos por 6 rutas (cerrado con esSesionDemo).
 
 - 12 dic (infra): interno publicado en Deskathon Interno (api-interna + pantalla), base interna con permisos mínimos (0602/0603, revisor aprobado), 3 secretos puestos. Avisos clientes→interno aún sin conectar (📣 Diego).
+
+## 12 dic 2026, noche · Panel v2: los 11 pendientes de Eddy publicados (sesión panel cliente)
+- 1–2 onboarding IA (una pregunta a la vez, sin adelantarse; sin voz del navegador, solo IQUORA; orbe sin marco) · 3–4 orbe brilla con la voz, vuela junto al dato y karaoke · 6 seis formas nuevas (medidor, ranking, línea del día, mapa de calor, tendencia, antes→ahora) conectadas a preguntas reales · 7 ediciones en vivo en ventana de vidrio · 8 WhatsApp/Instagram "Próximamente" · 9 cada pregunta en su tema (test de 27) · 10 saludo de presentación · 5/11 pulido: orbe sin recalcular layout por cuadro, sin vidrios apilados; margen 1440 de 7 cuadros perdidos a 0 (progress/pulido-medicion.md).
+- Probado en deskathon-panel (ensayo) 390 WebKit + 1440 Chromium antes de cada publicación en deskathon-panel-demo.
+- Pendiente de decisión de Eddy: agente ElevenLabs turn_eagerness "patient" + speculative_turn false (specs/T-056/prompt-modo-alta-v2.md). Sin probar con voz real ni en iPhone físico.
