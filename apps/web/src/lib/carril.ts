@@ -9,6 +9,11 @@
 // potencia de 2 con mipmaps + filtro anisotrópico (limpias al encogerse); la del CENTRO tiene su propio lienzo "vivo"
 // del tamaño exacto que ocupa en pantalla (letra 1:1, nítida) y solo se anima cuando el carril está quieto
 // (mientras se mueve no se sube nada a la GPU: así el scroll no se traba). El diálogo ampliado se dibuja a tamaño real.
+// v7 (Eddy: "el video se reproduce en mal timing; quiero que siempre se estén reproduciendo"): TODAS las pantallas corren
+// su bucle siempre (cada una con su desfase), también mientras el carril se mueve: la del centro ~30 cuadros/s en su lienzo
+// vivo y las de los lados por turnos (una por cuadro, ~15 cuadros/s c/u). Un solo bucle, pausado si el carril no se ve.
+// Calidad: lienzo hasta --dpr-carril/--dpr-max, texturas de 1024 también en celular, orillas redondeadas con antialias
+// (sin "dientes"), precisión alta y una sombra suave debajo de cada pantalla.
 import gsap from "gsap";
 import { crearDibujos, QUIETO, DURACION, type Pantalla as Datos, type Dibujo } from "./pantallas";
 
@@ -27,41 +32,63 @@ const PASO = 3.35;
 const CAM = 4.3;
 const FOV = (35 * Math.PI) / 180;
 
+// uSombra = 1: la misma malla, un poco más grande y abajo, pinta la sombra suave de la pantalla (antes que las pantallas)
 const VS = `
 attribute vec2 aPos;
 attribute vec2 aUv;
 uniform float uCentro;
 uniform float uVel;
 uniform float uEscala;
+uniform float uSombra;
 uniform mat4 uProy;
 varying vec2 vUv;
+varying vec2 vP;
 void main() {
-  float x = uCentro + aPos.x;
-  float t = aPos.y / ${HH.toFixed(5)};
+  vec2 ap = aPos * (1.0 + uSombra * 0.26);
+  float x = uCentro + ap.x;
+  float t = clamp(ap.y / ${HH.toFixed(5)}, -1.0, 1.0);
   x -= uVel * 0.22 * (1.0 - t * t);
   float z = -0.15 * x * x;
-  float y = aPos.y + sin(x * 0.65) * 0.14;
+  float y = ap.y + sin(x * 0.65) * 0.14 - uSombra * 0.07;
   gl_Position = uProy * vec4(x * uEscala, y * uEscala, z * uEscala - ${CAM.toFixed(2)}, 1.0);
   vUv = aUv;
+  vP = ap / ${(2 * HH).toFixed(5)};
 }`;
 
 const FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D uTex;
 uniform float uImg;
+uniform float uSombra;
+uniform float uAA;
+uniform vec3 uTinta;
 varying vec2 vUv;
+varying vec2 vP;
+float caja(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
 void main() {
   float plano = ${(HW / HH).toFixed(5)};
+  // distancia a la orilla redondeada (en "altos de pantalla")
+  float d = caja(vP, vec2(plano * 0.5, 0.5), 0.035);
+  if (uSombra > 0.5) {
+    float s = 0.15 * (1.0 - smoothstep(-0.05, 0.1, d));
+    gl_FragColor = vec4(uTinta * s, s);
+    return;
+  }
+  // orilla con antialias (sin dientes), en píxeles reales
+  float a = 1.0 - smoothstep(-uAA, uAA, d);
+  if (a <= 0.0) discard;
   vec2 uv = vUv;
   if (uImg > plano) uv.x = (uv.x - 0.5) * (plano / uImg) + 0.5;
   else uv.y = (uv.y - 0.5) * (uImg / plano) + 0.5;
-  // esquinas redondeadas (recorte, sin marco ni borde)
-  vec2 p = (vUv - 0.5) * vec2(plano, 1.0);
-  vec2 q = abs(p) - vec2(plano * 0.5 - 0.035, 0.5 - 0.035);
-  float d = length(max(q, 0.0)) - 0.035;
-  if (d > 0.0) discard;
   vec4 c = texture2D(uTex, uv);
-  gl_FragColor = vec4(c.rgb, 1.0);
+  gl_FragColor = vec4(c.rgb * a, a);
 }`;
 
 function perspectiva(fov: number, asp: number, cerca: number, lejos: number) {
@@ -92,7 +119,11 @@ function malla() {
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-const dprCarril = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dpr-carril")) || 2;
+const tok = (n: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n));
+// nitidez: la mayor de las dos (--dpr-carril sube a 2 en pantallas medianas y grandes), nunca más que la pantalla real
+const dprCarril = () => Math.max(tok("--dpr-carril") || 0, tok("--dpr-max") || 0) || 2;
+/** desfase del bucle de cada pantalla (así las de al lado nunca van al mismo paso) */
+const DESFASE = 0.37;
 
 export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null {
   const seccion = raiz.closest("section")!;
@@ -115,6 +146,8 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   // Diálogo ampliado: la pantalla corre su bucle mientras está abierto
   let tDialogo = 0;
   let kDialogo = 0;
+  let reloj = 0; // segundos de reproducción de las pantallas (avanza solo mientras el carril se ve)
+  const fase = (k: number) => (reloj / DURACION + k * DESFASE) % 1;
   const ctxGrande = lienzoGrande.getContext("2d")!;
   const animaDialogo = (_: number, dt: number) => {
     tDialogo = (tDialogo + dt / 1000 / DURACION) % 1;
@@ -127,9 +160,9 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     const d = Math.min(dprCarril(), devicePixelRatio || 1);
     lienzoGrande.width = Math.round(anchoD * d);
     lienzoGrande.height = Math.round((anchoD * d * 9) / 16);
-    tDialogo = 0;
+    tDialogo = fase(kDialogo);
     lienzoGrande.setAttribute("aria-label", datos[kDialogo]!.alt);
-    dibujos[kDialogo]!(ctxGrande, QUIETO);
+    dibujos[kDialogo]!(ctxGrande, usarGL ? tDialogo : QUIETO);
     dialogo.showModal();
     if (usarGL) gsap.ticker.add(animaDialogo);
   };
@@ -197,7 +230,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
 
   function armarGL(): boolean {
   const lienzo = document.createElement("canvas");
-  const gl = lienzo.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: true });
+  const gl = lienzo.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true });
   if (!gl) return false;
   const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
   const anisoMax = aniso ? Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 0;
@@ -210,6 +243,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     return s;
   };
   const prog = gl.createProgram()!;
+  // (si el shader no compila, el link falla abajo y se usa el carril nativo)
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
   gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
   gl.linkProgram(prog);
@@ -238,13 +272,21 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   const uEscala = u("uEscala");
   const uProy = u("uProy");
   const uImg = u("uImg");
+  const uSombra = u("uSombra");
+  const uAA = u("uAA");
+  // la sombra lleva el color de la tinta de la marca
+  const tinta = (getComputedStyle(document.documentElement).getPropertyValue("--tinta").trim() || "#092727").replace("#", "");
+  const nT = parseInt(tinta.length === 3 ? tinta.split("").map((x) => x + x).join("") : tinta, 16);
+  gl.uniform3f(u("uTinta"), ((nT >> 16) & 255) / 255, ((nT >> 8) & 255) / 255, (nT & 255) / 255);
   gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // color premultiplicado: orillas suaves sobre el fondo de la página
   gl.clearColor(0, 0, 0, 0);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
-  // Un lienzo por pantalla (cuadro quieto, potencia de 2 para mipmaps en WebGL1); se dibujan UNA vez.
-  const chico = innerWidth < 700;
-  const TW = chico ? 512 : 1024;
+  // Un lienzo por pantalla (potencia de 2 para mipmaps en WebGL1); v7: 1024 también en celular (más nítidas)
+  // y se redibujan siempre, por turnos (ver paso()).
+  const TW = 1024;
   const texturas = datos.map(() => {
     const c = document.createElement("canvas");
     c.width = TW;
@@ -274,10 +316,11 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   let vivoListo = false; // la textura viva ya tiene un cuadro de la pantalla `animada`
 
+  // primer cuadro de cada una (una pantalla por tarea, sin tirones); luego el bucle las mantiene corriendo
   const llenar = (i: number) => {
     if (i >= texturas.length) return;
     const r = texturas[i]!;
-    dibujos[i]!(r.ctx, QUIETO);
+    dibujos[i]!(r.ctx, fase(i));
     subir(r);
     sucio = true;
     setTimeout(() => llenar(i + 1), 30);
@@ -289,10 +332,12 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   let sucio = true;
   let escala = 1;
   let proy = perspectiva(FOV, 1, 0.1, 100);
-  // bucle de la pantalla del centro
+  // bucles: la del centro en su lienzo vivo; las demás por turnos
   let animada = -1;
-  let tBucle = 0;
   let acumulado = 0;
+  let turno = 0;
+  let desdeLado = 0;
+  let aa = 0.004;
 
   const medir = () => {
     const dpr = Math.min(dprCarril(), devicePixelRatio || 1);
@@ -308,9 +353,12 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     const medioAncho = medioAlto * asp;
     // más grande: la pantalla central ocupa ~62% del ancho en escritorio y ~86% en móvil, sin pasarse del alto
     const fraccion = ancho < 700 ? 0.86 : 0.62;
-    escala = Math.min((fraccion * medioAncho) / HW, (0.88 * medioAlto) / HH);
+    escala = Math.min((fraccion * medioAncho) / HW, (0.8 * medioAlto) / HH);
     // ancho en pantalla (px reales) de la pantalla del centro → tamaño del lienzo vivo (tope 1600×900)
-    const vw = Math.min(1600, Math.round(((proy[0]! * HW * escala) / CAM) * lienzo.width));
+    const vw = Math.min(2048, Math.round(((proy[0]! * HW * escala) / CAM) * lienzo.width));
+    // un píxel real, en "altos de pantalla" (para el antialias de las orillas)
+    const altoPx = ((proy[5]! * HH * escala) / CAM) * lienzo.height;
+    aa = altoPx > 0 ? 0.9 / altoPx : 0.004;
     vivoC.width = Math.max(320, vw);
     vivoC.height = Math.round((vivoC.width * 9) / 16);
     vivoListo = false;
@@ -324,7 +372,20 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     gl.uniformMatrix4fv(uProy, false, proy);
     gl.uniform1f(uEscala, escala);
     gl.uniform1f(uVel, Math.max(-1, Math.min(1, vel)));
+    gl.uniform1f(uAA, aa);
     const base = Math.floor(mostrado);
+    // 1) sombras suaves (sin profundidad: siempre quedan debajo de las pantallas)
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.uniform1f(uSombra, 1);
+    for (let s = base - 3; s <= base + 4; s++) {
+      gl.uniform1f(uCentro, (s - mostrado) * PASO);
+      gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.uniform1f(uSombra, 0);
+    // 2) las pantallas
     for (let s = base - 3; s <= base + 4; s++) {
       const centro = (s - mostrado) * PASO;
       const k = mod(s, texturas.length);
@@ -353,28 +414,33 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     vel += (v * 2.2 - vel) * 0.14;
     const centro = mod(Math.round(mostrado), datos.length);
     marcarAccion(centro);
-    // la pantalla del centro corre su mini video (~30 cuadros/s) en su lienzo vivo, SOLO con el carril quieto
+    // v7: todas corren su bucle SIEMPRE (también mientras el carril se mueve), cada una con su desfase
+    reloj += dt / 1000;
+    // la del centro: ~30 cuadros/s en su lienzo vivo (tamaño real en pantalla); al cambiar, su primer cuadro sale ya
     if (centro !== animada) {
       animada = centro;
-      tBucle = 0;
       vivoListo = false;
+      acumulado = 33;
     }
-    const asentado = !arrastrando && Math.abs(objetivo - mostrado) < 0.02;
-    if (!asentado) {
-      if (vivoListo) sucio = true;
-      vivoListo = false;
-      acumulado = 33; // al asentarse, el primer cuadro sale de inmediato
-    } else {
-      tBucle = (tBucle + dt / 1000 / DURACION) % 1;
-      acumulado += dt;
-      if (acumulado >= 33) {
-        acumulado = 0;
-        dibujos[animada]!(vivoCtx, tBucle);
-        gl.bindTexture(gl.TEXTURE_2D, vivoT);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vivoC);
-        vivoListo = true;
-        sucio = true;
-      }
+    acumulado += dt;
+    if (acumulado >= 33) {
+      acumulado = 0;
+      dibujos[animada]!(vivoCtx, fase(animada));
+      gl.bindTexture(gl.TEXTURE_2D, vivoT);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vivoC);
+      vivoListo = true;
+      sucio = true;
+    }
+    // las de los lados: una por cuadro, por turnos (≈15 cuadros/s cada una con 5 pantallas a 60 Hz; tope en 120 Hz)
+    desdeLado += dt;
+    if (desdeLado >= 14 && texturas.length > 1) {
+      desdeLado = 0;
+      turno = (turno + 1) % texturas.length;
+      if (turno === animada) turno = (turno + 1) % texturas.length;
+      const r = texturas[turno]!;
+      dibujos[turno]!(r.ctx, fase(turno));
+      subir(r);
+      sucio = true;
     }
     const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.0005;
     if (quieto) {

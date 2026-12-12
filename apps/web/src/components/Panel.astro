@@ -4,13 +4,42 @@
 // El scroll lo lleva de forma continua (cada giro de rueda se nota); también se arrastra y se mueve con flechas.
 // Detrás, un halo del color de la pantalla del centro (más color, nunca detrás de texto).
 // Sin WebGL o con reduced motion: carril nativo con scroll-snap. Sin JS: la lista de pantallas en texto.
-import Titulo from "./Titulo.astro";
+// v7 (Eddy): título en dos colores ("Pregúntale." verde · "La pantalla responde." uva) que se arma en escalera:
+// letra por letra, palabra tras palabra, al entrar con el scroll; al irse sale hacia arriba igual. Sin JS / reduced motion: quieto.
 import Icono from "./Icono.astro";
 import { panel } from "../contenido";
+// "Pregúntale." | "La pantalla responde." (el texto sigue viviendo en contenido.ts)
+const [parteA = "", parteB = ""] = panel.titulo.split(/(?<=\.)\s+/);
+const partes = [
+  { t: parteA, color: "verde" },
+  { t: parteB, color: "uva" },
+];
+// retraso de cada letra: ~110 ms entre palabras + ~24 ms entre letras (escalera)
+let palabraN = 0;
+const lineas = partes.map((p) => ({
+  color: p.color,
+  palabras: p.t.split(" ").map((w) => {
+    const base = palabraN++ * 110;
+    return [...w].map((l, j) => ({ l, d: base + j * 24 }));
+  }),
+}));
 ---
 <section class="momento panel" data-pin-panel aria-labelledby="t-panel">
   <div class="contenedor panel__caja" data-panel-cabeza>
-    <Titulo id="t-panel" texto={panel.titulo} class="panel__titulo" />
+    <h2 class="titulo panel__titulo" id="t-panel" data-escalera-panel>
+      <span class="sr-only">{panel.titulo}</span>
+      <span aria-hidden="true">
+        {lineas.map((ln) => (
+          <span class:list={["esc__linea", `t-${ln.color}`]}>
+            {ln.palabras.map((pal, i) => (
+              <>
+                <span class="esc__palabra">{pal.map((x) => <span class="esc__l" style={`--d:${x.d}ms`}>{x.l}</span>)}</span>{i < ln.palabras.length - 1 ? " " : ""}
+              </>
+            ))}
+          </span>
+        ))}
+      </span>
+    </h2>
     <p class="insight panel__sub" data-entra="sube">{panel.sub}</p>
   </div>
   <div class="carril" data-carril>
@@ -47,10 +76,56 @@ import { panel } from "../contenido";
   <script type="application/json" data-carril-datos set:html={JSON.stringify(panel.pantallas)} />
 </section>
 
+<script>
+  // Escalera del título: entra (desde abajo) cuando el título llega a la pantalla y sale (hacia arriba) cuando se va por arriba.
+  // Basado en tiempo (no en el scroll), ritmo suave. Con reduced motion no se esconde nada (el CSS solo aplica sin reduce).
+  const h = document.querySelector<HTMLElement>("[data-escalera-panel]");
+  if (h && "IntersectionObserver" in window) {
+    h.dataset.esc = "abajo";
+    h.classList.add("esc--listo");
+    new IntersectionObserver(
+      ([e]) => {
+        if (!e) return;
+        if (e.isIntersecting) h.dataset.esc = "dentro";
+        else h.dataset.esc = e.boundingClientRect.top < (e.rootBounds?.top ?? 0) ? "arriba" : "abajo";
+      },
+      { rootMargin: "-8% 0px -14% 0px" },
+    ).observe(h);
+  }
+</script>
+
 <style>
   .panel { padding-inline: 0; }
   .panel__caja { display: grid; gap: var(--e-3); padding-inline: var(--orilla); justify-items: center; text-align: center; }
-  .panel__titulo { max-width: 14ch; font-size: clamp(2rem, 5.6vw, 4.6rem); }
+  .panel__titulo { max-width: 16ch; font-size: clamp(2.2rem, 6vw, 4.8rem); line-height: 1.04; }
+  /* cada parte en su línea y su color (tokens de título: verde de título y uva, AA de texto grande sobre --fondo) */
+  .esc__linea { display: block; }
+  .esc__linea.t-verde { color: var(--verde-titulo); }
+  .esc__linea.t-uva { color: var(--uva-texto); }
+  /* la palabra no se parte; sus letras suben desde abajo de su línea (máscara) */
+  .esc__palabra {
+    display: inline-block;
+    white-space: nowrap;
+    overflow: clip;
+    overflow-clip-margin: 0.14em;
+    padding-block: 0.04em 0.1em;
+    vertical-align: bottom;
+  }
+  .esc__l { display: inline-block; transform-origin: 0% 100%; }
+  /* solo con JS y con movimiento: escalera de entrada (desde abajo) y de salida (hacia arriba) */
+  @media (prefers-reduced-motion: no-preference) {
+    .panel__titulo:global(.esc--listo) .esc__l {
+      translate: 0 112%;
+      rotate: 9deg;
+      opacity: 0;
+      transition:
+        translate var(--dur-lenta) var(--curva) var(--d),
+        rotate var(--dur-lenta) var(--curva) var(--d),
+        opacity var(--dur-media) var(--curva) var(--d);
+    }
+    .panel__titulo:global(.esc--listo)[data-esc="dentro"] .esc__l { translate: 0 0; rotate: 0deg; opacity: 1; }
+    .panel__titulo:global(.esc--listo)[data-esc="arriba"] .esc__l { translate: 0 -112%; rotate: -6deg; opacity: 0; }
+  }
   .carril { position: relative; margin-top: var(--e-5); }
   .carril__halo {
     position: absolute;
