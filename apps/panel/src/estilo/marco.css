@@ -161,7 +161,7 @@
 .modo-alta { overflow-x: hidden; grid-template-columns: minmax(0, 1fr); }
 .modo-alta__paso, .modo-alta__formas { min-width: 0; max-width: 100%; }
 .forma svg { color: var(--forma-color); width: 3.25rem; height: 3.25rem; stroke-width: 1.8; }
-.forma__nombre { font-size: clamp(1.25rem, 0.8rem + 2.6vw, 2.75rem); line-height: 1.05; }
+.forma__nombre { font-size: clamp(1.25rem, 0.9rem + 1.5vw, 2rem); line-height: 1.05; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 47.99rem) {
   .forma { padding: var(--esp-4); column-gap: var(--esp-3); }
   .forma svg { width: 2.75rem; height: 2.75rem; }
