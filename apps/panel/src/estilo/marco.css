@@ -197,12 +197,26 @@
 
 /* ── 6 · Onboarding por voz: lo entendido se confirma antes de pasar ── */
 /* El orbe del onboarding, del mismo tamaño que el del panel: las partículas respiran y no se amontonan */
-.modo-alta__bola { width: var(--orbe-escenario); }
+.modo-alta__bola { width: min(var(--orbe-escenario), 24dvh); }
 .modo-alta[data-modo='voz'] .modo-alta__paso { gap: var(--esp-4); }
 .confirmar { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); width: 100%; animation: aparece var(--dur-media) var(--curva-entra) both; }
 .confirmar__entendi { margin: 0; color: var(--color-texto-suave); font-size: var(--texto-m); font-weight: var(--peso-medio); }
 .confirmar__texto { margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; max-width: 28ch; }
 .confirmar__botones { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-3); margin-top: var(--esp-2); }
+
+/* Varias a la vez: sin cajas; la marcada se enciende (color + peso + palomita que se dibuja) */
+.modo-alta .opcion-multiple {
+  display: inline-flex; align-items: center; gap: var(--esp-2);
+  border-color: transparent; background: transparent; color: var(--color-texto-suave);
+  font-size: var(--texto-l); font-weight: var(--peso-medio); padding-inline: var(--esp-3);
+}
+.modo-alta .opcion-multiple:not(:disabled):hover { background: transparent; border-color: transparent; color: var(--color-texto); }
+.opcion-multiple__palomita { width: 0; height: 1.35rem; stroke-width: 3; color: var(--seccion-hoy); opacity: 0; stroke-dasharray: 24; stroke-dashoffset: 24; transition: width var(--dur-rapida) var(--curva-entra), opacity var(--dur-rapida), stroke-dashoffset var(--dur-media) var(--curva-entra); }
+.modo-alta .opcion-multiple[aria-pressed='true'] { color: var(--color-texto); font-weight: var(--peso-fuerte); }
+.opcion-multiple[aria-pressed='true'] .opcion-multiple__palomita { width: 1.35rem; opacity: 1; stroke-dashoffset: 0; }
+.modo-alta .opcion-multiple:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+.opcion-multiple__listo { margin-top: var(--esp-2); }
+@media (prefers-reduced-motion: reduce) { .opcion-multiple__palomita { transition: none; } }
 
 /* ══ T-053 · iPhone real (Eddy) ══════════════════════════════ */
 /* El color de la sección del panel (el histórico redefine --sec para sí; sus ventanas usan el de la sección abierta) */

@@ -18,6 +18,8 @@ export interface EstadoPendientes {
   /** Preguntas que dejó "para después" (en orden). */
   saltadas: string[];
   archivos: Record<string, ArchivoRecibido[]>;
+  /** T-053 · Preguntas de varias opciones: lo elegido como lista (en `respuestas` queda también como texto). Opcional: lo guardado antes sigue sirviendo. */
+  multiples?: Record<string, string[]>;
 }
 
 export const VACIO: EstadoPendientes = { version: 1, visto: false, modo: null, respuestas: {}, saltadas: [], archivos: {} };
@@ -44,6 +46,14 @@ export function contestar(e: EstadoPendientes, id: string, texto: string): Estad
   const t = texto.trim();
   if (!t) return e;
   return { ...e, respuestas: { ...e.respuestas, [id]: t.slice(0, 500) }, saltadas: e.saltadas.filter((x) => x !== id) };
+}
+
+/** T-053 · Varias opciones a la vez ("Lunes, Miércoles, Viernes"). Vacío = no cambia nada. */
+export function contestarVarias(e: EstadoPendientes, id: string, elegidas: string[]): EstadoPendientes {
+  const lista = [...new Set(elegidas.map((x) => x.trim()).filter(Boolean))].slice(0, 20);
+  if (!lista.length) return e;
+  const conTexto = contestar(e, id, lista.join(', '));
+  return { ...conTexto, multiples: { ...(e.multiples ?? {}), [id]: lista } };
 }
 
 export function saltar(e: EstadoPendientes, id: string): EstadoPendientes {
@@ -79,6 +89,9 @@ export function leer(guardado: string | null): EstadoPendientes {
       respuestas: x.respuestas && typeof x.respuestas === 'object' ? x.respuestas : {},
       saltadas: Array.isArray(x.saltadas) ? x.saltadas.filter((s): s is string => typeof s === 'string') : [],
       archivos: x.archivos && typeof x.archivos === 'object' ? x.archivos : {},
+      ...(x.multiples && typeof x.multiples === 'object'
+        ? { multiples: Object.fromEntries(Object.entries(x.multiples).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).filter((s): s is string => typeof s === 'string')])) }
+        : {}),
     };
   } catch {
     return VACIO;

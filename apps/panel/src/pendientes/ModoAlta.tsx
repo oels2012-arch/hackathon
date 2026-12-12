@@ -24,8 +24,8 @@ import { OrbeParticulas } from '../orbe/OrbeParticulas';
 import { TextoArmado } from '../escenas/textoArmado';
 import { CURVA, DUR } from '../escenas/coreografia';
 import { useSinMovimiento } from '../graficas/movimiento';
-import { contestar, cuantos, pendientes, recibirArchivo, saltar, type ModoAlta as Modo, type TiendaPendientes } from './estado';
-import { esListo, esParaDespues, esRepetir, esRuido, esSi, opcionOida, type PreguntaAlta } from './preguntas';
+import { contestar, contestarVarias, cuantos, pendientes, recibirArchivo, saltar, type ModoAlta as Modo, type TiendaPendientes } from './estado';
+import { esListo, esParaDespues, esRepetir, esRuido, esSi, opcionesOidas, opcionOida, type PreguntaAlta } from './preguntas';
 import { fraseFin as cierre } from './frases';
 import { VentanaArchivos } from './VentanaArchivos';
 import '../alta/alta.css';
@@ -59,6 +59,8 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const caja = useRef<HTMLDivElement>(null);
   /** T-053 · Lo que entendió la voz, esperando el "sí" (con la voz o con un toque). */
   const [propuesta, setPropuesta] = useState<string | null>(null);
+  /** T-053 · Opciones marcadas en una pregunta de varias. */
+  const [elegidas, setElegidas] = useState<string[]>([]);
   const propuestaRef = useRef<string | null>(null);
   const proponer = (t: string | null) => { propuestaRef.current = t; setPropuesta(t); if (t !== null) setTexto(t); };
 
@@ -81,6 +83,7 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const siguiente = () => {
     propuestaRef.current = null;
     setPropuesta(null);
+    setElegidas([]);
     setTexto('');
     setAviso(null);
     setVentana(false);
@@ -89,9 +92,15 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   };
   const responder = (t: string) => {
     if (!q || !t.trim()) return;
-    tienda.cambiar((e) => contestar(e, q.id, t));
+    // Varias a la vez: se guardan como lista (lo que no sea una opción conocida queda como texto).
+    const lista = q.multiple ? opcionesOidas(t, q.opciones ?? []) : [];
+    tienda.cambiar((e) => (lista.length ? contestarVarias(e, q.id, lista) : contestar(e, q.id, t)));
     siguiente();
   };
+  const alternarOpcion = (o: string) => setElegidas((l) => {
+    const n = l.includes(o) ? l.filter((x) => x !== o) : [...l, o];
+    return (q?.opciones ?? []).filter((x) => n.includes(x));
+  });
   const despues = () => {
     if (!q) return;
     tienda.cambiar((e) => saltar(e, q.id));
@@ -115,6 +124,11 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
       }
       if (esParaDespues(t)) { proponer(null); despues(); return; }
       if (q.tipo === 'archivo') { if (esListo(t) && recibidos.length) siguiente(); return; }
+      if (q.multiple) {
+        // "lunes, miércoles y viernes" / "de lunes a sábado": se marcan todas y se confirma
+        const l = opcionesOidas(t, q.opciones ?? []);
+        if (l.length) { setElegidas(l); proponer(l.join(', ')); return; }
+      }
       proponer(q.tipo === 'opciones' ? opcionOida(t, q.opciones ?? []) : t.trim());
     },
     bloqueado: DEMO === 'pro' && gasto.gasto.agotado,
@@ -228,8 +242,9 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
           <header className="modo-alta__barra">
             <p className="modo-alta__marca">Armemos tu negocio</p>
             <div className="modo-alta__der">
-              {fase === 'pregunta' && hayOido() && (
-                <button type="button" className="modo-alta__cambiar" onClick={() => { if (modo === 'voz') { void voz.cerrar(); setModo('texto'); } else elegir('voz'); }}>
+              {fase === 'pregunta' && (modo === 'voz' || hayOido()) && (
+                // T-053 · Cambiar de modo cierra el otro por completo (corta la voz y suelta el micrófono)
+                <button type="button" className="modo-alta__cambiar" onClick={() => { if (modo === 'voz') { void voz.cerrar(); proponer(null); setModo('texto'); tienda.cambiar((e) => ({ ...e, modo: 'texto' })); } else elegir('voz'); }}>
                   {modo === 'voz' ? 'Mejor escribo' : 'Mejor hablo'}
                 </button>
               )}
@@ -297,10 +312,22 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                     <ul className="modo-alta__opciones" aria-label="Respuestas rápidas">
                       {(q.opciones ?? []).map((o, k) => (
                         <motion.li key={o} initial={{ opacity: 0, y: quieto ? 0 : 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.5 + k * 0.07, duration: DUR.media, ease: CURVA.entra } }}>
-                          <button type="button" className="pregunta__opcion" onClick={() => responder(o)}>{o}</button>
+                          {q.multiple ? (
+                            <button type="button" className="pregunta__opcion opcion-multiple" aria-pressed={elegidas.includes(o)} onClick={() => alternarOpcion(o)}>
+                              <svg className="opcion-multiple__palomita" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                              {o}
+                            </button>
+                          ) : (
+                            <button type="button" className="pregunta__opcion" onClick={() => responder(o)}>{o}</button>
+                          )}
                         </motion.li>
                       ))}
                     </ul>
+                  )}
+                  {q.multiple && propuesta === null && (
+                    <button type="button" className="boton boton--principal boton--grande opcion-multiple__listo" disabled={!elegidas.length} onClick={() => responder(elegidas.join(', '))}>
+                      Listo{elegidas.length ? ` · ${elegidas.length}` : ''}
+                    </button>
                   )}
 
                   {q.tipo === 'archivo' ? (
@@ -312,7 +339,8 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                       </button>
                       {recibidos.length > 0 && <button type="button" className="boton boton--grande" onClick={siguiente}>Seguir</button>}
                     </div>
-                  ) : (
+                  ) : modo === 'voz' || q.multiple ? null : (
+                    // T-053 · Un solo modo: el campo de texto solo existe escribiendo (por voz, nada de teclado)
                     <form className="pregunta__forma modo-alta__forma" onSubmit={enviar}>
                       <label className="visually-hidden" htmlFor="modo-alta-respuesta">Tu respuesta</label>
                       <input
