@@ -1,9 +1,9 @@
 // T-030 · GET /panel/datos: los números que respaldan `responder_en_pantalla` (adr/0006). El back NO interpreta preguntas:
 // el asistente elige {consulta, periodo, agrupar_por} y aquí salen las cifras. 5 consultas × 3 periodos × agrupar por día,
 // persona o servicio. El periodo se resuelve en SQL con la zona del negocio (hoy / lunes–domingo / mes calendario).
-//   ventas          suma de precio_centavos de citas 'atendida' (el precio copiado en la cita)
+//   ventas          suma de venta.monto_centavos (T-108: automáticas de citas atendidas + las que registra el dueño)
 //   citas           citas que no están canceladas (confirmada, atendida, no_vino) con inicio en el periodo
-//   cancelaciones   citas canceladas con inicio en el periodo
+//   cancelaciones   citas canceladas con inicio en el periodo (las reagendadas no cuentan)
 //   clientes_nuevos clientes dados de alta en el periodo (por persona/servicio: los de su primera cita; sin cita = "Sin cita")
 //   ocupacion       minutos agendados (no canceladas) / minutos de horario de las personas activas, en % entero 0–100+
 import { PanelDatosEsquema, type AgruparPorPanel, type PanelDatos, type PanelDatosEntrada } from '@deskathon/shared';
@@ -31,15 +31,36 @@ const cierre = (dim: Dimension) => ({
   grupo: dim ? 'GROUP BY GROUPING SETS ((), (x.clave))' : '',
 });
 
-/** ventas / citas / cancelaciones: sobre `cita`. */
-function sqlCitas(consulta: 'ventas' | 'citas' | 'cancelaciones', dim: Dimension): string {
-  const estados = consulta === 'ventas' ? `c.estado = 'atendida'` : consulta === 'citas' ? `c.estado <> 'cancelada'` : `c.estado = 'cancelada'`;
+/** ventas: sobre `venta` (T-108). Sueltas sin persona/servicio salen como "Sin persona" / "Sin servicio". */
+function sqlVentas(dim: Dimension): string {
+  const por = {
+    dia: { clave: `to_char(v.fecha AT TIME ZONE rr.zona, 'YYYY-MM-DD')`, etiqueta: `to_char(v.fecha AT TIME ZONE rr.zona, 'YYYY-MM-DD')`, joins: '' },
+    persona: { clave: `coalesce(p.id::text, '')`, etiqueta: `coalesce(p.nombre, 'Sin persona')`, joins: 'LEFT JOIN persona p ON p.negocio_id = v.negocio_id AND p.id = v.persona_id' },
+    servicio: { clave: `coalesce(s.id::text, '')`, etiqueta: `coalesce(s.nombre, 'Sin servicio')`, joins: 'LEFT JOIN servicio s ON s.negocio_id = v.negocio_id AND s.id = v.servicio_id' },
+  } as const;
+  const d = dim ? por[dim] : null;
+  const k = cierre(dim);
+  return `
+    WITH ${RANGO}
+    SELECT ${k.g} AS g, ${k.clave} AS clave, ${k.etiqueta} AS etiqueta, coalesce(sum(x.precio), 0)::bigint AS valor, count(*)::int AS n
+      FROM (
+        SELECT ${d ? `${d.clave} AS clave, ${d.etiqueta} AS etiqueta,` : ''} v.monto_centavos AS precio
+          FROM rr
+          JOIN venta v ON v.negocio_id = $1::uuid AND v.fecha >= rr.ini AND v.fecha < rr.fin
+          ${d?.joins ?? ''}
+      ) x
+      ${k.grupo}`;
+}
+
+/** citas / cancelaciones: sobre `cita`. */
+function sqlCitas(consulta: 'citas' | 'cancelaciones', dim: Dimension): string {
+  const estados = consulta === 'citas' ? `c.estado <> 'cancelada'` : `c.estado = 'cancelada' AND c.reagendada_a IS NULL`;
   const d = dim ? DIM_CITA[dim] : null;
   const k = cierre(dim);
   return `
     WITH ${RANGO}
     SELECT ${k.g} AS g, ${k.clave} AS clave, ${k.etiqueta} AS etiqueta,
-           ${consulta === 'ventas' ? 'coalesce(sum(x.precio), 0)::bigint' : 'count(*)::bigint'} AS valor, count(*)::int AS n
+           count(*)::bigint AS valor, count(*)::int AS n
       FROM (
         SELECT ${d ? `${d.clave} AS clave, ${d.etiqueta} AS etiqueta,` : ''} c.precio_centavos AS precio
           FROM rr
@@ -132,7 +153,7 @@ export async function verDatos(c: Ctx, q: PanelDatosEntrada): Promise<PanelDatos
     consultaContexto(sql, negocio, ahora, v),
     ...(q.consulta === 'ocupacion'
       ? [sql.query(sqlCapacidad(dim), p), sql.query(sqlAgendado(dim), p)]
-      : [sql.query(q.consulta === 'clientes_nuevos' ? sqlClientesNuevos(dim) : sqlCitas(q.consulta, dim), p)]),
+      : [sql.query(q.consulta === 'clientes_nuevos' ? sqlClientesNuevos(dim) : q.consulta === 'ventas' ? sqlVentas(dim) : sqlCitas(q.consulta, dim), p)]),
   ]);
   const ctx = leerContexto(ctxFilas);
   const base = {

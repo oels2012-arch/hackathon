@@ -93,17 +93,18 @@ describe('ids del otro negocio → 404 como si no existieran', () => {
 describe('sin sesión: todas las rutas del panel → 401', () => {
   // /panel/preguntar (Eddy, adr/0006 la reemplaza el asistente) no tiene manejador: queda fuera de esta lista.
   const panel = LISTA_RUTAS.filter((r) => r.cajon === 'panel' && r.nombre !== 'preguntarPanel');
-  it('el mapa de rutas trae las 11 del panel', () => {
+  it('el mapa de rutas trae las 18 del panel (11 de T-030 + 7 acciones de T-108)', () => {
     expect(panel.map((r) => r.nombre).sort()).toEqual([
-      'agregarNota', 'marcarAtendida', 'marcarNoVino', 'panelAgenda', 'panelClientes', 'panelDatos', 'panelFicha', 'panelInicio',
-      'panelListaEspera', 'panelVentas', 'vistaPanel',
+      'agregarCliente', 'agregarNota', 'asignarLugar', 'crearLugar', 'editarLugar', 'marcarAtendida', 'marcarNoVino', 'moverCita',
+      'panelAgenda', 'panelClientes', 'panelDatos', 'panelFicha', 'panelInicio', 'panelListaEspera', 'panelVentas', 'registrarVenta',
+      'verLugares', 'vistaPanel',
     ]);
   });
   for (const r of panel) {
     it(`${r.metodo} ${r.ruta}`, async () => {
       const ruta = r.ruta.replace(':id', CARLOS).replace(':vista', 'agenda');
-      const res = await m.pedir(ruta, r.metodo === 'POST'
-        ? { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGEN }, body: '{"texto":"hola"}' }
+      const res = await m.pedir(ruta, r.metodo !== 'GET'
+        ? { method: r.metodo, headers: { 'content-type': 'application/json', origin: ORIGEN }, body: '{"texto":"hola"}' }
         : {});
       expect(res.status).toBe(401);
     });
