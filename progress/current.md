@@ -32,3 +32,4 @@
 - Aprobar spec T-050 (web) y contestar las 5 preguntas del loader.
 - Guion del video T-070 antes de gastar créditos.
 - Pedir a Diego: sí a `apps/shared/src/vistas.ts` (T-030 #1) y a adr/0007.
+- **12 dic (web, Eddy):** T-050 web v2 publicada en https://deskathon-web.deskathon-clientes.workers.dev (orbe, stickers planos, video de ejemplo en scroll, carril curvo con capturas del panel, colección de giros). Cabeceras de seguridad (CSP con hash, HSTS, sin iframes). T-001 cancelada. Pendiente: sí de Eddy a textos propuestos, prueba en celular real y Safari.
