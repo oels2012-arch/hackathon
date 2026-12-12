@@ -7,7 +7,8 @@
 --    hoy / mañana a su hora de siempre (ver 0201) y vuelven a 'confirmada', para que el panel tenga citas de hoy y de
 --    mañana y la demo de "Carlos cancela las 4 pm" se pueda repetir. Su hueco viejo (y sus ofertas) se borra: si no,
 --    hueco_cita_uk impediría el nuevo al cancelar. La venta automática de una que estaba 'atendida' la quita el
---    trigger de 0502. No se mueve una cita si chocaría con otra cita confirmada real de esa persona (se salta).
+--    trigger de 0502. No se mueve una cita si chocaría con otra cita confirmada real de esa persona o de su silla
+--    (cita_lugar_sin_traslape de 0502; se salta).
 --    Las de hoy o futuras NO se tocan (no deshace una demo en curso).
 -- 2. Lista de espera e0401000-…-00000000000{1..3}: vuelve a 'activa', con la misma antigüedad relativa (orden de
 --    llegada), y Luis (que pedía "solo hoy") queda vigente unos días: todos los días hasta hoy + 3.
@@ -28,7 +29,7 @@ WITH base AS (
   ('a0201000-0000-4000-8000-000000000005'::uuid, 1, 13.0),
   ('a0201000-0000-4000-8000-000000000006'::uuid, 1, 17.0)
 )
-SELECT c.id, c.persona_id,
+SELECT c.id, c.persona_id, c.lugar_id,
        (b.hoy_local + make_interval(days => d.dia, mins => (d.hora * 60)::int)) AT TIME ZONE b.zona AS inicio,
        (b.hoy_local + make_interval(days => d.dia, mins => (d.hora * 60)::int + s.duracion_min)) AT TIME ZONE b.zona AS fin
   FROM datos d
@@ -40,6 +41,13 @@ SELECT c.id, c.persona_id,
 DELETE FROM _demo_cita m                                    -- no pisar una cita confirmada real
  WHERE EXISTS (SELECT 1 FROM cita o
                 WHERE o.persona_id = m.persona_id AND o.estado = 'confirmada'
+                  AND o.id NOT IN (SELECT id FROM _demo_cita)
+                  AND tstzrange(o.inicio, o.fin, '[)') && tstzrange(m.inicio, m.fin, '[)'));
+
+DELETE FROM _demo_cita m                                    -- ni una silla ocupada (cita_lugar_sin_traslape)
+ WHERE m.lugar_id IS NOT NULL
+   AND EXISTS (SELECT 1 FROM cita o
+                WHERE o.lugar_id = m.lugar_id AND o.estado = 'confirmada'
                   AND o.id NOT IN (SELECT id FROM _demo_cita)
                   AND tstzrange(o.inicio, o.fin, '[)') && tstzrange(m.inicio, m.fin, '[)'));
 

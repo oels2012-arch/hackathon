@@ -62,4 +62,18 @@ describe('semilla 0402', () => {
       AND inicio::date = (SELECT inicio::date FROM cita WHERE id = $2) AND to_char(inicio AT TIME ZONE 'America/Mexico_City', 'HH24') = '11'`, [TONO, JOSE])).rows;
     expect(choques).toEqual([{ n: 1 }]);
   });
+
+  it('tampoco mueve una cita a una silla ya ocupada a esa hora (cita_lugar_sin_traslape)', async () => {
+    const SILLA = '30000000-0000-4000-8000-000000000001';
+    const MIGUEL = 'a0201000-0000-4000-8000-000000000003';   // hoy 16:00
+    // Miguel quedó atrás y tiene silla; a su hora de hoy esa silla ya la usa otra persona (cita real).
+    await b.pg.query(`UPDATE cita SET lugar_id = $2, inicio = inicio - interval '2 days', fin = fin - interval '2 days' WHERE id = $1`, [MIGUEL, SILLA]);
+    await b.pg.query(`INSERT INTO cita (negocio_id, persona_id, servicio_id, cliente_id, lugar_id, inicio, fin)
+      SELECT negocio_id, '20000000-0000-4000-8000-000000000001', servicio_id, '60000000-0000-4000-8000-000000000009', lugar_id,
+             inicio + interval '2 days', fin + interval '2 days'
+        FROM cita WHERE id = $1`, [MIGUEL]);
+    const antes = await cita(MIGUEL);
+    await correr();   // sin la revisión de silla, esto truena con exclusion_violation
+    expect(await cita(MIGUEL)).toEqual(antes);
+  });
 });

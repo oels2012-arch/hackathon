@@ -86,7 +86,7 @@ Fuente: `PRODUCT.md` "Cómo gana dinero". Los topes viven en la base y se reflej
 
 ## 0805 · Límite de personas (y sucursales) por plan (T-039)
 
-Fuente: `adr/0008`. Gratis 3 personas / 1 sucursal · Pro 3 / 1 · Negocio 10 / 3. Prueba vigente = Pro; vencida = Gratis (como 0804).
+Fuente: `adr/0008`. Gratis 3 personas / 1 sucursal · Pro 3 / 1 · Negocio 10 / 3. Prueba vigente = el plan guardado en `plan_negocio.plan`; vencida = Gratis (igual que 0804).
 
 | Tabla / función | Quién puede | Notas |
 |---|---|---|
