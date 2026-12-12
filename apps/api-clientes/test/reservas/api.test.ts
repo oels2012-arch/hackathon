@@ -172,7 +172,7 @@ describe('crear cita (R7–R11)', () => {
     await reservar({ persona_id: MEMO, inicio: a(D, '16:30'), telefono: '33 0000 0081', nombre: 'Rita' });
     const n = (await b.pg.query<{ n: number }>(`SELECT count(*)::int n FROM cliente WHERE negocio_id = $1 AND telefono = '3300000081'`, [GUERO])).rows[0]!.n;
     expect(n).toBe(1);
-    const c = CitaCreadaEsquema.parse(await (await reservar({ persona_id: BETO, inicio: a(D, '17:00'), telefono: '+52 55 5501 0001', nombre: 'Pepe' })).json());
+    const c = CitaCreadaEsquema.parse(await (await reservar({ persona_id: BETO, inicio: a(D, '17:00'), telefono: '+52 55 5501 0001', nombre: 'José Luis Hernández' })).json());
     const [f] = (await b.pg.query<{ cliente_id: string }>(`SELECT cliente_id FROM cita WHERE id = $1`, [c.cita.id])).rows;
     expect(f!.cliente_id).toBe('60000000-0000-4000-8000-000000000001');
   });
