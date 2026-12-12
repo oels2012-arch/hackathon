@@ -48,6 +48,14 @@ const N = 900;
 export const SUBE_S = 0.3;
 export const BAJA_S = 0.9;
 const FUNDE_S = 0.7;
+/** 12 dic · Envolvente RÁPIDA de la voz del asistente: sigue cada sílaba (sube en ~40 ms, baja en ~160 ms). */
+export const GOLPE_SUBE_S = 0.04;
+export const GOLPE_BAJA_S = 0.16;
+
+/** Envolvente rápida (golpe de voz): así las partículas se mueven claramente CON el sonido, no con un promedio. */
+export function golpeVoz(actual: number, crudo: number, dt: number) {
+  return acercar(actual, crudo, dt, crudo > actual ? GOLPE_SUBE_S : GOLPE_BAJA_S);
+}
 
 /** Acerca `actual` a `meta` con constante de tiempo `tau` (igual a 30 o a 120 cuadros por segundo). */
 export function acercar(actual: number, meta: number, dt: number, tau: number) {
@@ -111,6 +119,8 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
     let ang = 0;
     let energia = 0;
     // Envolventes (0..1): mi voz, la del asistente, cuánto pesa cada onda y qué tan prendido/tenue se ve.
+    // golpe = voz del asistente sílaba por sílaba; luzHabla = qué tanto brilla por estar hablando (0..1).
+    let golpe = 0, luzHabla = 0;
     let yo = 0, el = 0, ondaEl = 0, ondaYo = 0, prendido = 0, tenue = 0, piensa = 0, vozCss = -1;
     // Fase propia de cada onda: avanza poco a poco (no brinca si cambia la velocidad).
     let faseEl = 0, faseYo = 0;
@@ -135,9 +145,13 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const ka = quieto || ent === undefined ? 1 : ent === 'espera' ? 0 : Math.min(1, (t - (armaDesde.current ?? t)) / ARMA_MS);
       const armando = ka < 1;
       if (armando !== ('armando' in caja.dataset)) { if (armando) caja.dataset.armando = ''; else delete caja.dataset.armando; }
+      // 12 dic · Al hablar el lienzo también se agranda hacia afuera: la esfera late y chispea sin chocar con la orilla
+      // (antes se recortaba y se veía cuadrada).
+      const amplio = !armando && (estadoRef.current === 'hablando' || luzHabla > 0.02);
+      if (amplio !== ('amplio' in caja.dataset)) { if (amplio) caja.dataset.amplio = ''; else delete caja.dataset.amplio; }
       const w = caja.clientWidth || c.clientWidth;
       // Mientras se arma, el lienzo es más grande que el orbe (las partículas llegan de afuera); W = lado del lienzo.
-      const W = armando ? c.clientWidth : w;
+      const W = armando || amplio ? c.clientWidth : w;
       const o = (W - w) / 2;
       // Se revisan los dos lados: un lienzo nuevo mide 300×150 y, si el orbe mide justo 300 px, se quedaba aplastado.
       const lado = Math.round(W * dpr);
@@ -159,14 +173,17 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const crudoEl = habla ? nivelVoz(volumen.salida?.() ?? total) : 0;
       yo = envolvente(yo, crudoYo, dt);
       el = envolvente(el, crudoEl, dt);
+      golpe = golpeVoz(golpe, crudoEl, dt);
+      luzHabla = acercar(luzHabla, habla ? 1 : 0, dt, 0.35);
       ondaEl = acercar(ondaEl, habla ? 1 : 0, dt, FUNDE_S);
       ondaYo = acercar(ondaYo, escucha ? 1 : 0, dt, FUNDE_S);
       prendido = acercar(prendido, mic === 'abierto' || escucha ? 1 : 0, dt, FUNDE_S * 0.6);
-      tenue = acercar(tenue, mic === 'silenciado' ? 1 : 0, dt, FUNDE_S * 0.6);
+      // Mientras el asistente habla NUNCA se ve tenue (el mute es de MI micrófono, no de su voz).
+      tenue = acercar(tenue, mic === 'silenciado' && !habla ? 1 : 0, dt, FUNDE_S * 0.6);
       piensa = acercar(piensa, e === 'pensando' || e === 'conectando' ? 1 : 0, dt, FUNDE_S * 0.6);
       const vol = Math.max(yo, el);
-      // El brillo de fondo (CSS) sigue la voz: se escribe solo cuando cambia de verdad.
-      const vc = Math.round(vol * 50) / 50;
+      // El brillo de fondo (CSS) sigue la voz (al hablar, sílaba por sílaba): se escribe solo cuando cambia de verdad.
+      const vc = Math.round(Math.max(vol, golpe * luzHabla) * 50) / 50;
       if (bola && vc !== vozCss) { vozCss = vc; bola.style.setProperty('--voz', String(vc)); }
       const meta = habla || escucha ? 0.1 + vol * 0.25 : e === 'pensando' ? 0.3 : 0.06;
       energia = acercar(energia, meta, dt, 0.6);
@@ -179,7 +196,8 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       faseEl += dt * (0.32 + el * 0.28); // anillos: ~1 cada 2–3 s, un poco más rápido si habla fuerte
       faseYo += dt * (0.42 + yo * 0.45); // ola: recorre la esfera en ~2 s; con voz fuerte, más viva
       const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
-      const R = w * 0.5 * respira * 1.6; // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
+      // 12 dic · Al hablar la esfera late con cada sílaba (hasta ~10 % más grande).
+      const R = w * 0.5 * respira * 1.6 * (1 + golpe * luzHabla * 0.1); // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
       const cx = o + w / 2;
       const cy = o + w / 2;
       const ca = Math.cos(ang);
@@ -198,8 +216,9 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const latidoF = tt * Math.PI * 2 * 1.1;
       const Rs = R / 1.9; // radio de la silueta
       // Brillo: prendido = partículas más grandes y opacas; tenue = chicas y transparentes.
-      const alfaK = (1 + prendido * 0.25) * (1 - tenue * 0.55);
-      const tamK = (1 + prendido * 0.18) * (1 - tenue * 0.3);
+      // 12 dic · Hablando BRILLA: partículas más opacas y grandes, y más aún en cada sílaba.
+      const alfaK = (1 + prendido * 0.25 + luzHabla * (0.35 + golpe * 0.5)) * (1 - tenue * 0.55);
+      const tamK = (1 + prendido * 0.18 + luzHabla * (0.12 + golpe * 0.55)) * (1 - tenue * 0.3);
       // El cursor dentro del lienzo empuja a las partículas cercanas (reaccionan a él).
       let ux = -1e4, uy = -1e4;
       if (cursor && cerca) { const rr = c.getBoundingClientRect(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
@@ -234,7 +253,9 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
         const latido = piensa > 0.01 ? piensa * (0.05 + 0.05 * Math.sin(latidoF + rc * 6)) : 0;
         const ola = 1 + energia * 0.03 * Math.sin(tt * 1.2 + p.s * 12) + anillo + aYo * 0.55 * crestaYo - latido;
         // Al abrirse, cada partícula se separa del centro a su propio ritmo (no todas igual): se ve "esponjarse".
-        const abreK = 1 + apertura * (0.02 + p.s * 0.05);
+        const abreK = 1 + apertura * (0.02 + p.s * 0.05)
+          // 12 dic · Con cada sílaba cada partícula salta hacia afuera a su ritmo (chispea con el sonido).
+          + golpe * luzHabla * (0.03 + 0.1 * (0.5 + 0.5 * Math.sin(p.s * 41 + tt * 11 + p.b * 2)));
         const k = (R * ola * abreK) / (1.9 - z * 0.6);
         let px = cx + x * k;
         let py = cy + y * k;
@@ -313,7 +334,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       if (!quieto) raf = requestAnimationFrame(dibujar);
     };
     raf = requestAnimationFrame(dibujar);
-    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz'); };
+    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz'); delete caja.dataset.amplio; };
   }, [chico, quieto, volumen]);
 
   // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel (envolvente lenta).
