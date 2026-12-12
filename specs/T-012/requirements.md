@@ -1,6 +1,6 @@
 # T-012 · IA por OpenRouter — Requisitos (EARS)
 
-**Dueño:** Eddy (cimientos) · **Carril:** `apps/api-clientes/src/base/` (IA), `apps/api-clientes/src/ia/` (pasarela), `db/clientes/migraciones/0101_ia.sql` · **Estado:** borrador, falta aprobación de Eddy.
+**Dueño:** Eddy (cimientos) · **Carril:** `apps/api-clientes/src/base/` (IA), `apps/api-clientes/src/ia/` (pasarela), `db/clientes/migraciones/0701_ia.sql` · **Estado:** aprobada por Eddy (11 dic). Decisiones: (1) en el hackathon "aceptado/corregido" solo se mide en el Lector; (2) el escalón potente es solo respaldo; (3) si ElevenLabs no funciona con OpenRouter, la voz del demo usa el modelo propio de ElevenLabs como respaldo aceptado.
 **Viene de:** `adr/0006` (2 agentes) y `adr/0007` (OpenRouter). En el hackathon solo: escalera, bitácora, tope.
 
 ## A. Todo pasa por OpenRouter

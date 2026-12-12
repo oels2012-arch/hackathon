@@ -92,8 +92,11 @@
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [
-        "apps/api-clientes/src/base/ia/",
-        "db/"
+        "db/clientes/migraciones/0701_ia.sql",
+        "apps/api-clientes/src/base/",
+        "apps/api-clientes/src/ia/",
+        "apps/api-clientes/test/",
+        "specs/T-012/"
       ],
       "depends_on": [
         "T-010"
@@ -137,6 +140,24 @@
       ],
       "spec": "db/clientes/MAPEO.md",
       "evidencia": "db 25/25 en dev; revisor independiente APROBAR; falta aplicar 0601 en main (sí de Eddy) y que Diego vea publicar_alta"
+    },
+    {
+      "id": "T-015",
+      "owner": "claude",
+      "module": "cimientos",
+      "title": "Candado en tabla alta: la app no cambia paso/version/publicado_en/negocio_id; publicar_alta se niega si el negocio ya estuvo publicado + tests",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P1",
+      "lane": [
+        "db/clientes/migraciones/0602_candado_alta.sql",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md"
+      ],
+      "depends_on": [
+        "T-014"
+      ],
+      "spec": "db/clientes/MAPEO.md"
     },
     {
       "id": "T-020",
@@ -213,7 +234,7 @@
       "owner": "eddy",
       "module": "web",
       "title": "Web de presentación: scrollytelling + loader",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [

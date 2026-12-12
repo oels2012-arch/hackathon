@@ -4,7 +4,7 @@
 
 ## Qué es
 **La forma más fácil de llevar tu negocio.**
-Un sistema de citas que se maneja hablando, para negocios con sillas. Si alguien cancela, un agente llena el hueco desde la lista de espera.
+Un sistema de citas que se maneja hablando, para negocios con sillas. Si alguien cancela, el sistema propone quién de la lista de espera ocupa el lugar (Reagendamiento, regla automática sin IA).
 
 ## Un solo sistema, se adapta a cada giro
 Se construye igual para todos. Solo cambian el **onboarding** y los **placeholders**: palabras (cliente/paciente, barbero/manicurista/terapeuta, silla/cabina/camilla), ejemplos de servicios y textos de ayuda.
@@ -23,7 +23,7 @@ Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con l
 1. **Alta platicada:** un agente de voz guía con preguntas. Se cambia a escritura en cualquier momento.
 2. **Lee lo que ya tienes:** lista de precios, Excel, fotos. Sólo pregunta lo que falta.
 3. **Panel que se transforma:** preguntas y la pantalla se vuelve la respuesta. Orbe al centro, atajos en las esquinas.
-4. **Llenahuecos:** cancelan → propone quién de la lista de espera ocupa el lugar.
+4. **Reagendamiento:** cancelan → propone quién de la lista de espera ocupa el lugar.
 
 ## Productos
 | Producto | Quién lo usa |
@@ -31,13 +31,13 @@ Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con l
 | Web de presentación | Dueños que llegan |
 | Página de reservas | El cliente del negocio |
 | Panel del cliente (el producto) | El dueño y su equipo |
-| Agentes (configurador, panel, llenahuecos, lector) | Trabajan detrás |
+| Asistente del dueño (alta y panel) y Lector, con IA; Reagendamiento, regla sin IA (adr/0006) | Trabajan detrás |
 | Panel interno | Nosotros: monitorear todo |
 | Video explicativo | Jurado y ventas |
 
 ## Cómo gana dinero (hipótesis)
 - **Gratis:** página, agenda, alta platicada, panel básico.
-- **Pro:** $299 MXN/mes hasta 3 personas, $79 c/u extra. Recordatorios, llenahuecos, panel por voz libre.
+- **Pro:** $299 MXN/mes hasta 3 personas, $79 c/u extra. Recordatorios, Reagendamiento, panel por voz libre.
 - **Recepcionista:** +$399 MXN/mes. Bot de WhatsApp (requiere aprobación de Meta).
 - Comparativa: `investigacion/08-benchmark-precios-citas.md`.
 

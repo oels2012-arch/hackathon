@@ -25,3 +25,5 @@
 - 2026-12-11: Eddy aprobó como base el design system de Diego: menta #00A76C, un color por sección, Archivo Black / Archivo / Space Mono, brutalista, loader del reloj. Se integra en design-system/ cuando Diego lo suba.
 - 2026-12-11: Eddy (spec T-091): las pláticas de WhatsApp se guardan en Neon, no en D1. Sin ADR de cambio.
 - 2026-12-11 noche: tanda 1 de subagentes: T-070 guion borrador, T-012 spec, T-013 prueba de sesión (falta Safari real), T-014 candado en negocio (revisor: aprobar; mejora pendiente: candado en tabla alta). Todo en main.
+- 2026-12-11 noche: Eddy dio sí a todo lo recomendado: (a) 5 cambios de contrato de Diego (cancelar dueño en panel / cliente con liga única sin cuenta; rutas reales de llenahuecos y alta; formas de 4 vistas; quitar /panel/preguntar); (b) spec T-012 aprobada con 3 decisiones (aceptado solo en Lector; potente solo respaldo; ElevenLabs propio como respaldo de la voz); (c) spec T-050 web aprobada; (d) PRODUCT.md dice Reagendamiento (regla sin IA).
+- 2026-12-11 noche: producción (Neon main) solo tiene 0001. El candado 0601 depende de 0201–0501 de Diego: se aplica todo junto cuando se despliegue el back unificado, no suelto.
