@@ -65,7 +65,9 @@ export function useCuenta(hasta: number, desde = 0, retraso: number = TIEMPO.gra
 
 /** Número protagonista que cuenta. `formato` convierte el valor en texto. */
 export function Contador({ valor, desde = 0, retraso, formato, clase = '' }: { valor: number; desde?: number; retraso?: number; formato: (n: number) => string; clase?: string }) {
-  const x = useCuenta(valor, desde, retraso);
+  const cuenta = useCuenta(valor, desde, retraso);
+  // Si el dato es entero (citas, personas), nunca se ven decimales mientras cuenta.
+  const x = Number.isInteger(valor) ? Math.round(cuenta) : cuenta;
   return (
     <span className={`contador ${clase}`} aria-label={formato(valor)}>
       <Sube retraso={retraso}>{formato(x)}</Sube>
