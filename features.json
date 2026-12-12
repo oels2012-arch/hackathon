@@ -187,7 +187,7 @@
       "owner": "diego",
       "module": "reservas",
       "title": "Reservas: página apps/reservas + cajón reservas/ (disponibilidad, crear, cancelar) + tabla cita sin traslapes (test)",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -197,7 +197,8 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-020/"
+      "spec": "specs/T-020/",
+      "evidencia": "Back en main (t-100-back, tests con PGlite). Pantalla apps/reservas en main: typecheck/build verdes, capturas 390/1440 y recorrido con teclado contra datos de ejemplo. Falta: llave por intento, pruebas contra Neon dev, migración en producción y publicar deskathon-reservas."
     },
     {
       "id": "T-021",
@@ -240,7 +241,7 @@
       "owner": "diego",
       "module": "llenahuecos",
       "title": "Llenahuecos (regla sin IA): cancelación → candidatos → aprobación → aviso; el aviso lo pinta Eddy",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -249,7 +250,8 @@
       "depends_on": [
         "T-020"
       ],
-      "spec": "specs/T-040/"
+      "spec": "specs/T-040/",
+      "evidencia": "Back en main: alCancelar real, rutas del dueño y públicas, pruebas de punta a punta con PGlite. Falta: pruebas contra Neon dev y publicar con el back unificado."
     },
     {
       "id": "T-050",
@@ -270,7 +272,7 @@
       "owner": "diego",
       "module": "interno",
       "title": "Panel interno + api-interna + base interna + aviso firmado",
-      "status": "pending",
+      "status": "in_progress",
       "risk_level": "MEDIUM",
       "priority": "P2",
       "lane": [
@@ -280,7 +282,8 @@
       "depends_on": [
         "T-020"
       ],
-      "spec": "specs/T-060/"
+      "spec": "specs/T-060/",
+      "evidencia": "api-interna en main: avisos firmados con reintentos y cola, métricas y sesión demo. Falta: pantalla apps/interno (solo esqueleto), base interna en Neon y publicar."
     },
     {
       "id": "T-070",

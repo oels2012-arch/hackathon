@@ -1,0 +1,117 @@
+/* ¡YAKéDO! · tokens. Fuente de verdad: decisiones.md. Todo valor visual del código sale de aquí. */
+:root {
+  /* Marca: menta (tono 160) */
+  --brand-50:  oklch(0.97 0.025 160);
+  --brand-100: oklch(0.93 0.05 160);
+  --brand-200: oklch(0.86 0.09 160);
+  --brand-300: oklch(0.78 0.13 160);
+  --brand-400: oklch(0.70 0.145 160);
+  --brand-500: oklch(0.64 0.145 160); /* #00A76C · fondo de botón con texto tinta (5.2:1) */
+  --brand-600: oklch(0.52 0.13 160);
+  --brand-700: oklch(0.44 0.11 160);  /* texto/enlace en menta sobre fondo claro (≥6:1) */
+  --brand-800: oklch(0.36 0.08 160);
+  --brand-900: oklch(0.28 0.06 160);
+  --brand-950: oklch(0.20 0.04 160);
+
+  /* Neutros con tinte verde-petróleo */
+  --neutral-0:   oklch(0.995 0.003 160);
+  --neutral-50:  oklch(0.985 0.006 160); /* fondo */
+  --neutral-100: oklch(0.95 0.008 165);
+  --neutral-200: oklch(0.90 0.01 170);  /* líneas */
+  --neutral-400: oklch(0.70 0.015 180);
+  --neutral-600: oklch(0.45 0.02 190);  /* texto suave (7:1) */
+  --neutral-800: oklch(0.30 0.03 190);
+  --neutral-900: oklch(0.24 0.03 190);  /* tinta (15.6:1) */
+  --neutral-950: oklch(0.20 0.02 190);  /* fondo oscuro */
+
+  /* Secciones del panel: cada una su tono; las subsecciones lo heredan con otra luz */
+  --section-agenda-h: 160;  /* menta */
+  --section-clientes-h: 285; /* lavanda */
+  --section-espera-h: 70;    /* maíz */
+  --section-ventas-h: 235;   /* azul */
+
+  /* Íconos (solo gráfico; maíz y rosa no sirven para texto chico) */
+  --icon-menta:   oklch(0.64 0.145 160);
+  --icon-lavanda: oklch(0.52 0.15 285);
+  --icon-maiz:    oklch(0.60 0.12 70);
+  --icon-petroleo: oklch(0.42 0.07 200);
+  --icon-rosa:    oklch(0.64 0.16 355);
+  --icon-azul:    oklch(0.58 0.12 235);
+
+  /* Estados */
+  --success: oklch(0.52 0.13 160);
+  --warning: oklch(0.60 0.12 70);
+  --danger:  oklch(0.55 0.19 25);
+  --info:    oklch(0.58 0.12 235);
+
+  /* Roles */
+  --bg: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --ink: var(--neutral-900);
+  --ink-soft: var(--neutral-600);
+  --line: var(--neutral-200);
+  --accent: var(--brand-500);
+  --accent-ink: var(--brand-700);
+  --on-accent: var(--neutral-900);
+
+  /* Tipografía */
+  --font-display: 'Archivo Black', 'Archivo', sans-serif;
+  --font-text: 'Archivo', sans-serif;
+  --font-num: 'Space Mono', monospace;
+  /* Escala 1.25 (panel); se estira en web con clamp */
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.9rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.563rem;
+  --fs-2xl: clamp(1.75rem, 1.2rem + 2.2vw, 2.441rem);
+  --fs-3xl: clamp(2.2rem, 1.2rem + 4vw, 3.815rem);
+  --fs-logo: clamp(2.6rem, 1rem + 6vw, 5.5rem);
+
+  /* Espaciado base 4 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px;
+  --sp-8: 32px; --sp-12: 48px; --sp-16: 64px; --sp-24: 96px; --sp-32: 128px;
+
+  /* Radios: mixto. Lo de la marca es recto y pesado; lo que se toca, suave */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Profundidad: brutalista = borde tinta + sombra dura desplazada, sin difuminado */
+  --border-strong: 2px solid var(--ink);
+  --shadow-1: 2px 2px 0 var(--ink);
+  --shadow-2: 4px 4px 0 var(--ink);
+  --shadow-3: 6px 6px 0 var(--ink);
+
+  /* Movimiento */
+  --ease-in-hand: cubic-bezier(.23, 1, .32, 1);   /* entrada: la mano llega y frena */
+  --ease-out-hand: cubic-bezier(.55, 0, 1, .45);  /* salida: se va rápido */
+  --dur-in: 320ms;
+  --dur-out: 200ms;
+  --dur-confirm: 700ms; /* las manecillas marcan "ya quedó" */
+  --stagger: 40ms;
+  --slide: 24px; /* distancia de entrada lateral */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --bg: var(--neutral-950);
+    --surface: oklch(0.24 0.025 190);
+    --ink: oklch(0.96 0.01 160);
+    --ink-soft: oklch(0.78 0.02 170);
+    --line: oklch(0.34 0.025 190);
+    --accent: oklch(0.78 0.15 160);
+    --accent-ink: oklch(0.78 0.15 160);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: var(--neutral-950);
+  --surface: oklch(0.24 0.025 190);
+  --ink: oklch(0.96 0.01 160);
+  --ink-soft: oklch(0.78 0.02 170);
+  --line: oklch(0.34 0.025 190);
+  --accent: oklch(0.78 0.15 160);
+  --accent-ink: oklch(0.78 0.15 160);
+  --on-accent: var(--neutral-950);
+}

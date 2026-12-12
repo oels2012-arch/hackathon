@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yakédo · design system</title>
+<link rel="icon" href="recursos/e-reloj.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;700&family=Space+Mono:wght@700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:var(--fs-md)/1.5 var(--font-text)}
+main{max-width:1200px;margin:0 auto;padding:var(--sp-6) var(--sp-4) var(--sp-24)}
+section{padding-block:var(--sp-12);border-top:var(--border-strong)}
+h1,h2{font-family:var(--font-display);font-weight:400;text-transform:uppercase;letter-spacing:-.01em;line-height:1}
+h2{font-size:var(--fs-2xl);margin-bottom:var(--sp-2)}
+.kick{font:700 var(--fs-xs)/1 var(--font-num);text-transform:uppercase;letter-spacing:.08em;color:var(--accent-ink);margin-bottom:var(--sp-2)}
+.lead{color:var(--ink-soft);max-width:52ch;margin-bottom:var(--sp-8)}
+.row{display:flex;flex-wrap:wrap;gap:var(--sp-6);align-items:flex-end}
+.lbl{font-size:var(--fs-xs);color:var(--ink-soft);margin-top:var(--sp-2)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* Logo */
+.logo{display:inline-flex;align-items:center;gap:.18em;font:400 var(--fs) var(--font-display);line-height:1;color:var(--ink);--fs:var(--fs-logo)}
+.logo .w{display:inline-flex;align-items:baseline;letter-spacing:-.02em}
+.logo .e{width:.7em;height:.7em;margin:0 .04em;color:var(--accent);align-self:center;transform:translateY(.06em)}
+.logo .mano{width:.9em;height:.95em}
+.mano{fill:var(--surface);stroke:var(--ink)}
+.logo .der{transform:scaleX(-1)}
+.uno .e{color:currentColor}
+.dark{background:oklch(0.20 0.02 190);color:oklch(0.96 0.01 160);--ink:oklch(0.96 0.01 160);--accent:oklch(0.78 0.15 160);--surface:oklch(0.24 0.025 190);padding:var(--sp-6);border-radius:var(--radius-lg)}
+.kit{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--sp-6)}
+.kit>div{border:var(--border-strong);border-radius:var(--radius-lg);padding:var(--sp-6);background:var(--surface);display:flex;flex-direction:column;justify-content:space-between;min-height:180px}
+.kit>div.dark{border-color:oklch(0.20 0.02 190)}
+.ico{display:flex;gap:var(--sp-4);align-items:flex-end}
+.respeto{outline:2px dashed var(--brand-300);outline-offset:.7em}
+
+/* Color */
+.esc{display:grid;grid-template-columns:repeat(11,1fr);border:var(--border-strong);border-radius:var(--radius-md);overflow:hidden}
+.esc div{height:72px;display:flex;align-items:flex-end;padding:4px;font:700 10px var(--font-num)}
+.secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-4);margin-top:var(--sp-6)}
+.sec{border:var(--border-strong);border-radius:var(--radius-md);overflow:hidden}
+.sec .a{height:56px;background:oklch(0.64 0.13 var(--h))}
+.sec .b{height:22px;background:oklch(0.86 0.07 var(--h))}
+.sec .c{height:22px;background:oklch(0.96 0.025 var(--h))}
+.sec p{padding:var(--sp-2) var(--sp-3);font-weight:700;color:oklch(0.40 0.11 var(--h))}
+
+/* Tipo */
+.tipo{display:grid;gap:var(--sp-6)}
+.t-d{font:400 var(--fs-3xl)/1 var(--font-display);text-transform:uppercase}
+.t-n{font:700 var(--fs-2xl)/1 var(--font-num)}
+.t-t{font-size:var(--fs-lg);max-width:40ch}
+
+/* Loader */
+.loader-box{border:var(--border-strong);border-radius:var(--radius-lg);background:var(--surface);min-height:280px;display:grid;place-items:center;position:relative;overflow:hidden}
+.ld{display:inline-flex;align-items:center;gap:0;font:400 var(--fs-logo) var(--font-display);line-height:1}
+.ld .e{width:.7em;height:.7em;margin:0 .04em;color:var(--accent);transform:translateY(.06em)}
+.ld .aro{stroke-dasharray:190;stroke-dashoffset:190;animation:aro 1.2s var(--ease-in-hand) forwards}
+.ld .min,.ld .hor{transform-origin:50px 50px}
+.ld .min{animation:gira 1.2s linear 2 forwards}
+.ld .hor{animation:gira 2.4s linear 1 forwards}
+.ld .p{opacity:0;display:inline-block}
+.ld.fin .p{animation:entra var(--dur-in) var(--ease-in-hand) forwards}
+.ld.fin .izq{--from:calc(var(--slide)*-1)} .ld.fin .dr{--from:var(--slide)}
+.ld.fin .m1{animation-delay:calc(var(--stagger)*3)} .ld.fin .m2{animation-delay:calc(var(--stagger)*3)}
+.ld .mano{width:.9em;height:.95em}
+.ld .m1{margin-right:.18em}.ld .m2{margin-left:.18em}.ld .m2 svg{transform:scaleX(-1)}
+@keyframes aro{to{stroke-dashoffset:0}}
+@keyframes gira{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(var(--from))}to{opacity:1;transform:none}}
+.replay{position:absolute;right:var(--sp-4);bottom:var(--sp-4)}
+
+/* Componentes */
+.btn{font:700 var(--fs-md) var(--font-text);border-radius:var(--radius-md);padding:var(--sp-3) var(--sp-6);border:var(--border-strong);cursor:pointer;display:inline-flex;align-items:center;gap:var(--sp-2);transition:transform 120ms var(--ease-in-hand),box-shadow 120ms var(--ease-in-hand)}
+.btn-p{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-2)}
+.btn-p:hover{transform:translate(-1px,-1px);box-shadow:var(--shadow-3)}
+.btn-p:active,.btn-p.press{transform:translate(4px,4px);box-shadow:none}
+.btn-s{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+.btn-g{background:none;border-color:transparent;color:var(--accent-ink);text-decoration:underline;text-underline-offset:4px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn .mini{width:18px;height:18px}
+.btn .mini .min{transform-origin:50px 50px;animation:gira 1s linear infinite}
+.chips{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.chip{font:700 var(--fs-md) var(--font-num);padding:var(--sp-2) var(--sp-4);border-radius:var(--radius-sm);border:var(--border-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);box-shadow:var(--shadow-1)}
+.chip[disabled]{border-style:dashed;color:var(--ink-soft);text-decoration:line-through;cursor:not-allowed}
+.ficha{border:var(--border-strong);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-3);padding:var(--sp-6);display:grid;grid-template-columns:auto 1fr;gap:var(--sp-2) var(--sp-6);align-items:center;max-width:420px}
+.ficha .h{font:700 var(--fs-3xl)/1 var(--font-num);grid-row:span 2}
+.ficha .q{font:400 var(--fs-lg) var(--font-display);text-transform:uppercase}
+.ficha .s{color:var(--ink-soft)}
+.ficha .ok{grid-column:1/-1;display:flex;align-items:center;gap:var(--sp-2);font-weight:700;color:var(--accent-ink);border-top:2px dashed var(--line);padding-top:var(--sp-3)}
+.ficha .ok svg{width:22px;height:22px;color:var(--accent)}
+.voz{display:inline-flex;align-items:center;gap:var(--sp-3);background:var(--ink);color:var(--bg);border:0;border-radius:var(--radius-pill);padding:var(--sp-2) var(--sp-6) var(--sp-2) var(--sp-2);font:700 var(--fs-md) var(--font-text);cursor:pointer}
+.orbe{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--brand-300),var(--brand-500) 60%,var(--brand-700));display:grid;place-items:center}
+.voz.oye .orbe{animation:late 1s var(--ease-in-hand) infinite}
+@keyframes late{50%{transform:scale(1.15);box-shadow:0 0 0 6px color-mix(in oklch,var(--brand-500) 30%,transparent)}}
+.comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--sp-12) var(--sp-8)}
+.comp h3{font:700 var(--fs-sm) var(--font-num);text-transform:uppercase;letter-spacing:.06em;margin-bottom:var(--sp-4);color:var(--ink-soft)}
+
+/* Panel */
+.panel{border:var(--border-strong);border-radius:var(--radius-lg);background:var(--surface);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto 1fr;gap:var(--sp-4);padding:var(--sp-4);min-height:520px}
+.esq{border-radius:var(--radius-md);padding:var(--sp-4);background:oklch(0.96 0.025 var(--h));border:2px solid oklch(0.64 0.13 var(--h));display:flex;flex-direction:column;gap:var(--sp-2)}
+.esq b{font:400 var(--fs-lg) var(--font-display);text-transform:uppercase;color:oklch(0.36 0.1 var(--h));display:flex;align-items:center;gap:var(--sp-2)}
+.esq b svg{width:22px;height:22px;stroke:oklch(0.52 0.13 var(--h))}
+.esq .n{font:700 var(--fs-2xl)/1 var(--font-num);color:var(--ink)}
+.esq span{color:var(--ink-soft);font-size:var(--fs-sm)}
+.centro{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);padding:var(--sp-6) 0}
+.centro .orbe{width:120px;height:120px;box-shadow:var(--shadow-3);border:var(--border-strong)}
+.centro p{font:400 var(--fs-xl) var(--font-display);text-transform:uppercase;text-align:center}
+.barra{display:none}
+@media (max-width:700px){
+  .panel{grid-template-columns:1fr;grid-template-rows:auto;min-height:0}
+  .esq{display:none} .esq.agenda{display:flex}
+  .barra{display:grid;grid-template-columns:repeat(4,1fr);border-top:var(--border-strong);margin:0 calc(var(--sp-4)*-1) calc(var(--sp-4)*-1);background:var(--surface);border-radius:0 0 var(--radius-lg) var(--radius-lg)}
+  .barra a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--sp-2);font-size:11px;font-weight:700;color:oklch(0.40 0.11 var(--h));text-decoration:none;border-top:4px solid transparent}
+  .barra a[aria-current]{border-top-color:oklch(0.64 0.13 var(--h))}
+  .barra svg{width:22px;height:22px;stroke:oklch(0.52 0.13 var(--h))}
+  .esc div{height:52px;font-size:0}
+  .logo.respeto{--fs:1.8rem} .ld{font-size:1.8rem} .respeto{outline-offset:.4em}
+  .kit,.comp,.secs{grid-template-columns:minmax(0,1fr)}
+}
+[data-theme="dark"] .esq{background:oklch(0.28 0.04 var(--h))}
+[data-theme="dark"] .esq b,[data-theme="dark"] .sec p,[data-theme="dark"] .barra a{color:oklch(0.86 0.09 var(--h))}
+[data-theme="dark"] .esq b svg,[data-theme="dark"] .barra svg{stroke:oklch(0.78 0.12 var(--h))}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ereloj" viewBox="4 4 92 92"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M86 50 A36 36 0 1 0 76 76" stroke-width="14" stroke-linecap="butt"/><path d="M50 50 H74" stroke-width="10"/><path d="M50 50 V28" stroke-width="7"/></g><circle cx="50" cy="50" r="7.5" fill="currentColor"/></symbol>
+  <symbol id="mano" viewBox="96 56 156 164"><g transform="translate(236 150) rotate(14) scale(1.5) translate(-92 -36)"><path d="M38 30 H86 A6 6 0 0 1 86 42 H52 A6 6 0 0 1 52 54 A6 6 0 0 1 52 66 A6 6 0 0 1 50 78 H32 C14 78 6 64 8 50 C10 34 24 18 50 10 A5 5 0 0 1 54 19 Z" stroke-width="4.5" stroke-linejoin="round"/></g></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></g></symbol>
+  <symbol id="i-usr" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></g></symbol>
+  <symbol id="i-lst" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></g></symbol>
+  <symbol id="i-vta" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></g></symbol>
+</svg>
+
+<main>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:var(--sp-4);flex-wrap:wrap;padding-bottom:var(--sp-8)">
+  <div><p class="kick">Design system · borrador local</p><h1 style="font-size:var(--fs-2xl)">Yakédo</h1></div>
+  <button class="btn btn-s" id="tema" aria-pressed="false">Ver en oscuro</button>
+</header>
+
+<section aria-labelledby="s-logo">
+  <p class="kick">01 · Logo</p><h2 id="s-logo">Kit del logo</h2>
+  <p class="lead">La e es un reloj: la cita que ya quedó. Las manos sustituyen a los signos ¡ !.</p>
+  <div class="kit">
+    <div style="grid-column:1/-1;align-items:center">
+      <span class="logo respeto" role="img" aria-label="Yakédo"><svg class="mano" aria-hidden="true"><use href="#mano"/></svg><span class="w">YAK<svg class="e" aria-hidden="true"><use href="#ereloj"/></svg>DO</span><svg class="mano der" aria-hidden="true"><use href="#mano"/></svg></span>
+      <p class="lbl">Completo · área de respeto = alto de la e-reloj (línea punteada)</p>
+    </div>
+    <div><span class="logo" style="--fs:3rem"><span class="w">YAK<svg class="e"><use href="#ereloj"/></svg>DO</span></span><p class="lbl">Solo palabra</p></div>
+    <div><span class="logo uno" style="--fs:3rem"><span class="w">YAK<svg class="e"><use href="#ereloj"/></svg>DO</span></span><p class="lbl">Una tinta</p></div>
+    <div class="dark"><span class="logo" style="--fs:3rem"><span class="w">YAK<svg class="e"><use href="#ereloj"/></svg>DO</span></span><p class="lbl" style="color:inherit;opacity:.75">Modo oscuro</p></div>
+    <div>
+      <div class="ico">
+        <img src="recursos/icono-app.svg" width="88" height="88" alt="Ícono de app">
+        <img src="recursos/icono-app.svg" width="44" height="44" alt="">
+        <svg width="32" height="32" style="color:var(--accent)" aria-hidden="true"><use href="#ereloj"/></svg>
+        <svg width="16" height="16" style="color:var(--ink)" aria-hidden="true"><use href="#ereloj"/></svg>
+      </div>
+      <p class="lbl">Ícono de app 180/512 · favicon 32 · mínimo 16 px</p>
+    </div>
+    <div><span class="logo" style="--fs:24px"><span class="w">YAK<svg class="e"><use href="#ereloj"/></svg>DO</span></span><p class="lbl">Tamaño mínimo: 24 px de alto</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="s-color">
+  <p class="kick">02 · Color</p><h2 id="s-color">Menta y sus secciones</h2>
+  <p class="lead">Botón menta con texto tinta (5.2:1). Para texto en menta, el tono 700.</p>
+  <div class="esc" aria-label="Escala menta 50 a 950">
+    <div style="background:var(--brand-50)">50</div><div style="background:var(--brand-100)">100</div><div style="background:var(--brand-200)">200</div><div style="background:var(--brand-300)">300</div><div style="background:var(--brand-400)">400</div><div style="background:var(--brand-500);outline:3px solid var(--ink);outline-offset:-3px">500</div><div style="background:var(--brand-600);color:#fff">600</div><div style="background:var(--brand-700);color:#fff">700</div><div style="background:var(--brand-800);color:#fff">800</div><div style="background:var(--brand-900);color:#fff">900</div><div style="background:var(--brand-950);color:#fff">950</div>
+  </div>
+  <div class="secs">
+    <div class="sec" style="--h:160"><div class="a"></div><div class="b"></div><div class="c"></div><p>Agenda</p></div>
+    <div class="sec" style="--h:285"><div class="a"></div><div class="b"></div><div class="c"></div><p>Clientes</p></div>
+    <div class="sec" style="--h:70"><div class="a"></div><div class="b"></div><div class="c"></div><p>Lista de espera</p></div>
+    <div class="sec" style="--h:235"><div class="a"></div><div class="b"></div><div class="c"></div><p>Ventas</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="s-tipo">
+  <p class="kick">03 · Tipografía</p><h2 id="s-tipo">Tres letras, un papel cada una</h2>
+  <div class="tipo">
+    <div><p class="t-d">Ya quedó tu cita</p><p class="lbl">Archivo Black · titulares en mayúsculas</p></div>
+    <div><p class="t-t">Tú atiendes. Yakédo agenda, recuerda y llena las sillas vacías con tu lista de espera.</p><p class="lbl">Archivo 400 · texto</p></div>
+    <div><p class="t-n">MAR 13:30 · $250</p><p class="lbl">Space Mono 700 · horarios y precios</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="s-loader">
+  <p class="kick">04 · Loader</p><h2 id="s-loader">El reloj marca y se vuelve logo</h2>
+  <p class="lead">El aro se dibuja, las manecillas dan la vuelta y se detienen en las 3. Entran las letras y las manos.</p>
+  <div class="loader-box">
+    <div class="ld" id="ld" role="status" aria-label="Cargando">
+      <span class="p izq m1"><svg class="mano"><use href="#mano"/></svg></span>
+      <span class="p izq">YAK</span>
+      <svg class="e" viewBox="4 4 92 92" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path class="aro" d="M86 50 A36 36 0 1 0 76 76" stroke-width="14" stroke-linecap="butt"/><path class="min" d="M50 50 H74" stroke-width="10"/><path class="hor" d="M50 50 V28" stroke-width="7"/></g><circle cx="50" cy="50" r="7.5" fill="currentColor"/></svg>
+      <span class="p dr">DO</span>
+      <span class="p dr m2"><svg class="mano"><use href="#mano"/></svg></span>
+    </div>
+    <button class="btn btn-s replay" id="replay">Repetir</button>
+  </div>
+</section>
+
+<section aria-labelledby="s-comp">
+  <p class="kick">05 · Componentes</p><h2 id="s-comp">Lo que se toca</h2>
+  <div class="comp">
+    <div><h3>Botón</h3>
+      <div class="row">
+        <button class="btn btn-p">Apartar 13:30</button>
+        <button class="btn btn-s">Cambiar hora</button>
+        <button class="btn btn-g">Cancelar</button>
+      </div>
+      <div class="row" style="margin-top:var(--sp-4)">
+        <button class="btn btn-p press">Presionado</button>
+        <button class="btn btn-p" disabled>Deshabilitado</button>
+        <button class="btn btn-p" aria-busy="true"><svg class="mini" viewBox="4 4 92 92" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M86 50 A36 36 0 1 0 76 76" stroke-width="14" stroke-linecap="butt"/><path class="min" d="M50 50 H74" stroke-width="10"/><path d="M50 50 V28" stroke-width="7"/></g></svg>Apartando…</button>
+      </div>
+    </div>
+    <div><h3>Horario</h3>
+      <div class="chips" role="group" aria-label="Horarios del martes">
+        <button class="chip" aria-pressed="false">11:00</button>
+        <button class="chip" aria-pressed="true">13:30</button>
+        <button class="chip" aria-pressed="false">15:00</button>
+        <button class="chip" disabled>17:00</button>
+        <button class="chip" aria-pressed="false">18:30</button>
+      </div>
+    </div>
+    <div><h3>Ficha de cita</h3>
+      <div class="ficha">
+        <span class="h">13:30</span><span class="q">Luis R.</span><span class="s">Corte y barba · martes</span>
+        <span class="ok"><svg viewBox="4 4 92 92" aria-hidden="true"><use href="#ereloj"/></svg>Ya quedó · se le avisó por WhatsApp</span>
+      </div>
+    </div>
+    <div><h3>Botón de voz</h3>
+      <div class="row">
+        <button class="voz"><span class="orbe"></span>Háblale</button>
+        <button class="voz oye" aria-pressed="true"><span class="orbe"></span>Te escucho…</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s-panel">
+  <p class="kick">06 · Panel</p><h2 id="s-panel">El orbe al centro</h2>
+  <p class="lead">Cada esquina tiene su color; las subsecciones lo heredan. En el celular, barra inferior.</p>
+  <div class="panel">
+    <div class="esq agenda" style="--h:160"><b><svg><use href="#i-cal"/></svg>Agenda</b><span class="n">12</span><span>citas hoy · 2 huecos</span></div>
+    <div class="esq" style="--h:285"><b><svg><use href="#i-usr"/></svg>Clientes</b><span class="n">348</span><span>5 nuevos esta semana</span></div>
+    <div class="centro"><button class="orbe" aria-label="Hablar con Yakédo"></button><p>¿Qué hacemos hoy?</p><button class="voz"><span class="orbe" style="width:28px;height:28px"></span>Háblale o escribe</button></div>
+    <div class="esq" style="--h:70"><b><svg><use href="#i-lst"/></svg>Lista de espera</b><span class="n">7</span><span>listos para llenar huecos</span></div>
+    <div class="esq" style="--h:235"><b><svg><use href="#i-vta"/></svg>Ventas</b><span class="n">$8,450</span><span>hoy · 2 sillas recuperadas</span></div>
+    <nav class="barra" aria-label="Secciones">
+      <a href="#" aria-current="page" style="--h:160"><svg><use href="#i-cal"/></svg>Agenda</a>
+      <a href="#" style="--h:285"><svg><use href="#i-usr"/></svg>Clientes</a>
+      <a href="#" style="--h:70"><svg><use href="#i-lst"/></svg>Espera</a>
+      <a href="#" style="--h:235"><svg><use href="#i-vta"/></svg>Ventas</a>
+    </nav>
+  </div>
+</section>
+</main>
+<script>
+const ld=document.getElementById('ld');
+let cur=ld;function replay(){const c=cur.cloneNode(true);c.classList.remove('fin');cur.replaceWith(c);cur=c;setTimeout(()=>c.classList.add('fin'),matchMedia('(prefers-reduced-motion: reduce)').matches?0:2400)}
+setTimeout(()=>cur.classList.add('fin'),2400);
+document.getElementById('replay').onclick=replay;
+document.querySelectorAll('.chip:not([disabled])').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true')});
+const t=document.getElementById('tema');t.onclick=()=>{const d=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=d?'light':'dark';t.setAttribute('aria-pressed',String(!d));t.textContent=d?'Ver en oscuro':'Ver en claro'};
+</script>
+</body>
+</html>
