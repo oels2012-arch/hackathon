@@ -7,8 +7,9 @@
 .proximamente {
   position: fixed; inset: 0; z-index: 70;
   display: grid; place-items: center; padding: var(--esp-4);
-  background: color-mix(in oklch, var(--sec) 18%, transparent);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  /* Velo casi opaco: el panel de atrás no se asoma ni se encima con los textos. */
+  background: color-mix(in oklch, color-mix(in oklch, var(--sec) 22%, var(--color-fondo)) 97%, transparent);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)); backdrop-filter: blur(var(--vidrio-desenfoque-ventana));
   animation: aparece var(--dur-media) var(--curva-entra) both;
 }
 .proximamente[data-saliendo] { animation: proximamente-sale var(--dur-media) var(--curva-sale) both; }
