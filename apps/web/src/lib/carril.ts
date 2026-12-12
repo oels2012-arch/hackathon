@@ -286,6 +286,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
 
   // Un lienzo por pantalla (potencia de 2 para mipmaps en WebGL1); v7: 1024 también en celular (más nítidas)
   // y se redibujan siempre, por turnos (ver paso()).
+  // v7b: 1024 (2048 bajaba a 30 cuadros/s)
   const TW = 1024;
   const texturas = datos.map(() => {
     const c = document.createElement("canvas");
@@ -420,10 +421,11 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     if (centro !== animada) {
       animada = centro;
       vivoListo = false;
-      acumulado = 33;
+      acumulado = 16;
     }
     acumulado += dt;
-    if (acumulado >= 33) {
+    // v7b: la del centro se redibuja en CADA cuadro (~60/s) para que el movimiento se vea fluido
+    if (acumulado >= 15) {
       acumulado = 0;
       dibujos[animada]!(vivoCtx, fase(animada));
       gl.bindTexture(gl.TEXTURE_2D, vivoT);
@@ -432,14 +434,17 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
       sucio = true;
     }
     // las de los lados: una por cuadro, por turnos (≈15 cuadros/s cada una con 5 pantallas a 60 Hz; tope en 120 Hz)
+    // v7b: dos por cuadro (≈30 cuadros/s cada una con 5 pantallas a 60 Hz)
     desdeLado += dt;
     if (desdeLado >= 14 && texturas.length > 1) {
       desdeLado = 0;
-      turno = (turno + 1) % texturas.length;
-      if (turno === animada) turno = (turno + 1) % texturas.length;
-      const r = texturas[turno]!;
-      dibujos[turno]!(r.ctx, fase(turno));
-      subir(r);
+      for (let k = 0; k < 2; k++) {
+        turno = (turno + 1) % texturas.length;
+        if (turno === animada) turno = (turno + 1) % texturas.length;
+        const r = texturas[turno]!;
+        dibujos[turno]!(r.ctx, fase(turno));
+        subir(r);
+      }
       sucio = true;
     }
     const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.0005;
