@@ -5,6 +5,8 @@
  *   termina sus oraciones. Prendido = me escucha; tenue = mi micrófono está en mute. Sin aro alrededor.
  *   Las secciones se abren con el botón de cuadritos a la izquierda de la caja (menú circular).
  * - Debajo, lo que dijo y las preguntas de ejemplo de la sección, pasando de una en una.
+ * - T-051: junto al orbe grande, una etiqueta corta del estado ("Te escucho…", "Pensando…"), sin caja; en el dock la
+ *   misma etiqueta va en su línea, a la derecha del orbe.
  * - Obedece los vuelos de vuelo.ts: va hasta algo de la pantalla, lo señala y regresa.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
@@ -122,6 +124,9 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   const micro = useMicro();
   const etiqueta = micro === 'abierto' ? 'Silenciar mi micrófono' : micro === 'silenciado' ? 'Activar mi micrófono' : 'Hablar con tu asistente';
   const subtitulo = estado === 'hablando' || (estado === 'reposo' && dicho) ? dicho : estado === 'escuchando' && oido ? `“${oido}”` : AYUDA[estado];
+  // T-051 · En el grande la etiqueta va pegada al orbe: la línea de abajo no la repite (solo la anuncia al lector).
+  const etiquetaEstado = AYUDA[estado];
+  const soloAyuda = grande && !!etiquetaEstado && subtitulo === etiquetaEstado;
 
   return (
     <div className={`orbe orbe--${modo}${menu ? ' orbe--menu' : ''}`} data-estado={estado} data-entrada={grande ? entrada : undefined}>
@@ -140,6 +145,11 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
             <OrbeParticulas estado={estado} volumen={volumen} chico={!grande} micro={micro} entrada={grande ? entrada : undefined} />
           </span>
         </button>
+        {grande && (
+          <span className="orbe__estado" data-estado={estado} aria-hidden="true">
+            {etiquetaEstado && <span key={estado} className="orbe__estado-texto">{etiquetaEstado}</span>}
+          </span>
+        )}
         {menu && secciones && (
           <MenuCircular
             secciones={secciones}
@@ -159,8 +169,10 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
           </ul>
         ) : conLinea ? (
           <div className="orbe__linea escalon" style={{ '--i': 1 } as CSSProperties}>
-            {subtitulo
-              ? <p key={subtitulo} className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>
+            {soloAyuda
+              ? <p className="visually-hidden" role="status" aria-live="polite">{subtitulo}</p>
+              : subtitulo
+              ? <p key={subtitulo} className={`orbe__dicho${subtitulo === etiquetaEstado ? ' orbe__dicho--estado' : ''}`} role="status" aria-live="polite">{subtitulo}</p>
               : preguntas ? <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} /> : null}
             {!subtitulo && <p className="visually-hidden" role="status" aria-live="polite" />}
           </div>

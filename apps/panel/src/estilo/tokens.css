@@ -43,11 +43,20 @@
   --sombra-flota: 0 24px 60px -24px oklch(24% 0.035 205 / 0.28), 0 2px 6px -2px oklch(24% 0.035 205 / 0.08);
 
   /* Orbe de partículas */
-  --orbe-1: oklch(62% 0.16 158);
-  --orbe-2: oklch(60% 0.16 248);
-  --orbe-3: oklch(58% 0.2 295);
+  /* T-051 · Modo claro: tonos más profundos y saturados (antes 58–62 % de luz se perdían sobre el fondo claro) */
+  --orbe-1: oklch(50% 0.17 160);
+  --orbe-2: oklch(47% 0.2 255);
+  --orbe-3: oklch(45% 0.24 298);
   --orbe-ojos: oklch(20% 0.03 205);
   --orbe-brillo: oklch(62% 0.16 158 / 0.18);
+  /* Halo de contraste: un velo claro y suave detrás de la esfera para que las partículas se separen del fondo */
+  --orbe-velo: oklch(99% 0.004 175 / 0.55);
+  /* T-051 · Estados: escuchando (verde vivo), pensando (morado), hablando (azul). Solo luz, sin cajas. */
+  --orbe-luz-escucha: oklch(62% 0.2 158 / 0.42);
+  --orbe-luz-piensa: oklch(55% 0.22 298 / 0.36);
+  --orbe-luz-habla: oklch(58% 0.19 252 / 0.38);
+  --orbe-texto-escucha: oklch(42% 0.15 160);
+  --orbe-texto-piensa: oklch(42% 0.2 298);
   /* T-043 · Micrófono abierto = partículas prendidas; silenciado = tenues. Reduced motion: solo esto. */
   --orbe-prendido-luz: 1.18;
   --orbe-prendido-color: 1.3;
@@ -104,7 +113,7 @@
   --curva-entra: cubic-bezier(0.2, 0.8, 0.2, 1);
   --curva-sale: cubic-bezier(0.4, 0, 1, 1);
 
-  --orbe-grande: min(72vw, 19rem, 34dvh);
+  --orbe-grande: min(78vw, 22rem, 38dvh);
   --orbe-chico: 3rem;
   --barra-movil: 4.75rem;
 
@@ -174,7 +183,7 @@
   --dur-pregunta: 3800ms;
   --dur-loader: 600ms;
   --curva-barrido: cubic-bezier(0.7, 0, 0.2, 1);
-  --orbe-escenario: min(56vw, 16rem, 30dvh);
+  --orbe-escenario: min(70vw, 19.5rem, 32dvh); /* T-051 · más grande (antes min(56vw, 16rem, 30dvh)) */
   --orbe-cerca: 1.1;
   --menu-radio: min(36vw, 9.5rem);
   --menu-boton: 4rem;
@@ -183,7 +192,7 @@
   --senal-borde: 3px;
 
   /* Jerarquía del escenario integrado: dock del orbe abajo, histórico en su esquina, velo del menú */
-  --orbe-dock: 3.5rem;
+  --orbe-dock: 5rem; /* T-051 · antes 3.5rem: casi no se leía mientras muestra respuestas */
   --ancho-dock: 36rem;
   --ancho-historico: 10rem;
   --velo: oklch(97.6% 0.008 175 / 0.72);
@@ -197,7 +206,7 @@
   --menu-icono: 2.5rem;
   --lado-icono: 2rem;
   --lado-icono-grande: 3rem;
-  --orbe-escenario-grande: min(26rem, 46dvh);
+  --orbe-escenario-grande: min(33rem, 54dvh); /* T-051 · antes min(26rem, 46dvh) */
   --paso-escalera: 160ms;
 
   /* T-048 · Entrada del panel: logo reveal al centro y vuelo a la barra */
@@ -254,11 +263,17 @@
   --fondo-sombra: oklch(5% 0.02 210 / 0.5);
   --sombra-flota: 0 24px 60px -20px oklch(5% 0.02 210 / 0.7);
 
-  --orbe-1: oklch(80% 0.17 158);
-  --orbe-2: oklch(74% 0.15 248);
-  --orbe-3: oklch(74% 0.17 295);
+  --orbe-1: oklch(82% 0.19 158);
+  --orbe-2: oklch(76% 0.17 248);
+  --orbe-3: oklch(76% 0.2 298);
   --orbe-ojos: oklch(97% 0.01 175);
   --orbe-brillo: oklch(76% 0.17 158 / 0.22);
+  --orbe-velo: oklch(14% 0.03 210 / 0.5);
+  --orbe-luz-escucha: oklch(78% 0.2 158 / 0.5);
+  --orbe-luz-piensa: oklch(72% 0.2 298 / 0.45);
+  --orbe-luz-habla: oklch(74% 0.17 248 / 0.45);
+  --orbe-texto-escucha: oklch(84% 0.17 158);
+  --orbe-texto-piensa: oklch(82% 0.14 298);
   --orbe-prendido-luz: 1.3;
   --orbe-prendido-halo: oklch(80% 0.17 158 / 0.7);
 
@@ -309,4 +324,9 @@
   /* T-049 · De noche el brillo se nota más (la luz sobre lo oscuro) */
   --brillo-dato: 0 0 0.55em color-mix(in oklch, currentColor 55%, transparent);
   --brillo-grafica: 0 0 1.6rem -0.2rem color-mix(in oklch, currentColor 70%, transparent);
+}
+
+/* T-051 · Pantallas bajitas (iPhone SE): el orbe crece menos para que la caja de texto no quede bajo el aviso */
+@media (max-height: 700px) {
+  :root { --orbe-escenario: min(70vw, 19.5rem, 29dvh); }
 }

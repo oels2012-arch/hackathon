@@ -384,3 +384,46 @@ th.armado__pieza { animation-name: pieza-sube; }
 @supports (-webkit-touch-callout: none) { .orbe__entrada { font-size: max(var(--texto-m), 1rem); } }
 /* Lo oído o dicho nunca empuja el layout: máximo 3 líneas. */
 .orbe__dicho { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+/*
+ * T-051 · Orbe vivo: cada estado se distingue a simple vista.
+ * Detrás de la esfera: un velo suave (contraste sobre el fondo de color) y una luz del color del estado que crece
+ * con la voz (--voz la escribe OrbeParticulas). Junto al orbe grande, la etiqueta del estado, sin caja.
+ */
+@property --orbe-luz { syntax: '<color>'; inherits: true; initial-value: transparent; }
+.orbe__bola { isolation: isolate; --voz: 0; }
+.orbe__bola::after {
+  content: ''; position: absolute; inset: 2%; border-radius: 50%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle, var(--orbe-luz) 0, transparent 66%),
+    radial-gradient(circle, var(--orbe-velo) 0 34%, transparent 64%);
+  scale: calc(1 + var(--voz) * 0.16);
+  transition: --orbe-luz var(--dur-orbe-luz) var(--curva-entra), scale 180ms linear;
+}
+.orbe[data-estado='escuchando'] .orbe__bola { --orbe-luz: var(--orbe-luz-escucha); }
+.orbe[data-estado='pensando'] .orbe__bola, .orbe[data-estado='conectando'] .orbe__bola { --orbe-luz: var(--orbe-luz-piensa); }
+.orbe[data-estado='hablando'] .orbe__bola { --orbe-luz: var(--orbe-luz-habla); }
+.orbe[data-estado='pensando'] .orbe__bola::after { animation: orbe-procesa 0.9s ease-in-out infinite; }
+@keyframes orbe-procesa { 50% { scale: 0.93; opacity: 0.75; } }
+
+.orbe__estado {
+  position: absolute; left: 50%; top: calc(100% - 0.4em); translate: -50% 0; z-index: 2; pointer-events: none;
+  white-space: nowrap; font-size: var(--texto-l); font-weight: var(--peso-medio); line-height: 1.2;
+  color: var(--orbe-texto-escucha);
+}
+.orbe__estado[data-estado='pensando'], .orbe__estado[data-estado='conectando'] { color: var(--orbe-texto-piensa); }
+.orbe__estado-texto { display: inline-block; animation: orbe-estado-entra var(--dur-media) var(--curva-entra) both, orbe-estado-late 1.6s ease-in-out var(--dur-media) infinite; }
+@keyframes orbe-estado-entra { from { opacity: 0; transform: translateY(0.4em); } }
+@keyframes orbe-estado-late { 50% { opacity: 0.6; } }
+/* Con la etiqueta debajo, el orbe grande se separa un poco más de su línea */
+.orbe--grande .orbe__escena { margin-bottom: var(--esp-3); }
+/* En el dock la etiqueta del estado vive en su línea (a la derecha del orbe), con el color del estado */
+.orbe__dicho--estado { color: var(--orbe-texto-escucha); font-weight: var(--peso-medio); }
+.orbe[data-estado='pensando'] .orbe__dicho--estado, .orbe[data-estado='conectando'] .orbe__dicho--estado { color: var(--orbe-texto-piensa); }
+
+/* Reduced motion: sin ondas; el estado se lee por la luz y el color de las partículas */
+@media (prefers-reduced-motion: reduce) {
+  .orbe[data-estado='escuchando'] .particulas__lienzo { filter: brightness(calc(1.15 + var(--nivel) * var(--orbe-luz-nivel))) saturate(1.35) drop-shadow(0 0 var(--orbe-halo-radio) var(--orbe-luz-escucha)); }
+  .orbe[data-estado='pensando'] .particulas__lienzo { filter: saturate(0.75) brightness(0.92) drop-shadow(0 0 var(--orbe-halo-radio) var(--orbe-luz-piensa)); }
+  .orbe[data-estado='hablando'] .particulas__lienzo { filter: brightness(calc(1.1 + var(--nivel) * var(--orbe-luz-nivel))) drop-shadow(0 0 var(--orbe-halo-radio) var(--orbe-luz-habla)); }
+}

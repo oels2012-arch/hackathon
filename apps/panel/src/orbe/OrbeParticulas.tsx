@@ -10,6 +10,14 @@
  *   se funde en ~0.7 s: nada nervioso.
  *   Micrófono abierto → partículas "prendidas" (más grandes y brillantes); silenciado → tenues.
  *   Con reduced motion no hay onda: solo cambia el brillo (CSS por data-micro + nivel de voz).
+ * T-051 · Cuatro estados que se distinguen a simple vista (pedido de Eddy):
+ *   - REPOSO → gira y respira despacio.
+ *   - ESCUCHANDO → una ola clara recorre la esfera; su altura sigue MI volumen (curva de percepción: la voz
+ *     normal ya mueve bien la ola) y la cresta se ilumina.
+ *   - PENSANDO → la esfera se tuerce en remolino, late hacia adentro (ritmo de "procesando") y una parte de las
+ *     partículas baja en espiral desde la orilla hasta el centro.
+ *   - HABLANDO → anillos desde el centro, más marcados que antes.
+ *   Brillo de fondo por estado: lo pone CSS (data-estado) con --voz, que este dibujo escribe en el botón.
  * T-048 · Entrada: con `entrada='espera'` no se dibuja nada; con 'arma' las partículas llegan en espiral desde
  *   alrededor y forman la esfera en su lugar definitivo (mientras tanto el lienzo se agranda hacia afuera, sin mover
  *   la caja del orbe), y al final abre los ojos. Es el mismo lienzo de siempre: al terminar no hay cambio de dibujo.
@@ -37,7 +45,7 @@ const RETRASO = 0.35;
 const N = 900;
 
 /** Constantes de tiempo (segundos) de la envolvente del volumen y de los cambios de onda/brillo. */
-export const SUBE_S = 0.35;
+export const SUBE_S = 0.3;
 export const BAJA_S = 0.9;
 const FUNDE_S = 0.7;
 
@@ -51,15 +59,28 @@ export function envolvente(actual: number, crudo: number, dt: number) {
   return acercar(actual, crudo, dt, crudo > actual ? SUBE_S : BAJA_S);
 }
 
+/**
+ * T-051 · Volumen crudo (0..1, lo que da el medidor) → qué tanto se mueve el orbe (0..1).
+ * Los medidores del navegador dan valores bajos con voz normal (≈0.05–0.25): con una curva de raíz la voz
+ * normal ya se ve a media altura y un grito llega al tope, sin que el silencio tiemble.
+ */
+export function nivelVoz(crudo: number) {
+  if (!(crudo > 0.008)) return 0;
+  return Math.min(1, Math.pow((crudo - 0.008) * 3.2, 0.6));
+}
+
+/** T-051 · Fracción de partículas que bajan en espiral al pensar. */
+const ESPIRAL = 0.24;
+
 function esfera(n: number) {
-  const pts: { x: number; y: number; z: number; s: number; a: number; d: number; r: number }[] = [];
+  const pts: { x: number; y: number; z: number; s: number; a: number; d: number; r: number; b: number }[] = [];
   const ga = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
     const y = 1 - (i / (n - 1)) * 2;
     const r = Math.sqrt(1 - y * y);
     const t = ga * i;
     // a/d/r: de dónde llega en la entrada (ángulo, distancia en orbes) y cuánto se tarda en salir.
-    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random(), a: Math.random() * Math.PI * 2, d: 0.62 + Math.random() * 0.42, r: Math.random() * RETRASO });
+    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random(), a: Math.random() * Math.PI * 2, d: 0.62 + Math.random() * 0.42, r: Math.random() * RETRASO, b: i % 3 });
   }
   return pts;
 }
@@ -85,12 +106,12 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
   useEffect(() => {
     const c = lienzo.current!;
     const ctx = c.getContext('2d')!;
-    const pts = esfera(chico ? 220 : N);
+    const pts = esfera(chico ? 320 : N);
     let raf = 0;
     let ang = 0;
     let energia = 0;
     // Envolventes (0..1): mi voz, la del asistente, cuánto pesa cada onda y qué tan prendido/tenue se ve.
-    let yo = 0, el = 0, ondaEl = 0, ondaYo = 0, prendido = 0, tenue = 0;
+    let yo = 0, el = 0, ondaEl = 0, ondaYo = 0, prendido = 0, tenue = 0, piensa = 0, vozCss = -1;
     // Fase propia de cada onda: avanza poco a poco (no brinca si cambia la velocidad).
     let faseEl = 0, faseYo = 0;
     let t0 = performance.now();
@@ -102,6 +123,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
     const mover = (ev: PointerEvent) => { cursor = { x: ev.clientX, y: ev.clientY }; };
     addEventListener('pointermove', mover, { passive: true });
     const boton = c.closest('button');
+    const bola = c.closest<HTMLElement>('.orbe__bola');
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
 
     const caja = c.parentElement as HTMLElement;
@@ -133,15 +155,19 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const escucha = e === 'escuchando' && mic !== 'silenciado';
       // Niveles por separado (si el volumen no trae detalle, el combinado va a quien tiene el turno).
       const total = habla || escucha ? volumen() : 0;
-      const crudoYo = escucha ? Math.min(1, (volumen.entrada?.() ?? total) * 1.6) : 0;
-      const crudoEl = habla ? Math.min(1, (volumen.salida?.() ?? total) * 1.6) : 0;
+      const crudoYo = escucha ? nivelVoz(volumen.entrada?.() ?? total) : 0;
+      const crudoEl = habla ? nivelVoz(volumen.salida?.() ?? total) : 0;
       yo = envolvente(yo, crudoYo, dt);
       el = envolvente(el, crudoEl, dt);
       ondaEl = acercar(ondaEl, habla ? 1 : 0, dt, FUNDE_S);
       ondaYo = acercar(ondaYo, escucha ? 1 : 0, dt, FUNDE_S);
       prendido = acercar(prendido, mic === 'abierto' || escucha ? 1 : 0, dt, FUNDE_S * 0.6);
       tenue = acercar(tenue, mic === 'silenciado' ? 1 : 0, dt, FUNDE_S * 0.6);
+      piensa = acercar(piensa, e === 'pensando' || e === 'conectando' ? 1 : 0, dt, FUNDE_S * 0.6);
       const vol = Math.max(yo, el);
+      // El brillo de fondo (CSS) sigue la voz: se escribe solo cuando cambia de verdad.
+      const vc = Math.round(vol * 50) / 50;
+      if (bola && vc !== vozCss) { vozCss = vc; bola.style.setProperty('--voz', String(vc)); }
       const meta = habla || escucha ? 0.1 + vol * 0.25 : e === 'pensando' ? 0.3 : 0.06;
       energia = acercar(energia, meta, dt, 0.6);
       // Apertura: el cursor encima la abre un poco; la voz la abre según qué tan fuerte se oye.
@@ -149,9 +175,9 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const metaAbre = Math.max(cerca ? 0.35 : 0, vol * 0.45);
       apertura = acercar(apertura, metaAbre, dt, 0.5);
       // Giro lento (antes casi se duplicaba con la voz).
-      ang += dt * (e === 'pensando' ? 0.9 : 0.22 + energia * 0.35);
-      faseEl += dt * (0.24 + el * 0.12); // anillos: ~1 cada 3–4 s
-      faseYo += dt * (0.3 + yo * 0.16); // ola: un poco más viva, pero lenta
+      ang += dt * (0.22 + energia * 0.35 + piensa * 1.1);
+      faseEl += dt * (0.32 + el * 0.28); // anillos: ~1 cada 2–3 s, un poco más rápido si habla fuerte
+      faseYo += dt * (0.42 + yo * 0.45); // ola: recorre la esfera en ~2 s; con voz fuerte, más viva
       const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
       const R = w * 0.5 * respira * 1.6; // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
       const cx = o + w / 2;
@@ -164,8 +190,13 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const tt = t / 1000;
       const DOS_PI = Math.PI * 2;
       // Amplitudes: base suave + volumen. Anillos ≤ ~9 % del radio; ola ≤ ~10 % de alto.
-      const aEl = 0.03 + el * 0.06;
-      const aYo = ondaYo * (0.02 + yo * 0.08);
+      // T-051 · Antes 3–9 % y 2–10 %: casi no se notaba. Ahora la ola llega a ~25 % del radio con voz fuerte.
+      const aEl = 0.05 + el * 0.12;
+      const aYo = ondaYo * (0.04 + yo * 0.21);
+      // Pensando: latido hacia adentro ~1.1 por segundo y torsión de remolino.
+      const torsion = piensa * 1.5;
+      const latidoF = tt * Math.PI * 2 * 1.1;
+      const Rs = R / 1.9; // radio de la silueta
       // Brillo: prendido = partículas más grandes y opacas; tenue = chicas y transparentes.
       const alfaK = (1 + prendido * 0.25) * (1 - tenue * 0.55);
       const tamK = (1 + prendido * 0.18) * (1 - tenue * 0.3);
@@ -190,14 +221,42 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
         const rc = Math.sqrt(x * x + y * y);
         const cresta = ondaEl > 0.01 ? ondaEl * Math.pow(0.5 + 0.5 * Math.sin(rc * 9 - faseEl * DOS_PI), 3) : 0;
         const anillo = aEl * cresta;
-        // Mi onda: ola horizontal que cruza la esfera; más alta en el ecuador, se calma en los polos.
-        if (aYo > 0.0005) y += aYo * Math.sin(x * 4.2 - faseYo * DOS_PI + p.s * 0.4) * (1 - Math.abs(p.y) * 0.6);
-        const ola = 1 + energia * 0.03 * Math.sin(tt * 1.2 + p.s * 12) + anillo;
+        // Mi onda: ola que recorre la esfera de lado a lado; más alta en el ecuador, se calma en los polos.
+        // Además de subir y bajar, la cresta se abre hacia afuera y se ilumina: se lee como ola, no como temblor.
+        let crestaYo = 0;
+        if (aYo > 0.0005) {
+          const sOla = Math.sin(x * 3.4 - faseYo * DOS_PI + p.s * 0.3);
+          const polo = 1 - Math.abs(p.y) * 0.55;
+          y += aYo * sOla * polo;
+          crestaYo = Math.max(0, sOla) * polo;
+        }
+        // Pensando: late hacia adentro (la onda viaja de la orilla al centro).
+        const latido = piensa > 0.01 ? piensa * (0.05 + 0.05 * Math.sin(latidoF + rc * 6)) : 0;
+        const ola = 1 + energia * 0.03 * Math.sin(tt * 1.2 + p.s * 12) + anillo + aYo * 0.55 * crestaYo - latido;
         // Al abrirse, cada partícula se separa del centro a su propio ritmo (no todas igual): se ve "esponjarse".
         const abreK = 1 + apertura * (0.02 + p.s * 0.05);
         const k = (R * ola * abreK) / (1.9 - z * 0.6);
         let px = cx + x * k;
         let py = cy + y * k;
+        if (torsion > 0.01) {
+          // Remolino: lo de en medio gira más que la orilla.
+          const g = torsion * (1 - Math.min(1, rc)) * (1 - Math.min(1, rc));
+          const cg = Math.cos(g), sg = Math.sin(g), qx = px - cx, qy = py - cy;
+          px = cx + qx * cg - qy * sg;
+          py = cy + qx * sg + qy * cg;
+        }
+        // Pensando: una parte de las partículas baja en espiral de la orilla al centro, una y otra vez.
+        let espiral = 0;
+        if (piensa > 0.01 && p.s < ESPIRAL) {
+          // Tres brazos: las partículas de un mismo brazo forman una curva que gira y se mete al centro.
+          const u = (tt * 0.35 + (p.s / ESPIRAL)) % 1;
+          const radio = Rs * (1.1 - 0.95 * u);
+          const th = (p.b * DOS_PI) / 3 + u * Math.PI * 2.4 + tt * 1.3;
+          const sx = cx + Math.cos(th) * radio, sy = cy + Math.sin(th) * radio;
+          px += (sx - px) * piensa;
+          py += (sy - py) * piensa;
+          espiral = piensa * Math.sin(Math.PI * u);
+        }
         const dx = px - ux, dy = py - uy;
         const d2 = dx * dx + dy * dy;
         if (d2 < alcance * alcance) {
@@ -217,10 +276,12 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
         }
         const prof = (z + 1) / 2; // 0 atrás, 1 adelante
         // La cresta del anillo se ilumina y engorda (más en la cara de enfrente): así se lee "sale del centro".
-        const luzAro = cresta * prof * (0.6 + el * 0.4);
-        ctx.globalAlpha = Math.min(1, (0.18 + prof * 0.82) * alfaK + luzAro * 0.5) * Math.min(1, k0 * 2.5);
+        const luzAro = cresta * prof * (0.6 + el * 0.4) + crestaYo * ondaYo * prof * (0.35 + yo * 0.65);
+        // Al pensar, la esfera se aparta un poco (más tenue) para que la espiral se lea.
+        const visible = espiral > 0 ? 0.45 + espiral * 0.55 : ((0.3 + prof * 0.7) * alfaK + luzAro * 0.5) * (1 - piensa * 0.45);
+        ctx.globalAlpha = Math.min(1, visible) * Math.min(1, k0 * 2.5);
         ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
-        const r = ((chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 0.4 + vol * 0.25 + abre * 0.5) * tamK * (1 + luzAro * 0.9);
+        const r = ((chico ? 0.6 : 1) + prof * (chico ? 1.05 : 1.9) + energia * 0.4 + vol * 0.3 + abre * 0.5) * tamK * (1 + luzAro * 0.9 + espiral * 0.8);
         ctx.beginPath();
         ctx.arc(px, py, r, 0, DOS_PI);
         ctx.fill();
@@ -252,7 +313,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       if (!quieto) raf = requestAnimationFrame(dibujar);
     };
     raf = requestAnimationFrame(dibujar);
-    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); };
+    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz'); };
   }, [chico, quieto, volumen]);
 
   // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel (envolvente lenta).
@@ -266,7 +327,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
     const brillar = (t: number) => {
       const dt = Math.min(0.1, Math.max(0, (t - t0) / 1000));
       t0 = t;
-      nivel = envolvente(nivel, Math.min(1, volumen() * 1.6), dt);
+      nivel = envolvente(nivel, nivelVoz(volumen()), dt);
       c.style.setProperty('--nivel', nivel.toFixed(3));
       raf = requestAnimationFrame(brillar);
     };
