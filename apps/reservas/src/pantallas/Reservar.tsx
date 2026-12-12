@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { CrearCitaEntradaEsquema, type CitaCreada, type Disponibilidad, type NegocioPublico } from '@deskathon/shared';
 import { api, FalloReserva } from '../datos/api';
 import { llaveDelIntento, type Intento, type LlavesIntento } from '../datos/llave';
-import { cuando, diaSemana, dinero, hora, mesCorto, nombreDiaCorto, numeroDia, proximosDias, fechaLarga } from '../datos/tiempo';
+import { almacenDelNavegador, guardarCita, leerCitas, type CitaGuardada } from '../datos/misCitas';
+import { siguienteDiaConLugar } from '../datos/siguienteDia';
+import { cuando, diaSemana, diaYHora, dinero, hora, mesCorto, nombreDiaCorto, numeroDia, proximosDias, fechaLarga } from '../datos/tiempo';
 import { Aviso, Cargador, Marco, Problema } from './comunes';
 
 type Paso = 'servicio' | 'persona' | 'hora' | 'datos' | 'listo';
@@ -70,6 +72,11 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
   // Llaves de intento: viven aquí (no en Datos) para sobrevivir si el cliente va "Atrás" y regresa.
   const llaves = useRef<LlavesIntento>(new Map());
   const llaveDe = useCallback((i: Intento) => llaveDelIntento(llaves.current, i), []);
+  // "Tus citas": las apartadas desde este navegador (solo id, liga, servicio y hora). Las pasadas se borran al leer.
+  const [misCitas, setMisCitas] = useState<CitaGuardada[]>(() => {
+    const alm = almacenDelNavegador();
+    return alm ? leerCitas(alm, slug) : [];
+  });
 
   const servicio = n.servicios.find((s) => s.id === servicioId) ?? null;
   const personasDelServicio = n.personas.filter((p) => n.persona_servicio.some((ps) => ps.persona_id === p.id && ps.servicio_id === servicioId));
@@ -117,6 +124,7 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
         {paso === 'servicio' && (
           <>
             <h1 id="titulo-paso" ref={titulo} tabIndex={-1} className="titulo">¿Qué {v.servicio} quieres?</h1>
+            {misCitas.length > 0 && <TusCitas citas={misCitas} zona={zona} />}
             <ul className="opciones">
               {n.servicios.map((s) => (
                 <li key={s.id}>
@@ -185,7 +193,12 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
                 setAviso({ texto });
                 ir('hora');
               }}
-              onLista={(c) => { llaves.current.clear(); setHecha(c); setAviso(null); ir('listo'); }}
+              onLista={(c) => {
+                llaves.current.clear();
+                const alm = almacenDelNavegador();
+                if (alm) setMisCitas(guardarCita(alm, slug, c));
+                setHecha(c); setAviso(null); ir('listo');
+              }}
             />
           </>
         )}
@@ -205,7 +218,8 @@ function ElegirHora(props: {
   const quienes = personaId === CUALQUIERA
     ? n.persona_servicio.filter((ps) => ps.servicio_id === servicioId).map((ps) => ps.persona_id)
     : [personaId];
-  const dias = proximosDias(zona, 7);
+  // Se buscan hasta 14 días para "siguiente día con lugar"; la tira muestra 7 (o hasta el día elegido).
+  const todos = proximosDias(zona, 14);
   const duracion = n.servicios.find((s) => s.id === servicioId)?.duracion_min ?? 0;
   // Minuto del día de "ahora + 30 min" en la zona: hoy cuenta como cerrado si ya no cabe ninguna cita.
   const [hh = 0, mm = 0] = new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -213,8 +227,11 @@ function ElegirHora(props: {
   const minutoLimiteHoy = hh * 60 + mm + 30;
   const aMin = (t: string) => { const [h = 0, m = 0] = t.split(':').map(Number); return h * 60 + m; };
   const abre = (f: string) => n.horarios.some((h) => h.dia_semana === diaSemana(f) && quienes.includes(h.persona_id)
-    && (f !== dias[0] || minutoLimiteHoy + duracion <= aMin(h.cierra)));
-  const elegido = fecha && dias.includes(fecha) && abre(fecha) ? fecha : (dias.find(abre) ?? null);
+    && (f !== todos[0] || minutoLimiteHoy + duracion <= aMin(h.cierra)));
+  const elegido = fecha && todos.includes(fecha) && abre(fecha) ? fecha : (todos.slice(0, 7).find(abre) ?? null);
+  // Si el elegido cae después del día 7, la tira se recorre para que siga visible (siempre 7 días).
+  const finTira = Math.max(7, elegido ? todos.indexOf(elegido) + 1 : 7);
+  const dias = todos.slice(finTira - 7, finTira);
 
   const [disp, setDisp] = useState<Disponibilidad | null>(null);
   const [fallo, setFallo] = useState<FalloReserva | null>(null);
@@ -239,13 +256,13 @@ function ElegirHora(props: {
     <>
       <fieldset className="dias">
         <legend className="visually-hidden">Día</legend>
-        {dias.map((f, i) => {
+        {dias.map((f) => {
           const abierto = abre(f);
           return (
             <button key={f} type="button" className="dia" aria-pressed={f === elegido} disabled={!abierto}
-              aria-label={`${i === 0 ? 'Hoy, ' : i === 1 ? 'Mañana, ' : ''}${fechaLarga(f)}${abierto ? '' : ', cerrado'}`}
+              aria-label={`${f === todos[0] ? 'Hoy, ' : f === todos[1] ? 'Mañana, ' : ''}${fechaLarga(f)}${abierto ? '' : ', cerrado'}`}
               onClick={() => setFecha(f)}>
-              <span className="dia__semana">{i === 0 ? 'Hoy' : nombreDiaCorto(f)}</span>
+              <span className="dia__semana">{f === todos[0] ? 'Hoy' : nombreDiaCorto(f)}</span>
               <span className="dia__numero">{numeroDia(f)}</span>
               <span className="dia__mes">{mesCorto(f)}</span>
             </button>
@@ -259,7 +276,14 @@ function ElegirHora(props: {
           accion={{ texto: 'Intentar de nuevo', hacer: () => setIntento((x) => x + 1) }} />
       )}
       {elegido && !fallo && !disp && <Cargador texto="Buscando horas libres…" />}
-      {elegido && disp && disp.horas.length === 0 && <p className="vacio" role="status">Ya no quedan horas este día. Prueba otro.</p>}
+      {elegido && disp && disp.horas.length === 0 && (
+        <SinHoras
+          key={`${elegido}|${servicioId}|${personaId}`}
+          buscar={() => siguienteDiaConLugar(todos, elegido, abre, async (f) =>
+            (await api.disponibilidad(slug, { servicio: servicioId, fecha: f, persona: personaId })).horas.length > 0)}
+          ir={setFecha}
+        />
+      )}
       {elegido && disp && disp.horas.length > 0 && (
         <div className="horas" role="group" aria-label={`Horas libres del ${fechaLarga(elegido)}`}>
           {[['Mañana', manana], ['Tarde', tarde]].map(([nombre, lista]) =>
@@ -278,6 +302,48 @@ function ElegirHora(props: {
         </div>
       )}
     </>
+  );
+}
+
+/** El día elegido ya no tiene horas: busca el siguiente día con lugar y ofrece un botón para ir. */
+function SinHoras({ buscar, ir }: { buscar: () => Promise<string | null>; ir: (f: string) => void }) {
+  const [siguiente, setSiguiente] = useState<string | null | undefined>(undefined);
+  const buscarRef = useRef(buscar);
+  useEffect(() => {
+    let vivo = true;
+    buscarRef.current().then((f) => { if (vivo) setSiguiente(f); }, () => { if (vivo) setSiguiente(null); });
+    return () => { vivo = false; };
+  }, []);
+  return (
+    <div className="sin-horas" role="status">
+      <p className="vacio">Ya no quedan horas este día.</p>
+      {siguiente === undefined && <Cargador texto="Buscando el siguiente día con lugar…" />}
+      {siguiente === null && <p className="vacio">Tampoco hay lugar en las próximas dos semanas.</p>}
+      {siguiente && (
+        <button type="button" className="boton boton--principal" onClick={() => ir(siguiente)}>
+          Ver el siguiente día con lugar: {fechaLarga(siguiente)}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Citas apartadas desde este navegador, cada una con su liga para cancelar. */
+function TusCitas({ citas, zona }: { citas: CitaGuardada[]; zona: string }) {
+  return (
+    <section className="tus-citas" aria-labelledby="tus-citas-titulo">
+      <h2 id="tus-citas-titulo" className="tus-citas__titulo">Tus citas</h2>
+      <ul className="tus-citas__lista">
+        {citas.map((c) => (
+          <li key={c.id} className="tus-citas__cita">
+            <span className="tus-citas__que">{c.servicio}, {diaYHora(c.inicio, zona)}</span>
+            <a className="tus-citas__cancelar" href={`/cancelar/${encodeURIComponent(c.token)}`}
+              aria-label={`Ver o cancelar: ${c.servicio}, ${diaYHora(c.inicio, zona)}`}>Ver o cancelar</a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -376,7 +442,7 @@ function Listo({ c, zona, tituloRef, vocabPersona }: { c: CitaCreada; zona: stri
       </dl>
       <div className="cancelar-liga">
         <p className="cancelar-liga__titulo">¿Se te complica? Cancela aquí</p>
-        <p className="cancelar-liga__nota">Guarda esta liga: solo la verás ahora.</p>
+        <p className="cancelar-liga__nota">Guarda esta liga. En este celular también queda en «Tus citas».</p>
         <a className="cancelar-liga__url" href={liga}>{liga}</a>
         <button type="button" className="boton boton--chico" onClick={copiar}>{copiada ? 'Liga copiada' : 'Copiar liga'}</button>
         <p className="visually-hidden" aria-live="polite">{copiada ? 'Liga copiada' : ''}</p>

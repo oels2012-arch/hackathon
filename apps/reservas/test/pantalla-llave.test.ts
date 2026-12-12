@@ -1,8 +1,8 @@
 // T-020 · Pantalla de reservas (apps/reservas): la llave del intento se reusa en el reintento y cambia si
-// cambian servicio, persona u hora. Vive aquí porque apps/reservas no tiene corredor de pruebas (init.sh la corre).
+// cambian servicio, persona u hora.
 import { describe, expect, it } from 'vitest';
 import { CrearCitaEntradaEsquema } from '@deskathon/shared';
-import { llaveDelIntento, type Intento, type LlavesIntento } from '../../../reservas/src/datos/llave';
+import { llaveDelIntento, type Intento, type LlavesIntento } from '../src/datos/llave';
 
 const base: Intento = { servicio_id: '40000000-0000-4000-8000-000000000001', persona_id: null, inicio: '2099-01-05T16:00:00.000Z' };
 

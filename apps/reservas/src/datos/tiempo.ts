@@ -48,3 +48,10 @@ export function cuando(instante: string, zona: string): string {
 export function dinero(centavos: number, moneda = 'MXN'): string {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: centavos % 100 ? 2 : 0 }).format(centavos / 100);
 }
+
+/** "lunes 14 a las 11:15 a.m." (día de la semana + número, en la zona del negocio). */
+export function diaYHora(instante: string, zona: string): string {
+  const f = diaEnZona(new Date(instante), zona);
+  const h = hora(instante, zona);
+  return `${cal(f, { weekday: 'long' })} ${numeroDia(f)} ${h.startsWith('1:') ? 'a la' : 'a las'} ${h}`;
+}

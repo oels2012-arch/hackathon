@@ -79,6 +79,17 @@ export type CitaCreada = z.infer<typeof CitaCreadaEsquema>;
 export const CitaCanceladaEsquema = z.object({ ok: z.literal(true), estado: z.literal('cancelada') });
 export type CitaCancelada = z.infer<typeof CitaCanceladaEsquema>;
 
+// GET /citas/cancelar/:token (liga): lo que el cliente ve ANTES de confirmar. Solo esto; nunca datos del cliente.
+// Objeto estricto: si la API intentara mandar un campo de más (teléfono, nombre del cliente), la salida no valida.
+export const CitaPublicaEsquema = z.strictObject({
+  negocio: z.strictObject({ nombre: z.string(), zona_horaria: z.string() }),
+  servicio: z.string(),
+  persona: z.string(),
+  inicio: InstanteEsquema,
+  estado: z.enum(['confirmada', 'cancelada', 'atendida', 'no_vino']),
+});
+export type CitaPublica = z.infer<typeof CitaPublicaEsquema>;
+
 // GET /citas?desde=&hasta= (dueño, R17)
 export const AgendaEntradaEsquema = z
   .object({ desde: InstanteEsquema, hasta: InstanteEsquema })

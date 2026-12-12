@@ -17,7 +17,7 @@ import {
 } from './panel';
 import {
   AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
-  DisponibilidadEntradaEsquema, DisponibilidadEsquema,
+  DisponibilidadEntradaEsquema, DisponibilidadEsquema, CitaPublicaEsquema,
 } from './reservas';
 import {
   AnotadoEsquema, AnotarListaEsperaEntradaEsquema, AvisosHuecosEsquema, ListaEsperaEsquema, OfertaPublicaEsquema,
@@ -86,6 +86,7 @@ export const RUTAS = {
   // ── Reservas (Diego, T-020) ────────────────────────────────────────────────
   disponibilidad: { metodo: 'GET', ruta: '/negocios/:slug/disponibilidad', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'Huecos libres por servicio, persona y día.', parametros: SlugParam, entrada: DisponibilidadEntradaEsquema, salida: DisponibilidadEsquema },
   crearCita: { metodo: 'POST', ruta: '/negocios/:slug/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente final aparta una cita (sin traslapes).', parametros: SlugParam, entrada: CrearCitaEntradaEsquema, salida: CitaCreadaEsquema },
+  verCitaConLiga: { metodo: 'GET', ruta: '/citas/cancelar/:token', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente ve su cita (negocio, servicio, persona, hora y estado) antes de cancelar; nunca datos del cliente.', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), salida: CitaPublicaEsquema },
   cancelarCitaConLiga: { metodo: 'POST', ruta: '/citas/cancelar/:token', cajon: 'reservas', dueno: 'Diego', acceso: 'publico', descripcion: 'El cliente cancela con su liga privada; avisa al llenahuecos sin esperar.', parametros: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) }), salida: CitaCanceladaEsquema },
   cancelarCita: { metodo: 'POST', ruta: '/citas/:id/cancelar', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'El dueño cancela una cita de su negocio; avisa al llenahuecos sin esperar a la IA.', parametros: IdParam, salida: CitaCanceladaEsquema },
   listarCitas: { metodo: 'GET', ruta: '/citas', cajon: 'reservas', dueno: 'Diego', acceso: 'dueno', descripcion: 'Citas del negocio de la sesión.', entrada: AgendaEntradaEsquema, salida: AgendaEsquema },
