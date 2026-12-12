@@ -15,11 +15,10 @@ import {
   type CitaCancelada, type CrearCitaEntrada, type NegocioPublico,
 } from '@deskathon/shared';
 import {
-  enSegundoPlano, FalloApi, porNegocio, puertosDe, requiereSesion, sinSesion, validar, validarCuerpo, validarSalida,
+  enSegundoPlano, esSesionDemo, FalloApi, porNegocio, puertosDe, requiereSesion, sinSesion, validar, validarCuerpo, validarSalida,
   type Entorno, type Fila,
 } from '../base';
 import { horasLibres } from './horas';
-import { SLUG_DEMO } from '../base/rutas';
 import { alCancelar, type CitaCanceladaEvento } from './eventos';
 
 /** R4: lo más pronto que alguien puede reservar desde la liga pública. */
@@ -184,7 +183,7 @@ reservas.post('/citas/cancelar/:token', async (c) => {
 // R17: agenda por rango, con cliente, persona y servicio.
 reservas.get('/citas', requiereSesion, async (c) => {
   const q = validar(AgendaEntradaEsquema, c.req.query());
-  const [filas = [], neg = []] = await porNegocio(c, (sql) => [sql`
+  const [filas = []] = await porNegocio(c, (sql) => [sql`
     select c.id, c.inicio, c.fin, c.estado, c.origen, c.precio_centavos,
            p.id as p_id, p.nombre as p_nombre, s.id as s_id, s.nombre as s_nombre,
            cl.id as cl_id, cl.nombre as cl_nombre, cl.telefono as cl_telefono
@@ -193,10 +192,9 @@ reservas.get('/citas', requiereSesion, async (c) => {
       join servicio s on s.id = c.servicio_id
       join cliente cl on cl.id = c.cliente_id
      where c.inicio < ${q.hasta} and c.fin > ${q.desde}
-     order by c.inicio, c.id`,
-    sql`select slug from negocio where id = ${c.get('negocioId')}`]);
+     order by c.inicio, c.id`]);
   // La sesión de demostración (pública con DEMO=1) nunca recibe teléfonos de clientes: se ven en la pestaña Red.
-  const ocultarTel = c.env.DEMO === '1' && neg[0]?.slug === SLUG_DEMO;
+  const ocultarTel = await esSesionDemo(c);
   return c.json(validarSalida(AgendaEsquema, {
     citas: filas.map((f) => ({
       id: f.id, inicio: iso(f.inicio), fin: iso(f.fin), estado: f.estado, origen: f.origen, precio_centavos: f.precio_centavos,

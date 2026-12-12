@@ -16,7 +16,7 @@ import {
   type AvisoHueco,
 } from '@deskathon/shared';
 import {
-  enSegundoPlano, FalloApi, porNegocio, puertosDe, registrarEn, requiereSesion, sinSesion, validar, validarCuerpo,
+  contactoDemo, enSegundoPlano, esSesionDemo, FalloApi, porNegocio, puertosDe, registrarEn, requiereSesion, sinSesion, validar, validarCuerpo,
   validarSalida, type Entorno, type Fila, type SqlTx,
 } from '../base';
 import { aAvisos, leerAvisos, ligaDemo, proponerPara, proponerSiguiente, vencer } from './flujo';
@@ -226,11 +226,12 @@ llenahuecos.get('/lista-espera', requiereSesion, async (c) => {
          where l.estado = 'activa'
          order by l.creado, l.id`,
   ]);
+  const demo = await esSesionDemo(c); // la sesión de demostración no recibe teléfonos
   return c.json(validarSalida(ListaEsperaEsquema, {
     lista: filas.map((f) => ({
       id: f.id, dias_semana: (f.dias_semana as unknown[]).map(Number), hora_desde: f.hora_desde, hora_hasta: f.hora_hasta,
       hasta_fecha: f.hasta_fecha ?? null, estado: f.estado, creado: iso(f.creado),
-      cliente: { id: f.k_id, nombre: f.k_nombre, telefono: f.k_tel ?? null },
+      cliente: { id: f.k_id, nombre: f.k_nombre, telefono: contactoDemo(demo, f.k_tel) },
       servicio: { id: f.s_id, nombre: f.s_nombre },
       persona: f.p_id ? { id: f.p_id, nombre: f.p_nombre } : null,
     })),

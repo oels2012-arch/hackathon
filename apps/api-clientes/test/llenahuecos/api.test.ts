@@ -321,7 +321,8 @@ describe('lista de espera', () => {
     expect(r.status).toBe(201);
     const { id } = AnotadoEsquema.parse(await r.json());
     let l = ListaEsperaEsquema.parse(await (await ver('/lista-espera')).json());
-    expect(l.lista.find((x) => x.id === id)).toMatchObject({ cliente: { nombre: 'Del Dueño', telefono: '3300009901' }, persona: null, hora_desde: '09:00', estado: 'activa' });
+    // El Güero con DEMO=1 es la sesión de demostración: no recibe teléfonos (T-022; con DEMO=0 sí, ver test/demo-contacto.test.ts).
+    expect(l.lista.find((x) => x.id === id)).toMatchObject({ cliente: { nombre: 'Del Dueño', telefono: null }, persona: null, hora_desde: '09:00', estado: 'activa' });
     const del = await pedir(`/lista-espera?id=${id}`, conCuerpo('DELETE', undefined, A));
     expect(del.status).toBe(200);
     l = ListaEsperaEsquema.parse(await (await ver('/lista-espera')).json());

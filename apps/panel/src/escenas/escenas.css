@@ -119,13 +119,14 @@
   clip-path: inset(1px var(--esp-1) round var(--radio-s));
 }
 .dia__texto { font-size: var(--texto-s); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-/* T-022: cita nueva que llegó desde la página del negocio. */
-.dia__bloque--web { box-shadow: inset 0.3rem 0 0 var(--p), inset 0 0 0 2px var(--color-acento); }
+/* T-022: cita nueva que llegó desde la página del negocio: aro verde del acento. */
+:root { --aro-web: 3px; }
+.dia__bloque--web { box-shadow: inset 0.3rem 0 0 var(--p), inset 0 0 0 var(--aro-web) var(--color-acento); }
 .dia__web { color: var(--color-acento); font-weight: var(--peso-fuerte); }
 /* En el teléfono la columna es angosta: solo "Nueva" (el aro verde y el título dicen el resto). */
 .dia__desde { display: none; }
 @media (min-width: 48rem) { .dia__desde { display: inline; } }
-.semana__bloque--web { box-shadow: inset 0 0 0 3px var(--color-acento); }
+.semana__bloque--web { box-shadow: inset 0 0 0 var(--aro-web) var(--color-acento); }
 .dia__bloque--nuevo, .dia__bloque--mueve {
   clip-path: none; border-radius: var(--radio-s); font-weight: var(--peso-fuerte);
   background: color-mix(in oklab, var(--p) 45%, var(--color-superficie)); box-shadow: inset 0.35rem 0 0 var(--p);
