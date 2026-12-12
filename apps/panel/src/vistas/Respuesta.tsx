@@ -18,8 +18,12 @@
  *   - Tocar un día abre sus citas (hora → cliente → servicio → persona); tocar una barra abre su ficha.
  *   - Mientras el asistente habla (`hablando` + `dicho`), se resalta lo que está explicando (explicando.ts):
  *     data-explicando = frase | dato | grafico, y el elemento que nombra se enciende.
+ *
+ * 12 dic · El orbe EXPLICA (pendiente 4 de Eddy): mientras habla, el orbe se hace chico, vuela y se queda AL LADO de
+ *   lo que está explicando (frase → dato → cada elemento que nombra), lo "selecciona" con el color de la sección y,
+ *   al terminar, regresa a su lugar. Lo que dice aparece abajo palabra por palabra (Karaoke).
  */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { RespuestaCompleta } from '../datos/esquemas';
 import type { Datos } from '../datos/ejemplo';
 import { Cifra } from '../graficas/Cifra';
@@ -33,8 +37,10 @@ import { useSinMovimiento } from '../graficas/movimiento';
 import { TextoArmado } from '../escenas/textoArmado';
 import { mayuscula, numero, palabras } from '../palabras';
 import { citasDeUnDia, entidadDeTexto, esSerieDeTiempo, fechasDeSerie, fichaDe } from './detalle';
-import { useExplicando } from './explicando';
+import { etiquetasDichas, useExplicando, type Explicando } from './explicando';
 import { FichaPlana, FichaViva, TablaViva } from './TablaViva';
+import { Karaoke } from './Karaoke';
+import { acompanar, regresarOrbe } from '../orbe/vuelo';
 import './datosVivos.css';
 
 interface Props {
@@ -112,11 +118,29 @@ export function Respuesta(props: Props) {
   const protagonista = puntos.length
     ? (puntos.find((p) => p.resaltar) ?? [...puntos].sort((a, b) => b.valor - a.valor)[0])?.etiqueta
     : etiquetas[0];
-  const explicando = useExplicando(Boolean(props.hablando) && fase === 'entra', {
+  const porTiempo = useExplicando(Boolean(props.hablando) && fase === 'entra', {
     conDato: r.tipo === 'cifra' || (r.tipo === 'grafica' && Boolean(r.datos.destacado)),
     etiquetas, dicho: props.dicho ?? '', protagonista,
   });
+  // 12 dic · En cuanto el karaoke DICE el nombre de algo del gráfico, el orbe va ahí (va al ritmo de las palabras).
+  const [dichoHasta, setDichoHasta] = useState('');
+  const nombrada = useMemo(() => {
+    if (!dichoHasta || !etiquetas.length) return undefined;
+    const t = dichoHasta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    // La última que nombró: la que aparece más tarde en lo dicho.
+    const dichas = etiquetasDichas(dichoHasta, etiquetas);
+    let mejor: string | undefined, pos = -1;
+    for (const e of dichas) {
+      const clave = e.replace(/\s*\([^)]*\)\s*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const i = t.lastIndexOf(clave.split(' ')[0]!);
+      if (i > pos) { pos = i; mejor = e; }
+    }
+    return mejor;
+  }, [dichoHasta, etiquetas.join('¦')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const explicando: Explicando | null = porTiempo && nombrada ? { parte: 'grafico', foco: nombrada } : porTiempo;
   const foco = explicando?.parte === 'grafico' ? explicando.foco : undefined;
+  const seccion = useRef<HTMLElement>(null);
+  useOrbeExplica(seccion, explicando);
 
   // El título espera a la pregunta; la frase, al título; el gráfico, a la frase (ritmo medio, sin huecos largos).
   const tTitulo = Math.min(T.titulo + palabrasDe(pregunta) * 0.025, 0.3);
@@ -139,6 +163,7 @@ export function Respuesta(props: Props) {
 
   return (
     <section
+      ref={seccion}
       key={`${pregunta}|${r.titulo}`}
       className="vista vista--respuesta"
       data-tono={r.tono ?? 'espera'}
@@ -249,6 +274,87 @@ export function Respuesta(props: Props) {
           ))}
         </ul>
       )}
+      <Karaoke texto={props.dicho ?? ''} activo={Boolean(props.hablando) && fase === 'entra'} tono={r.tono} onAvance={setDichoHasta} />
     </section>
   );
+}
+
+/** Lo que se está explicando (para que el orbe se ponga a su lado) y si va arriba (columnas) o a un lado. */
+function destinoExplicado(sec: HTMLElement, e: Explicando): { el: Element; arriba: boolean } | null {
+  const de = (el: Element | null, arriba = false) => (el ? { el, arriba } : null);
+  const q = (sel: string) => sec.querySelector(sel);
+  if (e.parte === 'frase') return de(q('.respuesta__frase'));
+  if (e.parte === 'dato') return de(q('.respuesta__dato .cifra__valor') ?? q('.respuesta__dato'));
+  // Gráfico: el elemento que nombra (columna → su cifra de arriba; barra/fila → la fila) o, si no, la gráfica entera.
+  const marcado = q('.es-explica') ?? q('.tabla-viva__fila.es-foco') ?? q('.ficha-plana__dato.es-foco');
+  if (marcado) {
+    const columna = marcado.querySelector('.columnas__valor:not(:empty)') ?? marcado.querySelector('.columnas__barra');
+    return columna ? de(columna, true) : de(marcado);
+  }
+  return de(q('.respuesta__grafica > :not(.respuesta__destacado)') ?? q('.tabla-viva') ?? q('.ficha-plana'));
+}
+
+/**
+ * El rectángulo de lo que se ve: en textos centrados, solo su PRIMER renglón (así el orbe se pega a donde empieza el
+ * texto y no al borde de la caja, que en celular ocupa todo el ancho).
+ */
+function rectDeTexto(el: Element): DOMRect {
+  const caja = el.getBoundingClientRect();
+  const rg = document.createRange();
+  rg.selectNodeContents(el);
+  const rs = [...rg.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  if (!rs.length) return caja;
+  const top = Math.min(...rs.map((r) => r.top));
+  const linea = rs.filter((r) => r.top < top + rs[0]!.height * 0.6);
+  const left = Math.min(...linea.map((r) => r.left));
+  const right = Math.max(...linea.map((r) => r.right));
+  const bottom = Math.max(...linea.map((r) => r.bottom));
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+/** Mientras explica, el orbe acompaña lo que dice; si se mueve la pantalla, lo sigue; al terminar, regresa. */
+function useOrbeExplica(seccion: RefObject<HTMLElement | null>, e: Explicando | null) {
+  const clave = e ? `${e.parte}|${e.foco ?? ''}` : '';
+  const fuera = useRef(false);
+  useEffect(() => {
+    const sec = seccion.current;
+    if (!sec || !e) {
+      if (fuera.current) { fuera.current = false; void regresarOrbe(); }
+      return;
+    }
+    let destino: Element | null = null;
+    let arriba = false;
+    let raf = 0;
+    const ir = () => {
+      if (!destino) return;
+      const tinte = getComputedStyle(sec).getPropertyValue('--tono').trim() || undefined;
+      fuera.current = true;
+      void acompanar(rectDeTexto(destino), tinte, arriba);
+    };
+    // Espera un cuadro: el elemento recién marcado ya tiene su clase (es-explica) y su lugar.
+    raf = requestAnimationFrame(() => {
+      const d = destinoExplicado(sec, e);
+      if (!d) return;
+      destino = d.el; arriba = d.arriba;
+      const r = destino.getBoundingClientRect();
+      const pie = document.querySelector('.pie')?.getBoundingClientRect().top ?? innerHeight;
+      if (r.top < 0 || r.bottom > pie) {
+        destino.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        setTimeout(ir, 380);
+      } else ir();
+    });
+    // Si la pantalla se desplaza o cambia de tamaño, el orbe se recoloca junto al mismo elemento.
+    let pendiente = 0;
+    const seguir = () => { cancelAnimationFrame(pendiente); pendiente = requestAnimationFrame(ir); };
+    addEventListener('scroll', seguir, { capture: true, passive: true });
+    addEventListener('resize', seguir, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf); cancelAnimationFrame(pendiente);
+      removeEventListener('scroll', seguir, { capture: true });
+      removeEventListener('resize', seguir);
+    };
+  }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Si la respuesta se va mientras el orbe estaba fuera, regresa.
+  useEffect(() => () => { if (fuera.current) void regresarOrbe(); }, []);
 }

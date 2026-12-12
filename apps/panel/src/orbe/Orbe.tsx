@@ -9,17 +9,20 @@
  *   misma etiqueta va en su línea, a la derecha del orbe.
  * - Obedece los vuelos de vuelo.ts: va hasta algo de la pantalla, lo señala y regresa.
  */
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { animate } from 'motion';
 import '../estilo/escenario.css';
+import './orbe.css';
 import type { EstadoAsistente } from '../asistente/useAsistente';
 import type { IdSeccion, Seccion } from '../app/secciones';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { OrbeParticulas } from './OrbeParticulas';
 import { MenuCircular } from './MenuCircular';
 import { PreguntasRotan } from './PreguntasRotan';
-import { alPedirVuelo } from './vuelo';
+import { alPedirVuelo, puntoJunto } from './vuelo';
+import { useEnsayoHabla, volumenDeEnsayo } from './ensayo';
 import { desbloquearAudio } from '../voz/desbloquear';
-import { useMicro, type Volumen } from '../voz/micro';
+import { conDetalle, useMicro, type Volumen } from '../voz/micro';
 
 interface Props {
   estado: EstadoAsistente;
@@ -56,8 +59,12 @@ const AYUDA: Record<EstadoAsistente, string> = {
 
 const ESCALA_VUELO = 0.42;
 const TAM_VUELO = 64;
+/** 12 dic · Tamaño del orbe cuando acompaña un dato (px): chico, para no tapar nada. */
+const TAM_JUNTO = { movil: 44, escritorio: 58 } as const;
+/** Resorte del vuelo: llega en ~0.55 s, con un rebote mínimo; si cambia de destino a medio camino, conserva la velocidad. */
+const RESORTE = { type: 'spring', visualDuration: 0.55, bounce: 0.18 } as const;
 
-export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas, entrada }: Props) {
+export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volumenReal, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas, entrada }: Props) {
   const conMenu = !!secciones?.length;
   const grande = modo === 'grande';
   const dock = modo === 'dock';
@@ -69,31 +76,62 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   const botonMenu = useRef<HTMLButtonElement>(null);
   const cuerpo = useRef<HTMLSpanElement>(null);
   const quieto = useSinMovimiento();
+  // Ensayo (solo desarrollo): el orbe habla con un volumen sintético.
+  const ensayo = useEnsayoHabla();
+  const estado: EstadoAsistente = ensayo ? 'hablando' : estadoReal;
+  // Volumen estable (no reinicia el dibujo): lee del real o del ensayo según toque.
+  const volRef = useRef<Volumen>(volumenReal);
+  volRef.current = ensayo ? conDetalle(volumenDeEnsayo, () => 0, volumenDeEnsayo) : volumenReal;
+  const volumen = useMemo<Volumen>(() => conDetalle(
+    () => volRef.current(),
+    () => volRef.current.entrada?.() ?? 0,
+    () => volRef.current.salida?.() ?? volRef.current(),
+  ), []);
   const ocupado = estado === 'pensando' || estado === 'conectando';
 
-  // Vuelos: el orbe se mueve con transform (no cambia el lugar de nada más en la pantalla).
-  useEffect(() => alPedirVuelo(({ rect, listo }) => {
+  // Vuelos: el orbe se mueve con transform (no cambia el lugar de nada más en la pantalla). 12 dic · con resorte (motion):
+  // se hace chico, cruza la pantalla, se queda AL LADO del dato que explica y lo "selecciona" con el color de la sección.
+  const pos = useRef({ x: 0, y: 0, s: 1 });
+  useEffect(() => alPedirVuelo(({ rect, listo, opciones }) => {
     const el = cuerpo.current;
-    setSenal(rect);
+    const junto = Boolean(opciones?.junto);
+    setSenal(junto ? null : rect);
     if (!el || quieto) { listo(); return; }
+    // Si el vuelo se interrumpe con otro, el aviso de "llegué" sale igual (a más tardar en 1.2 s).
     let hecho = false;
-    const fin = () => { if (!hecho) { hecho = true; el.removeEventListener('transitionend', fin); listo(); } };
-    el.addEventListener('transitionend', fin);
-    setTimeout(fin, 1200); // por si el navegador no avisa
-    if (!rect) { el.style.transform = ''; delete el.dataset.vuela; return; }
-    const r = el.getBoundingClientRect();
-    const actual = el.style.transform ? new DOMMatrix(getComputedStyle(el).transform) : new DOMMatrix();
-    const cx = r.left + r.width / 2 - actual.m41;
-    const cy = r.top + r.height / 2 - actual.m42;
-    // El orbe grande se encoge al volar; el del dock vuela de su tamaño.
-    const base = r.width / (actual.a || 1);
-    const escala = Math.min(1, Math.max(ESCALA_VUELO, TAM_VUELO / base));
-    const lado = base * escala;
-    // Se para justo arriba a la izquierda del destino, sin salirse de la pantalla.
-    const x = Math.min(innerWidth - lado / 2, Math.max(lado / 2, rect.left - lado * 0.15));
-    const y = Math.min(innerHeight - lado / 2, Math.max(lado / 2, rect.top - lado * 0.15));
+    const fin = () => { if (!hecho) { hecho = true; listo(); } };
+    setTimeout(fin, 1200);
+    if (!rect) {
+      delete el.dataset.junto;
+      el.style.removeProperty('--orbe-tinte');
+      pos.current = { x: 0, y: 0, s: 1 };
+      void animate(el, { x: 0, y: 0, scale: 1 }, RESORTE).then(() => { if (pos.current.s === 1 && !pos.current.x) delete el.dataset.vuela; fin(); });
+      return;
+    }
+    // Centro "de casa" y su lado real: se miden en el botón (no se mueve), así no importa si va a medio vuelo.
+    const r = (el.parentElement ?? el).getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const base = r.width;
+    let x: number, y: number, escala: number;
+    if (junto) {
+      const tam = innerWidth < 700 ? TAM_JUNTO.movil : TAM_JUNTO.escritorio;
+      escala = Math.min(1, tam / base);
+      const p = puntoJunto(rect, base * escala, { w: innerWidth, h: innerHeight }, 10, opciones?.arriba);
+      ({ x, y } = p);
+      if (p.lado) escala = p.lado / base;
+      el.dataset.junto = '';
+      if (opciones?.tinte) el.style.setProperty('--orbe-tinte', opciones.tinte);
+    } else {
+      // El orbe grande se encoge al volar; el del dock vuela de su tamaño. Se para arriba a la izquierda del destino.
+      escala = Math.min(1, Math.max(ESCALA_VUELO, TAM_VUELO / base));
+      const lado = base * escala;
+      x = Math.min(innerWidth - lado / 2, Math.max(lado / 2, rect.left - lado * 0.15));
+      y = Math.min(innerHeight - lado / 2, Math.max(lado / 2, rect.top - lado * 0.15));
+    }
     el.dataset.vuela = '';
-    el.style.transform = `translate(${x - cx}px, ${y - cy}px) scale(${escala})`;
+    pos.current = { x: x - cx, y: y - cy, s: escala };
+    void animate(el, { x: x - cx, y: y - cy, scale: escala }, RESORTE).then(fin);
   }), [quieto]);
 
   const cerrarMenu = useCallback((devolverFoco: boolean) => {

@@ -1,0 +1,42 @@
+/* 12 dic · Karaoke: lo que dice el asistente, palabra por palabra. Sin caja: solo letras, encima del pie. */
+.karaoke {
+  position: fixed; left: 0; right: 0; z-index: 30; pointer-events: none;
+  bottom: calc(var(--alto-pie, 0px) + var(--barra-movil, 0px) + env(safe-area-inset-bottom) + var(--esp-2));
+  display: flex; justify-content: center; padding-inline: var(--esp-4);
+}
+.karaoke__frase {
+  margin: 0; max-width: 40rem; text-align: center; text-wrap: balance;
+  font-family: var(--letra-texto); font-size: var(--texto-l); font-weight: var(--peso-fuerte); line-height: 1.25;
+  color: var(--color-texto);
+  /* Legible aunque pase algo detrás: un halo del color del fondo pegado a cada letra (no es una caja). */
+  text-shadow: 0 0 0.35em var(--color-fondo), 0 0 0.8em var(--color-fondo);
+}
+@media (min-width: 700px) { .karaoke__frase { font-size: var(--texto-xl); max-width: 46rem; } }
+
+.karaoke__palabra { display: inline-block; margin-inline: 0.14em; transition: color var(--dur-media) var(--curva-entra); }
+.karaoke__palabra.es-falta { opacity: 0; }
+.karaoke__palabra:is(.es-dicha, .es-ahora) { animation: karaoke-entra var(--dur-media) var(--curva-entra) both; }
+.karaoke__palabra.es-ahora {
+  color: var(--karaoke-tono);
+  text-shadow: 0 0 0.35em var(--color-fondo), var(--brillo-dato);
+}
+@keyframes karaoke-entra { from { opacity: 0; transform: translateY(0.35em) scale(0.92); } }
+
+.karaoke[data-sale] { animation: karaoke-sale var(--dur-media) var(--curva-sale) 1s both; }
+@keyframes karaoke-sale { to { opacity: 0; transform: translateY(0.3em); } }
+
+/* En la línea del orbe del pie: en su lugar, alineado a la izquierda, sin flotar. */
+.karaoke--linea { position: static; display: block; padding: 0; width: 100%; }
+.karaoke--linea .karaoke__frase { text-wrap: wrap; text-align: left; max-width: none; font-size: var(--texto-l); text-shadow: none; }
+.karaoke--linea .karaoke__palabra { margin-inline: 0 0.28em; }
+.karaoke--linea .karaoke__palabra.es-ahora { text-shadow: var(--brillo-dato); }
+
+/* El orbe del pie no repite el texto mientras el karaoke lo muestra: queda solo para el lector de pantalla. */
+.panel:has(.karaoke) .orbe--dock :is(.orbe__dicho, .preguntas) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .karaoke__palabra, .karaoke[data-sale] { animation: none !important; }
+  .karaoke__palabra.es-falta { opacity: 1; }
+}
