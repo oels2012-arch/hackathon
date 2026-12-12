@@ -2,6 +2,9 @@
 // El único botón de la web: "Pruébalo gratis" → producto en versión gratis. Vive en la portada y en el cierre.
 // v5 (Eddy): ámbar encendido (familia miel del logo) con texto tinta (8.7:1), halo que late, y responde:
 // se acerca al puntero (magnético, en lib/movimiento.ts), se hunde al presionar y la flecha avanza.
+// v10 (Eddy: "muy plano, muy sobrio"): volumen con un solo tono (filo de luz arriba, sombra ámbar abajo, borde del
+// mismo ámbar más oscuro), grano finísimo por dentro y un destello blanco que barre en diagonal: al pasar el cursor
+// o con foco, y uno suave cada ~5 s en reposo. Con "reducir movimiento": sin barridas.
 import { boton } from "../contenido";
 interface Props {
   class?: string;
@@ -9,6 +12,7 @@ interface Props {
 const { class: clase = "" } = Astro.props;
 ---
 <a class:list={["boton", clase]} href={boton.url} data-boton>
+  <span class="boton__brillo" aria-hidden="true"></span>
   <span class="boton__texto" data-boton-texto>{boton.texto}</span>
   <svg class="boton__flecha" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
     fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -25,33 +29,78 @@ const { class: clase = "" } = Astro.props;
     gap: var(--e-3);
     min-height: 3.6rem;
     padding: 0.9em 1.7em;
-    background: var(--ambar);
+    /* v10: grano finísimo encima del ámbar (un solo tono) */
+    background: var(--boton-grano), var(--ambar);
+    background-size: 160px 160px;
     color: var(--tinta);
     font-family: var(--letra);
     font-weight: var(--peso-portada);
     font-size: clamp(1.1rem, 2.2vw, 1.3rem);
     letter-spacing: -0.015em;
     text-decoration: none;
+    border: 1.5px solid var(--boton-borde);
     border-radius: var(--r-pastilla);
-    box-shadow: 0 0.5rem 1.6rem -0.4rem var(--ambar-brillo), inset 0 -3px 0 color-mix(in oklch, var(--miel) 35%, transparent);
-    transition: background-color var(--dur-rapida) var(--curva), box-shadow var(--dur-media) var(--curva), scale var(--dur-rapida) var(--curva);
+    /* v10: relieve = filo de luz arriba + sombra de color abajo (interiores) + sombra ámbar afuera */
+    box-shadow: var(--boton-sombra), inset 0 2px 0 var(--boton-luz), inset 0 -4px 0 var(--boton-sombra-baja);
+    transition: background-color var(--dur-rapida) var(--curva), box-shadow var(--dur-media) var(--curva),
+      scale var(--dur-rapida) var(--curva), translate var(--dur-rapida) var(--curva);
     white-space: nowrap;
     touch-action: manipulation;
   }
-  .boton__texto { position: relative; }
+  .boton__texto { position: relative; z-index: 1; }
   .boton__flecha {
     position: relative;
+    z-index: 1;
     width: 1.15em;
     height: 1.15em;
     transition: transform var(--dur-media) var(--curva);
   }
+  /* v10: capa recortada a la pastilla donde barre el destello (el halo de afuera no se recorta) */
+  .boton__brillo {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .boton__brillo::before {
+    content: "";
+    position: absolute;
+    inset: -20% auto -20% 0;
+    width: 45%;
+    background: linear-gradient(100deg, transparent 0%, var(--boton-destello) 50%, transparent 100%);
+    transform: translateX(-130%) skewX(-18deg);
+    opacity: 0;
+  }
+  :global(html.mov) .boton__brillo::before {
+    animation: boton-reposo var(--boton-destello-cada) 2.4s var(--curva-suave) infinite;
+  }
+  :global(html.mov) .boton:hover .boton__brillo::before,
+  :global(html.mov) .boton:focus-visible .boton__brillo::before {
+    animation: boton-barre var(--boton-destello-dur) var(--curva-suave) 1 both;
+  }
+  @keyframes boton-barre {
+    from { transform: translateX(-130%) skewX(-18deg); opacity: 1; }
+    to { transform: translateX(260%) skewX(-18deg); opacity: 1; }
+  }
+  /* en reposo: una barrida suave (más tenue) y luego nada hasta la siguiente vuelta */
+  @keyframes boton-reposo {
+    0% { transform: translateX(-130%) skewX(-18deg); opacity: 0.55; }
+    22% { transform: translateX(260%) skewX(-18deg); opacity: 0.55; }
+    22.01%, 100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+  }
   .boton:hover {
-    background: var(--ambar-fuerte);
-    box-shadow: 0 0.9rem 2.4rem -0.4rem var(--ambar-brillo), inset 0 -3px 0 color-mix(in oklch, var(--miel) 45%, transparent);
+    background-color: var(--ambar-fuerte);
+    box-shadow: var(--boton-sombra-hover), inset 0 2px 0 var(--boton-luz), inset 0 -4px 0 var(--boton-sombra-baja);
   }
   .boton:hover .boton__flecha,
   .boton:focus-visible .boton__flecha { transform: translateX(0.3em); }
-  .boton:active { scale: 0.95; background: var(--ambar-fuerte); }
+  /* se hunde al presionar: baja un poco, se achica y el relieve se aplana */
+  .boton:active {
+    scale: 0.96;
+    translate: 0 var(--boton-hundido);
+    box-shadow: 0 0.3rem 0.8rem -0.4rem var(--boton-sombra-baja), inset 0 2px 3px var(--boton-sombra-baja), inset 0 -1px 0 var(--boton-luz);
+  }
   .boton:focus-visible {
     outline: 3px solid var(--tinta);
     outline-offset: 4px;
@@ -61,7 +110,7 @@ const { class: clase = "" } = Astro.props;
   :global(html.mov) .boton::after {
     content: "";
     position: absolute;
-    inset: 0;
+    inset: -1.5px;
     z-index: -1;
     border-radius: inherit;
     border: 2px solid var(--ambar);
@@ -71,5 +120,8 @@ const { class: clase = "" } = Astro.props;
   @keyframes boton-halo {
     from { transform: scale(1); opacity: 0.9; }
     70%, to { transform: scale(1.25, 1.6); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .boton__brillo::before { animation: none !important; opacity: 0; }
   }
 </style>

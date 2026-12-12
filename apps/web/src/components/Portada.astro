@@ -5,6 +5,10 @@
 // v6: con mouse, los íconos se apartan del puntero con profundidad (data-par = cuánto); el titular entra desde su máscara.
 // v8 (Eddy): 6 íconos más (en celular solo 2 de ellos) y entrada desde fuera de los lados (lib/iconosPortada.ts,
 // capa propia data-portada-llega: no choca con la entrada/salida de movimiento.ts ni con el paralaje data-par).
+// v10 (Eddy): después de la entrada cada ícono orbita sin parar (capa data-portada-orbita) y, con mouse, se aparta
+// del puntero con resorte e inclinación (capa data-portada-reacciona); encima de uno, crece y gira con rebote.
+// Todo en lib/iconosPortada.ts con un solo bucle (gsap.ticker). Ya no hay animación CSS de flotar ni data-par
+// (el paralaje de movimiento.ts no encuentra a quién mover: la reacción nueva lo sustituye, con su profundidad).
 import Orbe from "./Orbe.astro";
 import Icono from "./Icono.astro";
 import Boton from "./Boton.astro";
@@ -25,7 +29,7 @@ const todos = [...portada.iconos, ...extra];
   <div class="portada__iconos" aria-hidden="true">
     {todos.map((s, i) => (
       <span class={`portada__ico portada__ico--${i}`} data-portada-ico>
-        <span class="portada__llega" data-portada-llega={i % 2 ? "der" : "izq"}><span class="portada__flota" style={`--d:${6 + (i % 3) * 1.3}s;--r:${i % 2 ? -1 : 1}`}><span class="portada__par" data-par={(0.5 + (i % 3) * 0.45).toFixed(2)}><Icono nombre={s.icono} color={s.color} /></span></span></span>
+        <span class="portada__llega" data-portada-llega={i % 2 ? "der" : "izq"}><span class="portada__orbita" data-portada-orbita><span class="portada__reacciona" data-portada-reacciona data-profundidad={(0.5 + (i % 3) * 0.45).toFixed(2)}><Icono nombre={s.icono} color={s.color} /></span></span></span>
       </span>
     ))}
   </div>
@@ -80,14 +84,11 @@ const todos = [...portada.iconos, ...extra];
   .portada__boton { margin-top: var(--e-2); }
   .portada__iconos { position: absolute; inset: 0; pointer-events: none; }
   .portada__ico { position: absolute; display: block; font-size: clamp(2.3rem, 4.4vw, 4.2rem); }
-  .portada__llega, .portada__flota, .portada__par { display: block; }
+  .portada__llega, .portada__orbita, .portada__reacciona { display: block; }
   /* trazo de 3 px (token) sin importar el tamaño */
-  .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: var(--trazo-portada); }
-  :global(html.mov) .portada__flota { animation: flota var(--d) ease-in-out infinite alternate; will-change: transform; }
-  @keyframes flota {
-    from { transform: translate(0, -0.1em) rotate(calc(var(--r) * -6deg)); }
-    to { transform: translate(0.06em, 0.12em) rotate(calc(var(--r) * 6deg)); }
-  }
+  .portada__orbita :global(.ico) { display: block; width: 1em; height: 1em; --trazo: var(--trazo-portada); }
+  /* v10: la órbita y la reacción las mueve lib/iconosPortada.ts (un solo bucle); aquí solo se avisa al navegador */
+  :global(html.mov) .portada__orbita, :global(html.mov) .portada__reacciona { will-change: transform; }
   /* escritorio: un anillo de íconos alrededor del orbe y el titular, sin tocar el texto */
   .portada__ico--0 { left: 8%; top: 16%; }
   .portada__ico--1 { right: 9%; top: 14%; }
@@ -109,7 +110,7 @@ const todos = [...portada.iconos, ...extra];
   @media (max-width: 40rem) {
     .portada__ico { font-size: 2.1rem; }
     /* v8: en celular el ícono mide ~34 px: trazo un poco más fino para que los detalles respiren */
-    .portada__flota :global(.ico) { --trazo-factor: 0.85; }
+    .portada__orbita :global(.ico) { --trazo-factor: 0.85; }
     .portada__ico--0 { left: 5%; top: 12%; }
     .portada__ico--1 { right: 6%; top: 11%; }
     .portada__ico--2 { left: 3%; top: 26%; font-size: 1.8rem; }

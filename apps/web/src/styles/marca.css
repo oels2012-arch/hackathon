@@ -189,3 +189,30 @@
   --pregunta-mas-barra: 2.5px;
   --dur-acordeon: 0.7s;
 }
+
+/* v10 portada (Eddy, 12 dic): íconos que orbitan y reaccionan al cursor; botón con relieve, grano y destello.
+   Solo tokens NUEVOS; los de arriba no se tocan. */
+:root {
+  /* Órbita de los íconos (lib/iconosPortada.ts los lee): elipse suave y continua */
+  --orbita-radio: 0.34; /* radio mayor, en "em" del ícono (el menor sale de ~0.55 de este) */
+  --orbita-vuelta: 12s; /* vuelta media; cada ícono va entre ~8 y ~16 s */
+  --orbita-giro: 7; /* grados de giro propio (ida y vuelta) */
+  --orbita-respira: 0.05; /* cuánto crece y se encoge al respirar */
+  /* Reacción al cursor (solo con mouse) */
+  --repele-alcance: 190; /* px: a qué distancia del puntero empiezan a apartarse */
+  --repele-empuje: 74; /* px: cuánto se apartan los que tienen el puntero encima */
+  --repele-inclina: 16; /* grados máximos de inclinación al apartarse */
+  --ico-encima-escala: 1.24; /* el ícono con el puntero encima crece un poco… */
+  --ico-encima-giro: 25; /* …y gira con rebote (grados) */
+  /* Botón "Pruébalo gratis": un solo tono (ámbar), con volumen */
+  --boton-borde: color-mix(in oklch, var(--ambar-fuerte) 62%, var(--miel)); /* el mismo ámbar, más oscuro */
+  --boton-luz: color-mix(in oklch, #fff 58%, transparent); /* filo de luz arriba (sombra interior) */
+  --boton-sombra-baja: color-mix(in oklch, var(--miel) 52%, transparent); /* sombra de color abajo (interior) */
+  --boton-sombra: 0 0.7rem 1.6rem -0.5rem color-mix(in oklch, var(--miel) 55%, transparent);
+  --boton-sombra-hover: 0 1rem 2.4rem -0.5rem color-mix(in oklch, var(--miel) 62%, transparent);
+  --boton-destello: color-mix(in oklch, #fff 62%, transparent); /* la luz que barre por dentro */
+  --boton-destello-dur: 0.95s; /* barrida al pasar el cursor o con foco */
+  --boton-destello-cada: 5s; /* en reposo: una barrida suave cada tanto */
+  --boton-hundido: 2px; /* cuánto se hunde al presionar */
+  --boton-grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.27 0 0 0 0 0.04 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
