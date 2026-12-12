@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PASOS_ALTA, type DatoAlta, type PasoAlta, type SiguienteAlta, type Vocabulario } from '@deskathon/shared';
-import { Orbe } from '../orbe/Orbe';
+import { OrbeAlta as Orbe } from './OrbeAlta';
 import { Tema } from '../app/Tema';
 import { palabras } from '../palabras';
 import { ACEPTA } from './archivo';
