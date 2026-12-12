@@ -31,7 +31,7 @@ export function MenuCircular({ secciones, actual, onElegir, onHablar, onCerrar }
 
   const n = secciones.length;
   return (
-    <div ref={raiz} className="menu-circular" role="group" aria-label="Secciones">
+    <div ref={raiz} className="menu-circular" role="group" aria-label="Secciones" onPointerDown={(e) => { if (e.target === e.currentTarget) onCerrar(false); }}>
       <ul className="menu-circular__lista">
         {secciones.map((s, i) => {
           const ang = (-90 + (360 / n) * i) * (Math.PI / 180);

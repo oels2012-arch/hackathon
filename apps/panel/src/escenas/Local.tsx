@@ -23,6 +23,11 @@ function datosDe(datos: unknown): DatosLocal {
 export function frase(datos?: unknown, vv?: Vocabulario): string {
   const d = datosDe(datos);
   const v = palabras(vv ?? vocabularioEjemplo());
+  // Con un cambio, el insight habla de lo que va a quedar (no de lo de antes).
+  if (d.cambio?.a === 'libre') {
+    const quien = d.lugares.find((l) => l.id === d.cambio!.id)?.persona;
+    if (quien) return `${quien} quedó libre.`;
+  }
   const libres = d.lugares.filter((l) => l.estado === 'libre');
   if (libres.length === 1) return `${libres[0]!.persona} está libre ahorita.`;
   if (libres.length > 1) return `${libres.length} ${v.personas} libres ahorita.`;

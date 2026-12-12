@@ -2,18 +2,19 @@
  * Voz gratis · reproductor. Dos modos:
  * - "grabada": junta los audios grabados con la voz IQUORA (5Fn67DOUB7bmJYb8tMaH) uno tras otro, sin huecos.
  *   Los audios viven en /voz/<clave>.mp3 y la lista en /voz/manifiesto.json (["f-va", "n-8", …]).
- * - "navegador" (respaldo para probar mientras Eddy aprueba el guion): speechSynthesis en es-MX.
- * Si a una respuesta le falta aunque sea un audio, se dice completa con la voz del navegador (no se mezclan voces).
- * Interruptor: VITE_VOZ_GRABADA=1 (o `usarGrabada(true)`).
+ * - Sin la voz del navegador (Eddy no la quiere): si a una respuesta le falta aunque sea un audio, NO se habla;
+ *   solo se ve el texto animado (no se mezclan voces).
+ * Encendido por defecto; VITE_VOZ_GRABADA=0 lo apaga.
  */
 import { clavesPieza, type Respuesta } from './respuestas';
 
 export const VOZ_IQUORA = '5Fn67DOUB7bmJYb8tMaH';
 const BASE = '/voz';
 
-let grabada = (import.meta.env?.VITE_VOZ_GRABADA as string | undefined) === '1';
+// Encendido por defecto: solo los mp3 IQUORA. VITE_VOZ_GRABADA=0 lo apaga (y entonces el panel no habla).
+let grabada = (import.meta.env?.VITE_VOZ_GRABADA as string | undefined) !== '0';
 export function usarGrabada(si: boolean) { grabada = si; }
-export function modoVoz(): 'grabada' | 'navegador' { return grabada ? 'grabada' : 'navegador'; }
+export function modoVoz(): 'grabada' | 'silencio' { return grabada ? 'grabada' : 'silencio'; }
 
 let manifiesto: Promise<Set<string>> | null = null;
 function cargarManifiesto(): Promise<Set<string>> {
@@ -66,23 +67,15 @@ async function conGrabadas(r: Respuesta): Promise<Hablando | null> {
   return { termino, callar: () => { fuentes.forEach((s) => { try { s.stop(); } catch { /* ya paró */ } }); fin(); } };
 }
 
-function vozDelNavegador(): SpeechSynthesisVoice | undefined {
-  const voces = speechSynthesis.getVoices();
-  return voces.find((v) => v.lang === 'es-MX') ?? voces.find((v) => v.lang === 'es-US') ?? voces.find((v) => v.lang.startsWith('es'));
-}
-
-function conNavegador(texto: string): Hablando {
-  if (typeof speechSynthesis === 'undefined') return { termino: Promise.resolve(), callar: () => {} };
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texto.replace(/[¡¿]/g, ''));
-  u.lang = 'es-MX';
-  const v = vozDelNavegador();
-  if (v) u.voice = v;
-  u.rate = 1.05; // un poquito ágil, tono optimista
-  u.pitch = 1.08;
-  const termino = new Promise<void>((ok) => { u.onend = () => ok(); u.onerror = () => ok(); });
-  speechSynthesis.speak(u);
-  return { termino, callar: () => speechSynthesis.cancel() };
+/**
+ * Sin audio IQUORA para alguna pieza: el panel NO habla (Eddy no quiere la voz robot del navegador).
+ * Solo se ve el texto animado; "termina" tras un rato de lectura para que la escena lleve su ritmo.
+ */
+function enSilencio(texto: string): Hablando {
+  let fin!: () => void;
+  const termino = new Promise<void>((ok) => { fin = ok; });
+  const t = setTimeout(() => fin(), Math.min(4000, 600 + texto.length * 35));
+  return { termino, callar: () => { clearTimeout(t); fin(); } };
 }
 
 /** Dice una respuesta. Devuelve cuándo termina y cómo callarla. */
@@ -91,5 +84,5 @@ export async function hablar(r: Respuesta): Promise<Hablando> {
     const g = await conGrabadas(r).catch(() => null);
     if (g) return g;
   }
-  return conNavegador(r.texto);
+  return enSilencio(r.texto);
 }

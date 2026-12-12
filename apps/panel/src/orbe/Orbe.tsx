@@ -29,8 +29,11 @@ interface Props {
   secciones?: Seccion[];
   seccion?: IdSeccion;
   onSeccion?: (s: Seccion) => void;
-  /** Compatibilidad con el alta: tamaño y opciones fijas debajo del orbe. */
-  modo?: 'grande' | 'chico';
+  /**
+   * grande = reposo, al centro · dock = hay escena: orbe pequeño abajo con su línea y la caja de texto
+   * · chico = compatibilidad con el alta.
+   */
+  modo?: 'grande' | 'chico' | 'dock';
   sugeridas?: string[];
 }
 
@@ -43,10 +46,13 @@ const AYUDA: Record<EstadoAsistente, string> = {
 };
 
 const ESCALA_VUELO = 0.42;
+const TAM_VUELO = 64;
 
 export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas }: Props) {
   const conMenu = !!secciones?.length;
   const grande = modo === 'grande';
+  const dock = modo === 'dock';
+  const conLinea = grande || dock;
   const [texto, setTexto] = useState('');
   const [menu, setMenu] = useState(false);
   const [senal, setSenal] = useState<DOMRect | null>(null);
@@ -69,12 +75,15 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
     const actual = el.style.transform ? new DOMMatrix(getComputedStyle(el).transform) : new DOMMatrix();
     const cx = r.left + r.width / 2 - actual.m41;
     const cy = r.top + r.height / 2 - actual.m42;
-    const lado = (r.width / (actual.a || 1)) * ESCALA_VUELO;
+    // El orbe grande se encoge al volar; el del dock vuela de su tamaño.
+    const base = r.width / (actual.a || 1);
+    const escala = Math.min(1, Math.max(ESCALA_VUELO, TAM_VUELO / base));
+    const lado = base * escala;
     // Se para justo arriba a la izquierda del destino, sin salirse de la pantalla.
     const x = Math.min(innerWidth - lado / 2, Math.max(lado / 2, rect.left - lado * 0.15));
     const y = Math.min(innerHeight - lado / 2, Math.max(lado / 2, rect.top - lado * 0.15));
     el.dataset.vuela = '';
-    el.style.transform = `translate(${x - cx}px, ${y - cy}px) scale(${ESCALA_VUELO})`;
+    el.style.transform = `translate(${x - cx}px, ${y - cy}px) scale(${escala})`;
   }), [quieto]);
 
   const cerrarMenu = useCallback((devolverFoco: boolean) => {
@@ -95,6 +104,7 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
     setMenu((m) => !m);
   };
 
+  const enEscucha = estado === 'escuchando';
   const etiqueta = modoVoz ? 'Terminar la plática por voz' : !conMenu ? 'Hablar con tu asistente' : menu ? 'Cerrar el menú de secciones' : 'Abrir el menú: secciones y hablar';
   const subtitulo = estado === 'hablando' || (estado === 'reposo' && dicho) ? dicho : estado === 'escuchando' && oido ? `“${oido}”` : AYUDA[estado];
 
@@ -127,28 +137,48 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
           />
         )}
       </div>
-      {grande && <p className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>}
-      {grande && preguntas && <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} />}
-      <form className="orbe__forma" onSubmit={enviar} role="search">
-        <label className="visually-hidden" htmlFor={`pregunta-${modo}`}>Pregúntale a tu asistente</label>
-        <input
-          id={`pregunta-${modo}`}
-          className="orbe__entrada"
-          type="text"
-          autoComplete="off"
-          enterKeyHint="send"
-          placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Pregunta otra cosa…'}
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          disabled={ocupado}
-          maxLength={500}
-        />
-        <button type="submit" className="orbe__enviar" disabled={ocupado || !texto.trim()} aria-label="Preguntar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
-        </button>
-      </form>
-      {!grande && <p className="visually-hidden" role="status" aria-live="polite">{subtitulo}</p>}
-      {grande && sugeridas && (
+      <div className="orbe__lado">
+        {conLinea && sugeridas && sugeridas.length > 0 && !subtitulo ? (
+          <ul className="sugeridas" aria-label="Prueba con">
+            {sugeridas.map((x) => (
+              <li key={x}><button type="button" className="sugeridas__op" disabled={ocupado} onClick={() => onPreguntar(x)}>{x}</button></li>
+            ))}
+          </ul>
+        ) : conLinea ? (
+          <div className="orbe__linea">
+            {subtitulo
+              ? <p key={subtitulo} className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>
+              : preguntas ? <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} /> : null}
+            {!subtitulo && <p className="visually-hidden" role="status" aria-live="polite" />}
+          </div>
+        ) : null}
+        <form className="orbe__forma" onSubmit={enviar} role="search">
+          <label className="visually-hidden" htmlFor={`pregunta-${modo}`}>Pregúntale a tu asistente</label>
+          <input
+            id={`pregunta-${modo}`}
+            className="orbe__entrada"
+            type="text"
+            autoComplete="off"
+            enterKeyHint="send"
+            placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Pregúntale algo…'}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            disabled={ocupado}
+            maxLength={500}
+          />
+          {conMenu && !texto.trim() ? (
+            <button type="button" className="orbe__enviar orbe__micro" aria-pressed={enEscucha} aria-label={enEscucha ? 'Dejar de escuchar' : 'Hablar'} onClick={onVoz}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+            </button>
+          ) : (
+            <button type="submit" className="orbe__enviar" disabled={ocupado || !texto.trim()} aria-label="Preguntar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+            </button>
+          )}
+        </form>
+      </div>
+      {!conLinea && <p className="visually-hidden" role="status" aria-live="polite">{subtitulo}</p>}
+      {!conLinea && sugeridas && (
         <ul className="sugeridas" aria-label="Opciones">
           {sugeridas.map((x) => (
             <li key={x}><button type="button" className="sugeridas__op" disabled={ocupado} onClick={() => onPreguntar(x)}>{x}</button></li>

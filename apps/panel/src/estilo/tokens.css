@@ -137,6 +137,12 @@
   --lado-boton: 4.5rem;
   --anillo: 1.75rem;
   --senal-borde: 3px;
+
+  /* Jerarquía del escenario integrado: dock del orbe abajo, histórico en su esquina, velo del menú */
+  --orbe-dock: 3.5rem;
+  --ancho-dock: 36rem;
+  --ancho-historico: 10rem;
+  --velo: oklch(97.6% 0.008 175 / 0.72);
 }
 
 /* Noche: tinta profunda; las luces brillan más */
@@ -201,4 +207,5 @@
   --seccion-config-tinta: var(--tinta-oscura);
   --tinta-oscura: oklch(17% 0.03 210);
   --fondo-reja: oklch(96% 0.01 175 / 0.06);
+  --velo: oklch(17% 0.03 210 / 0.72);
 }

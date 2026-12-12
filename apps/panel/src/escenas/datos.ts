@@ -43,10 +43,20 @@ export const diaLargo = (corto: string) => LARGO[corto.toLowerCase()] ?? corto;
 
 let cache: { d: Datos; ahora: Date; clave: string } | null = null;
 
-/** Negocio de ejemplo + el "ahora" de la demo (dentro del horario). */
+/** Ventas registradas a mano hoy (centavos): la demo las suma a lo vendido. */
+export const ventasExtra: { cliente: string; persona: string; monto: number }[] = [];
+const extraHoy = () => ventasExtra.reduce((s, v) => s + v.monto, 0);
+
+/** Pocos minutos antes de una cita, el lugar se marca como "cita pronto" (amarillo). */
+export const MIN_CITA_PRONTO = 30;
+
+/**
+ * Negocio de ejemplo + el "ahora" de la demo (dentro del horario).
+ * Se arma una vez por día: lo que el dueño cambie con la voz (agendar, cancelar…) se queda en memoria.
+ */
 export function base(): { d: Datos; ahora: Date } {
   const real = new Date();
-  const clave = `${real.toDateString()}-${real.getHours()}`;
+  const clave = real.toDateString();
   if (cache && cache.clave === clave) return cache;
   const d = crearDatos(SLUG_POR_DEFECTO, real);
   let ahora = real;
@@ -63,19 +73,54 @@ export function base(): { d: Datos; ahora: Date } {
       break;
     }
   }
+  acomodarDemo(d, ahora);
+  ventasExtra.length = 0;
   cache = { d, ahora, clave };
   return cache;
+}
+
+/** Solo pruebas: vuelve a armar el negocio de ejemplo. */
+export function _reiniciarBase() { cache = null; }
+
+/**
+ * La demo necesita ver los tres colores del mapa: el primer lugar atendiendo ahora, el segundo con cita en
+ * ~20 min (amarillo) y el tercero libre. Se acomodan las citas reales una sola vez (después, los cambios
+ * de la voz las mueven de verdad y el mapa los refleja tal cual).
+ */
+function acomodarDemo(d: Datos, ahora: Date) {
+  const [p0, p1, p2] = d.personas;
+  if (!p0 || !p1 || !p2) return;
+  const t = ahora.getTime();
+  const quitar = (pid: string, desde: number, hasta: number) => {
+    d.citas = d.citas.filter((c) => !(c.persona_id === pid && c.estado !== 'cancelada' && c.inicio.getTime() < hasta && c.fin.getTime() > desde));
+  };
+  const poner = (pid: string, ini: number, cliente: number, servicio = 0) => {
+    const s = d.servicios[servicio] ?? d.servicios[0]!;
+    const inicio = new Date(ini);
+    const fin = new Date(ini + s.duracion_min * 60000);
+    quitar(pid, inicio.getTime(), fin.getTime());
+    d.citas.push({ id: `demo-${pid}-${ini}`, persona_id: pid, servicio_id: s.id, cliente_id: d.clientes[cliente % d.clientes.length]!.id, inicio, fin, estado: 'apartada' });
+  };
+  const redondo = (x: number) => Math.round(x / 600000) * 600000;
+  // p0: atendiendo ahora (empezó hace 10 min).
+  poner(p0.id, redondo(t - 10 * 60000), 0, 0);
+  // p1: libre ahora y cita en ~20 min.
+  quitar(p1.id, t - 60 * 60000, t + 20 * 60000);
+  poner(p1.id, redondo(t + 20 * 60000), 1, 0);
+  // p2: libre la siguiente hora.
+  quitar(p2.id, t - 60 * 60000, t + 60 * 60000);
+  d.citas.sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
 }
 
 export function vocabularioEjemplo(): Vocabulario {
   return base().d.negocio.vocabulario;
 }
 
-const minDe = (x: Date) => x.getHours() * 60 + x.getMinutes();
+export const minDe = (x: Date) => x.getHours() * 60 + x.getMinutes();
 const vivas = (c: CitaEj) => c.estado !== 'cancelada';
-const mismoDia = (a: Date, b: Date) => inicioDelDia(a).getTime() === inicioDelDia(b).getTime();
+export const mismoDia = (a: Date, b: Date) => inicioDelDia(a).getTime() === inicioDelDia(b).getTime();
 const nombre = <T extends { id: string; nombre: string }>(l: T[], id: string) => l.find((x) => x.id === id)?.nombre ?? '—';
-const precio = (d: Datos, c: CitaEj) => d.servicios.find((s) => s.id === c.servicio_id)?.precio_centavos ?? 0;
+export const precio = (d: Datos, c: CitaEj) => d.servicios.find((s) => s.id === c.servicio_id)?.precio_centavos ?? 0;
 
 export function horaTexto(min: number): string {
   const h = Math.floor(min / 60);
@@ -83,11 +128,11 @@ export function horaTexto(min: number): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
 }
 
-function personas(d: Datos): Persona[] {
+export function personas(d: Datos): Persona[] {
   return d.personas.map((p, i) => ({ nombre: p.nombre, color: i }));
 }
 
-function bloque(d: Datos, c: CitaEj): Bloque {
+export function bloque(d: Datos, c: CitaEj): Bloque {
   return {
     persona: d.personas.findIndex((p) => p.id === c.persona_id),
     ini: minDe(c.inicio), fin: minDe(c.fin),
@@ -96,7 +141,7 @@ function bloque(d: Datos, c: CitaEj): Bloque {
   };
 }
 
-function citasDelDia(d: Datos, dia: Date): CitaEj[] {
+export function citasDelDia(d: Datos, dia: Date): CitaEj[] {
   return d.citas.filter((c) => vivas(c) && mismoDia(c.inicio, dia));
 }
 
@@ -107,7 +152,7 @@ export const ejemplo = {
     const pasadas = hoy.filter((c) => c.fin <= ahora && c.estado !== 'no_vino');
     return {
       citas: hoy.length,
-      vendido: pasadas.reduce((s, c) => s + precio(d, c), 0),
+      vendido: pasadas.reduce((s, c) => s + precio(d, c), 0) + extraHoy(),
       porAtender: hoy.filter((c) => c.inicio > ahora).length,
       moneda: d.negocio.moneda,
     };
@@ -120,21 +165,11 @@ export const ejemplo = {
       const suyas = d.citas.filter((c) => vivas(c) && c.persona_id === p?.id && mismoDia(c.inicio, ahora));
       const ahoraMismo = suyas.find((c) => c.inicio <= ahora && c.fin > ahora);
       const prox = suyas.find((c) => c.inicio > ahora);
-      const estado: EstadoLugar = ahoraMismo ? 'ocupado' : prox && prox.inicio.getTime() - ahora.getTime() <= 45 * 60000 ? 'reservado' : 'libre';
+      const estado: EstadoLugar = ahoraMismo ? 'ocupado' : prox && prox.inicio.getTime() - ahora.getTime() <= MIN_CITA_PRONTO * 60000 ? 'reservado' : 'libre';
       const detalle = ahoraMismo ? `Hasta las ${horaTexto(minDe(ahoraMismo.fin))}` : prox ? `Cita a las ${horaTexto(minDe(prox.inicio))}` : 'Sin citas';
       return { ...l, estado, detalle };
     });
-    // La demo necesita los tres colores; si el azar no los dio, se acomodan.
-    const variedad = new Set(lugares.map((l) => l.estado)).size;
-    if (variedad < 3 && lugares.length >= 3) {
-      const fijos: EstadoLugar[] = ['ocupado', 'reservado', 'libre'];
-      lugares.forEach((l, i) => {
-        const e = fijos[i % 3]!;
-        if (l.estado !== e) { l.estado = e; l.detalle = e === 'ocupado' ? 'Hasta las 4:40' : e === 'reservado' ? 'Cita a las 4:30' : 'Sin citas'; }
-      });
-    }
-    const res = lugares.find((l) => l.estado === 'reservado');
-    return { lugares, cambio: res ? { id: res.id, a: 'libre', detalle: 'Se liberó' } : undefined };
+    return { lugares };
   },
 
   siguiente(): DatosSiguiente {
@@ -283,7 +318,7 @@ export const ejemplo = {
   registrar(): DatosRegistrar {
     const { d, ahora } = base();
     const v = ventas(d, 'hoy', ahora);
-    return { antes: v.total, monto: d.servicios[0]!.precio_centavos, moneda: d.negocio.moneda, cliente: d.clientes[1]!.nombre.split(' ')[0]!, persona: d.personas[0]!.nombre };
+    return { antes: v.total + extraHoy(), monto: d.servicios[0]!.precio_centavos, moneda: d.negocio.moneda, cliente: d.clientes[1]!.nombre.split(' ')[0]!, persona: d.personas[0]!.nombre };
   },
 
   ocupacion(): DatosOcupacion {
@@ -309,7 +344,7 @@ export const ejemplo = {
   },
 };
 
-function buscarLibre(citas: Bloque[], persona: number, desde: number, dur: number, cierra: number): { persona: number; ini: number } | null {
+export function buscarLibre(citas: Bloque[], persona: number, desde: number, dur: number, cierra: number): { persona: number; ini: number } | null {
   for (let ini = Math.ceil(desde / 10) * 10; ini + dur <= cierra; ini += 10) {
     const choca = citas.some((b) => b.persona === persona && b.ini < ini + dur && b.fin > ini);
     if (!choca) return { persona, ini };

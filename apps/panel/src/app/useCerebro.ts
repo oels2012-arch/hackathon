@@ -1,0 +1,187 @@
+/**
+ * T-031 · El asistente gratis, de punta a punta. Hablar y escribir hacen lo mismo:
+ *   texto → entender() → pasos (acciones.ts) → cada paso: cambia la escena, el orbe vuela a lo que importa
+ *   y dice su frase. Si hay varias órdenes, cada una es una tarea en el carril (corren en paralelo) y al
+ *   terminar se anota en el histórico. Lo de paga abre el paywall.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVozGratis } from '../voz/useVozGratis';
+import { entender, type Entendido } from '../voz/entender';
+import { responder, FIJAS, type Respuesta } from '../voz/respuestas';
+import { hablar, type Hablando } from '../voz/hablar';
+import { senalarDe } from '../escenas';
+import { senalar } from '../orbe/vuelo';
+import { iniciarTarea } from '../tareas/tareas';
+import { anotarCambio } from '../historico/registro';
+import { abrirPaywall, type Plan } from '../plan';
+import { contextoDemo, esDePaga, planearTodo, type Liberado } from './acciones';
+import type { IdEscena, IdSeccion } from './secciones';
+
+export type EstadoCerebro = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
+
+interface Manos {
+  seccion: IdSeccion;
+  plan: Plan;
+  /** Pone la escena con sus datos (la escena anima el cambio). */
+  mostrar: (escena: IdEscena, datos?: unknown) => void;
+  /** Después de deshacer un cambio: la escena vuelve a leer los datos. */
+  refrescar: () => void;
+  abrirConexiones: () => void;
+  alLiberar: (l: Liberado) => void;
+  alCambiarPlan: (p: Plan) => void;
+}
+
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Lo que tarda la escena en armar su gráfico antes de que el orbe vuele a señalarlo. */
+const ANTES_DE_SENALAR_MS = 900;
+/** Mínimo en pantalla por paso cuando hay cambio (la escena anima el antes → después en ~3 s). */
+const MIN_CAMBIO_MS = 3400;
+const MIN_CONSULTA_MS = 1600;
+
+export function useCerebro(manos: Manos) {
+  const m = useRef(manos);
+  m.current = manos;
+  const [estado, setEstado] = useState<EstadoCerebro>('reposo');
+  const [dicho, setDicho] = useState('');
+  const [sugerencias, setSugerencias] = useState<string[]>([]);
+  /** ms desde que se entendió la frase hasta que la escena cambió. */
+  const [demora, setDemora] = useState<number | null>(null);
+  const boca = useRef<Hablando | null>(null);
+  const turno = useRef(0);
+
+  const decir = useCallback(async (r: Respuesta, mio: number) => {
+    if (mio !== turno.current) return;
+    setDicho(r.texto);
+    setEstado('hablando');
+    boca.current?.callar();
+    const b = await hablar(r);
+    boca.current = b;
+    await b.termino;
+  }, []);
+
+  /** Termina el turno: el orbe descansa y, al rato, la línea vuelve a las preguntas de ejemplo. */
+  const terminar = useCallback((mio: number) => {
+    if (mio !== turno.current) return;
+    setEstado('reposo');
+    setTimeout(() => { if (mio === turno.current) setDicho(''); }, 6000);
+  }, []);
+
+  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'pro_recepcionista') => {
+    const p = await abrirPaywall(motivo, recomendado ? { recomendado } : {});
+    if (p) m.current.alCambiarPlan(p);
+    return p;
+  }, []);
+
+  const procesar = useCallback(async (e: Entendido, via: 'voz' | 'clic') => {
+    const mio = ++turno.current;
+    const t0 = performance.now();
+    setSugerencias([]);
+
+    if (!e.ok) {
+      const frase = e.intenciones[0]?.frase ?? '';
+      if (esDePaga(frase)) {
+        await decir({ piezas: [], texto: 'Eso lo analiza la IA de Pro.' }, mio);
+        terminar(mio);
+        await pagar('Análisis con IA');
+        return;
+      }
+      setSugerencias(e.sugerencias);
+      const texto = frase ? FIJAS.no_entendi : FIJAS.no_te_escuche;
+      await decir({ piezas: [{ t: 'f', id: frase ? 'no_entendi' : 'no_te_escuche' }], texto }, mio);
+      terminar(mio);
+      return;
+    }
+
+    const pasos = planearTodo(e, { plan: m.current.plan });
+    const vocab = contextoDemo().vocabulario;
+
+    // Tareas en el carril: todas arrancan juntas y cada una termina por su lado.
+    const conTarea = pasos.filter((p) => pasos.length > 1 || p.cambio);
+    // Arrancan cuando la primera escena ya está montada: así la chispa del orbe vuela hasta lo que cambia.
+    const arrancar = () => conTarea.forEach((p, k) => {
+      const t = iniciarTarea({ texto: p.tarea.trabajando, seccion: p.tarea.seccion, destino: p === pasos[0] ? senalarDe(p.escena) : undefined });
+      const dura = 1100 + k * 650 + Math.random() * 500;
+      const paso0 = performance.now();
+      const avance = setInterval(() => t.avance(Math.min(0.92, (performance.now() - paso0) / dura)), 120);
+      setTimeout(() => {
+        clearInterval(avance);
+        t.terminada(p.tarea.lista);
+        if (p.cambio) {
+          anotarCambio({
+            ...p.cambio, via,
+            deshacer: p.deshacer ? () => { p.deshacer!(); m.current.refrescar(); } : undefined,
+          });
+        }
+      }, dura);
+    });
+    setTimeout(arrancar, 500);
+
+    for (const [k, p] of pasos.entries()) {
+      if (mio !== turno.current) return;
+      m.current.mostrar(p.escena, p.datos);
+      if (k === 0) setDemora(Math.round(performance.now() - t0));
+      const r = responder(p.intencion, p.hechos, vocab);
+      const hablando = decir(r, mio);
+      // El orbe vuela a lo que importa cuando la escena ya armó su gráfico.
+      const vuelo = espera(ANTES_DE_SENALAR_MS).then(() => (mio === turno.current ? senalar(senalarDe(p.escena), 1400) : undefined));
+      await Promise.all([hablando, vuelo, espera(p.cambio ? MIN_CAMBIO_MS : MIN_CONSULTA_MS)]);
+      if (mio !== turno.current) return;
+      if (p.liberado) m.current.alLiberar(p.liberado);
+      if (p.abrir === 'conexiones') m.current.abrirConexiones();
+      if (p.paga) {
+        setEstado('reposo');
+        const plan = await pagar(p.paga.motivo, p.paga.recomendado);
+        if (plan && p.intencion.datos.opcion === 'conexiones') m.current.abrirConexiones();
+      }
+    }
+    terminar(mio);
+  }, [decir, pagar, terminar]);
+
+  const voz = useVozGratis({
+    contexto: () => contextoDemo(m.current.seccion),
+    conVoz: false,
+    alEntender: (e) => { void procesar(e, 'voz'); },
+  });
+
+  /** Escribir en la caja hace lo mismo que hablar. */
+  const escribir = useCallback((texto: string) => {
+    void procesar(entender(texto, contextoDemo(m.current.seccion)), 'clic');
+  }, [procesar]);
+
+  const callar = useCallback(() => {
+    turno.current++;
+    boca.current?.callar();
+    setEstado('reposo');
+  }, []);
+
+  const alternarVoz = useCallback(() => {
+    if (voz.estado === 'escuchando') { voz.parar(); return; }
+    if (voz.estado === 'pensando') return;
+    callar();
+    void voz.empezar();
+  }, [voz, callar]);
+
+  // Volumen del micrófono para el orbe (0..1), sin re-render por cuadro.
+  const nivel = useRef(0);
+  nivel.current = voz.nivel;
+  const volumen = useCallback(() => nivel.current, []);
+
+  useEffect(() => () => { boca.current?.callar(); }, []);
+
+  const estadoVisible: EstadoCerebro = voz.estado === 'escuchando' || voz.estado === 'pensando' ? voz.estado : estado;
+  return {
+    estado: estadoVisible,
+    escuchando: voz.estado === 'escuchando',
+    oido: voz.textoOido,
+    dicho: voz.estado === 'escuchando' ? '' : dicho,
+    sugerencias,
+    error: voz.error,
+    tiempos: voz.tiempos,
+    demora,
+    volumen,
+    escribir,
+    alternarVoz,
+    callar,
+    pagar,
+  };
+}

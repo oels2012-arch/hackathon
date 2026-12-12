@@ -6,7 +6,7 @@ import { Icono } from './Icono';
 import { rutaDe } from './ruta';
 import type { IdSeccion, Seccion } from './secciones';
 
-interface Props { secciones: Seccion[]; actual: IdSeccion; ir: (s: Seccion) => void }
+interface Props { secciones: Seccion[]; actual: IdSeccion | null; ir: (s: Seccion) => void }
 
 export function Lados({ secciones, actual, ir }: Props) {
   const lado = (id: IdSeccion, donde: 'izq' | 'der') => {

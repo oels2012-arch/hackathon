@@ -49,7 +49,7 @@
 .leyenda__punto { width: 0.9rem; height: 0.9rem; border-radius: var(--radio-total); background: var(--p); flex: none; }
 
 /* ── Calendario de la semana ─────────────────────────────── */
-.semana { --cabeza: 3.75rem; --alto: clamp(18rem, 50vh, 28rem); position: relative; width: 100%; max-width: 48rem; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
+.semana { --cabeza: 3.75rem; --alto: clamp(15rem, 40dvh, 28rem); position: relative; width: 100%; max-width: 48rem; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
 .semana__horas { position: relative; margin-top: calc(var(--cabeza) + var(--esp-2)); height: var(--alto); }
 .semana__horas li, .dia__horas li { position: absolute; left: 0; translate: 0 -50%; color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
 .semana__dias { display: grid; grid-template-columns: repeat(var(--dias), minmax(0, 1fr)); gap: var(--esp-1); }
@@ -98,7 +98,7 @@
 .local__punto { width: 0.9rem; height: 0.9rem; border-radius: var(--radio-total); background: var(--e); box-shadow: 0 0 0.5rem var(--e); }
 
 /* ── Agenda de un día (día, agendar, reagendar) ──────────── */
-.dia { --alto: clamp(20rem, 52vh, 30rem); width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: var(--esp-3); }
+.dia { --alto: clamp(15rem, 42dvh, 30rem); width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: var(--esp-3); }
 .dia__cabezas { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-left: 1.75rem; font-weight: var(--peso-medio); }
 .dia__cabezas li { display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); min-width: 0; }
 .dia__cuerpo { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }

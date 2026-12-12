@@ -16,9 +16,19 @@
 @property --fondo-tono { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
 /* ── Estructura ─────────────────────────────────────────────── */
-.panel { position: relative; isolation: isolate; padding-bottom: calc(var(--barra-movil) + var(--esp-8) + env(safe-area-inset-bottom)); }
-.principal { align-items: center; gap: var(--esp-5); }
-.escenario-zona { width: min(100%, 64rem); outline: none; }
+/*
+ * Jerarquía: escena al centro (protagonista) · orbe grande solo en reposo · abajo, fijo y sin tapar nada,
+ * el pie (aviso + tareas + dock). Su alto real llega en --alto-pie y se reserva al final de la página.
+ */
+.panel {
+  position: relative; isolation: isolate;
+  grid-template-areas: 'barra' 'subs' 'principal'; grid-template-rows: auto auto 1fr;
+  padding-bottom: calc(var(--alto-pie, 0px) + var(--barra-movil) + env(safe-area-inset-bottom) + var(--esp-4));
+}
+.principal { align-items: center; gap: var(--esp-5); outline: none; padding-bottom: 0; }
+.panel[data-modo='reposo'] .principal { justify-content: center; }
+.escenario-marco { width: min(100%, 64rem); }
+.escenario-conexiones { width: min(100%, 34rem); animation: entra var(--dur-media) var(--curva-entra) both; }
 
 /* ── Fondo: 3 capas ─────────────────────────────────────────── */
 .fondo {
@@ -70,11 +80,15 @@
   45%, 55% { clip-path: polygon(0 0, 115% 0, 100% 100%, -15% 100%); }
   100% { clip-path: polygon(115% 0, 115% 0, 100% 100%, 100% 100%); }
 }
-.escenario__escena { transform-origin: 50% 0; animation: zoom-entra var(--dur-barrido) var(--curva-entra) both; }
-@keyframes zoom-entra { from { opacity: 0; scale: 1.1; filter: blur(6px); } }
 
 /* ── Orbe vivo ──────────────────────────────────────────────── */
-.orbe--grande { margin: 0; width: min(100%, 40rem); padding-top: var(--esp-2); }
+.orbe--grande { margin: 0; width: min(100%, 36rem); padding-top: var(--esp-2); gap: var(--esp-4); }
+.orbe__lado { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-3); width: 100%; min-width: 0; }
+.orbe--chico .orbe__lado { flex: 1; }
+/* Una sola línea: lo que dice el orbe O la pregunta de ejemplo, nunca las dos */
+.orbe__linea { min-height: 3rem; display: grid; place-items: center; min-width: 0; }
+.orbe__linea .orbe__dicho { max-width: 32ch; animation: aparece var(--dur-media) var(--curva-entra) both; }
+.orbe__micro[aria-pressed='true'] { background: var(--color-mal); color: var(--tinta-clara); animation: late 1s ease-in-out infinite; }
 .orbe__escena { position: relative; width: var(--orbe-escenario); aspect-ratio: 1; }
 .orbe__bola { width: 100%; height: 100%; display: block; }
 .orbe__bola:not(:disabled):hover { transform: none; }
@@ -99,11 +113,12 @@
 [data-trabajando] { animation: late 1s ease-in-out infinite; outline: var(--senal-borde) dashed var(--sec); outline-offset: var(--esp-1); }
 
 /* ── Menú circular ──────────────────────────────────────────── */
-.menu-circular { position: absolute; inset: 0; z-index: 30; }
+/* Modal al centro de la pantalla, con un velo: nada queda encimado a medias */
+.menu-circular { position: fixed; inset: 0; z-index: 50; background: var(--velo); animation: aparece var(--dur-media) var(--curva-entra) both; }
 .menu-circular::before {
   content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%;
   width: calc(var(--menu-radio) * 2 + var(--menu-boton) * 2); aspect-ratio: 1; border-radius: 50%;
-  background: color-mix(in oklch, var(--color-fondo) 88%, transparent); backdrop-filter: blur(10px);
+  background: var(--color-fondo);
   box-shadow: var(--sombra-flota);
   animation: disco-abre var(--dur-media) var(--curva-entra) both;
 }
@@ -136,12 +151,13 @@
 .menu-circular__hablar svg { width: 1.6rem; height: 1.6rem; }
 
 /* ── Preguntas que pasan ────────────────────────────────────── */
-.preguntas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--esp-2); width: 100%; min-height: 3rem; }
+.preguntas { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 0 var(--esp-2); width: 100%; min-width: 0; }
 .preguntas__pista { color: var(--color-texto-suave); font-size: var(--texto-m); }
-.preguntas__marco { position: relative; display: grid; overflow: hidden; max-width: 100%; }
+.preguntas__marco { position: relative; display: grid; overflow: hidden; min-width: 0; max-width: 100%; }
 .preguntas__op {
   grid-area: 1 / 1; border: 0; background: none; padding: var(--esp-2) var(--esp-1); border-radius: var(--radio-s);
   font-size: var(--texto-l); font-weight: var(--peso-medio); color: var(--color-texto); line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .preguntas__op:not(:disabled):hover { color: color-mix(in oklch, var(--sec), var(--color-texto) 45%); }
 .preguntas__op--entra { animation: pregunta-entra var(--dur-media) var(--curva-entra) both; }
@@ -149,18 +165,19 @@
 @keyframes pregunta-entra { from { opacity: 0; translate: 0 70%; filter: blur(4px); } }
 @keyframes pregunta-sale { to { opacity: 0; translate: 0 -70%; filter: blur(4px); } }
 
-/* ── Subsecciones (heredan el tono de su sección) ───────────── */
-.subsecciones { width: 100%; }
-.subsecciones__lista { display: flex; gap: var(--esp-2); overflow-x: auto; scrollbar-width: none; padding: var(--esp-2) var(--esp-1); justify-content: safe center; }
+/* ── Subsecciones: chips discretos (heredan el tono de su sección) ── */
+.subsecciones { grid-area: subs; width: 100%; padding: 0 var(--margen-lado); animation: aparece var(--dur-media) var(--curva-entra) both; }
+.subsecciones__lista { display: flex; gap: var(--esp-1); overflow-x: auto; scrollbar-width: none; padding: var(--esp-1); justify-content: safe center; }
 .subsecciones__op {
-  display: block; white-space: nowrap; text-decoration: none; color: var(--color-texto); font-weight: var(--peso-medio);
-  padding: var(--esp-2) var(--esp-4); border-radius: var(--radio-total);
-  border: 1px solid var(--color-linea); background: var(--color-superficie);
-  transition: background var(--dur-rapida), border-color var(--dur-rapida);
+  display: flex; align-items: center; gap: var(--esp-2); white-space: nowrap; text-decoration: none;
+  color: var(--color-texto-suave); font-weight: var(--peso-medio);
+  padding: var(--esp-1) var(--esp-3); border-radius: var(--radio-total); border: 1px solid transparent;
+  transition: color var(--dur-rapida), border-color var(--dur-rapida);
 }
-.subsecciones__op:hover { background: var(--sec-suave); border-color: var(--sec); }
-.subsecciones__op[aria-current='page'] { background: var(--sec); border-color: var(--sec); color: var(--sec-tinta); }
-.escenario { margin-top: var(--esp-4); }
+.subsecciones__op::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--sec); opacity: 0; scale: 0; transition: opacity var(--dur-rapida), scale var(--dur-media) var(--curva-entra); }
+.subsecciones__op:hover { color: var(--color-texto); border-color: var(--color-linea); }
+.subsecciones__op[aria-current='page'] { color: var(--color-texto); border-color: var(--sec); }
+.subsecciones__op[aria-current='page']::before { opacity: 1; scale: 1; }
 
 /* ── Botones de los lados (celular: barra de abajo) ─────────── */
 .lados {
@@ -183,14 +200,43 @@
 .lado:hover .lado__icono { transform: scale(1.08); }
 .lado[aria-current='page'] .lado__icono { box-shadow: 0 0 0 3px var(--color-fondo), 0 0 0 6px var(--sec); }
 
-/* ── Pie: carril de tareas + histórico ──────────────────────── */
+/* ── Pie: aviso + carril de tareas + dock del orbe (fijo; su alto se reserva abajo) ── */
 .pie {
-  position: fixed; inset: auto 0 0 0; z-index: 21; pointer-events: none;
+  position: fixed; inset: auto 0 calc(var(--barra-movil) + env(safe-area-inset-bottom)) 0; z-index: 21; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: var(--esp-2);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: var(--esp-4) var(--margen-lado) var(--esp-2);
+  background: linear-gradient(transparent, var(--color-fondo) var(--esp-5));
 }
+.pie:not(:has(.orbe, .carril__lista, .aviso)) { padding: 0; background: none; }
 .pie > * { pointer-events: auto; }
-.carril { width: min(100% - var(--margen-lado) * 2, 30rem); }
+.pie > .aviso-zona { width: min(100%, var(--ancho-dock)); padding: 0; }
+.pie > .aviso-zona:empty { display: none; }
+.pie .aviso { margin: 0; padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4); flex-wrap: nowrap; animation: sube var(--dur-media) var(--curva-entra) both; }
+.pie .aviso__texto { flex: 1 1 auto; line-height: 1.3; }
+.pie .aviso__botones { flex: none; }
+.pie .aviso .boton { padding-inline: var(--esp-4); }
+@keyframes sube { from { opacity: 0; translate: 0 var(--esp-4); } }
+.carril { width: min(100%, var(--ancho-dock)); }
+.carril:not(:has(li)) { display: none; }
+
+/* Dock: el orbe pequeño con su línea y la caja de texto */
+.orbe--dock {
+  flex-direction: row; align-items: center; gap: var(--esp-3); width: min(100%, var(--ancho-dock));
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-3); border-radius: var(--radio-l);
+  background: var(--color-superficie); border: 1px solid var(--color-linea); box-shadow: var(--sombra-flota);
+  animation: sube var(--dur-media) var(--curva-entra) both;
+}
+.orbe--dock .orbe__escena { width: var(--orbe-dock); flex: none; }
+.orbe--dock .orbe__lado { gap: var(--esp-1); }
+.orbe--dock .orbe__linea { min-height: 1.6rem; place-items: center start; padding-left: var(--esp-2); }
+.orbe--dock .orbe__dicho { font-size: var(--texto-m); line-height: 1.3; max-width: none; width: 100%; text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.orbe--dock .preguntas { justify-content: flex-start; }
+.orbe--dock .preguntas__pista { display: none; }
+.orbe--dock .preguntas__op { font-size: var(--texto-m); padding: 0 var(--esp-1); color: var(--color-texto-suave); }
+.orbe--dock .orbe__entrada { min-height: 2.75rem; padding-block: var(--esp-2); padding-left: var(--esp-3); box-shadow: none; background: var(--color-fondo); }
+.orbe--dock .orbe__enviar { width: 2.25rem; height: 2.25rem; right: var(--esp-1); }
+.orbe--dock .sugeridas { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: var(--esp-1); }
+.orbe--dock .sugeridas__op { white-space: nowrap; min-height: 2.5rem; padding-block: var(--esp-1); }
 .carril__lista { display: flex; flex-direction: column; gap: var(--esp-2); }
 .carril__tarea {
   display: flex; align-items: center; gap: var(--esp-3);
@@ -227,8 +273,8 @@
   background: var(--sec, var(--color-acento)); box-shadow: 0 0 var(--esp-4) var(--esp-1) var(--sec, var(--color-acento));
 }
 
-/* Histórico */
-.historico { height: var(--barra-movil); display: flex; align-items: center; }
+/* Histórico: en el celular, al centro de la barra de abajo; en escritorio, en su esquina */
+.historico { position: fixed; z-index: 22; left: 50%; translate: -50% 0; bottom: env(safe-area-inset-bottom); height: var(--barra-movil); display: flex; align-items: center; }
 .historico__boton {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--esp-1);
   border: 0; background: none; padding: var(--esp-1) var(--esp-2); border-radius: var(--radio-m);
@@ -242,7 +288,7 @@
 .historico__pulso { position: absolute; inset: 0; border-radius: var(--radio-m); border: 2px solid var(--color-acento); pointer-events: none; animation: pulso 900ms var(--curva-sale) both; }
 @keyframes pulso { from { scale: 0.6; opacity: 1; } to { scale: 1.5; opacity: 0; } }
 .historico__hoja {
-  position: fixed; left: 0; right: 0; bottom: calc(var(--barra-movil) + env(safe-area-inset-bottom)); z-index: 22;
+  position: fixed; left: 0; right: 0; bottom: calc(var(--barra-movil) + env(safe-area-inset-bottom)); z-index: 24;
   max-height: 70dvh; overflow-y: auto; padding: var(--esp-5) var(--margen-lado);
   background: var(--color-superficie); border-top: 1px solid var(--color-linea); border-radius: var(--radio-l) var(--radio-l) 0 0;
   box-shadow: var(--sombra-flota); outline: none;
@@ -287,8 +333,10 @@
   .lado--der { right: var(--margen-lado); }
   .lado__icono { width: var(--lado-boton); height: var(--lado-boton); box-shadow: var(--sombra-flota); }
   .lado__icono svg { width: 1.75rem; height: 1.75rem; }
-  .pie { bottom: var(--esp-4); }
-  .historico { height: auto; }
+  .panel { padding-bottom: calc(var(--alto-pie, 0px) + var(--esp-5)); }
+  .pie { bottom: 0; padding-bottom: var(--esp-4); }
+  .pie > .aviso-zona, .carril, .orbe--dock { width: min(var(--ancho-dock), 100% - 2 * (var(--ancho-historico) + var(--esp-4))); }
+  .historico { position: fixed; height: auto; left: auto; translate: none; right: var(--margen-lado); bottom: var(--esp-5); }
   .historico__boton {
     flex-direction: row; gap: var(--esp-2); padding: var(--esp-2) var(--esp-4);
     border: 1px solid var(--color-linea); border-radius: var(--radio-total);
@@ -298,8 +346,8 @@
   .historico__cuenta { position: static; }
   .historico__pulso { border-radius: var(--radio-total); }
   .historico__hoja {
-    left: 50%; right: auto; bottom: calc(var(--esp-4) + var(--esp-8)); translate: -50% 0;
-    width: min(100% - var(--margen-lado) * 2, 30rem); border: 1px solid var(--color-linea); border-radius: var(--radio-l);
+    left: auto; right: var(--margen-lado); bottom: calc(var(--esp-5) + var(--esp-8)); max-height: min(70dvh, 36rem);
+    width: min(100% - var(--margen-lado) * 2, 26rem); border: 1px solid var(--color-linea); border-radius: var(--radio-l);
   }
 }
 
@@ -308,7 +356,7 @@
   .barrido { display: none; }
   .fondo { transition: none; }
   .fondo__luces, .fondo__reja, .fondo__anillos::before, .fondo__anillos::after, [data-trabajando], .senal { animation: none !important; }
-  .escenario__escena, .preguntas__op--entra, .menu-circular__item, .menu-circular::before, .menu-circular__hablar,
+  .orbe--dock, .pie .aviso, .subsecciones, .preguntas__op--entra, .menu-circular__item, .menu-circular::before, .menu-circular__hablar,
   .carril__tarea, .historico__cambio, .historico__hoja, .anillo__marca { animation: aparece var(--dur-media) linear both !important; }
   .preguntas__op--sale { animation: desvanece var(--dur-media) linear both !important; }
   .historico__pulso, .anillo--gira svg { animation: none !important; }

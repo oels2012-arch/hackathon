@@ -27,8 +27,9 @@ export interface Fuente {
 
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function fuenteEjemplo(slug: SlugEjemplo = SLUG_POR_DEFECTO): Fuente {
-  const d: Datos = crearDatos(slug);
+/** `datos`: el mismo negocio de ejemplo que usan las escenas (así lo que cambia la voz se ve en todos lados). */
+export function fuenteEjemplo(slug: SlugEjemplo = SLUG_POR_DEFECTO, datos?: Datos): Fuente {
+  const d: Datos = datos ?? crearDatos(slug);
   const ahora = () => new Date();
   return {
     datos: () => d,
