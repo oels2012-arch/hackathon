@@ -47,12 +47,28 @@ export interface Pasarela {
    * activarse) no truena y dice 'ya_estaba'.
    */
   cancelarSuscripcion(id: string): Promise<'cancelada' | 'ya_estaba'>;
+  /**
+   * Devuelve (refund) el cobro de la última factura PAGADA de la suscripción (alta o ciclo, monto > 0). Para una
+   * suscripción SOBRANTE (dos pestañas): que no se quede con un cobro sin plan. Una prueba no tiene factura pagada →
+   * 'sin_cobro'. Idempotente (llave por factura): un reintento no devuelve dos veces.
+   */
+  reembolsarUltimoCobro(suscripcion: string): Promise<{ resultado: 'reembolsado' | 'sin_cobro'; factura?: string }>;
+  /** Expira en Stripe las sesiones de pago ABIERTAS de ese negocio (antes de abrir otra: nunca dos Checkouts vivos). */
+  expirarSesionesAbiertas(negocioId: string): Promise<string[]>;
 }
+
+/** Facturas que cobran el plan (no la final de una cancelación ni un ajuste). */
+const RAZONES_DE_COBRO = new Set(['subscription_create', 'subscription_cycle']);
 
 /** Estados de Stripe en los que una suscripción ya no cobra: cancelarla no hace falta. */
 export const ESTADOS_TERMINADOS = new Set(['canceled', 'incomplete_expired']);
 
 const API = 'https://api.stripe.com/v1';
+
+interface FacturaStripe {
+  id: string; created?: number; amount_paid?: number; billing_reason?: string | null; payment_intent?: string | null;
+  payments?: { data?: { status?: string; payment?: { payment_intent?: string | null } }[] };
+}
 
 export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetch): Pasarela {
   const llaveOk = (): string => {
@@ -119,13 +135,51 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
       const estado = async () => String((await pedir(`/subscriptions/${id}`)).status ?? '');
       if (ESTADOS_TERMINADOS.has(await estado())) return 'ya_estaba';
       try {
-        await pedir(`/subscriptions/${id}`, { method: 'DELETE', headers: { 'Idempotency-Key': `cancelar:${id}` } });
+        // invoice_now: los extras pendientes (paquetes sumados a la siguiente factura) se facturan ya, no se pierden.
+        // prorate=false: no se acredita tiempo no usado (la sobrante se devuelve completa con reembolsarUltimoCobro).
+        await pedir(`/subscriptions/${id}?invoice_now=true&prorate=false`, { method: 'DELETE', headers: { 'Idempotency-Key': `cancelar:${id}` } });
         return 'cancelada';
       } catch (e) {
         // Carrera (otro aviso la canceló entre la lectura y el DELETE): si ya quedó cancelada, está bien.
         if (ESTADOS_TERMINADOS.has(await estado())) return 'ya_estaba';
         throw e;
       }
+    },
+    async reembolsarUltimoCobro(suscripcion) {
+      if (!/^sub_[A-Za-z0-9_]+$/.test(suscripcion)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Esa suscripción no existe.' });
+      const q = new URLSearchParams({ subscription: suscripcion, status: 'paid', limit: '20', 'expand[]': 'data.payments' });
+      const lista = (await pedir(`/invoices?${q}`)) as { data?: FacturaStripe[] };
+      const f = (lista.data ?? [])
+        .filter((x) => (x.amount_paid ?? 0) > 0 && RAZONES_DE_COBRO.has(x.billing_reason ?? ''))
+        .sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0];
+      if (!f) return { resultado: 'sin_cobro' };
+      // Versiones viejas de la API: invoice.payment_intent. Nuevas (2025+): invoice.payments[].payment.payment_intent.
+      const pi = typeof f.payment_intent === 'string' ? f.payment_intent
+        : f.payments?.data?.find((p) => p.status === 'paid')?.payment?.payment_intent ?? null;
+      if (!pi || !/^pi_[A-Za-z0-9_]+$/.test(pi)) throw new FalloApi('INTERNO', { causa: new Error(`Factura ${f.id} pagada sin PaymentIntent`) });
+      const p = new URLSearchParams({ payment_intent: pi, reason: 'duplicate', 'metadata[suscripcion]': suscripcion, 'metadata[factura]': f.id });
+      try {
+        await pedir('/refunds', { method: 'POST', body: p.toString(), headers: { 'Idempotency-Key': `reembolso:${f.id}` } });
+      } catch (e) {
+        // Ya se había devuelto (p. ej. un reintento pasadas las 24 h de la llave de idempotencia): está bien.
+        const txt = `${(e as Error).message} ${((e as Error).cause as Error | undefined)?.message ?? ''}`;
+        if (!/already been refunded|charge_already_refunded/i.test(txt)) throw e;
+      }
+      return { resultado: 'reembolsado', factura: f.id };
+    },
+    async expirarSesionesAbiertas(negocioId) {
+      const lista = (await pedir(`/checkout/sessions?status=open&limit=100`)) as { data?: { id: string; client_reference_id?: string | null }[] };
+      const mias = (lista.data ?? []).filter((x) => x.client_reference_id === negocioId && /^cs_[A-Za-z0-9_]+$/.test(x.id));
+      const hechas: string[] = [];
+      for (const x of mias) {
+        try {
+          await pedir(`/checkout/sessions/${x.id}/expire`, { method: 'POST' });
+          hechas.push(x.id);
+        } catch {
+          // Ya expiró o se completó en ese instante: si se completó, la regla de "sobrante" la cancela y la devuelve.
+        }
+      }
+      return hechas;
     },
   };
 }

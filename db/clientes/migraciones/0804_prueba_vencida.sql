@@ -126,8 +126,9 @@ BEGIN
     INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('evento:' || p_evento, p_negocio) ON CONFLICT DO NOTHING;
   END IF;
   IF EXISTS (SELECT 1 FROM public.stripe_procesado WHERE clave = 'sesion:' || p_sesion) THEN
-    SELECT substr(clave, length('reemplazo:' || p_sesion || '>') + 1) INTO v_previa
-      FROM public.stripe_procesado WHERE clave LIKE 'reemplazo:' || p_sesion || '>%' LIMIT 1;
+    -- Comparación exacta de la parte 'reemplazo:<cs>' (p_sesion ya se validó: no trae '>').
+    SELECT split_part(clave, '>', 2) INTO v_previa
+      FROM public.stripe_procesado WHERE split_part(clave, '>', 1) = 'reemplazo:' || p_sesion LIMIT 1;
     RETURN CASE WHEN v_previa IS NULL THEN 'repetido' ELSE 'reemplazado:' || v_previa END;
   END IF;
   IF p_suscripcion IS NOT NULL AND EXISTS (SELECT 1 FROM public.stripe_procesado WHERE clave = 'baja:' || p_suscripcion) THEN
@@ -151,8 +152,13 @@ BEGIN
   END IF;
 
   INSERT INTO public.stripe_procesado (clave, negocio_id) VALUES ('sesion:' || p_sesion, p_negocio) ON CONFLICT DO NOTHING;
+  -- Créditos del ciclo: un pago NUEVO desde Gratis o desde la prueba empieza en cero (lo gastado en la prueba o en un
+  -- plan ya cancelado no se cobra al nuevo). De Pro a Negocio se CONSERVA lo usado: el tope sube, no regala un mes.
   UPDATE public.plan_negocio SET plan = p_plan, estado = 'activa', prueba_hasta = NULL,
-         stripe_cliente = p_cliente, stripe_suscripcion = p_suscripcion, desde = now()
+         stripe_cliente = p_cliente, stripe_suscripcion = p_suscripcion, desde = now(),
+         creditos_usados = CASE WHEN v.plan = 'gratis' OR v.estado = 'prueba' THEN 0 ELSE creditos_usados END,
+         creditos_extra  = CASE WHEN v.plan = 'gratis' OR v.estado = 'prueba' THEN 0 ELSE creditos_extra END,
+         mensajes_usados = CASE WHEN v.plan = 'gratis' OR v.estado = 'prueba' THEN 0 ELSE mensajes_usados END
    WHERE negocio_id = p_negocio;
   RETURN CASE WHEN v_previa IS NULL THEN 'activado' ELSE 'reemplazado:' || v_previa END;
 END $$;

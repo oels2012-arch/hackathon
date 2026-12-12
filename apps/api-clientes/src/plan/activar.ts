@@ -74,17 +74,26 @@ export async function activarSiPagado(almacen: AlmacenPlan, pasarela: Pasarela, 
   const r = await almacen.activar({
     negocioId, plan, sesionPago: s.id, eventoId, cliente: s.customer, suscripcion: s.subscription,
   });
-  // Dos pagos en dos pestañas (o de Pro a Negocio): la base decide cuál queda y aquí se cancela en Stripe la que
-  // sobra, para que no queden dos cobrando. Idempotente: un reintento del aviso vuelve a pedirlo sin tronar.
+  // Dos pagos en dos pestañas (o de Pro a Negocio): la base decide cuál queda y aquí, en Stripe, a la que SOBRA se le
+  // devuelve su último cobro pagado y se cancela (primero devolver, luego cancelar). Así no quedan dos cobrando ni un
+  // cobro sin plan. Idempotente: un reintento del aviso vuelve a pedirlo sin devolver ni cancelar dos veces.
   if (r === 'cancelada' || r === 'sobrante') {
-    const c = s.subscription ? await pasarela.cancelarSuscripcion(s.subscription) : 'ya_estaba';
+    if (!s.subscription) return { activado: false, motivo: 'la suscripción ya se canceló' };
+    const d = await deshacerSobrante(pasarela, s.subscription);
     const motivo = r === 'sobrante' ? 'ya tenía un plan igual o más alto' : 'la suscripción ya se canceló';
-    return { activado: false, motivo: `${motivo}; esta suscripción ${c === 'cancelada' ? 'se canceló' : 'ya estaba cancelada'} en Stripe` };
+    return { activado: false, motivo: `${motivo}; ${d}` };
   }
   if (r.startsWith('reemplazado:')) {
     const vieja = r.slice('reemplazado:'.length);
-    if (/^sub_[A-Za-z0-9_]+$/.test(vieja)) await pasarela.cancelarSuscripcion(vieja);
+    if (/^sub_[A-Za-z0-9_]+$/.test(vieja)) await deshacerSobrante(pasarela, vieja);
     return { activado: true, repetido: false, negocioId, prueba: false };
   }
   return { activado: true, repetido: r === 'repetido', negocioId, prueba: false };
+}
+
+/** Suscripción sobrante: devuelve su último cobro pagado (una prueba no tiene) y la cancela. Texto para el log. */
+async function deshacerSobrante(pasarela: Pasarela, suscripcion: string): Promise<string> {
+  const d = await pasarela.reembolsarUltimoCobro(suscripcion);
+  const c = await pasarela.cancelarSuscripcion(suscripcion);
+  return `sobrante ${c === 'cancelada' ? 'cancelada' : 'ya estaba cancelada'} en Stripe, ${d.resultado === 'reembolsado' ? `cobro devuelto (${d.factura})` : 'sin cobro que devolver'}`;
 }

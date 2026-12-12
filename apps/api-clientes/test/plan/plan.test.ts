@@ -47,6 +47,8 @@ beforeEach(() => {
     async leerSuscripcion() { throw new Error('sin prueba en estas pruebas'); },
     async sumarASiguienteFactura(p) { facturas.push(p); return { id: 'ii_1' }; },
     async cancelarSuscripcion() { return 'cancelada'; },
+    async reembolsarUltimoCobro() { return { resultado: 'sin_cobro' as const }; },
+    async expirarSesionesAbiertas() { return []; },
   };
   const { plan, stripeWebhook } = crearPlan({ almacen: () => almacen, pasarela: () => pasarela, ahoraS: () => AHORA });
   app = new Hono<Entorno>();

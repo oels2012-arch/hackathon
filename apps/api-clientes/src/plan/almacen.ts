@@ -139,10 +139,14 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
         reemplazos.set(a.sesionPago, previa);
       }
       procesado.add(claveSesion);
+      const sigue = antes !== undefined && antes.plan !== 'gratis' && antes.estado === 'activa';
       filas.set(a.negocioId, {
         plan: a.plan, estado: 'activa', desde: ahora().toISOString(), cliente: a.cliente, suscripcion: a.suscripcion,
         pruebaHasta: null, pruebaUsada: antes?.pruebaUsada ?? false,
-        creditosUsados: antes?.creditosUsados ?? 0, creditosExtra: antes?.creditosExtra ?? 0, mensajesUsados: antes?.mensajesUsados ?? 0,
+        // Pago nuevo desde Gratis o desde la prueba → ciclo en cero. De Pro a Negocio se conserva lo usado.
+        ...(sigue
+          ? { creditosUsados: antes.creditosUsados, creditosExtra: antes.creditosExtra, mensajesUsados: antes.mensajesUsados }
+          : { creditosUsados: 0, creditosExtra: 0, mensajesUsados: 0 }),
       });
       memoria.activaciones++;
       return previa ? `reemplazado:${previa}` : 'activado';
@@ -177,7 +181,8 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
     },
     async datosCobro(negocioId: string) {
       const f = filas.get(negocioId);
-      return f && f.plan !== 'gratis' && f.cliente && f.suscripcion ? { cliente: f.cliente, suscripcion: f.suscripcion } : null;
+      // Una prueba vencida sin cobro cuenta como Gratis también al comprar (no bloquea pagar Pro/Negocio).
+      return f && f.plan !== 'gratis' && !pruebaVencida(f, ahora()) && f.cliente && f.suscripcion ? { cliente: f.cliente, suscripcion: f.suscripcion } : null;
     },
     async gastarCreditos(negocioId: string, n: number) {
       const f = filas.get(negocioId);
@@ -240,7 +245,7 @@ export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
       } : undefined, new Date());
     },
     async datosCobro() {
-      const [filas] = await porNegocio(c, (sql) => [sql`select stripe_cliente, stripe_suscripcion from plan_negocio where plan <> 'gratis'`]);
+      const [filas] = await porNegocio(c, (sql) => [sql`select stripe_cliente, stripe_suscripcion from plan_negocio where plan <> 'gratis' and not (estado = 'prueba' and (prueba_hasta is null or prueba_hasta <= now()))`]);
       const f = filas?.[0];
       return f?.stripe_cliente && f.stripe_suscripcion ? { cliente: String(f.stripe_cliente), suscripcion: String(f.stripe_suscripcion) } : null;
     },

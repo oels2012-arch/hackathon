@@ -65,6 +65,14 @@ export function crearPlan(deps: DepsPlan = {}) {
     if (compra === 'prueba_pro' && !(await almacen(c).leer(c.get('negocioId'))).pruebaDisponible) {
       throw new FalloApi('CONFLICTO', { mensaje: 'Ya usaste tu prueba de 14 días.' });
     }
+    // Nunca dos Checkouts vivos del mismo negocio (dos pestañas): antes de abrir uno, expira los que sigan abiertos.
+    // Si falla, se sigue: la regla de "sobrante" (activar.ts) cancela y devuelve un segundo pago.
+    try {
+      const expiradas = await pasarela(c).expirarSesionesAbiertas(c.get('negocioId'));
+      if (expiradas.length) registrarEn(c, 'info', 'plan.sesiones_expiradas', { cuantas: expiradas.length });
+    } catch {
+      registrarEn(c, 'aviso', 'plan.no_se_expiraron_sesiones');
+    }
     const s = await pasarela(c).crearSesion({ negocioId: c.get('negocioId'), compra });
     registrarEn(c, 'info', 'plan.pago_creado', { sesion: s.id, compra });
     return c.json({ sesion_id: s.id, client_secret: s.client_secret }, 201);

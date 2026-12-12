@@ -154,3 +154,50 @@ describe('stripe_activar_plan: dos suscripciones de paga → una sola queda (080
     expect(await error(() => como(GUERO, `SELECT stripe_activar_plan('evt_z', 'cs_z', $1::uuid, 'pro', 'cus_z', 'sub_z')`, [GUERO]))).toMatch(/permission denied/i);
   });
 });
+
+describe('stripe_activar_plan: créditos del ciclo al entrar un pago (0804)', () => {
+  const pagar = (plan: string, sub: string) =>
+    stripe(`SELECT stripe_activar_plan($1, $2, $3::uuid, $4, 'cus_A', $5) AS r`, ['evt_' + sub, 'cs_' + sub, GUERO, plan, sub]).then((f) => f[0]!.r as string);
+  const fila = async () => (await b.pg.query<Fila>('SELECT plan, creditos_usados, creditos_extra, mensajes_usados FROM plan_negocio WHERE negocio_id = $1', [GUERO])).rows[0]!;
+
+  it('prueba gastada → cancela → paga Pro: ciclo en cero', async () => {
+    await prueba(GUERO, 'sub_P1');
+    expect(await gastar(180)).toBe(true);
+    await stripe(`SELECT stripe_bajar_plan('evt_d', 'sub_P1')`);
+    expect(await pagar('pro', 'sub_A')).toBe('activado');
+    expect(await fila()).toMatchObject({ plan: 'pro', creditos_usados: 0, creditos_extra: 0, mensajes_usados: 0 });
+    expect(await gastar(180)).toBe(true);
+  });
+
+  it('prueba gastada + pago en otra pestaña: ciclo en cero', async () => {
+    await prueba(GUERO, 'sub_P1');
+    await gastar(180);
+    expect(await pagar('pro', 'sub_A')).toBe('reemplazado:sub_P1');
+    expect(await fila()).toMatchObject({ creditos_usados: 0 });
+  });
+
+  it('paga, gasta, cancela y recompra el mismo mes: ciclo en cero (extras y mensajes también)', async () => {
+    await pagar('negocio', 'sub_A');
+    await gastar(300);
+    await b.pg.query(`UPDATE plan_negocio SET creditos_extra = 100, mensajes_usados = 40`);
+    await stripe(`SELECT stripe_bajar_plan('evt_d', 'sub_A')`);
+    await pagar('negocio', 'sub_B');
+    expect(await fila()).toMatchObject({ plan: 'negocio', creditos_usados: 0, creditos_extra: 0, mensajes_usados: 0 });
+  });
+
+  it('de Pro a Negocio conserva lo usado (tope sube a 350)', async () => {
+    await pagar('pro', 'sub_A');
+    await gastar(150);
+    await pagar('negocio', 'sub_B');
+    expect(await fila()).toMatchObject({ plan: 'negocio', creditos_usados: 150 });
+    expect(await gastar(201)).toBe(false);
+    expect(await gastar(200)).toBe(true);
+  });
+
+  it('el reemplazo repetido se busca por comparación exacta: otra sesión con el mismo prefijo no lo hereda', async () => {
+    await pagar('pro', 'sub_A');
+    expect(await pagar('negocio', 'sub_B')).toBe('reemplazado:sub_A');
+    // cs_sub_B ya procesada; 'cs_sub_B2' empieza igual pero es otra sesión y otra suscripción (sobra frente a Negocio).
+    expect((await stripe(`SELECT stripe_activar_plan('evt_z', 'cs_sub_B2', $1::uuid, 'pro', 'cus_A', 'sub_C') AS r`, [GUERO]))[0]!.r).toBe('sobrante');
+  });
+});

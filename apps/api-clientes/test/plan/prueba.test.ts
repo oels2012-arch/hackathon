@@ -75,6 +75,11 @@ let app: Hono<Entorno>;
 let reloj: Date;
 let canceladas: string[];
 let facturas: unknown[];
+/** Stripe falso: factura pagada por suscripción (las de prueba no tienen), devoluciones hechas y Checkouts abiertos. */
+let cobros: Map<string, string>;
+let reembolsos: string[];
+let abiertas: Map<string, string>;
+let expiradas: string[];
 
 beforeEach(() => {
   reloj = new Date(AHORA * 1000);
@@ -84,8 +89,12 @@ beforeEach(() => {
   creadas = [];
   canceladas = [];
   facturas = [];
+  cobros = new Map([['sub_a', 'in_a'], ['sub_b', 'in_b'], ['sub_pagada', 'in_pagada']]);
+  reembolsos = [];
+  abiertas = new Map();
+  expiradas = [];
   const pasarela: Pasarela = {
-    async crearSesion(p) { creadas.push(p); return { id: 'cs_test_nueva', client_secret: 'secreto' }; },
+    async crearSesion(p) { creadas.push(p); const id = `cs_test_nueva${creadas.length}`; abiertas.set(id, p.negocioId); return { id, client_secret: 'secreto' }; },
     async leerSesion(id) { const s = sesiones.get(id); if (!s) throw new Error('no'); return s; },
     async leerSuscripcion(id) { const s = subs.get(id); if (!s) throw new Error('no existe'); return s; },
     async sumarASiguienteFactura(p) { facturas.push(p); return { id: 'ii_1' }; },
@@ -97,6 +106,17 @@ beforeEach(() => {
       subs.set(id, { ...s, status: 'canceled' });
       canceladas.push(id);
       return 'cancelada';
+    },
+    async reembolsarUltimoCobro(sub) {
+      const f = cobros.get(sub);
+      if (!f) return { resultado: 'sin_cobro' };
+      if (!reembolsos.includes(f)) reembolsos.push(f);   // idempotente por factura, como la llave de Stripe
+      return { resultado: 'reembolsado', factura: f };
+    },
+    async expirarSesionesAbiertas(negocioId) {
+      const mias = [...abiertas].filter(([, n]) => n === negocioId).map(([id]) => id);
+      for (const id of mias) { abiertas.delete(id); expiradas.push(id); }
+      return mias;
     },
   };
   const r = crearPlan({ almacen: () => almacen, pasarela: () => pasarela, ahoraS: () => AHORA });
@@ -398,7 +418,8 @@ describe('pasarelaStripe.cancelarSuscripcion (idempotente)', () => {
     const { p, llamadas } = stripeFalso(['trialing']);
     expect(await p.cancelarSuscripcion('sub_x')).toBe('cancelada');
     expect(llamadas.map((l) => l.metodo)).toEqual(['GET', 'DELETE']);
-    expect(llamadas[1]).toMatchObject({ url: 'https://api.stripe.com/v1/subscriptions/sub_x', llave: 'cancelar:sub_x' });
+    // invoice_now: los extras pendientes se facturan al cancelar; prorate=false: sin crédito por tiempo no usado.
+    expect(llamadas[1]).toMatchObject({ url: 'https://api.stripe.com/v1/subscriptions/sub_x?invoice_now=true&prorate=false', llave: 'cancelar:sub_x' });
   });
 
   it.each(['canceled', 'incomplete_expired'])('ya %s → no llama DELETE', async (estado) => {
@@ -480,5 +501,173 @@ describe('dos pagos normales en dos pestañas (Pro / Negocio): nunca dos suscrip
     expect((await avisar(evento('evt_b', sesionPaga('b', 89_900)))).status).toBe(200);
     expect(canceladas).toEqual(['sub_a']);
     expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'negocio' });
+  });
+});
+
+// --- Revisión 3: créditos al pagar, devolución de la sobrante y Checkouts abiertos ----------------------------------
+describe('créditos del ciclo al entrar un pago nuevo', () => {
+  const sesionPaga = (n: string, total: number) => sesionPrueba({ id: `cs_test_${n}`, subscription: `sub_${n}`, amount_total: total, metadata: { negocio_id: GUERO } });
+  beforeEach(() => { for (const n of ['a', 'b']) subs.set(`sub_${n}`, suscripcion({ id: `sub_${n}`, status: 'active' })); });
+
+  it('prueba → gasta sus 180 → cancela → paga Pro: entra con 180 créditos (no con 0)', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    expect(await almacen.gastarCreditos(GUERO, 180)).toBe(true);
+    await avisar(evento('evt_baja', { id: 'sub_p1' }, 'customer.subscription.deleted'));
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    expect((await almacen.leer(GUERO)).creditos).toMatchObject({ incluidos: 180, usados: 0, restantes: 180 });
+  });
+
+  it('prueba (gastada) + pago en otra pestaña: el pago entra con el ciclo en cero', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    await almacen.gastarCreditos(GUERO, 180);
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'pro', estado: 'activa', creditos: { usados: 0, restantes: 180 } });
+  });
+
+  it('paga Pro → gasta → cancela → recompra el mismo mes: ciclo en cero', async () => {
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    await almacen.gastarCreditos(GUERO, 150);
+    await avisar(evento('evt_baja', { id: 'sub_a' }, 'customer.subscription.deleted'));
+    await avisar(evento('evt_b', sesionPaga('b', 34_900)));
+    expect((await almacen.leer(GUERO)).creditos).toMatchObject({ usados: 0, restantes: 180 });
+  });
+
+  it('de Pro a Negocio conserva lo usado: el tope sube a 350, no regala un mes', async () => {
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    await almacen.gastarCreditos(GUERO, 150);
+    await avisar(evento('evt_b', sesionPaga('b', 89_900)));
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'negocio', creditos: { incluidos: 350, usados: 150, restantes: 200 } });
+  });
+});
+
+describe('suscripción sobrante: se devuelve su cobro', () => {
+  const sesionPaga = (n: string, total: number) => sesionPrueba({ id: `cs_test_${n}`, subscription: `sub_${n}`, amount_total: total, metadata: { negocio_id: GUERO } });
+  beforeEach(() => { for (const n of ['a', 'b']) subs.set(`sub_${n}`, suscripcion({ id: `sub_${n}`, status: 'active' })); });
+
+  it('Pro + Pro en dos pestañas: la nueva se cancela y su $349 se devuelve una sola vez (aunque Stripe reintente)', async () => {
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    await avisar(evento('evt_b', sesionPaga('b', 34_900)));
+    await avisar(evento('evt_b', sesionPaga('b', 34_900)));
+    expect(canceladas).toEqual(['sub_b']);
+    expect(reembolsos).toEqual(['in_b']);
+  });
+
+  it('Pro → Negocio: se devuelve el cobro de la de Pro (la que sobra), no el de Negocio', async () => {
+    await avisar(evento('evt_a', sesionPaga('a', 34_900)));
+    await avisar(evento('evt_b', sesionPaga('b', 89_900)));
+    expect(reembolsos).toEqual(['in_a']);
+  });
+
+  it('pago sobre una prueba: la prueba no tiene factura pagada → nada que devolver, solo se cancela', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    await avisar(evento('evt_b', sesionPaga('b', 34_900)));
+    expect(canceladas).toEqual(['sub_p1']);
+    expect(reembolsos).toEqual([]);
+  });
+});
+
+describe('POST /plan/pago expira el Checkout abierto del mismo negocio', () => {
+  const pedir = async (cookie: string, compra = 'pro') =>
+    app.request('/plan/pago', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ compra }) }, env());
+
+  it('dos pestañas: al abrir la segunda, la primera queda expirada; la de otro negocio no se toca', async () => {
+    abiertas.set('cs_test_lupita', LUPITA);
+    const cookie = await entrar(GUERO);
+    expect((await pedir(cookie)).status).toBe(201);
+    expect((await pedir(cookie, 'negocio')).status).toBe(201);
+    expect(expiradas).toEqual(['cs_test_nueva1']);
+    expect([...abiertas.keys()].sort()).toEqual(['cs_test_lupita', 'cs_test_nueva2']);
+  });
+
+  it('una prueba vencida sin cobro cuenta como Gratis al comprar: puede pagar Pro (no "ya tienes plan")', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    const cookie = await entrar(GUERO);
+    expect((await pedir(cookie)).status).toBe(409);                  // prueba vigente: ya tiene plan
+    reloj = new Date((AHORA + 14 * DIA + 1) * 1000);
+    expect((await pedir(cookie)).status).toBe(201);
+  });
+});
+
+describe('pasarelaStripe: devolver el cobro de la sobrante y expirar Checkouts (fetch falso)', () => {
+  type Llamada = { metodo: string; url: string; cuerpo: string; llave: string | null };
+  const falso = (rutas: (l: Llamada) => Response | undefined) => {
+    const llamadas: Llamada[] = [];
+    const f = (async (u: string, init: RequestInit = {}) => {
+      const l = { metodo: init.method ?? 'GET', url: u, cuerpo: String(init.body ?? ''), llave: new Headers(init.headers).get('Idempotency-Key') };
+      llamadas.push(l);
+      return rutas(l) ?? new Response(JSON.stringify({ error: { message: 'ruta no simulada' } }), { status: 404 });
+    }) as unknown as typeof fetch;
+    return { p: pasarelaStripe('sk_test_x', f), llamadas };
+  };
+  const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
+
+  it('devuelve el último cobro del plan (alta o ciclo) con llave por factura; ignora la factura final de $0', async () => {
+    const { p, llamadas } = falso((l) => {
+      if (l.url.includes('/invoices?')) return json({ data: [
+        { id: 'in_final', created: 30, amount_paid: 0, billing_reason: 'subscription_cycle' },
+        { id: 'in_ciclo', created: 20, amount_paid: 34_900, billing_reason: 'subscription_cycle', payments: { data: [{ status: 'paid', payment: { payment_intent: 'pi_ciclo' } }] } },
+        { id: 'in_alta', created: 10, amount_paid: 34_900, billing_reason: 'subscription_create', payment_intent: 'pi_alta' },
+        { id: 'in_manual', created: 40, amount_paid: 11_900, billing_reason: 'manual', payment_intent: 'pi_manual' },
+      ] });
+      if (l.url.endsWith('/refunds')) return json({ id: 're_1' });
+      return undefined;
+    });
+    expect(await p.reembolsarUltimoCobro('sub_x')).toEqual({ resultado: 'reembolsado', factura: 'in_ciclo' });
+    const q = new URL(llamadas[0]!.url).searchParams;
+    expect(q.get('subscription')).toBe('sub_x');
+    expect(q.get('status')).toBe('paid');
+    const r = llamadas[1]!;
+    expect(r).toMatchObject({ metodo: 'POST', url: 'https://api.stripe.com/v1/refunds', llave: 'reembolso:in_ciclo' });
+    expect(new URLSearchParams(r.cuerpo).get('payment_intent')).toBe('pi_ciclo');
+  });
+
+  it('API vieja (invoice.payment_intent) también sirve', async () => {
+    const { p, llamadas } = falso((l) => {
+      if (l.url.includes('/invoices?')) return json({ data: [{ id: 'in_alta', created: 10, amount_paid: 34_900, billing_reason: 'subscription_create', payment_intent: 'pi_alta' }] });
+      if (l.url.endsWith('/refunds')) return json({ id: 're_1' });
+      return undefined;
+    });
+    expect((await p.reembolsarUltimoCobro('sub_x')).resultado).toBe('reembolsado');
+    expect(new URLSearchParams(llamadas[1]!.cuerpo).get('payment_intent')).toBe('pi_alta');
+  });
+
+  it('sin factura pagada (era prueba) → "sin_cobro" y no llama a /refunds', async () => {
+    const { p, llamadas } = falso((l) => (l.url.includes('/invoices?') ? json({ data: [{ id: 'in_0', created: 1, amount_paid: 0, billing_reason: 'subscription_create' }] }) : undefined));
+    expect(await p.reembolsarUltimoCobro('sub_x')).toEqual({ resultado: 'sin_cobro' });
+    expect(llamadas.some((l) => l.url.endsWith('/refunds'))).toBe(false);
+  });
+
+  it('ya devuelto antes (Stripe dice "already been refunded") → no truena', async () => {
+    const { p } = falso((l) => {
+      if (l.url.includes('/invoices?')) return json({ data: [{ id: 'in_alta', created: 10, amount_paid: 34_900, billing_reason: 'subscription_create', payment_intent: 'pi_alta' }] });
+      if (l.url.endsWith('/refunds')) return json({ error: { message: 'Charge ch_1 has already been refunded.' } }, 400);
+      return undefined;
+    });
+    expect((await p.reembolsarUltimoCobro('sub_x')).resultado).toBe('reembolsado');
+  });
+
+  it('otro error al devolver → error (Stripe reintenta el aviso)', async () => {
+    const { p } = falso((l) => {
+      if (l.url.includes('/invoices?')) return json({ data: [{ id: 'in_alta', created: 10, amount_paid: 34_900, billing_reason: 'subscription_create', payment_intent: 'pi_alta' }] });
+      if (l.url.endsWith('/refunds')) return json({ error: { message: 'boom' } }, 500);
+      return undefined;
+    });
+    await expect(p.reembolsarUltimoCobro('sub_x')).rejects.toThrow();
+  });
+
+  it('expira solo los Checkouts abiertos de ESE negocio; si uno ya no se puede expirar, sigue', async () => {
+    const { p, llamadas } = falso((l) => {
+      if (l.url.includes('/checkout/sessions?')) return json({ data: [
+        { id: 'cs_mio1', client_reference_id: GUERO }, { id: 'cs_ajeno', client_reference_id: LUPITA }, { id: 'cs_mio2', client_reference_id: GUERO },
+      ] });
+      if (l.url.endsWith('/cs_mio1/expire')) return json({ id: 'cs_mio1', status: 'expired' });
+      if (l.url.endsWith('/cs_mio2/expire')) return json({ error: { message: 'not in an expireable state' } }, 400);
+      return undefined;
+    });
+    expect(await p.expirarSesionesAbiertas(GUERO)).toEqual(['cs_mio1']);
+    expect(new URL(llamadas[0]!.url).searchParams.get('status')).toBe('open');
+    expect(llamadas.filter((l) => l.url.endsWith('/expire')).map((l) => l.url)).toEqual([
+      'https://api.stripe.com/v1/checkout/sessions/cs_mio1/expire', 'https://api.stripe.com/v1/checkout/sessions/cs_mio2/expire',
+    ]);
   });
 });
