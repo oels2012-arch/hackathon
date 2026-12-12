@@ -156,3 +156,7 @@
   .pendientes__linea > span, .modo-alta__avance > span, .ventana, .ventana::after, .forma svg, .despues svg, .pendientes__flecha, .modo-alta__bola { transition: none; }
   .forma:hover svg, .forma:focus-visible svg, .ventana[data-encima] .ventana__icono { translate: none; }
 }
+
+/* 12 dic: en celular "Armemos tu negocio" se partía en 3 renglones junto a "Mejor hablo · Terminar después". */
+.modo-alta__marca { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 30rem) { .modo-alta__marca { display: none; } }
