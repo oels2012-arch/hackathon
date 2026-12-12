@@ -25,7 +25,7 @@ export function useVozAlta(flujo: FlujoAlta, manos: ManosAlta) {
 
   const alternar = useCallback(async () => {
     if (voz.current) { await voz.current.endSession(); voz.current = null; setModoVoz(false); setEstado('reposo'); return; }
-    if (!RAMA_ALTA) { setDicho('La voz del alta llega pronto. Por ahora escríbeme aquí abajo.'); return; }
+    if (!RAMA_ALTA) { setDicho('La voz del alta llega pronto. Por ahora toca Escribir.'); return; }
     const a = flujo.estado.avance;
     setEstado('conectando');
     try {
@@ -56,7 +56,7 @@ export function useVozAlta(flujo: FlujoAlta, manos: ManosAlta) {
     } catch {
       voz.current = null;
       setEstado('reposo');
-      setDicho('No pude abrir el micrófono o la conexión. Sigamos por escrito.');
+      setDicho('No pude abrir el micrófono o la conexión. Toca Escribir y seguimos.');
     }
   }, [flujo]);
 

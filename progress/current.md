@@ -60,3 +60,10 @@ Al back de Diego le faltan: mover/reagendar cita, registrar venta con monto, agr
 1. Dejar pasar el webhook de Meta por el candado CSRF de `src/base/` (Meta no manda origen; la ruta ya verifica la firma `X-Hub-Signature-256` con META_APP_SECRET). Solo esa ruta.
 2. Revisar la línea que el agente de Conexiones agregó en `apps/api-clientes/src/index.ts` para registrar sus rutas (fuera de su carril), y si conviene un código de error compartido para "servicio externo caído".
 Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investigacion/10-composio-whatsapp-instagram.md` (Composio no avisa mensajes entrantes → se recibe con webhook de Meta, gratis).
+
+## Alta T-021 — pantalla (11 dic noche, Implementer)
+- **En main:** `/alta` en el panel (`apps/panel/src/alta/`). UNA pregunta a la vez de `/alta/siguiente`. Modo texto = pregunta grande + campo (sin orbe); modo voz = orbe. Botón de la esquina cambia voz ⇄ texto sin perder la pregunta (relee `/alta`). Subir foto → Lector → "3 servicios" que cuenta + nombres en cascada (Todo bien / Corregir / Quitar) → revisión con cifras → "Sí, publicar" → liga.
+- **Evidencia:** 19 pruebas en `apps/panel/test/alta.test.ts` (publicar solo con sí, 409 relee sin duplicar, 401 al inicio, >10 MB no se manda, respaldo por escrito). Recorrido completo contra la API real en local (PGlite + Lector simulado): `progress/capturas/t021-*-390.png` y `-1440.png` (inicio, giro, pregunta, lector, falta, revision, publicado, voz, tab).
+- **Espera:** voz del alta → Eddy aprueba `specs/T-021/prompt-modo-alta.md`, se crea la rama de ElevenLabs y su id va en `VITE_ELEVENLABS_RAMA_ALTA`. `avanzar`/`publicar` por voz → T-105 (Diego), listos con `CON_P1 = false`.
+- **Fuera del carril (mínimo):** `apps/panel/src/main.tsx` monta `/alta` (carga aparte). `useAsistente.ts` NO se tocó (la voz del alta vive en `alta/useVozAlta.ts`).
+- **No verificado:** voz real (sin rama), la API desplegada aún no tiene `/alta` (404), y la liga usa `deskathon-reservas…/negocios/<slug>` (la app de reservas aún no existe).

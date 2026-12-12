@@ -123,10 +123,14 @@
   font-family: var(--letra-titulo); font-size: var(--texto-xl); animation: entra var(--dur-lenta) var(--curva-entra) both;
 }
 .publicado__liga {
-  font-family: var(--letra-titulo); font-size: var(--texto-l); color: var(--color-acento); word-break: break-all; text-underline-offset: 0.2em;
+  font-weight: var(--peso-fuerte); font-size: var(--texto-l); color: var(--color-acento); overflow-wrap: anywhere; max-width: 28ch; text-underline-offset: 0.2em;
   animation: entra var(--dur-media) var(--curva-entra) both 200ms;
 }
 .publicado__botones { display: flex; flex-wrap: wrap; gap: var(--esp-3); justify-content: center; animation: entra var(--dur-media) var(--curva-entra) both 320ms; }
+
+/* Modo voz: solo el orbe hablando y escuchando (para escribir, el botón de la esquina) */
+.alta[data-modo='voz'] .alta__centro .orbe__forma { display: none; }
+.alta[data-modo='voz'] .orbe__dicho { font-family: var(--letra-titulo); font-size: var(--texto-l); max-width: 22ch; }
 
 @media (min-width: 48rem) {
   .alta .barra__negocio { display: flex; }
