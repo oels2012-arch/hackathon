@@ -81,7 +81,7 @@ export function useCerebro(manos: Manos) {
     setTimeout(() => { if (mio === turno.current) setDicho(''); }, 6000);
   }, []);
 
-  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'pro_recepcionista') => {
+  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'negocio') => {
     const p = await abrirPaywall(motivo, recomendado ? { recomendado } : {});
     if (p) m.current.alCambiarPlan(p);
     return p;
@@ -160,6 +160,9 @@ export function useCerebro(manos: Manos) {
     alEntender: (e) => { void procesar(e, 'voz'); },
     alSinSesion: () => entrarDemo(),
   });
+
+  // Tope de voz del día: el aviso amable queda en la línea del asistente.
+  useEffect(() => { if (voz.aviso) { turno.current++; setDicho(voz.aviso); setEstado('reposo'); } }, [voz.aviso]);
 
   /** Lo que el dueño dijo por voz a otro oído (el asistente de /pro): solo cambia la escena, sin contestar (contesta el asistente). */
   const mostrarSolo = useCallback((texto: string) => {

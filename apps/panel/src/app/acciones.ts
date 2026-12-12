@@ -18,7 +18,7 @@ import type { CitaEj, Datos } from '../datos/ejemplo';
 import { inicioDelDia } from '../datos/ejemplo';
 import type { IdEscena, IdSeccion } from './secciones';
 
-export type PlanNegocio = 'gratis' | 'pro' | 'pro_recepcionista';
+export type PlanNegocio = 'gratis' | 'pro' | 'negocio';
 
 export interface CambioDatos { que: string; antes?: string; despues?: string }
 
@@ -37,7 +37,7 @@ export interface Paso {
   /** Texto de la línea en el carril de tareas mientras trabaja y al terminar. */
   tarea: { trabajando: string; lista: string; seccion: IdSeccion };
   /** Es de paga: se abre el paywall con este motivo. */
-  paga?: { motivo: string; recomendado?: 'pro' | 'pro_recepcionista' };
+  paga?: { motivo: string; recomendado?: 'pro' | 'negocio' };
   /** Abre algo de Configuración. */
   abrir?: 'conexiones';
   liberado?: Liberado;
@@ -243,7 +243,7 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       if (x.opcion === 'plan') return { ...paso, paga: { motivo: 'Tu plan' } };
       if (x.opcion === 'alma') return { ...paso, paga: { motivo: 'El alma de tu asistente' } };
       if (x.opcion === 'conexiones') {
-        return op.plan === 'gratis' ? { ...paso, paga: { motivo: 'Conectar tu WhatsApp e Instagram', recomendado: 'pro_recepcionista' } } : { ...paso, abrir: 'conexiones' };
+        return op.plan === 'gratis' ? { ...paso, paga: { motivo: 'Conectar tu WhatsApp e Instagram', recomendado: 'negocio' } } : { ...paso, abrir: 'conexiones' };
       }
       return paso;
     }

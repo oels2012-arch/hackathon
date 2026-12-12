@@ -1,10 +1,11 @@
 // Pago de demostración (DINERO): sin llave de Stripe no se cobra nada ni se llama al servidor; con llave, Stripe como siempre.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { crearPago, type EstadoPlan } from '../src/plan/api';
-import { comprarCreditosSegun, ESPERA_DEMO_MS, modoPago, pagarDemo, RESUMEN_DEMO, sumarPaquete } from '../src/plan/pagoDemo';
+import { crearPago, ErrorApi, type EstadoPlan } from '../src/plan/api';
+import { comprarCreditosSegun, ESPERA_DEMO_MS, modoPago, pagarDemo, sumarPaquete } from '../src/plan/pagoDemo';
+import { RESUMEN_COMPRA, TARJETAS } from '../src/plan/planes';
 
 const tope: EstadoPlan = {
-  plan: 'pro', desde: null, mensajes: null,
+  plan: 'pro', estado: 'activa', desde: null, pruebaHasta: null, pruebaDisponible: false, mensajes: null,
   creditos: { incluidos: 180, extra: 0, usados: 180, restantes: 0, pausado: true },
 };
 const sinPausa = () => Promise.resolve();
@@ -30,7 +31,8 @@ describe('modoPago', () => {
 describe('pago de demostración', () => {
   it('regresa el plan comprado y no llama a /plan/pago (ni a ningún lado)', async () => {
     expect(await pagarDemo('pro', sinPausa)).toBe('pro');
-    expect(await pagarDemo('pro_recepcionista', sinPausa)).toBe('pro_recepcionista');
+    expect(await pagarDemo('prueba_pro', sinPausa)).toBe('pro'); // la prueba da Pro
+    expect(await pagarDemo('negocio', sinPausa)).toBe('negocio');
     expect(fetchFalso).not.toHaveBeenCalled();
   });
   it('tarda ~1.2 s ("Procesando…") antes de confirmar', async () => {
@@ -44,16 +46,24 @@ describe('pago de demostración', () => {
     expect(listo).toBe(true);
   });
   it('resumen con los precios de los planes finales', () => {
-    expect(RESUMEN_DEMO.pro).toEqual({ plan: 'Pro', precio: '$349 al mes', prueba: '14 días de prueba' });
-    expect(RESUMEN_DEMO.pro_recepcionista).toMatchObject({ plan: 'Negocio', precio: '$899 al mes' });
+    expect(RESUMEN_COMPRA.prueba_pro).toEqual({ plan: 'Pro', precio: '$349 al mes', prueba: '14 días de prueba' });
+    expect(RESUMEN_COMPRA.pro).toEqual({ plan: 'Pro', precio: '$349 al mes' });
+    expect(RESUMEN_COMPRA.negocio).toEqual({ plan: 'Negocio', precio: '$899 al mes' });
   });
 });
 
 describe('camino de Stripe (con llave) sigue igual', () => {
-  it('crearPago pide la sesión a /plan/pago', async () => {
-    const r = await crearPago('pro');
+  it('crearPago pide la sesión a /plan/pago con la compra (prueba_pro | pro | negocio)', async () => {
+    const r = await crearPago('prueba_pro');
     expect(r.client_secret).toBe('secreto');
     expect(rutas(fetchFalso).some((u) => u.endsWith('/plan/pago'))).toBe(true);
+    expect(JSON.parse(String((fetchFalso.mock.calls[0]![1] as RequestInit).body))).toEqual({ compra: 'prueba_pro' });
+  });
+  it('409 (ya usó la prueba) llega como ErrorApi con su código', async () => {
+    fetchFalso.mockResolvedValueOnce(new Response('{}', { status: 409 }));
+    const e = await crearPago('prueba_pro').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ErrorApi);
+    expect((e as ErrorApi).estado).toBe(409);
   });
 });
 
@@ -68,7 +78,16 @@ describe('créditos extra', () => {
     expect(rutas(fetchFalso).some((u) => u.endsWith('/plan/creditos-extra'))).toBe(true);
   });
   it('sumarPaquete sin medidor (Gratis) no cambia nada', () => {
-    const gratis: EstadoPlan = { plan: 'gratis', desde: null, creditos: null, mensajes: null };
+    const gratis: EstadoPlan = { plan: 'gratis', estado: null, desde: null, pruebaHasta: null, pruebaDisponible: true, creditos: null, mensajes: null };
     expect(sumarPaquete(gratis)).toBe(gratis);
+  });
+});
+
+describe('tarjetas = planes finales (PRODUCT.md)', () => {
+  it('Gratis $0 · Pro $349 con prueba de 14 días · Negocio $899; sin Recepcionista', () => {
+    expect(TARJETAS.map((t) => [t.id, t.precio])).toEqual([['gratis', '$0'], ['pro', '$349'], ['negocio', '$899']]);
+    expect(TARJETAS.find((t) => t.id === 'pro')!.prueba?.sello).toBe('14 días de prueba');
+    expect(TARJETAS.find((t) => t.id === 'negocio')!.incluye?.texto).toBe('1,500 mensajes al mes');
+    expect(JSON.stringify(TARJETAS)).not.toMatch(/recepcionista/i);
   });
 });

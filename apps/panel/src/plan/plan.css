@@ -284,6 +284,8 @@
   font-size: var(--texto-s);
 }
 .pw-tarjeta__incluye .pw-icono { color: var(--tono); width: 1.25rem; height: 1.25rem; }
+.pw-tarjeta__prueba { margin: 0; display: inline-flex; align-items: center; gap: var(--esp-2); color: var(--tono); font-weight: var(--peso-fuerte); font-size: var(--texto-m); }
+.pw-tarjeta__prueba .pw-icono { width: 1.25rem; height: 1.25rem; }
 .pw-boton--actual { display: grid; place-items: center; background: var(--color-superficie-2); color: var(--color-texto-suave); cursor: default; }
 .pw-boton--actual:hover { transform: none; box-shadow: none; }
 .pw-boton:disabled { opacity: 0.7; cursor: progress; }

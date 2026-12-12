@@ -145,7 +145,7 @@ describe('lo de paga', () => {
   });
 
   it('Conexiones: en gratis abre el paywall; en Pro abre las conexiones', () => {
-    expect(oir('Conecta mi WhatsApp')[0]!.paga?.recomendado).toBe('pro_recepcionista');
+    expect(oir('Conecta mi WhatsApp')[0]!.paga?.recomendado).toBe('negocio');
     expect(oir('Conecta mi WhatsApp', 'pro')[0]!.abrir).toBe('conexiones');
   });
 

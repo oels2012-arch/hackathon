@@ -3,7 +3,7 @@
  * Sin llave de Stripe en el panel, el paywall SIMULA el cobro: no llama a /plan/pago ni a /plan/creditos-extra,
  * no pide datos y no cobra nada. Con llave, todo va por Stripe como siempre.
  */
-import { comprarCreditos, type Compra, type EstadoPlan, type Plan } from './api';
+import { comprarCreditos, PLAN_DE_COMPRA, type Compra, type EstadoPlan, type Plan } from './api';
 import { PAQUETE } from './planes';
 
 export type ModoPago = 'stripe' | 'demo';
@@ -16,16 +16,10 @@ export const ESPERA_DEMO_MS = 1200;
 
 const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Lo que se ve en el resumen del pago de demostración (precios de PRODUCT.md, planes finales). */
-export const RESUMEN_DEMO: Record<Compra, { plan: string; precio: string; prueba?: string }> = {
-  pro: { plan: 'Pro', precio: '$349 al mes', prueba: '14 días de prueba' },
-  pro_recepcionista: { plan: 'Negocio', precio: '$899 al mes' },
-};
-
-/** Simula el cobro: espera y regresa el plan comprado, igual que cuando Stripe confirma. Sin red. */
+/** Simula el cobro: espera y regresa el plan que da la compra (la prueba da Pro), igual que cuando Stripe confirma. Sin red. */
 export async function pagarDemo(compra: Compra, pausa: (ms: number) => Promise<void> = esperar): Promise<Plan> {
   await pausa(ESPERA_DEMO_MS);
-  return compra;
+  return PLAN_DE_COMPRA[compra];
 }
 
 /** El estado del plan con el paquete extra ya sumado (lo de IA deja de estar en pausa). */

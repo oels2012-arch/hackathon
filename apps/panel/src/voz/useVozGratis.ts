@@ -32,6 +32,17 @@ export interface OpcionesVozGratis {
   alSinSesion?: () => Promise<boolean>;
 }
 
+/**
+ * ¿El 429 de /oir es el tope de voz del día? Regresa un aviso corto y amable (o null si no es eso).
+ * El Worker manda { error: 'Llegaste al límite de voz de hoy', motivo: 'tope_negocio' | 'tope_global' }.
+ */
+export function avisoTopeVoz(status: number, cuerpo: unknown): string | null {
+  if (status !== 429) return null;
+  const e = (cuerpo as { error?: unknown } | null)?.error;
+  const base = typeof e === 'string' && e.trim() ? e.trim().replace(/[.!]+$/, '') : 'Llegaste al límite de voz de hoy';
+  return `${base}. Escríbeme y sigo contigo.`;
+}
+
 export interface Tiempos { oir?: number; whisper?: number; total?: number }
 
 const SILENCIO_MS = 1200;
@@ -61,6 +72,8 @@ export function useVozGratis(op: OpcionesVozGratis) {
   const [sugerencias, setSugerencias] = useState<string[]>([]);
   const [dicho, setDicho] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Aviso para el dueño (hoy: tope de voz del día). Se muestra tal cual. */
+  const [aviso, setAviso] = useState<string | null>(null);
   const [tiempos, setTiempos] = useState<Tiempos>({});
 
   const opRef = useRef(op);
@@ -89,6 +102,7 @@ export function useVozGratis(op: OpcionesVozGratis) {
     setEstado('pensando');
     let texto = '';
     let msWhisper: number | undefined;
+    let tope: string | null = null;
     const delNavegador = s.textoVivo.trim();
     const yaEntendido = opRef.current.preferirNavegador && delNavegador ? entender(delNavegador, ctx) : null;
     if (yaEntendido?.ok) texto = delNavegador;
@@ -104,6 +118,7 @@ export function useVozGratis(op: OpcionesVozGratis) {
       // Sin sesión (401): la demo entra como el negocio de ejemplo y reintenta UNA vez.
       if (resp.status === 401 && opRef.current.alSinSesion && (await opRef.current.alSinSesion())) resp = await oir();
       msWhisper = Math.round(performance.now() - t0);
+      if (resp.status === 429) tope = avisoTopeVoz(429, await resp.json().catch(() => null));
       if (!resp.ok) throw new Error(`oir ${resp.status}`);
       texto = ((await resp.json()) as { texto?: string }).texto?.trim() ?? '';
     } catch (e) {
@@ -112,6 +127,13 @@ export function useVozGratis(op: OpcionesVozGratis) {
       if (!texto) setError(e instanceof Error ? e.message : 'no se pudo oír');
     }
     if (s.cancelado) return;
+    // Tope de voz del día y el navegador no oyó nada: aviso amable en vez de "no te escuché".
+    if (tope && !texto) {
+      setError(tope);
+      setAviso(tope);
+      setEstado('reposo');
+      return;
+    }
     setTextoOido(texto);
     const entendido = yaEntendido?.ok ? yaEntendido : entender(texto, ctx);
     setTiempos({ oir: Math.round(fin - s.inicio), whisper: msWhisper, total: Math.round(performance.now() - fin) });
@@ -167,6 +189,7 @@ export function useVozGratis(op: OpcionesVozGratis) {
     s.boca?.callar();
     s.cancelado = false;
     setError(null);
+    setAviso(null);
     setTextoOido('');
     setDicho('');
     setIntenciones([]);
@@ -243,5 +266,5 @@ export function useVozGratis(op: OpcionesVozGratis) {
 
   useEffect(() => () => { r.current.cancelado = true; r.current.boca?.callar(); soltarMicro(); }, [soltarMicro]);
 
-  return { empezar, parar, cancelar, estado, nivel, textoOido, intenciones, sugerencias, dicho, error, tiempos };
+  return { empezar, parar, cancelar, estado, nivel, textoOido, intenciones, sugerencias, dicho, error, aviso, tiempos };
 }
