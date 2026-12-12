@@ -50,3 +50,8 @@ Eddy quiere arrancar las conexiones. Necesitamos en la base de clientes (carril 
 3. **Histórico de cambios** (quién, qué, antes → después, voz o clic) para el botón de histórico y deshacer.
 Detalle completo: `specs/T-031/propuesta.md` (borrador, falta el sí de Eddy). Llaves: Eddy las pone con `wrangler secret put`.
 Al back de Diego le faltan: mover/reagendar cita, registrar venta con monto, agregar cliente directo, sillas del local.
+
+## Notas para Diego de la sesión infraestructura (11 dic noche)
+- **T-014/T-015 en main:** candados `0601` (negocio) y `0602` (alta). Aplicados solo en Neon `dev`. `publicar_alta`, `alta_tomar_version` y `alta_registrar_archivo` ahora son SECURITY DEFINER (misma firma). Doble publicar = `nuevo=false` sin duplicar; negocio en pausa = AL423. Producción solo tiene `0001`: se aplica todo junto cuando se despliegue el back unificado.
+- **Pendiente tuyo (Lector):** sin IA, usar `FRASES_SIN_IA.lector` (ofrecer Excel o escribir); pasar `reintentable: reintentableIA` en la llamada a IA; marcar `aceptado` en `ia_ejecucion` al confirmar/corregir (T-012 tarea 11). Llega cuando se integre la rama `t-012-ia-openrouter`.
+- **Abierto:** la app aún escribe directo en `archivo` y `alta_dato` (salta el tope de 10 archivos y puede marcar confirmado). Cerrarlo pide pasar `alta_guardar`/`alta_decidir` a SECURITY DEFINER y tocar `alta/index.ts:165`.
