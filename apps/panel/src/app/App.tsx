@@ -35,6 +35,9 @@ import { ocuparLugar, propuestaPara, type Liberado } from './acciones';
 import { useCerebro } from './useCerebro';
 import { DEMO } from './demo';
 import { useAsistente, type VistaPedida } from '../asistente/useAsistente';
+import { useGastoDemo } from '../asistente/useGastoDemo';
+import { pedirPase } from '../asistente/gastoDemo';
+import { ContadorGasto } from '../asistente/ContadorGasto';
 import type { RespuestaCompleta } from '../datos/esquemas';
 import { Respuesta } from '../vistas/Respuesta';
 import { entender } from '../voz/entender';
@@ -152,6 +155,10 @@ export function App() {
   // Demo Pro: el asistente de ElevenLabs (voz IQUORA) contesta hablando y mueve las escenas con sus herramientas.
   const ofertaRef = useRef<Oferta | null>(null);
   ofertaRef.current = oferta;
+  // Tope de gasto de toda la demo Pro (T-037): al llegar, sin IA ni voz; las escenas siguen.
+  const demoGasto = useGastoDemo(DEMO === 'pro');
+  const topado = DEMO === 'pro' && demoGasto.gasto.agotado;
+  const [abrirGasto, setAbrirGasto] = useState(0);
   const asistente = useAsistente(fuente.datos(), {
     mostrarRespuesta: (r, pregunta) => { setRespuesta({ r, pregunta }); setConexiones(false); if (escena === null) ir(ESCENA_INICIO); },
     abrirVista: (vista) => { irA(ESCENA_DE_VISTA[vista]); return 'Listo, ya está en pantalla.'; },
@@ -161,17 +168,22 @@ export function App() {
       await contestar(o, avisar, 'voz');
       return avisar ? `Listo, se le avisó a ${o.cliente.split(' ')[0]}.` : 'Va, no se le avisa.';
     },
-  });
+  }, DEMO === 'pro' ? { pase: () => pedirPase(), bloqueado: topado, alGastarVoz: (s) => demoGasto.sumar({ vozSegundos: s }) } : {});
   // Cada respuesta del asistente con IA gasta un crédito (en la demo se cuenta aquí).
-  useEffect(() => { if (DEMO === 'pro' && asistente.dicho) setCreditos((c) => c + 1); }, [asistente.dicho]);
+  useEffect(() => {
+    if (DEMO !== 'pro' || !asistente.dicho || topado) return;
+    setCreditos((c) => c + 1);
+    demoGasto.sumar({ respuestas: 1 });
+    void demoGasto.refrescar();
+  }, [asistente.dicho]); // eslint-disable-line react-hooks/exhaustive-deps
   const usaAgente = DEMO === 'pro' && (asistente.modoVoz || asistente.estado !== 'reposo');
   /** Pro: lo del catálogo lo hace el panel al instante; lo libre lo contesta la IA. */
   const preguntar = useCallback((t: string) => {
     if (DEMO !== 'pro') { cerebro.escribir(t); return; }
     const e = entender(t, contextoDemo(idSeccion));
-    if (e.ok && !esDePaga(e.normal)) cerebro.escribir(t);
+    if ((e.ok && !esDePaga(e.normal)) || topado) cerebro.escribir(t);
     else void asistente.preguntarTexto(t);
-  }, [cerebro, asistente, idSeccion]);
+  }, [cerebro, asistente, idSeccion, topado]);
 
   // Opciones grandes de Configuración.
   const elegirOpcion = useCallback(async (id: IdOpcion) => {
@@ -231,7 +243,9 @@ export function App() {
     dicho: usaAgente ? asistente.dicho : cerebro.dicho || (respuesta ? asistente.dicho : ''),
     oido: usaAgente ? asistente.oido : cerebro.oido,
     volumen: usaAgente ? asistente.volumen : cerebro.volumen,
-    onVoz: DEMO === 'pro' ? () => { cerebro.callar(); void asistente.alternarVoz(); } : cerebro.alternarVoz,
+    onVoz: DEMO === 'pro'
+      ? () => { cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
+      : cerebro.alternarVoz,
     onPreguntar: preguntar,
     preguntas: seccion.preguntas,
     sugeridas: cerebro.sugerencias,
@@ -251,8 +265,9 @@ export function App() {
         <div className="barra__der">
           {DEMO ? (
             <p className="barra__plan" data-plan={DEMO}>
-              <span className="barra__distintivo">{DEMO === 'pro' ? 'Demo Pro' : 'Demo gratis'}</span>
+              <span className="barra__distintivo"><span className="barra__largo">Demo</span>{DEMO === 'pro' ? 'Pro' : 'gratis'}</span>
               {DEMO === 'pro' && <span className="barra__creditos" aria-label={`${creditos} de ${CREDITOS_PRO} créditos de IA usados`}>{creditos}/{CREDITOS_PRO} créditos IA</span>}
+              {DEMO === 'pro' && <ContadorGasto gasto={demoGasto.gasto} abrir={abrirGasto} />}
               <a className="barra__saltar" href={DEMO === 'pro' ? '/gratis' : '/pro'}>{DEMO === 'pro' ? 'Ver gratis' : 'Ver Pro'}</a>
             </p>
           ) : (

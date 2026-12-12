@@ -393,3 +393,39 @@
 .barra__saltar:hover { color: var(--color-texto-suave); }
 @media (max-width: 767px) { .barra__plan { gap: var(--esp-2); } .barra__distintivo { border-color: transparent; padding-inline: 0; } }
 @media (min-width: 768px) { .barra__creditos { display: inline; } }
+
+/* ── Gasto de la demo Pro (T-037): cifra discreta + desglose al tocarla ── */
+.gasto { position: relative; }
+.gasto__cifra {
+  font: inherit; font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums;
+  background: none; border: 0; padding: var(--esp-1) var(--esp-2); min-height: 2.75rem; cursor: pointer; border-radius: var(--radio-s);
+}
+.gasto__cifra:hover { color: var(--color-texto); }
+.gasto__de { opacity: 0.7; }
+.gasto[data-agotado] .gasto__cifra { color: var(--tono-alerta); font-weight: var(--peso-medio); }
+.gasto__caja {
+  position: absolute; inset-block-start: calc(100% + var(--esp-2)); inset-inline-end: 0; z-index: 40;
+  inline-size: min(20rem, calc(100vw - 2 * var(--margen-lado)));
+  background: var(--color-superficie); border: 1px solid var(--color-linea); border-radius: var(--radio-m);
+  box-shadow: var(--sombra-flota); padding: var(--esp-4); display: grid; gap: var(--esp-3);
+  white-space: normal; font-size: var(--texto-s); color: var(--color-texto);
+  animation: entra var(--dur-media) var(--curva-entra) both;
+}
+.gasto__titulo { font-weight: var(--peso-fuerte); }
+.gasto__barra { block-size: 0.5rem; border-radius: var(--radio-total); background: var(--color-superficie-2); overflow: hidden; }
+.gasto__barra > span { display: block; block-size: 100%; background: var(--seccion-equipo); border-radius: inherit; transition: inline-size var(--dur-lenta) var(--curva-entra); }
+.gasto[data-agotado] .gasto__barra > span { background: var(--tono-alerta); }
+.gasto__lista { display: grid; gap: var(--esp-1); margin: 0; }
+.gasto__lista > div { display: flex; justify-content: space-between; gap: var(--esp-3); }
+.gasto__lista dt { color: var(--color-texto-suave); }
+.gasto__lista dd { margin: 0; font-variant-numeric: tabular-nums; }
+.gasto__total { border-block-start: 1px solid var(--color-linea); padding-block-start: var(--esp-2); font-weight: var(--peso-medio); }
+.gasto__nota { color: var(--color-texto-suave); }
+@media (max-width: 767px) {
+  .gasto { position: static; }
+  .gasto__de { display: none; }
+  .gasto__cifra { padding-inline: var(--esp-1); }
+  .gasto__caja { position: fixed; inset-block-start: 4.5rem; inset-inline: var(--margen-lado); inline-size: auto; }
+  .barra__largo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .gasto__caja { animation: none; } .gasto__barra > span { transition: none; } }
