@@ -11,3 +11,9 @@ export { sinSesion, fuenteDe, type SqlNeon } from './db';
 export { puertosDe, PUERTOS_POR_DEFECTO, type Puertos, type PuertosInyectables, type Reloj, type IA, type Archivos, type Mensajes, type AvisoInterno, type EventoInterno, type MensajeSaliente } from './puertos';
 export { enSegundoPlano } from './segundo-plano';
 export { inyectarPuertos } from './inyectar';
+export { leerEscalera, ESCALERA_POR_DEFECTO, type PeldanoEscalera, type Escalon } from './ia-escalera';
+export {
+  revisarTope, registrarEjecucion, reintentableIA, clasificarFallo, FalloOpenRouter, FRASES_SIN_IA,
+  type ProductoIA, type ResultadoIA, type Ejecucion,
+} from './ia-gasto';
+export { IAOpenRouter, iaOpenRouterDe, type LlavesOpenRouter } from './openrouter';
