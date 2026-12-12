@@ -8,13 +8,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Paywall, type Escena } from './Paywall';
-import type { Compra, Plan } from './api';
+import type { Compra, EstadoPlan, Plan } from './api';
 
-export { miPlan, type Plan, type Compra } from './api';
+export { miPlan, type Plan, type Compra, type EstadoPlan } from './api';
 
 let abierto: Promise<Plan | null> | null = null;
 
-export function abrirPaywall(motivo: string, opciones: { recomendado?: Compra; escena?: Escena } = {}): Promise<Plan | null> {
+export function abrirPaywall(motivo: string, opciones: { recomendado?: Compra; escena?: Escena; /** solo vista previa */ estado?: EstadoPlan | null } = {}): Promise<Plan | null> {
   if (abierto) return abierto; // uno a la vez
   const antes = document.activeElement as HTMLElement | null;
   const nodo = document.createElement('div');
@@ -35,7 +35,7 @@ export function abrirPaywall(motivo: string, opciones: { recomendado?: Compra; e
     };
     raiz.render(
       <StrictMode>
-        <Paywall motivo={motivo} recomendado={opciones.recomendado} escenaInicial={opciones.escena} compraInicial={opciones.recomendado} alCerrar={alCerrar} />
+        <Paywall motivo={motivo} recomendado={opciones.recomendado} escenaInicial={opciones.escena} compraInicial={opciones.recomendado} estadoInicial={opciones.estado} alCerrar={alCerrar} />
       </StrictMode>,
     );
   });

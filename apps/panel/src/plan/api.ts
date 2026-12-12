@@ -15,7 +15,20 @@ async function pedir<T>(ruta: string, init: RequestInit = {}): Promise<T> {
   return (await r.json()) as T;
 }
 
-export const miPlan = () => pedir<{ plan: Plan; desde: string | null }>('/plan');
+export interface Creditos { incluidos: number; extra: number; usados: number; restantes: number; pausado: boolean }
+export interface EstadoPlan {
+  plan: Plan;
+  desde: string | null;
+  /** Créditos de IA del mes con tope (null en Gratis). */
+  creditos: Creditos | null;
+  mensajes: { incluidos: number; usados: number } | null;
+}
+
+export const miPlan = () => pedir<EstadoPlan>('/plan');
+
+/** +100 créditos; $119 se suma a la siguiente factura. `clave` = una por oferta (dos clics = una compra). */
+export const comprarCreditos = (clave: string) =>
+  pedir<EstadoPlan>('/plan/creditos-extra', { method: 'POST', body: JSON.stringify({ clave }) });
 
 export const crearPago = (compra: Compra) =>
   pedir<{ sesion_id: string; client_secret: string }>('/plan/pago', { method: 'POST', body: JSON.stringify({ compra }) });

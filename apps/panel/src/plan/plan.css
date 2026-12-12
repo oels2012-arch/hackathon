@@ -234,7 +234,7 @@
 
 /* ── Escritorio: 3 columnas, Pro al centro y más alto ───────────────────── */
 @media (min-width: 60rem) {
-  .paywall { display: grid; align-content: center; }
+  .paywall { display: grid; align-content: safe center; }
   .pw-planes__encabezado { margin-bottom: var(--esp-7); }
   .pw-tarjetas { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
   .pw-tarjeta--gratis { order: -1; } /* escritorio: Gratis a la izquierda */
@@ -254,6 +254,65 @@
   30% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--ang)) translateX(min(42vw, 11rem)) scale(1); }
 }
+
+/* ── IVA, lo que incluye cada mes, plan actual ──────────────────────────── */
+.pw-tarjeta__precio { margin-bottom: calc(-1 * var(--esp-3)); }
+.pw-tarjeta__iva { margin: 0; color: var(--color-texto-suave); font-size: var(--texto-s); }
+.pw-tarjeta__incluye {
+  margin: 0;
+  display: inline-flex; align-items: center; gap: var(--esp-2); align-self: flex-start;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-total);
+  background: var(--tono-suave);
+  color: var(--color-texto);
+  font-weight: var(--peso-fuerte);
+  font-size: var(--texto-s);
+}
+.pw-tarjeta__incluye .pw-icono { color: var(--tono); width: 1.25rem; height: 1.25rem; }
+.pw-boton--actual { display: grid; place-items: center; background: var(--color-superficie-2); color: var(--color-texto-suave); cursor: default; }
+.pw-boton--actual:hover { transform: none; box-shadow: none; }
+.pw-boton:disabled { opacity: 0.7; cursor: progress; }
+
+/* ── Medidor de créditos ─────────────────────────────────────────────────── */
+.pw-medidor {
+  width: min(100%, 26rem);
+  margin: var(--esp-5) auto 0;
+  display: grid;
+  gap: var(--esp-2);
+  text-align: left;
+  animation: entra var(--dur-media) var(--curva-entra) 520ms both;
+  --medidor: var(--tono-ventas);
+}
+.pw-medidor--tope { --medidor: var(--tono-alerta); }
+.pw-medidor__cifras { margin: 0; font-size: var(--texto-m); font-weight: var(--peso-medio); }
+.pw-medidor__quedan { font-family: var(--letra-titulo); font-size: var(--texto-l); color: var(--medidor); }
+.pw-medidor__barra { height: 0.875rem; border-radius: var(--radio-total); background: var(--color-superficie-2); overflow: hidden; }
+.pw-medidor__barra span {
+  display: block; height: 100%; border-radius: inherit; background: var(--medidor);
+  transform-origin: left; transform: scaleX(var(--k));
+  animation: crece-x var(--dur-lenta) var(--curva-entra) 700ms both;
+}
+.pw-medidor__pie { margin: 0; color: var(--color-texto-suave); font-size: var(--texto-s); }
+
+/* ── Escena: tope de créditos ───────────────────────────────────────────── */
+.pw-tope { max-width: 32rem; margin: 0 auto; display: grid; justify-items: center; gap: var(--esp-5); text-align: center; }
+.pw-tope .pw-medidor { margin-top: 0; }
+.pw-tope__sigue { margin: 0; display: inline-flex; align-items: center; gap: var(--esp-2); color: var(--color-texto-suave); font-weight: var(--peso-medio); animation: entra var(--dur-media) var(--curva-entra) 700ms both; }
+.pw-tope__sigue .pw-icono { color: var(--tono-agenda); }
+.pw-paquete {
+  width: 100%;
+  display: grid; gap: var(--esp-3); justify-items: center;
+  padding: var(--esp-6) var(--esp-5);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  border: 2px solid var(--tono-ventas);
+  box-shadow: var(--sombra-flota);
+  animation: pw-tarjeta var(--dur-lenta) var(--curva-entra) 820ms both;
+}
+.pw-paquete__titulo { margin: 0; display: flex; align-items: baseline; gap: var(--esp-2); font-size: var(--texto-l); font-weight: var(--peso-fuerte); }
+.pw-paquete__titulo .pw-tarjeta__cifra { color: var(--tono-ventas); }
+.pw-paquete__precio { margin: 0; color: var(--color-texto-suave); font-size: var(--texto-m); }
+.pw-paquete .pw-boton--listo { animation: none; }
 
 /* La estrella de graficas/Estrella.tsx (por si el paywall se abre sin panel.css) */
 .paywall .estrella path { fill: var(--tono-suave); stroke: none; }

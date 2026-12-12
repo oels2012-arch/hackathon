@@ -3,18 +3,19 @@
  *   planes → el fondo cambia, la frase del motivo, los planes entran uno por uno (Pro con estrella)
  *   pago   → Stripe Embedded Checkout DENTRO de nuestra pantalla (modo prueba, tarjeta 4242)
  *   listo  → la estrella se abre y "¡Ya eres Pro!"
+ *   tope   → se acabaron los créditos de IA: lo de IA en pausa, paquete extra que se suma a la siguiente factura
  * Accesible: diálogo modal, foco atrapado, Esc cierra, foco visible; sin movimiento si el sistema lo pide.
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as KE } from 'react';
 import { loadStripe, type StripeEmbeddedCheckout } from '@stripe/stripe-js';
 import { Estrella } from '../graficas/Estrella';
 import { useSinMovimiento } from '../graficas/movimiento';
-import { confirmarPago, crearPago, LLAVE_PUBLICA, type Compra, type Plan } from './api';
+import { comprarCreditos, confirmarPago, crearPago, LLAVE_PUBLICA, miPlan, type Compra, type Creditos, type EstadoPlan, type Plan } from './api';
 import { Icono } from './iconos';
-import { NOMBRE_COMPRA, TARJETAS } from './planes';
+import { NOMBRE_COMPRA, PAQUETE, TARJETAS } from './planes';
 import './plan.css';
 
-export type Escena = 'planes' | 'pago' | 'listo';
+export type Escena = 'planes' | 'pago' | 'listo' | 'tope';
 
 export interface PropsPaywall {
   motivo: string;
@@ -23,6 +24,8 @@ export interface PropsPaywall {
   /** Solo vista previa / capturas. */
   escenaInicial?: Escena;
   compraInicial?: Compra;
+  /** Solo vista previa: no preguntar al servidor. */
+  estadoInicial?: EstadoPlan | null;
 }
 
 const SALIDA_MS = 380; // = --dur-media
@@ -32,9 +35,25 @@ const ordenar = (recomendado: Compra) =>
   [...TARJETAS].sort((a, b) => peso(a.id, recomendado) - peso(b.id, recomendado));
 const peso = (id: Plan, recomendado: Compra) => (id === recomendado ? 0 : id === 'gratis' ? 2 : 1);
 
-export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial = 'planes', compraInicial = 'pro' }: PropsPaywall) {
+export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial = 'planes', compraInicial = 'pro', estadoInicial }: PropsPaywall) {
   const quieto = useSinMovimiento();
   const [escena, setEscena] = useState<Escena>(escenaInicial);
+  const [estado, setEstado] = useState<EstadoPlan | null>(estadoInicial ?? null);
+
+  // ¿Qué plan tengo y cuántos créditos me quedan? Si ya llegó al tope, la escena es el paquete extra.
+  useEffect(() => {
+    if (estadoInicial !== undefined) return;
+    let vivo = true;
+    miPlan().then((e) => {
+      if (!vivo) return;
+      setEstado(e);
+      if (e.creditos?.pausado) setEscena((x) => (x === 'planes' ? 'tope' : x));
+    }).catch(() => { /* sin servidor: se muestran los planes sin medidor */ });
+    return () => { vivo = false; };
+  }, [estadoInicial]);
+  const planActual = estado?.plan ?? 'gratis';
+  // Si ya es Pro, lo que se recomienda es Recepcionista.
+  const reco: Compra = planActual === 'pro' ? 'pro_recepcionista' : recomendado;
   const [compra, setCompra] = useState<Compra>(compraInicial);
   const [planFinal, setPlanFinal] = useState<Plan | null>(escenaInicial === 'listo' ? compraInicial : null);
   const [saliendo, setSaliendo] = useState(false);
@@ -77,31 +96,39 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
         <section className="pw-planes">
           <header className="pw-planes__encabezado">
             <p className="pw-motivo"><Icono nombre="candado" /> {motivo}</p>
-            <h2 id="pw-titulo" className="pw-titulo" tabIndex={-1} data-enfocar>Eso es de Pro</h2>
+            <h2 id="pw-titulo" className="pw-titulo" tabIndex={-1} data-enfocar>{planActual === 'gratis' ? 'Eso es de Pro' : 'Súbele a Recepcionista'}</h2>
+            {estado?.creditos && <Medidor creditos={estado.creditos} />}
           </header>
           <ul className="pw-tarjetas">
-            {ordenar(recomendado).map((t, i) => {
-              const estrella = t.compra === recomendado;
+            {ordenar(reco).map((t, i) => {
+              const estrella = t.compra === reco;
               return (
                 <li key={t.id} className={`pw-tarjeta pw-tarjeta--${t.id}${estrella ? ' pw-tarjeta--recomendada' : ''}`} style={{ '--i': i, '--tono': `var(--tono-${t.tono})`, '--tono-suave': `var(--tono-${t.tono}-suave)` } as React.CSSProperties}>
                   {estrella && <Estrella className="pw-tarjeta__estrella" />}
                   {estrella && <span className="pw-tarjeta__sello">★ Recomendado</span>}
                   <h3 className="pw-tarjeta__nombre">{t.nombre}</h3>
                   <p className="pw-tarjeta__precio"><span className="pw-tarjeta__cifra">{t.precio}</span> <span className="pw-tarjeta__periodo">{t.periodo}</span></p>
+                  {t.compra && <p className="pw-tarjeta__iva">IVA incluido</p>}
+                  {t.incluye && <p className="pw-tarjeta__incluye"><Icono nombre={t.incluye.icono} /> {t.incluye.texto}</p>}
                   <ul className="pw-beneficios">
                     {t.beneficios.map((b, j) => (
-                      <li key={b.icono} className="pw-beneficio" style={{ '--j': j } as React.CSSProperties}>
+                      <li key={b.texto} className="pw-beneficio" style={{ '--j': j } as React.CSSProperties}>
                         <span className="pw-beneficio__icono"><Icono nombre={b.icono} /></span>{b.texto}
                       </li>
                     ))}
                   </ul>
-                  <button
-                    type="button"
-                    className={`pw-boton${t.compra ? '' : ' pw-boton--suave'}`}
-                    onClick={() => { if (!t.compra) { cerrar(); return; } setCompra(t.compra); setEscena('pago'); }}
-                  >
-                    {t.boton}
-                  </button>
+                  {t.id === planActual || (planActual !== 'gratis' && t.compra) ? (
+                    // Cambiar de un plan de paga a otro (actualizar la suscripción) aún no está: el servidor lo rechaza.
+                    <p className="pw-boton pw-boton--actual">{t.id === planActual ? 'Tu plan' : 'Cambio de plan: pronto'}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`pw-boton${t.compra ? '' : ' pw-boton--suave'}`}
+                      onClick={() => { if (!t.compra) { cerrar(); return; } setCompra(t.compra); setEscena('pago'); }}
+                    >
+                      {t.boton}
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -118,6 +145,10 @@ export function Paywall({ motivo, recomendado = 'pro', alCerrar, escenaInicial =
       )}
 
       {escena === 'listo' && <Listo plan={planFinal ?? compra} alEmpezar={cerrar} />}
+
+      {escena === 'tope' && estado?.creditos && (
+        <Tope creditos={estado.creditos} alComprar={setEstado} alVerPlanes={() => setEscena('planes')} alCerrar={cerrar} />
+      )}
     </div>
   );
 }
@@ -209,6 +240,54 @@ function Listo({ plan, alEmpezar }: { plan: Plan; alEmpezar: () => void }) {
         ))}
       </ul>
       <button type="button" className="pw-boton pw-boton--listo" onClick={alEmpezar}>Empezar</button>
+    </section>
+  );
+}
+
+/** Medidor de créditos: usados vs. tope (incluidos + extra). */
+function Medidor({ creditos }: { creditos: Creditos }) {
+  const tope = creditos.incluidos + creditos.extra;
+  const k = tope ? Math.min(1, creditos.usados / tope) : 1;
+  return (
+    <div className={`pw-medidor${creditos.pausado ? ' pw-medidor--tope' : ''}`}>
+      <p className="pw-medidor__cifras">
+        <span className="pw-medidor__quedan">{creditos.restantes}</span> créditos de IA te quedan
+      </p>
+      <div className="pw-medidor__barra" role="meter" aria-valuemin={0} aria-valuemax={tope} aria-valuenow={creditos.usados} aria-label={`Usaste ${creditos.usados} de ${tope} créditos`}>
+        <span style={{ '--k': k } as React.CSSProperties} />
+      </div>
+      <p className="pw-medidor__pie">Usaste {creditos.usados} de {tope}</p>
+    </div>
+  );
+}
+
+/** Tope de gasto: lo de IA en pausa (lo gratis sigue). Paquete extra que se suma a la siguiente factura. */
+function Tope({ creditos, alComprar, alVerPlanes, alCerrar }: { creditos: Creditos; alComprar: (e: EstadoPlan) => void; alVerPlanes: () => void; alCerrar: () => void }) {
+  const clave = useRef(crypto.randomUUID()); // una por oferta: dos clics = una compra
+  const [paso, setPaso] = useState<'ofrece' | 'comprando' | 'listo' | 'error'>(creditos.pausado ? 'ofrece' : 'listo');
+  const comprar = async () => {
+    setPaso('comprando');
+    try { alComprar(await comprarCreditos(clave.current)); setPaso('listo'); } catch { setPaso('error'); }
+  };
+  return (
+    <section className="pw-tope">
+      <p className="pw-motivo"><Icono nombre={paso === 'listo' ? 'ia' : 'pausa'} /> {paso === 'listo' ? 'Lo de IA ya sigue' : 'Lo de IA está en pausa'}</p>
+      <h2 id="pw-titulo" className="pw-titulo" tabIndex={-1} data-enfocar>{paso === 'listo' ? `+${PAQUETE.creditos} créditos listos` : 'Llegaste a tu tope'}</h2>
+      <Medidor creditos={creditos} />
+      <p className="pw-tope__sigue"><Icono nombre="agenda" /> Tu agenda y tus citas siguen igual</p>
+      {paso !== 'listo' ? (
+        <div className="pw-paquete">
+          <p className="pw-paquete__titulo"><span className="pw-tarjeta__cifra">+{PAQUETE.creditos}</span> créditos</p>
+          <p className="pw-paquete__precio">{PAQUETE.precio} · se suma a tu siguiente factura</p>
+          <button type="button" className="pw-boton pw-boton--listo" onClick={comprar} disabled={paso === 'comprando'}>
+            {paso === 'comprando' ? 'Sumando…' : `Sumar ${PAQUETE.creditos} créditos`}
+          </button>
+          {paso === 'error' && <p className="pw-pago__estado" role="alert">No se pudo. Intenta otra vez.</p>}
+        </div>
+      ) : (
+        <button type="button" className="pw-boton pw-boton--listo" onClick={alCerrar}>Seguir</button>
+      )}
+      <button type="button" className="pw-volver" onClick={alVerPlanes}>Ver planes</button>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 /**
  * Lo que MUESTRA el paywall. Solo para pintar: el cobro real lo decide api-clientes (src/plan/precios.ts).
- * Beneficios = ícono + 2-4 palabras.
+ * Precios con IVA incluido. Beneficios = ícono + 2-4 palabras.
  */
 import type { Icono } from './iconos';
 import type { Compra, Plan } from './api';
@@ -13,6 +13,8 @@ export interface TarjetaPlan {
   periodo: string;
   tono: 'agenda' | 'ventas' | 'espera';
   beneficios: Beneficio[];
+  /** Lo que trae cada mes (créditos o mensajes). */
+  incluye?: { icono: Icono; texto: string };
   /** Qué se compra al apretar el botón (gratis no compra nada). */
   compra: Compra | null;
   boton: string;
@@ -21,20 +23,36 @@ export interface TarjetaPlan {
 export const TARJETAS: TarjetaPlan[] = [
   {
     id: 'gratis', nombre: 'Gratis', precio: '$0', periodo: 'siempre', tono: 'agenda', compra: null, boton: 'Sigo en Gratis',
-    beneficios: [{ icono: 'voz', texto: 'Citas por voz' }, { icono: 'agenda', texto: 'Tu agenda al día' }],
+    beneficios: [
+      { icono: 'agenda', texto: 'Agenda y citas' },
+      { icono: 'pagina', texto: 'Página de reservas' },
+      { icono: 'voz', texto: 'Panel por voz' },
+      { icono: 'lista', texto: 'Lista de espera (tú confirmas)' },
+    ],
   },
   {
     id: 'pro', nombre: 'Pro', precio: '$299', periodo: 'al mes', tono: 'ventas', compra: 'pro', boton: 'Quiero Pro',
+    incluye: { icono: 'ia', texto: '180 créditos de IA al mes' },
     beneficios: [
-      { icono: 'ia', texto: 'Análisis con IA' },
-      { icono: 'rayo', texto: 'Varias tareas, una frase' },
-      { icono: 'campana', texto: 'Avisos que salen solos' },
-      { icono: 'alma', texto: 'Memoria y alma' },
+      { icono: 'cobro', texto: 'Cobra en línea: anticipos y ligas' },
+      { icono: 'whatsapp', texto: 'Recordatorios por WhatsApp' },
+      { icono: 'lista', texto: 'Lista de espera automática' },
+      { icono: 'extranamos', texto: '“Te extrañamos” a quien no vuelve' },
+      { icono: 'resena', texto: 'Reseñas en Google' },
+      { icono: 'sincroniza', texto: 'Google Calendar' },
+      { icono: 'grafica', texto: 'Análisis con IA' },
+      { icono: 'alma', texto: 'Alma y memoria del asistente' },
     ],
   },
   {
     id: 'pro_recepcionista', nombre: 'Recepcionista', precio: '+$399', periodo: 'al mes', tono: 'espera', compra: 'pro_recepcionista', boton: 'Pro + Recepcionista',
-    beneficios: [{ icono: 'whatsapp', texto: 'Contesta WhatsApp' }, { icono: 'instagram', texto: 'Contesta Instagram' }],
+    incluye: { icono: 'chat', texto: '1,000 mensajes al mes' },
+    beneficios: [
+      { icono: 'whatsapp', texto: 'Contesta WhatsApp 24/7' },
+      { icono: 'instagram', texto: 'Contesta Instagram 24/7' },
+      { icono: 'agenda', texto: 'Agenda, mueve y cancela' },
+      { icono: 'cobro', texto: 'Manda liga de anticipo' },
+    ],
   },
 ];
 
@@ -42,3 +60,5 @@ export const NOMBRE_COMPRA: Record<Compra, { nombre: string; total: string }> = 
   pro: { nombre: 'Pro', total: '$299 al mes' },
   pro_recepcionista: { nombre: 'Pro + Recepcionista', total: '$698 al mes' },
 };
+
+export const PAQUETE = { creditos: 100, precio: '$119' } as const;

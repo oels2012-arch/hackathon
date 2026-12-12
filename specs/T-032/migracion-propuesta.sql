@@ -9,7 +9,11 @@ CREATE TABLE plan_negocio (
   plan                text NOT NULL DEFAULT 'gratis' CHECK (plan IN ('gratis', 'pro', 'pro_recepcionista')),
   stripe_cliente      text,
   stripe_suscripcion  text UNIQUE,
-  desde               timestamptz NOT NULL DEFAULT now()
+  desde               timestamptz NOT NULL DEFAULT now(),
+  -- Créditos de IA del mes con TOPE: incluidos (180, en código) + extra. Al llegar al tope se pausa lo de IA.
+  creditos_usados     int NOT NULL DEFAULT 0 CHECK (creditos_usados >= 0),
+  creditos_extra      int NOT NULL DEFAULT 0 CHECK (creditos_extra >= 0),
+  mensajes_usados     int NOT NULL DEFAULT 0 CHECK (mensajes_usados >= 0)
 );
 ALTER TABLE plan_negocio ENABLE ROW LEVEL SECURITY;
 ALTER TABLE plan_negocio FORCE  ROW LEVEL SECURITY;
@@ -59,6 +63,50 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN CASE WHEN n = 0 THEN 'sin_cambio' ELSE 'bajado' END;
 END $$;
+
+-- Gastar créditos de IA respetando el tope (180 incluidos + extra). false = pausa.
+CREATE FUNCTION plan_gastar_creditos(p_negocio uuid, p_n int)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE n int;
+BEGIN
+  IF p_n <= 0 THEN RETURN false; END IF;
+  UPDATE public.plan_negocio SET creditos_usados = creditos_usados + p_n
+   WHERE negocio_id = p_negocio AND plan <> 'gratis' AND creditos_usados + p_n <= 180 + creditos_extra;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n = 1;
+END $$;
+
+-- Paquete extra (+100). La API lo llama DESPUÉS de sumar $119 a la siguiente factura en Stripe. Idempotente por clave.
+CREATE FUNCTION plan_agregar_paquete(p_negocio uuid, p_clave text, p_creditos int)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE n int;
+BEGIN
+  INSERT INTO public.stripe_procesado(clave, negocio_id) VALUES ('paquete:' || p_clave, p_negocio) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN 'repetido'; END IF;
+  UPDATE public.plan_negocio SET creditos_extra = creditos_extra + p_creditos WHERE negocio_id = p_negocio AND plan <> 'gratis';
+  RETURN 'agregado';
+END $$;
+
+-- Mes nuevo (invoice.paid con billing_reason = subscription_cycle): todo vuelve a cero.
+CREATE FUNCTION stripe_reiniciar_mes(p_evento text, p_suscripcion text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE n int;
+BEGIN
+  INSERT INTO public.stripe_procesado(clave) VALUES ('evento:' || p_evento) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN 'repetido'; END IF;
+  UPDATE public.plan_negocio SET creditos_usados = 0, creditos_extra = 0, mensajes_usados = 0 WHERE stripe_suscripcion = p_suscripcion;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN CASE WHEN n = 0 THEN 'sin_cambio' ELSE 'reiniciado' END;
+END $$;
+
+REVOKE ALL ON FUNCTION plan_gastar_creditos(uuid, int) FROM PUBLIC;
+REVOKE ALL ON FUNCTION plan_agregar_paquete(uuid, text, int) FROM PUBLIC;
+REVOKE ALL ON FUNCTION stripe_reiniciar_mes(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION plan_gastar_creditos(uuid, int) TO app_clientes;
+GRANT EXECUTE ON FUNCTION plan_agregar_paquete(uuid, text, int) TO app_clientes;
+GRANT EXECUTE ON FUNCTION stripe_reiniciar_mes(text, text) TO app_clientes;
 
 REVOKE ALL ON FUNCTION stripe_activar_plan(text, text, uuid, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION stripe_bajar_plan(text, text) FROM PUBLIC;

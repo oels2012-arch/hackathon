@@ -4,6 +4,7 @@
  */
 import { FalloApi } from '../base';
 import { LINEAS, MONEDA, type Compra } from './precios';
+// Precios con IVA INCLUIDO (`tax_behavior=inclusive`): el monto que ve el dueño es el que paga.
 
 /** Lo que usamos de una Checkout Session de Stripe. */
 export interface SesionStripe {
@@ -23,6 +24,8 @@ export interface SesionStripe {
 export interface Pasarela {
   crearSesion(p: { negocioId: string; compra: Compra }): Promise<{ id: string; client_secret: string }>;
   leerSesion(id: string): Promise<SesionStripe>;
+  /** Suma un cargo a la SIGUIENTE factura de la suscripción (no cobra aparte). `clave` evita cargos dobles. */
+  sumarASiguienteFactura(p: { cliente: string; suscripcion: string; centavos: number; descripcion: string; clave: string }): Promise<{ id: string }>;
 }
 
 const API = 'https://api.stripe.com/v1';
@@ -58,6 +61,7 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
         p.set(`line_items[${i}][price_data][currency]`, MONEDA);
         p.set(`line_items[${i}][price_data][unit_amount]`, String(l.centavos));
         p.set(`line_items[${i}][price_data][recurring][interval]`, 'month');
+        p.set(`line_items[${i}][price_data][tax_behavior]`, 'inclusive');
         p.set(`line_items[${i}][price_data][product_data][name]`, l.nombre);
       });
       const s = await pedir('/checkout/sessions', { method: 'POST', body: p.toString() });
@@ -66,6 +70,14 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
     async leerSesion(id) {
       if (!/^cs_[A-Za-z0-9_]+$/.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
       return (await pedir(`/checkout/sessions/${id}`)) as unknown as SesionStripe;
+    },
+    async sumarASiguienteFactura({ cliente, suscripcion, centavos, descripcion, clave }) {
+      const p = new URLSearchParams({
+        customer: cliente, subscription: suscripcion, amount: String(centavos), currency: MONEDA,
+        description: descripcion, tax_behavior: 'inclusive',
+      });
+      const r = await pedir('/invoiceitems', { method: 'POST', body: p.toString(), headers: { 'Idempotency-Key': clave } });
+      return { id: String(r.id) };
     },
   };
 }

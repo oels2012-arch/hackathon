@@ -1,5 +1,5 @@
 # Requerimientos — T-032 Paywall con Stripe (modo prueba)
-Formato EARS. Planes: Gratis $0 · Pro $299 MXN/mes · Recepcionista +$399 MXN/mes (se suma a Pro).
+Formato EARS. Planes con IVA INCLUIDO (absorbe IVA y comisión de Stripe): Gratis $0 · Pro $299 MXN/mes (180 créditos de IA) · Recepcionista +$399 MXN/mes (se suma a Pro; 1,000 mensajes). Cobrar en línea para el negocio (Stripe Connect) solo se MUESTRA como beneficio: no se construye aquí.
 
 - R1. Cuando el panel pide algo de paga, el sistema debe abrir el paywall con `abrirPaywall(motivo)` y mostrar el motivo en una frase.
 - R2. Cuando el paywall se abre, el sistema debe entrar como motion graphics: cambia el fondo, entran los planes uno por uno y el recomendado (Pro) lleva estrella.
@@ -15,6 +15,11 @@ Formato EARS. Planes: Gratis $0 · Pro $299 MXN/mes · Recepcionista +$399 MXN/m
 - R12. Cuando el dueño pregunta "¿qué plan tengo?" (`GET /plan`), el servidor debe contestar con el plan de SU negocio (sesión).
 - R13. Cuando el pago se completa en pantalla, el sistema debe confirmar con el servidor y luego mostrar la animación "ya eres Pro".
 - R14. Mientras no exista la tabla del plan (T-033, infraestructura), el servidor debe guardar el plan en un almacén en memoria detrás de una interfaz.
+
+- R15. Mientras el negocio es Pro, el sistema debe llevar créditos de IA con TOPE (180 + paquetes extra); al llegar al tope debe pausar lo de IA y dejar seguir lo gratis.
+- R16. Cuando el dueño llega al tope, el paywall debe mostrar créditos usados/restantes y ofrecer +100 créditos por $119 que se SUMAN a la siguiente factura (no cobro aparte); dos clics = una compra.
+- R17. Cuando Stripe avisa un mes nuevo pagado (invoice.paid, subscription_cycle), el servidor debe reiniciar créditos y mensajes una sola vez.
+- R18. Si el negocio ya paga un plan, entonces el servidor debe rechazar otra suscripción (409); cambiar de plan queda pendiente.
 
 ## Criterio de término
 - [ ] Tests del webhook: firma mala rechazada, evento repetido no duplica, plan solo con pago confirmado.

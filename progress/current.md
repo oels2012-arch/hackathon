@@ -73,4 +73,5 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - El webhook se registra en `src/index.ts` ANTES de CORS/CSRF (Stripe no manda Origin; su candado es la firma).
 - Falta (infra, T-033): aplicar `specs/T-032/migracion-propuesta.sql` y cambiar el almacén a `almacenNeon` (hoy memoria: se borra al reciclar el Worker).
 - Falta (Eddy): llaves de prueba (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), webhook en Stripe, `VITE_STRIPE_PK` y `VITE_API` en el panel. Sin probar contra Stripe real todavía.
+- 11 dic tarde (cambios de Eddy): precios con IVA incluido, beneficios nuevos por plan, 180 créditos de IA con tope + paquete de 100 por $119 a la siguiente factura (`POST /plan/creditos-extra`), escena "tope" con medidor. Pendiente: que la IA llame `gastarCreditos` antes de cada acción de paga; cambiar Pro → Pro+Recepcionista (actualizar suscripción).
 - Falta (panel): llamar `abrirPaywall` donde se pide algo de paga; rutas de plan en `apps/shared/src/rutas.ts` (necesita el sí de los dos).
