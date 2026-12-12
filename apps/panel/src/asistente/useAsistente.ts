@@ -17,12 +17,19 @@ import { preguntar as preguntarLocal } from '../orbe/catalogo';
 import { palabras } from '../palabras';
 import { datosNegocio, ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
 import { conDetalle, ponerMicro } from '../voz/micro';
+import { Fichero } from './ficha';
 
 /** T-043 · Con el micrófono en mute y el asistente callado tanto tiempo, la plática se cierra sola (no gasta de más). */
 export const CIERRE_EN_MUTE_MS = 25_000;
+/** 12 dic · Con el micrófono abierto y nadie hablando (ni el dueño ni el asistente) tanto tiempo, se cuelga en silencio. */
+export const CIERRE_EN_SILENCIO_MS = 20_000;
+/** Volumen del micrófono que cuenta como "el dueño está hablando" (para no colgarle a media frase). */
+const UMBRAL_VOZ = 0.06;
 
 export const AGENTE_ID = (import.meta.env.VITE_ELEVENLABS_AGENTE as string | undefined) || 'agent_2801m9kr7mgheqrvwst1360z4yk8';
 const LIMITE_MS = 12_000;
+/** Un token de ElevenLabs por página, pedido antes del toque (ver ficha.ts). */
+const fichero = new Fichero(AGENTE_ID);
 
 export type EstadoAsistente = 'reposo' | 'conectando' | 'escuchando' | 'pensando' | 'hablando';
 type Sesion = Awaited<ReturnType<typeof Conversation.startSession>>;
@@ -84,6 +91,8 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
   const [sinRed, setSinRed] = useState(false);
   /** ElevenLabs colgó solo (sin créditos, sin red): el panel sigue con su propia voz (cerebro), como /gratis. */
   const [vozCaida, setVozCaida] = useState(false);
+  /** Hay sesión de voz (webrtc) abierta, con o sin plática (también cuando solo lee lo escrito). */
+  const [vozAbierta, setVozAbierta] = useState(false);
   const voz = useRef<Sesion | null>(null);
   const texto = useRef<Sesion | null>(null);
   const ultimaPregunta = useRef('');
@@ -132,7 +141,7 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       const quien = role ?? source;
       if (quien === 'user') {
         if (esPedidoDeLectura(message)) return;
-        setOido(message); ultimaPregunta.current = message; setEstado('pensando');
+        setOido(message); ultimaPregunta.current = message; setEstado('pensando'); calladoDesde.current = performance.now();
         if (cual === 'voz' && microAbierto.current) manosRef.current.alOir?.(message);
       }
       // Si el asistente solo está leyendo una frase del panel, en pantalla queda la del panel (con cifras, no en letras).
@@ -153,7 +162,7 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     },
     onDisconnect: (d?: { reason?: string }) => {
       if (cual === 'voz' && d?.reason && d.reason !== 'user') setVozCaida(true);
-      if (cual === 'voz') { voz.current = null; microAbierto.current = false; platica.current = false; ponerMicro('apagado'); setModoVoz(false); setEstado('reposo'); alCallar.current?.(); alCallar.current = null; }
+      if (cual === 'voz') { fichero.precalentar(); setVozAbierta(false); voz.current = null; microAbierto.current = false; platica.current = false; ponerMicro('apagado'); setModoVoz(false); setEstado('reposo'); alCallar.current?.(); alCallar.current = null; }
       else texto.current = null;
     },
     onError: () => setSinRed(true),
@@ -161,9 +170,13 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
 
   const iniciar = useCallback(async (cual: 'voz' | 'texto') => {
     if (opcionesRef.current.bloqueado) throw new Error('tope');
-    const pase = opcionesRef.current.pase ? await opcionesRef.current.pase() : null;
+    // 12 dic · Pase y token juntos (los dos ya vienen pedidos desde que cargó la página): el toque no espera en fila.
+    const [pase, ficha] = await Promise.all([
+      opcionesRef.current.pase ? opcionesRef.current.pase() : Promise.resolve(null),
+      cual === 'voz' ? fichero.tomar() : Promise.resolve(null),
+    ]);
     return Conversation.startSession({
-      agentId: AGENTE_ID,
+      ...(ficha ? { conversationToken: ficha } : { agentId: AGENTE_ID }),
       ...(pase ? { customLlmExtraBody: { pase } } : {}),
       connectionType: cual === 'voz' ? 'webrtc' : 'websocket',
       textOnly: cual === 'texto',
@@ -189,6 +202,8 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       const s = await Promise.race([iniciar('voz'), new Promise<never>((_, no) => setTimeout(() => no(new Error('tiempo')), LIMITE_MS))]);
       if (!microAbierto.current) s.setMicMuted(true);
       voz.current = s;
+      calladoDesde.current = performance.now();
+      setVozAbierta(true);
       setSinRed(false);
       return s;
     })().finally(() => { abriendo.current = null; });
@@ -285,15 +300,13 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     microAbierto.current = true;
     ponerMicro('abierto');
     try {
-      // Solo para pedir permiso en el mismo toque; el micrófono de verdad lo abre ElevenLabs (no se dejan dos abiertos).
-      if (!s0) {
-        const permiso = await navigator.mediaDevices.getUserMedia({ audio: true });
-        permiso.getTracks().forEach((t) => t.stop());
-      }
+      // 12 dic · Sin pedir el micrófono aparte: el SDK lo pide lo primero en el mismo toque (antes eran dos permisos
+      // en fila). Pase y token ya vienen pre-calentados, así que la sala se abre sin esperas.
       // Si la sesión ya existía (el asistente leía algo escrito), se reutiliza: no se corta lo que está diciendo.
       const s = s0 ?? await abrirBoca();
       s.setMicMuted(false);
       platica.current = true;
+      calladoDesde.current = performance.now();
       setModoVoz(true);
       setSinRed(false);
       setEstado((e) => (e === 'hablando' ? e : 'escuchando'));
@@ -321,20 +334,60 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
   useEffect(() => () => { ponerMicro('apagado'); void voz.current?.endSession(); void texto.current?.endSession(); }, []);
 
   // Mientras la voz está abierta, cuenta los segundos (el tope de la demo los suma).
-  // T-043 · Y si el micrófono lleva rato en mute con el asistente callado, la plática se cierra sola.
   useEffect(() => {
     if (!modoVoz) return;
     const t = setInterval(() => opcionesRef.current.alGastarVoz?.(PASO_VOZ_S), PASO_VOZ_S * 1000);
+    return () => clearInterval(t);
+  }, [modoVoz]);
+
+  // T-043 · Si el micrófono lleva rato en mute con el asistente callado, la sesión se cierra sola.
+  // 12 dic · Y con el micrófono abierto, si nadie habla 20 s, también: se cuelga EN SILENCIO (el agente no pregunta
+  // "¿sigues ahí?"; cada segundo abierto gasta). Vale también para la sesión que solo leyó lo escrito.
+  useEffect(() => {
+    if (!vozAbierta) return;
     const vigia = setInterval(() => {
       const s = voz.current;
-      if (!s || microAbierto.current || hablaDesde.current || !calladoDesde.current) return;
-      if (performance.now() - calladoDesde.current < CIERRE_EN_MUTE_MS) return;
+      if (!s || hablaDesde.current) return;
+      const ahora = performance.now();
+      if (microAbierto.current) {
+        let vol = 0;
+        try { vol = s.getInputVolume(); } catch { /* sin medidor */ }
+        if (vol > UMBRAL_VOZ) { calladoDesde.current = ahora; return; }
+      }
+      if (!calladoDesde.current) { calladoDesde.current = ahora; return; }
+      if (ahora - calladoDesde.current < (microAbierto.current ? CIERRE_EN_SILENCIO_MS : CIERRE_EN_MUTE_MS)) return;
       platica.current = false;
       ponerMicro('apagado');
       void s.endSession();
-    }, 1000);
-    return () => { clearInterval(t); clearInterval(vigia); };
-  }, [modoVoz]);
+    }, 250);
+    return () => clearInterval(vigia);
+  }, [vozAbierta]);
+
+  // 12 dic · Pre-calentado: pase de la pasarela y token de ElevenLabs listos ANTES del toque (al cargar y en cada
+  // toque/tecla si ya no hay uno fresco). Además se abre la conexión con la sala de voz (preconnect).
+  useEffect(() => {
+    if (!conVoz) return;
+    let paseMs = -Infinity;
+    const calentar = () => {
+      if (opcionesRef.current.bloqueado) return;
+      // El pase ya se guarda en memoria (gastoDemo); si la API falla, no se insiste en cada toque.
+      if (performance.now() - paseMs > 30_000) { paseMs = performance.now(); void opcionesRef.current.pase?.(); }
+      fichero.precalentar();
+    };
+    calentar();
+    try {
+      for (const href of ['https://livekit.rtc.elevenlabs.io', 'https://api.elevenlabs.io']) {
+        if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
+        const l = document.createElement('link');
+        l.rel = 'preconnect'; l.href = href; l.crossOrigin = 'anonymous';
+        document.head.appendChild(l);
+      }
+    } catch { /* sin DOM: nada */ }
+    const op = { capture: true, passive: true } as const;
+    window.addEventListener('pointerdown', calentar, op);
+    window.addEventListener('keydown', calentar, op);
+    return () => { window.removeEventListener('pointerdown', calentar, op); window.removeEventListener('keydown', calentar, op); };
+  }, [conVoz]);
 
   // Al llegar al tope se cuelga lo que esté abierto.
   useEffect(() => {
