@@ -1,10 +1,10 @@
 /** Vista general, de lo general a lo particular: cifras clave → gráfica protagonista → lo más reciente. */
 import { useEffect, useRef } from 'react';
-import type { VistaNegocio, VistaPorDia, VistaResumen } from '@deskathon/shared';
-import { actividadReciente, cifrasClave, diaCorto, dinero, numero, type Reciente } from '../datos/cifras';
+import type { VistaEvento, VistaNegocio, VistaPorDia, VistaResumen } from '@deskathon/shared';
+import { actividadReciente, cifrasClave, dinero, momentoCorto, numero, type Reciente } from '../datos/cifras';
 import { Grafica } from './Grafica';
 
-export type DatosGeneral = { resumen: VistaResumen; porDia: VistaPorDia[]; negocios: VistaNegocio[] };
+export type DatosGeneral = { resumen: VistaResumen; porDia: VistaPorDia[]; negocios: VistaNegocio[]; eventos: VistaEvento[] };
 
 function cambio(actual: number, antes: number): string {
   if (antes === 0) return actual > 0 ? 'primera semana con movimiento' : 'sin movimiento';
@@ -14,32 +14,28 @@ function cambio(actual: number, antes: number): string {
 
 const plural = (n: number, uno: string, varios: string) => `${numero(n)} ${n === 1 ? uno : varios}`;
 
-function Fila({ r }: { r: Reciente }) {
-  if (r.tipo === 'negocio') {
-    return (
-      <li className="reciente reciente--negocio">
-        <span className="reciente__dia">{diaCorto(r.fecha)}</span>
-        <span className="reciente__que"><b>{r.nombre}</b> se registró · {r.giro}{r.pendiente && <em className="reciente__marca"> faltan datos</em>}</span>
-      </li>
-    );
+function queFue(r: Reciente): string {
+  const monto = r.montoCentavos === null ? '' : ` · ${dinero(r.montoCentavos)}`;
+  switch (r.tipo) {
+    case 'negocio_registrado': return 'se registró';
+    case 'cita_creada': return `nueva cita${monto}`;
+    case 'cita_cancelada': return 'canceló una cita';
+    case 'hueco_llenado': return `llenó un hueco${monto} recuperados`;
   }
-  const partes = [
-    r.citas && plural(r.citas, 'cita', 'citas'),
-    r.canceladas && plural(r.canceladas, 'cancelada', 'canceladas'),
-    r.huecos && plural(r.huecos, 'hueco llenado', 'huecos llenados'),
-    r.nuevos && plural(r.nuevos, 'alta', 'altas'),
-  ].filter(Boolean);
+}
+
+function Fila({ r }: { r: Reciente }) {
   return (
-    <li className="reciente">
-      <span className="reciente__dia">{diaCorto(r.fecha)}</span>
-      <span className="reciente__que">{partes.join(' · ')}</span>
+    <li className={r.tipo === 'negocio_registrado' ? 'reciente reciente--negocio' : 'reciente'}>
+      <span className="reciente__dia"><time dateTime={r.fecha}>{momentoCorto(r.fecha)}</time></span>
+      <span className="reciente__que"><b>{r.negocio}</b> {queFue(r)}{r.pendiente && <em className="reciente__marca"> faltan datos</em>}</span>
     </li>
   );
 }
 
 export function General({ datos }: { datos: DatosGeneral }) {
   const c = cifrasClave(datos.resumen, datos.porDia);
-  const recientes = actividadReciente(datos.porDia, datos.negocios);
+  const recientes = actividadReciente(datos.eventos, datos.negocios);
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titulo.current?.focus(); }, []);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crearCliente, FalloInterno, type Transporte } from '../src/datos/cliente';
-import { actividadReciente, cifrasClave } from '../src/datos/cifras';
+import { actividadReciente, cifrasClave, momentoCorto } from '../src/datos/cifras';
 
 const resumenBueno = {
   desde: '2026-11-12', hasta: '2026-12-11', negocios_total: 4, negocios_nuevos: 2,
@@ -53,11 +53,31 @@ describe('cifras clave', () => {
     expect(c.negocios).toBe(4);
   });
 
-  it('actividad reciente mezcla altas y días con movimiento, de lo nuevo a lo viejo', () => {
-    const r = actividadReciente([dia('2026-12-10', 2), dia('2026-12-11', 0)], [{
+  it('lo más reciente sale de los eventos sueltos, en su orden, y marca negocios pendientes', () => {
+    const ev = (n: number, tipo: 'cita_creada' | 'negocio_registrado', monto: number | null) => ({
+      evento_id: `e0000000-0000-4000-8000-00000000000${n}`, tipo, negocio_id: '10000000-0000-4000-8000-000000000001',
+      negocio_slug: 'el-guero-barberia', negocio_nombre: 'El Güero Barbería', ocurrio_en: `2026-12-11T1${n}:00:00.000Z`,
+      dia: '2026-12-11', monto_centavos: monto, moneda: monto === null ? null : 'MXN',
+    });
+    const r = actividadReciente([ev(2, 'cita_creada', 15000), ev(1, 'negocio_registrado', null)], [{
       negocio_id: '10000000-0000-4000-8000-000000000001', slug: 'el-guero-barberia', nombre: 'El Güero Barbería',
-      giro: 'barbería', plan: 'gratis', registrado_en: '2026-12-11T15:00:00Z', pendiente_datos: false,
+      giro: 'barbería', plan: 'gratis', registrado_en: '2026-12-11T15:00:00Z', pendiente_datos: true,
     }]);
-    expect(r.map((x) => x.tipo)).toEqual(['negocio', 'dia']);
+    expect(r.map((x) => x.tipo)).toEqual(['cita_creada', 'negocio_registrado']);
+    expect(r[0]).toMatchObject({ negocio: 'El Güero Barbería', montoCentavos: 15000, pendiente: true });
+  });
+
+  it('eventos: valida la forma de /eventos y rechaza un campo de más (p. ej. teléfono)', async () => {
+    const bueno = {
+      evento_id: 'e0000000-0000-4000-8000-000000000001', tipo: 'cita_creada', negocio_id: '10000000-0000-4000-8000-000000000001',
+      negocio_slug: 'el-guero-barberia', negocio_nombre: 'El Güero Barbería', ocurrio_en: '2026-12-11T17:00:00.000Z',
+      dia: '2026-12-11', monto_centavos: 15000, moneda: 'MXN',
+    };
+    await expect(con(200, [bueno]).eventos()).resolves.toHaveLength(1);
+    await expect(con(200, [{ ...bueno, telefono: '3312345678' }]).eventos()).rejects.toMatchObject({ codigo: 'RESPUESTA_RARA' });
+  });
+
+  it('momentoCorto pinta la hora de la Ciudad de México', () => {
+    expect(momentoCorto('2026-12-12T05:30:00Z')).toMatch(/11.*23:30/);
   });
 });

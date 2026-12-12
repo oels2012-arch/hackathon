@@ -19,8 +19,8 @@ export function App() {
     setEstado({ paso: 'cargando' });
     try {
       await api.yo();
-      const [resumen, porDia, negocios] = await Promise.all([api.resumen(), api.porDia(), api.negocios()]);
-      setEstado({ paso: 'general', datos: { resumen, porDia, negocios } });
+      const [resumen, porDia, negocios, eventos] = await Promise.all([api.resumen(), api.porDia(), api.negocios(), api.eventos()]);
+      setEstado({ paso: 'general', datos: { resumen, porDia, negocios, eventos } });
     } catch (e) {
       if (e instanceof FalloInterno && e.sinSesion) return setEstado({ paso: 'entrada' });
       setEstado({ paso: 'problema', mensaje: e instanceof FalloInterno ? e.message : 'Algo salió mal. Intenta en un momento.' });

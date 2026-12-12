@@ -3,7 +3,7 @@
  * Imita las rutas reales con las mismas formas; cliente.ts las valida con los esquemas de @deskathon/shared.
  * Para capturas: `?simular=sin-red` (todo falla por red) y `?simular=lento` (el loader no termina).
  */
-import type { VistaNegocio, VistaPorDia, VistaResumen } from '@deskathon/shared';
+import type { VistaEvento, VistaNegocio, VistaPorDia, VistaResumen } from '@deskathon/shared';
 import type { Transporte } from './cliente';
 
 const DIA_MS = 86_400_000;
@@ -46,6 +46,33 @@ function resumen(filas: VistaPorDia[]): VistaResumen {
   };
 }
 
+/** Eventos sueltos de ejemplo, de lo nuevo a lo viejo (misma forma que GET /eventos: sin datos de personas). */
+function eventos(limite: number): VistaEvento[] {
+  const ahora = Date.now();
+  const [guero, reina, vega, mar] = NEGOCIOS as [VistaNegocio, VistaNegocio, VistaNegocio, VistaNegocio];
+  const plan: Array<[VistaNegocio, VistaEvento['tipo'], number, number | null]> = [
+    [guero, 'hueco_llenado', 12, 15000],
+    [reina, 'cita_creada', 34, 28000],
+    [guero, 'cita_cancelada', 58, null],
+    [mar, 'cita_creada', 95, 45000],
+    [vega, 'cita_creada', 140, 60000],
+    [guero, 'cita_creada', 205, 15000],
+    [reina, 'hueco_llenado', 320, 28000],
+    [mar, 'negocio_registrado', 1440, null],
+    [vega, 'cita_cancelada', 1600, null],
+    [guero, 'cita_creada', 1720, 15000],
+  ];
+  return plan.slice(0, limite).map(([n, tipo, minutos, monto], i) => {
+    const ms = ahora - minutos * 60_000;
+    return {
+      evento_id: `e0000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      tipo, negocio_id: n.negocio_id, negocio_slug: n.slug, negocio_nombre: n.nombre,
+      ocurrio_en: new Date(ms).toISOString(), dia: aDia(ms - 6 * 3_600_000),
+      monto_centavos: monto, moneda: monto === null ? null : 'MXN',
+    };
+  });
+}
+
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const simular = () => new URLSearchParams(location.search).get('simular');
 const sinSesion = { estado: 401, json: { error: { codigo: 'NO_AUTORIZADO', mensaje: 'Necesitas iniciar sesión para ver esto.', rastreo: 'ejemplo-0000' } } };
@@ -61,11 +88,13 @@ export const transporteEjemplo: Transporte = async (metodo, ruta) => {
   }
   if (!conSesion) return sinSesion;
   const filas = serie();
-  switch (ruta) {
+  const [camino, consulta = ''] = ruta.split('?');
+  switch (camino) {
     case '/yo': return { estado: 200, json: { rol: 'interno' } };
     case '/metricas/resumen': return { estado: 200, json: resumen(filas) };
     case '/metricas/por-dia': return { estado: 200, json: filas };
     case '/negocios': return { estado: 200, json: NEGOCIOS };
+    case '/eventos': return { estado: 200, json: eventos(Number(new URLSearchParams(consulta).get('limite') ?? 20)) };
     default: return { estado: 404, json: { error: { codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos lo que buscas.', rastreo: 'ejemplo-0000' } } };
   }
 };

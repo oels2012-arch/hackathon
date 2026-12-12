@@ -1,11 +1,11 @@
 /**
  * Cliente de api-interna, sin dependencias del navegador para poder probarlo.
  * Solo rutas que existen en RUTAS_INTERNAS (apps/shared/src/vistas-internas.ts):
- *   POST /sesion/demo · GET /yo · GET /metricas/resumen · GET /metricas/por-dia · GET /negocios
+ *   POST /sesion/demo · GET /yo · GET /metricas/resumen · GET /metricas/por-dia · GET /negocios · GET /eventos
  * Toda respuesta se valida con los esquemas zod de @deskathon/shared antes de pintarse.
  */
 import { z } from 'zod';
-import { ErrorApiEsquema, VistaNegocio, VistaPorDia, VistaResumen, YoInterno } from '@deskathon/shared';
+import { ErrorApiEsquema, VistaEvento, VistaNegocio, VistaPorDia, VistaResumen, YoInterno } from '@deskathon/shared';
 
 /** Error que la pantalla sabe pintar. `estado` 0 = sin red. */
 export class FalloInterno extends Error {
@@ -49,6 +49,8 @@ export function crearCliente(dameTransporte: () => Promise<Transporte>) {
     resumen: () => pedir(VistaResumen, 'GET', '/metricas/resumen'),
     porDia: () => pedir(z.array(VistaPorDia), 'GET', '/metricas/por-dia'),
     negocios: () => pedir(z.array(VistaNegocio), 'GET', '/negocios'),
+    /** Eventos sueltos, de lo nuevo a lo viejo (api-interna acepta 1–50). */
+    eventos: (limite = 8) => pedir(z.array(VistaEvento), 'GET', `/eventos?limite=${limite}`),
   };
 }
 export type Cliente = ReturnType<typeof crearCliente>;
