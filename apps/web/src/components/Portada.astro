@@ -1,32 +1,24 @@
 ---
-import Icono from "./Icono.astro";
+// Portada: el protagonista es el orbe con ojos (como la nube de Genie). Titular + sub + el único botón.
+import Orbe from "./Orbe.astro";
+import Sticker from "./Sticker.astro";
 import Boton from "./Boton.astro";
-import Estela from "./Estela.astro";
-import RelojCartel from "./RelojCartel.astro";
-import { portada, giros } from "../contenido";
-const primero = giros[0]!;
+import { portada } from "../contenido";
 ---
-<section class="momento portada reticula" id="inicio" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" aria-labelledby="titulo-portada">
-  <Estela cuantos={10} />
-  <RelojCartel class="portada__reloj" variante="c" />
-  <div class="contenedor portada__caja" data-salida>
+<section class="momento portada" id="inicio" style="--fondo-momento: var(--fondo-durazno)" data-fondo="--fondo-durazno" aria-labelledby="titulo-portada">
+  <div class="portada__stickers" aria-hidden="true">
+    {portada.stickers.map((s, i) => (
+      <Sticker nombre={s.icono} color={s.color} class={`portada__st portada__st--${i}`} data-portada-st />
+    ))}
+  </div>
+  <div class="contenedor portada__caja" data-portada-caja>
+    <Orbe id="orbe-portada" class="portada__orbe" />
     <h1 class="titulo portada__titulo" id="titulo-portada">
-      <span class="sr-only">{portada.srTitulo}</span>
-      <span aria-hidden="true" class="portada__linea" data-portada-palabra>{portada.antes}</span>
-      <span aria-hidden="true" class="portada__giro" data-giro>
-        <span class="portada__giro-ico" data-giro-ico>
-          {giros.map((g, i) => (
-            <Icono vinil nombre={g.icono} color={g.color} data-giro-icono={i} class={i === 0 ? "activo" : ""} />
-          ))}
-        </span>
-        <span class:list={["portada__giro-texto", `c-${primero.color}`]} data-giro-texto>{primero.nombre}</span>
-      </span>
-      <span aria-hidden="true" class="portada__linea" data-portada-palabra>{portada.despues}</span>
+      {portada.titulo.split(" ").map((p, i, a) => (<><span class="palabra-caja"><span class="palabra" data-portada-palabra>{p}</span></span>{i < a.length - 1 ? " " : ""}</>))}
     </h1>
     <p class="insight portada__sub" data-portada-sub>{portada.sub}</p>
-    <div data-portada-boton data-boton-crece><Boton /></div>
+    <div data-portada-boton><Boton /></div>
   </div>
-  <script type="application/json" data-giros set:html={JSON.stringify(giros)} />
 </section>
 
 <style>
@@ -34,15 +26,7 @@ const primero = giros[0]!;
     min-height: calc(100svh - 4.25rem);
     display: grid;
     align-items: center;
-    padding-block: var(--e-7) var(--e-8);
-  }
-  :global(html.mov) .portada.reticula { background-color: transparent; }
-  .portada :global(.portada__reloj) {
-    position: absolute;
-    left: -14vw;
-    bottom: -18vw;
-    width: clamp(12rem, 46vw, 30rem);
-    z-index: 0;
+    padding-block: var(--e-5) var(--e-7);
   }
   .portada__caja {
     position: relative;
@@ -50,53 +34,28 @@ const primero = giros[0]!;
     display: grid;
     justify-items: center;
     text-align: center;
-    gap: var(--e-5);
+    gap: var(--e-4);
+  }
+  .portada :global(.portada__orbe) {
+    width: min(68vw, 22rem, 38svh);
+    margin-bottom: calc(var(--e-2) * -1);
   }
   .portada__titulo {
-    display: grid;
-    justify-items: center;
-    font-size: clamp(2.6rem, 11vw, 7.5rem);
-    line-height: 1;
+    font-size: clamp(2.4rem, 9.6vw, 6.25rem);
+    max-width: 13ch;
   }
-  .portada__giro {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.2em;
-    min-height: 2.1em; /* reserva dos líneas para que no brinque */
-    font-size: 0.82em;
-    max-width: 100%;
-  }
-  .portada__giro-ico {
-    position: relative;
-    width: 0.9em;
-    height: 0.9em;
-    flex: none;
-  }
-  .portada__giro-ico :global(.ico) {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-  }
-  .portada__giro-ico :global(.ico.activo) {
-    opacity: 1;
-  }
-  .portada__giro-texto {
-    display: inline-block;
-    text-wrap: balance;
-  }
-  /* Texto de color en tamaño grande: pasa 3:1 (AA texto grande) */
-  .portada__sub {
-    margin-top: var(--e-2);
-  }
-  .portada :global(.estela .ico) {
-    opacity: 0.9;
-  }
+  .portada__sub { max-width: 26ch; }
+  .portada__stickers { position: absolute; inset: 0; pointer-events: none; }
+  .portada :global(.portada__st) { position: absolute; font-size: clamp(2.2rem, 6vw, 4.2rem); }
+  .portada :global(.portada__st--0) { left: 6%; top: 12%; }
+  .portada :global(.portada__st--1) { right: 7%; top: 9%; }
+  .portada :global(.portada__st--2) { left: 3%; top: 52%; }
+  .portada :global(.portada__st--3) { right: 4%; top: 48%; }
+  .portada :global(.portada__st--4) { left: 14%; bottom: 7%; }
+  .portada :global(.portada__st--5) { right: 13%; bottom: 9%; }
   @media (max-width: 40rem) {
-    .portada :global(.estela .ico:nth-child(n + 7)) {
-      display: none;
-    }
+    .portada :global(.portada__st) { font-size: 2rem; }
+    .portada :global(.portada__st--2), .portada :global(.portada__st--3) { top: 34%; }
+    .portada :global(.portada__st--4), .portada :global(.portada__st--5) { display: none; }
   }
 </style>

@@ -1,0 +1,373 @@
+---
+// "Video de ejemplo": la historia de El Güero Barbería de punta a punta, animada en código dentro de un reproductor.
+// Con movimiento: el momento se queda fijo, cada escena corre al bajar y la barra de progreso avanza; el botón
+// play/pausa lo reproduce solo. Sin movimiento o sin JS: las escenas quedan como tira quieta y legible.
+// Regla: el HTML trae el ESTADO FINAL de cada escena; el JS anima "desde" el inicio.
+import Orbe from "./Orbe.astro";
+import Sticker from "./Sticker.astro";
+import Icono from "./Icono.astro";
+import { video } from "../contenido";
+const max = Math.max(...video.barras.map((b) => b.valor));
+const fmt = (n: number) => "$" + n.toLocaleString("es-MX");
+const e = video.escenas;
+---
+<section class="momento video" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" data-pin-video aria-labelledby="t-video">
+  <div class="contenedor video__caja">
+    <h2 class="sr-only" id="t-video">{video.etiqueta}, de punta a punta</h2>
+    <div class="video__marco" data-video-marco>
+      <ol class="video__escenas">
+        <!-- 0 · Le habla al orbe -->
+        <li class="escena escena--verde" data-escena>
+          <div class="escena__vista v-voz">
+            <Orbe class="v-voz__orbe" n={420} data-v-orbe />
+            <div class="v-voz__onda" data-v-onda aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i style={`--h:${30 + ((i * 37) % 70)}%`} />)}</div>
+            <p class="globo globo--tu" data-v-globo>“{video.voz}”</p>
+          </div>
+          <p class="escena__sub">{e[0]}</p>
+        </li>
+        <!-- 1 · La foto de la lista se vuelve servicios -->
+        <li class="escena escena--miel" data-escena>
+          <div class="escena__vista v-lista">
+            <div class="v-lista__foto" data-v-foto aria-hidden="true">
+              <Sticker nombre="camera" color="azul" class="v-lista__cam" />
+              {video.lista.map((l) => <p>{l}</p>)}
+            </div>
+            <ul class="v-lista__servicios">
+              {video.servicios.map((s) => (
+                <li data-v-servicio><Sticker nombre="scissors" color="verde" forma="redondo" /><span>{s.nombre}</span><b>{s.precio}</b></li>
+              ))}
+            </ul>
+          </div>
+          <p class="escena__sub">{e[1]}</p>
+        </li>
+        <!-- 2 · Tu página ya quedó -->
+        <li class="escena escena--uva" data-escena>
+          <div class="escena__vista v-pagina">
+            <div class="mini-cel" data-v-cel>
+              <div class="v-pagina__portada" data-v-arma><Sticker nombre="scissors" color="verde" forma="redondo" class="v-pagina__avatar" /></div>
+              <p class="v-pagina__nombre" data-v-arma>El Güero Barbería</p>
+              <p class="v-pagina__datos" data-v-arma><Icono nombre="star" color="miel" /> 4.9 · Centro</p>
+              <ul class="v-pagina__lista">{video.servicios.map((s) => <li data-v-arma><span>{s.nombre}</span><b>{s.precio}</b></li>)}</ul>
+              <span class="v-pagina__cta" data-v-arma>Apartar cita</span>
+            </div>
+          </div>
+          <p class="escena__sub">{e[2]}</p>
+        </li>
+        <!-- 3 · Carlos aparta + botones de calendario -->
+        <li class="escena escena--azul" data-escena>
+          <div class="escena__vista v-aparta">
+            <div class="v-aparta__ok" data-v-ok>
+              <Sticker nombre="calendar-check" color="verde" class="v-aparta__check" />
+              <p class="v-aparta__cita">{video.cita}</p>
+              <p class="v-aparta__cuando">{video.cuando}</p>
+              <p class="v-aparta__quien">Carlos</p>
+            </div>
+            <div class="v-aparta__cals">
+              {video.calendarios.map((c, i) => <span class="v-aparta__cal" data-v-cal><Sticker nombre="calendar-plus" color={i ? "tinta" : "azul"} forma="redondo" /> {c}</span>)}
+            </div>
+          </div>
+          <p class="escena__sub">{e[3]}</p>
+        </li>
+        <!-- 4 · Carlos cancela -->
+        <li class="escena escena--rosa" data-escena>
+          <div class="escena__vista v-agenda">
+            <ol class="agenda-mini">
+              {video.agenda.map((c) => (
+                <li class:list={["agenda-mini__fila", c.hueco && "es-hueco"]} data-v-fila={c.hueco ? "hueco" : undefined}>
+                  <span class="agenda-mini__hora">{c.hora}</span>
+                  <span class="agenda-mini__slot">
+                    {c.hueco ? (<><s class="agenda-mini__sale" data-v-sale>{c.quien}</s><span class="agenda-mini__libre" data-v-libre>Libre</span></>) : c.quien}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <p class="escena__sub">{e[4]}</p>
+        </li>
+        <!-- 5 · La lista de espera llena el hueco -->
+        <li class="escena escena--uva" data-escena>
+          <div class="escena__vista v-llena">
+            <div class="v-llena__chat">
+              <p class="globo globo--orbe" data-v-msg><Orbe vivo={false} class="globo__orbe" /> <span>{video.aviso}</span></p>
+              <p class="globo globo--si" data-v-si>Sí</p>
+            </div>
+            <ol class="agenda-mini">
+              {video.agenda.map((c) => (
+                <li class:list={["agenda-mini__fila", c.hueco && "es-lleno"]}>
+                  <span class="agenda-mini__hora">{c.hora}</span>
+                  <span class="agenda-mini__slot" data-v-slot={c.hueco ? "" : undefined}>
+                    {c.hueco ? <span class="agenda-mini__entra" data-v-entra><Icono nombre="check" /> {c.entra}</span> : c.quien}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <p class="escena__sub">{e[5]}</p>
+        </li>
+        <!-- 6 · ¿Cómo nos fue? → gráfica -->
+        <li class="escena escena--verde" data-escena>
+          <div class="escena__vista v-ventas">
+            <Orbe class="v-ventas__orbe" n={320} data-v-orbe2 />
+            <figure class="v-ventas__grafica">
+              <figcaption class="v-ventas__cap">Ventas por barbero · esta semana</figcaption>
+              <ul>
+                {video.barras.map((b) => (
+                  <li class="v-ventas__fila">
+                    <span class="v-ventas__quien">{b.quien}</span>
+                    <span class="v-ventas__pista"><span class:list={["v-ventas__barra", `b-${b.color}`]} data-v-barra style={`--v:${(b.valor / max).toFixed(3)}`} /></span>
+                    <span class="v-ventas__valor">{fmt(b.valor)}</span>
+                  </li>
+                ))}
+              </ul>
+            </figure>
+          </div>
+          <p class="escena__sub">{e[6]}</p>
+        </li>
+      </ol>
+      <span class="video__etiqueta">{video.etiqueta}</span>
+      <div class="video__controles">
+        <button class="video__play" type="button" data-video-play aria-pressed="false">
+          <span class="video__play-ico video__play-ico--play"><Icono nombre="play" /></span>
+          <span class="video__play-ico video__play-ico--pausa"><Icono nombre="pause" /></span>
+          <span class="sr-only" data-video-play-texto>Reproducir el ejemplo</span>
+        </button>
+        <span class="video__pista" aria-hidden="true"><span class="video__progreso" data-video-progreso /></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---------- Tira quieta (sin JS o con reduced motion) ---------- */
+  .video__caja { display: grid; justify-items: center; width: 100%; }
+  .video__marco { width: 100%; }
+  .video__escenas {
+    display: grid;
+    gap: var(--e-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    width: 100%;
+  }
+  .escena {
+    container-type: inline-size;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: var(--e-3);
+    padding: var(--e-5) var(--e-4) var(--e-4);
+    border-radius: var(--r-grande);
+    background: var(--esc-fondo);
+    min-height: 22rem;
+  }
+  .escena--verde { --esc-fondo: var(--fondo-verde); }
+  .escena--miel { --esc-fondo: var(--fondo-miel); }
+  .escena--uva { --esc-fondo: var(--fondo-uva); }
+  .escena--azul { --esc-fondo: var(--fondo-azul); }
+  .escena--rosa { --esc-fondo: var(--fondo-rosa); }
+  .escena__vista {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 0.9em;
+    font-size: clamp(0.8rem, 0.55rem + 1.6cqi, 1.25rem);
+  }
+  .escena__sub {
+    text-align: center;
+    font-family: var(--letra-titulo);
+    font-size: clamp(0.95rem, 0.6rem + 2.2cqi, 1.6rem);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .video__etiqueta { display: block; margin-top: var(--e-3); text-align: center; font-size: var(--t-mini); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta-suave); }
+  .video__controles { display: none; }
+
+  /* ---------- Piezas de las escenas ---------- */
+  .globo {
+    max-width: 22em;
+    padding: 0.7em 1em;
+    border-radius: 1.1em 1.1em 1.1em 0.35em;
+    background: var(--blanco);
+    box-shadow: var(--sombra);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .globo--si { justify-self: end; border-radius: 1.1em 1.1em 0.35em 1.1em; background: var(--tinta); color: var(--blanco); font-family: var(--letra-titulo); padding-inline: 1.4em; }
+  .globo--orbe { display: flex; align-items: center; gap: 0.6em; }
+  .globo :global(.globo__orbe) { width: 2.6em; flex: none; }
+  .v-voz :global(.v-voz__orbe) { width: min(9.5em, 42cqi); }
+  .v-voz__onda { display: flex; align-items: center; gap: 0.22em; height: 2em; }
+  .v-voz__onda i { width: 0.28em; height: var(--h); border-radius: 0.2em; background: var(--verde-texto); }
+
+  .v-lista { grid-auto-flow: column; gap: 1.6em; }
+  .v-lista__foto {
+    position: relative;
+    padding: 1.2em 1.2em 0.9em;
+    background: var(--blanco);
+    border-radius: 0.4em;
+    box-shadow: var(--sombra);
+    font-style: italic;
+    font-size: 0.85em;
+    line-height: 1.8;
+    rotate: -5deg;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 1.75em, var(--linea) 1.75em 1.8em);
+    background-position: 0 0.9em;
+  }
+  .v-lista :global(.v-lista__cam) { position: absolute; right: -0.8em; top: -0.9em; font-size: 1.4em; }
+  .v-lista__servicios { display: grid; gap: 0.5em; min-width: 12em; }
+  .v-lista__servicios li, .v-pagina__lista li {
+    display: flex; align-items: center; gap: 0.5em;
+    padding: 0.55em 0.8em; border-radius: 0.6em; background: var(--blanco); font-weight: 600; box-shadow: var(--sombra);
+  }
+  .v-lista__servicios :global(.sticker) { font-size: 0.8em; }
+  .v-lista__servicios b, .v-pagina__lista b { margin-left: auto; color: var(--verde-texto); }
+
+  .mini-cel {
+    width: 13em;
+    display: grid;
+    gap: 0.5em;
+    padding: 0 0.9em 1em;
+    border: 0.45em solid var(--tinta);
+    border-radius: 1.6em;
+    background: var(--blanco);
+    overflow: hidden;
+    box-shadow: var(--sombra);
+  }
+  .v-pagina__portada { margin-inline: -0.9em; height: 4em; background: var(--uva); display: grid; place-items: end start; padding: 0 0.9em; }
+  .v-pagina :global(.v-pagina__avatar) { font-size: 1.5em; translate: 0 45%; }
+  .v-pagina__nombre { margin-top: 1em; font-family: var(--letra-titulo); }
+  .v-pagina__datos { display: flex; align-items: center; gap: 0.3em; font-size: 0.8em; }
+  .v-pagina__datos :global(.ico) { width: 1em; height: 1em; }
+  .v-pagina__lista { display: grid; gap: 0.35em; font-size: 0.85em; }
+  .v-pagina__lista li { box-shadow: none; background: var(--menta); }
+  .v-pagina__cta { text-align: center; padding: 0.6em; border-radius: var(--r-pastilla); background: var(--tinta); color: var(--blanco); font-weight: 700; font-size: 0.85em; }
+
+  .v-aparta__ok {
+    display: grid; justify-items: center; gap: 0.15em; text-align: center;
+    padding: 1.2em 2em; border-radius: 1.2em; background: var(--blanco); box-shadow: var(--sombra);
+  }
+  .v-aparta :global(.v-aparta__check) { font-size: 2.2em; margin-bottom: 0.25em; }
+  .v-aparta__cita { font-family: var(--letra-titulo); font-size: 1.25em; }
+  .v-aparta__cuando { font-weight: 600; }
+  .v-aparta__quien { font-size: 0.85em; color: var(--tinta-suave); }
+  .v-aparta__cals { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; }
+  .v-aparta__cal { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.45em 0.9em 0.45em 0.45em; border-radius: var(--r-pastilla); background: var(--blanco); font-weight: 700; font-size: 0.85em; box-shadow: var(--sombra); }
+  .v-aparta__cal :global(.sticker) { font-size: 0.85em; }
+
+  .agenda-mini { display: grid; gap: 0.45em; width: min(18em, 100%); }
+  .agenda-mini__fila { display: grid; grid-template-columns: 3em 1fr; align-items: center; gap: 0.6em; }
+  .agenda-mini__hora { font-family: var(--letra-titulo); }
+  .agenda-mini__slot {
+    position: relative; display: flex; align-items: center; gap: 0.6em; min-height: 2.6em; padding: 0 0.9em;
+    border-radius: 0.7em; background: var(--blanco); font-weight: 600; border: 0.14em solid transparent;
+  }
+  .es-hueco .agenda-mini__slot { background: transparent; border: 0.14em dashed var(--rosa); }
+  .agenda-mini__sale { color: var(--tinta-suave); text-decoration-color: var(--rosa); text-decoration-thickness: 0.14em; }
+  .agenda-mini__libre { margin-left: auto; font-family: var(--letra-titulo); color: var(--tinta); }
+  .es-lleno .agenda-mini__slot { background: var(--verde); color: var(--tinta); }
+  .agenda-mini__entra { display: inline-flex; align-items: center; gap: 0.3em; font-family: var(--letra-titulo); }
+  .agenda-mini__entra :global(.ico) { width: 1.1em; height: 1.1em; }
+  .v-llena { gap: 1.2em; }
+  .v-llena__chat { display: grid; gap: 0.5em; width: min(22em, 100%); }
+
+  .v-ventas { grid-auto-flow: column; gap: 1.6em; }
+  .v-ventas :global(.v-ventas__orbe) { width: 5.5em; }
+  .v-ventas__grafica { display: grid; gap: 0.7em; width: min(20em, 62cqi); padding: 1em 1.2em; border-radius: 1em; background: var(--blanco); box-shadow: var(--sombra); }
+  .v-ventas__cap { font-size: 0.8em; font-weight: 700; color: var(--tinta-suave); }
+  .v-ventas__grafica ul { display: grid; gap: 0.6em; }
+  .v-ventas__fila { display: grid; grid-template-columns: 3.2em 1fr auto; align-items: center; gap: 0.5em; font-weight: 700; }
+  .v-ventas__pista { height: 1.6em; border-radius: 0.4em; background: var(--menta); overflow: hidden; }
+  .v-ventas__barra { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: 0.4em; transform-origin: left center; }
+  .v-ventas__valor { font-family: var(--letra-titulo); font-size: 0.85em; }
+  .b-verde { background: var(--verde); }
+  .b-azul { background: var(--azul); }
+  .b-uva { background: var(--uva); }
+
+  /* En la tira de un solo ancho (móvil), las escenas a lo ancho se apilan */
+  @container (max-width: 26rem) {
+    .v-lista, .v-ventas { grid-auto-flow: row; }
+    .v-ventas__grafica { width: 100%; }
+  }
+
+  /* ---------- Reproductor (con movimiento) ---------- */
+  :global(html.mov) .video {
+    min-height: 100svh;
+    display: grid;
+    align-items: center;
+    padding-block: 4.75rem var(--e-4);
+  }
+  :global(html.mov) .video__marco {
+    position: relative;
+    container-type: size;
+    width: min(100%, calc((100svh - 7rem) * 9 / 16));
+    aspect-ratio: 9 / 16;
+    margin-inline: auto;
+    border: 0.4rem solid var(--tinta);
+    border-radius: var(--r-grande);
+    background: var(--tinta);
+    box-shadow: var(--sombra);
+    overflow: hidden;
+  }
+  @media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
+    :global(html.mov) .video__marco {
+      width: min(100%, 68rem, calc((100svh - 7.5rem) * 16 / 9));
+      aspect-ratio: 16 / 9;
+    }
+  }
+  :global(html.mov) .video__escenas { display: block; position: absolute; inset: 0; }
+  :global(html.mov) .escena {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    border-radius: calc(var(--r-grande) - 0.4rem);
+    padding: 3.2rem var(--e-4) 5.6rem;
+    grid-template-rows: 1fr;
+  }
+  :global(html.mov) .escena:not(:first-child) { opacity: 0; }
+  :global(html.mov) .escena__vista { font-size: clamp(0.8rem, 0.35rem + 2.3cqi, 1.7rem); }
+  :global(html.mov) .escena__sub {
+    position: absolute;
+    left: var(--e-4);
+    right: var(--e-4);
+    bottom: 3.6rem;
+    font-size: clamp(0.95rem, 0.5rem + 2.4cqi, 1.75rem);
+  }
+  :global(html.mov) .video__etiqueta {
+    position: absolute;
+    top: var(--e-4);
+    left: 0;
+    right: 0;
+    margin: 0;
+    z-index: 2;
+  }
+  :global(html.mov) .video__controles {
+    position: absolute;
+    left: var(--e-3);
+    right: var(--e-4);
+    bottom: var(--e-3);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--e-3);
+  }
+  .video__play {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    background: var(--tinta);
+    color: var(--blanco);
+    cursor: pointer;
+  }
+  .video__play:focus-visible { border-radius: 50%; outline-offset: 2px; }
+  .video__play-ico { grid-area: 1 / 1; display: grid; }
+  .video__play-ico :global(.ico) { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+  .video__play-ico--pausa { display: none; }
+  .video__play[aria-pressed="true"] .video__play-ico--play { display: none; }
+  .video__play[aria-pressed="true"] .video__play-ico--pausa { display: grid; }
+  .video__pista { flex: 1; height: 0.4rem; border-radius: var(--r-pastilla); background: color-mix(in oklch, var(--tinta) 16%, transparent); overflow: hidden; }
+  .video__progreso { display: block; height: 100%; background: var(--tinta); transform-origin: left center; transform: scaleX(0); }
+
+</style>

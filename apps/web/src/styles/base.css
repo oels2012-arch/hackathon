@@ -180,32 +180,11 @@ html.mov .momento {
   color: var(--tinta-suave);
 }
 
-/* Íconos-objeto tipo vinil: volumen + sombra suave al piso */
-.ico--vinil {
-  overflow: visible;
-  filter: drop-shadow(0 0.35em 0.35em color-mix(in oklch, var(--tinta) 22%, transparent))
-    drop-shadow(0 0.08em 0.06em color-mix(in oklch, var(--tinta) 18%, transparent));
-}
-
 /* Retícula visible sutil (estilo brutalista) */
 .reticula {
   background-image: linear-gradient(to right, var(--reticula) 1px, transparent 1px),
     linear-gradient(to bottom, var(--reticula) 1px, transparent 1px);
   background-size: var(--reticula-paso) var(--reticula-paso);
-}
-
-/* Estela de íconos que flotan a los lados */
-.estela {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-}
-.estela .ico {
-  position: absolute;
-  width: clamp(2.4rem, 7vw, 4.75rem);
-  height: auto;
-  aspect-ratio: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -218,3 +197,29 @@ html.mov .momento {
     scroll-behavior: auto !important;
   }
 }
+
+/* Stickers: color plano + borde blanco grueso + inclinación + sombra corta */
+.sticker {
+  --s-fondo: var(--verde);
+  --s-tinta: var(--blanco);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  vertical-align: middle;
+  background: var(--s-fondo);
+  color: var(--s-tinta);
+  border: var(--sticker-borde) solid var(--blanco);
+  box-shadow: var(--sticker-sombra);
+  rotate: var(--inclina, 0deg);
+}
+.sticker--cuadro { border-radius: 30%; }
+.sticker--redondo { border-radius: 50%; }
+.sticker svg { width: 58%; height: 58%; }
+.sticker--verde { --s-fondo: var(--verde); --s-tinta: var(--tinta); }
+.sticker--azul { --s-fondo: var(--azul); }
+.sticker--uva { --s-fondo: var(--uva); }
+.sticker--rosa { --s-fondo: var(--rosa); }
+.sticker--miel { --s-fondo: var(--miel); }
+.sticker--tinta { --s-fondo: var(--tinta); --s-tinta: var(--verde); }

@@ -37,27 +37,18 @@ export const giros: { nombre: string; icono: string; color: ColorIcono }[] = [
   { nombre: "peluquería canina", icono: "dog", color: "miel" },
 ];
 
-// Estela de íconos (los mismos del logo)
-export const estela: { icono: string; color: ColorIcono }[] = [
-  { icono: "calendar", color: "verde" },
-  { icono: "clock", color: "azul" },
-  { icono: "scissors", color: "rosa" },
-  { icono: "bell", color: "miel" },
-  { icono: "mic", color: "uva" },
-  { icono: "calendar-check", color: "verde" },
-  { icono: "user", color: "azul" },
-  { icono: "star", color: "miel" },
-  { icono: "message-circle", color: "rosa" },
-  { icono: "map-pin", color: "uva" },
-  { icono: "chart-column", color: "verde" },
-  { icono: "list", color: "azul" },
-];
-
 export const portada = {
-  antes: "Tu",
-  despues: "ya quedó.",
-  sub: "Tus clientes apartan solos. Tú solo hablas.",
-  srTitulo: "Tu negocio ya quedó.",
+  titulo: "El panel que se adapta a ti.",
+  sub: "Le hablas a tu negocio y la pantalla te responde.",
+  // stickers que flotan alrededor del orbe
+  stickers: [
+    { icono: "calendar", color: "azul" as ColorIcono },
+    { icono: "mic", color: "verde" as ColorIcono },
+    { icono: "scissors", color: "rosa" as ColorIcono },
+    { icono: "bell", color: "miel" as ColorIcono },
+    { icono: "chart-column", color: "uva" as ColorIcono },
+    { icono: "star", color: "miel" as ColorIcono },
+  ],
 };
 
 export const problema = {
@@ -72,29 +63,69 @@ export const problema = {
   insight: "Cada cita que se cae es dinero que no regresa.",
 };
 
-export const facil = {
-  ejemplo: "Ejemplo: El Güero Barbería",
-  pasos: [
-    {
-      titulo: "Cuéntale tu negocio.",
-      voz: "Tengo una barbería con 3 barberos, abro de 10 a 8",
-    },
-    {
-      titulo: "Sube tu lista de precios.",
-      lista: ["Corte ....... 150", "Barba ...... 100", "Corte+barba . 220"],
-      servicios: [
-        { nombre: "Corte", precio: "$150" },
-        { nombre: "Barba", precio: "$100" },
-        { nombre: "Corte + barba", precio: "$220" },
-      ],
-    },
-    { titulo: "Tu página ya quedó." },
+// Frase con stickers metidos entre las palabras (aprobada por Eddy en su feedback)
+export const frase: { texto: string; sticker?: { icono: string; color: ColorIcono } }[] = [
+  { texto: "Le cuentas tu" },
+  { texto: "negocio,", sticker: { icono: "mic", color: "verde" } },
+  { texto: "subes tus" },
+  { texto: "precios", sticker: { icono: "clipboard-list", color: "miel" } },
+  { texto: "y tu" },
+  { texto: "agenda queda lista.", sticker: { icono: "calendar", color: "azul" } },
+];
+
+// Video de ejemplo: la historia de punta a punta de El Güero Barbería, animada en código.
+export const video = {
+  etiqueta: "Ejemplo: El Güero Barbería",
+  servicios: [
+    { nombre: "Corte", precio: "$150" },
+    { nombre: "Barba", precio: "$100" },
+    { nombre: "Corte + barba", precio: "$220" },
+  ],
+  lista: ["Corte ....... 150", "Barba ...... 100", "Corte+barba . 220"],
+  // subtítulos tipo video: máximo 1 línea
+  escenas: [
+    "Don Beto le cuenta su negocio.",
+    "Sube la foto de sus precios.",
+    "Tu página ya quedó.",
+    "Carlos aparta su cita.",
+    "Carlos cancela: hueco a las 4.",
+    "La lista de espera lo llena.",
+    "“¿Cómo nos fue esta semana?”",
+  ],
+  voz: "Tengo una barbería con 3 barberos, abro de 10 a 8.",
+  aviso: "Luis está en lista de espera y puede a las 4. ¿Le aviso?",
+  cita: "Corte con Toño",
+  cuando: "Jueves · 4:00 p. m.",
+  calendarios: ["Google Calendar", "Apple Calendar"],
+  agenda: [
+    { hora: "2:00", quien: "Ana" },
+    { hora: "3:00", quien: "Pedro" },
+    { hora: "4:00", quien: "Carlos", hueco: true, entra: "Luis" },
+    { hora: "5:00", quien: "Memo" },
+  ],
+  barras: [
+    { quien: "Toño", valor: 8400, color: "verde" as ColorIcono },
+    { quien: "Memo", valor: 6100, color: "azul" as ColorIcono },
+    { quien: "Beto", valor: 4700, color: "uva" as ColorIcono },
   ],
 };
 
+// Palabras gigantes, una por pantalla, con cambio de color de fondo (Create / Like / Magic de Genie).
+export const gigantes: { palabra: string; fondo: "uva" | "verde" | "rosa"; sticker: string; color: ColorIcono }[] = [
+  { palabra: "Hablas.", fondo: "uva", sticker: "mic", color: "verde" },
+  { palabra: "Apartan.", fondo: "verde", sticker: "calendar-check", color: "azul" },
+  { palabra: "¡Quedó!", fondo: "rosa", sticker: "star", color: "miel" },
+];
+
+// Tarjetas tipo bento con mini pantallas de la app
 export const reservan = {
   titulo: "Tus clientes apartan en 3 toques.",
-  pasos: ["Servicio", "Hora", "¡Listo!"],
+  tarjetas: {
+    toques: "Apartan solos, de día o de noche.",
+    calendario: "Su cita cae en su calendario.",
+    recordatorio: "Les recordamos un día antes.",
+    pagina: "Tu página, con tu nombre.",
+  },
   horas: ["12:00", "1:30", "4:00", "5:30"],
   calendarios: ["Agregar a Google Calendar", "Agregar a Apple Calendar"],
   aviso: "Mañana 4:00 p. m. · Corte con Toño",
@@ -103,33 +134,26 @@ export const reservan = {
 export const reagenda = {
   titulo: "Nadie se queda sin su cita.",
   sub: "Si alguien cancela, la lista de espera toma su lugar.",
-  agenda: [
-    { hora: "2:00", quien: "Ana" },
-    { hora: "3:00", quien: "Pedro" },
-    { hora: "4:00", quien: "Carlos", cancela: true, entra: "Luis" },
-    { hora: "5:00", quien: "Memo" },
-  ],
-  mensajes: [
-    { texto: "Carlos canceló su cita de las 4:00.", tipo: "sistema" },
-    { texto: "Luis está en lista de espera y puede a las 4. ¿Le aviso?", tipo: "app" },
-    { texto: "Sí", tipo: "tu" },
-    { texto: "Listo. Luis ya tiene su cita.", tipo: "app" },
-  ],
+  sale: "Carlos",
+  entra: "Luis",
 };
+
+// Botón que crece con el scroll (no es un botón real: es parte de la frase)
+export const crece = { antes: "Puedes", boton: "Hablarle", despues: "y listo." };
 
 export const panel = {
   titulo: "Pregúntale. La pantalla responde.",
-  pregunta: "¿Cómo nos fue esta semana?",
   sub: "El panel se adapta a ti.",
-  barras: [
-    { quien: "Toño", valor: 8400, color: "verde" as ColorIcono },
-    { quien: "Memo", valor: 6100, color: "azul" as ColorIcono },
-    { quien: "Beto", valor: 4700, color: "uva" as ColorIcono },
+  // capturas reales del panel (modo día, datos de ejemplo)
+  capturas: [
+    { src: "/panel/agenda.webp", alt: "Agenda de hoy por barbero, con huecos libres marcados" },
+    { src: "/panel/clientes.webp", alt: "Clientes: los que más vienen y los que no han vuelto" },
+    { src: "/panel/reagendamiento.webp", alt: "Reagendamiento: se liberó un lugar y la lista de espera puede tomarlo" },
+    { src: "/panel/ventas.webp", alt: "Ventas de la semana con gráfica por día" },
+    { src: "/panel/respuesta.webp", alt: "Respuesta del orbe: ventas por barbero esta semana" },
+    { src: "/panel/inicio.webp", alt: "Inicio del panel: el orbe saluda y espera tu pregunta" },
   ],
 };
-
-// PROPUESTA (falta sí de Eddy): palabras enormes, una por pantalla, entre momentos.
-export const enormes = { hablas: "Hablas.", apartan: "Apartan.", quedo: "¡Quedó!" };
 
 export const todos = { titulo: "Si das citas, es para ti." };
 

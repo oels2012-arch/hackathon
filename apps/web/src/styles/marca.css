@@ -18,15 +18,34 @@
   --blanco-10: rgb(252 254 253 / 0.1); /* superficie sobre tinta */
   --tinta-suave: color-mix(in oklch, var(--tinta) 72%, var(--blanco));
 
-  /* Fondos suaves por momento (el fondo cambia de color al bajar) */
+  /* Fondos pastel por momento (derivados del logo; se turnan como en Genie: lavanda / durazno / cielo…) */
   --fondo-base: var(--blanco);
   --fondo-menta: var(--menta);
-  --fondo-verde: color-mix(in oklch, var(--verde) 11%, var(--blanco));
-  --fondo-azul: color-mix(in oklch, var(--azul) 10%, var(--blanco));
-  --fondo-uva: color-mix(in oklch, var(--uva) 10%, var(--blanco));
-  --fondo-rosa: color-mix(in oklch, var(--rosa) 10%, var(--blanco));
-  --fondo-miel: color-mix(in oklch, var(--miel) 12%, var(--blanco));
+  --fondo-verde: color-mix(in oklch, var(--verde) 16%, var(--blanco));
+  --fondo-azul: color-mix(in oklch, var(--azul) 15%, var(--blanco));
+  --fondo-uva: color-mix(in oklch, var(--uva) 17%, var(--blanco));
+  --fondo-rosa: color-mix(in oklch, var(--rosa) 15%, var(--blanco));
+  --fondo-miel: color-mix(in oklch, var(--miel) 18%, var(--blanco));
+  --fondo-durazno: color-mix(in oklch, color-mix(in oklch, var(--rosa) 45%, var(--miel)) 17%, var(--blanco));
   --fondo-tinta: var(--tinta);
+
+  /* Stickers (íconos tipo calcomanía): relleno plano vivo, borde blanco grueso, sombra corta */
+  --sticker-borde: 0.11em;
+  /* sombra PLANA y dura (sin desenfoque): nada de volumen ni brillo */
+  --sticker-sombra: 0.07em 0.09em 0 color-mix(in oklch, var(--tinta) 22%, transparent);
+  --tarjeta-sombra: 0.3rem 0.4rem 0 color-mix(in oklch, var(--tinta) 16%, transparent);
+
+  /* Orbe (el personaje): mismos tonos que el orbe del panel */
+  --orbe-1: var(--verde);
+  --orbe-2: var(--azul);
+  --orbe-3: var(--uva);
+  --orbe-ojos: var(--tinta);
+
+  /* Tonos por sección, iguales en espíritu a los del panel: agenda azul · clientes miel · espera uva · ventas verde */
+  --tono-agenda: var(--azul);
+  --tono-clientes: var(--miel);
+  --tono-espera: var(--uva);
+  --tono-ventas: var(--verde);
 
   /* Tintes para pantallas falsas de la app */
   --linea: color-mix(in oklch, var(--tinta) 14%, var(--blanco));
@@ -80,6 +99,7 @@
   /* Movimiento */
   --dur-rapida: 0.25s;
   --dur-media: 0.6s;
+  --dur-lenta: 0.9s;
   --curva: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Foco */

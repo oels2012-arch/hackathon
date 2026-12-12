@@ -12,7 +12,7 @@ const nombres = [
   "star", "message-circle", "map-pin", "chart-column", "list", "notebook-pen", "check", "x", "camera",
   "stethoscope", "flower-2", "sparkles", "smile", "hand", "pen-tool", "paw-print", "apple", "brain",
   "activity", "wrench", "leaf", "dumbbell", "music", "car", "hand-heart", "scale", "book-open",
-  "hospital", "glasses", "person-standing", "dog", "image", "chevron-down", "arrow-right",
+  "hospital", "glasses", "person-standing", "dog", "image", "chevron-down", "arrow-right", "play", "pause", "clipboard-list", "store", "upload", "chevron-left", "chevron-right", "maximize-2", "zoom-in", "calendar-plus", "users", "ear", "heart", "plus",
 ];
 
 const salida = {};

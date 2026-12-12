@@ -6,28 +6,28 @@ import "@fontsource/archivo/700.css";
 import "@fontsource/archivo-black/400.css";
 import "../styles/marca.css";
 import "../styles/base.css";
-import Defs from "../components/Defs.astro";
 import Loader from "../components/Loader.astro";
 import Barra from "../components/Barra.astro";
 import Portada from "../components/Portada.astro";
 import Problema from "../components/Problema.astro";
-import AsiDeFacil from "../components/AsiDeFacil.astro";
+import Frase from "../components/Frase.astro";
+import Video from "../components/Video.astro";
+import Gigantes from "../components/Gigantes.astro";
 import Reservan from "../components/Reservan.astro";
 import Reagenda from "../components/Reagenda.astro";
+import Crece from "../components/Crece.astro";
 import Panel from "../components/Panel.astro";
 import Giros from "../components/Giros.astro";
 import Plan from "../components/Plan.astro";
 import Preguntas from "../components/Preguntas.astro";
 import Cierre from "../components/Cierre.astro";
-import PalabraEnorme from "../components/PalabraEnorme.astro";
-import { enormes } from "../contenido";
 ---
 <!doctype html>
 <html lang="es-MX">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>¡YAKéDO! · Tus clientes apartan solos. Tú solo hablas.</title>
+    <title>¡YAKéDO! · El panel que se adapta a ti</title>
     <meta name="description" content="Citas que se manejan hablando, para cualquier negocio que agenda citas. Pruébalo gratis." />
     <meta name="theme-color" content="#092727" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -37,21 +37,20 @@ import { enormes } from "../contenido";
     </script>
   </head>
   <body>
-    <Defs />
     <a class="saltar" href="#contenido">Saltar al contenido</a>
     <Loader />
     <Barra />
     <main id="contenido">
       <Portada />
       <Problema />
-      <PalabraEnorme palabra={enormes.hablas} bloque="uva" />
-      <AsiDeFacil />
+      <Frase />
+      <Video />
+      <Gigantes />
       <Reservan />
-      <PalabraEnorme palabra={enormes.apartan} bloque="verde" sentido={-1} />
       <Reagenda />
+      <Crece />
       <Panel />
       <Giros />
-      <PalabraEnorme palabra={enormes.quedo} bloque="rosa" />
       <Plan />
       <Preguntas />
       <Cierre />

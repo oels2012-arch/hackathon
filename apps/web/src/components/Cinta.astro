@@ -1,0 +1,60 @@
+---
+// Cinta que corre sola con todos los giros. Se pausa con el botón, al pasar el puntero o con foco.
+// Con reduced motion (o sin JS) se queda quieta y se acomoda en varias líneas.
+import Sticker from "./Sticker.astro";
+import Icono from "./Icono.astro";
+import { giros } from "../contenido";
+---
+<div class="cinta" data-cinta>
+  <div class="cinta__pista">
+    <ul class="cinta__lista" aria-label="Más giros que agendan citas">
+      {giros.map((g) => <li class="cinta__giro"><Sticker nombre={g.icono} color={g.color} forma="redondo" /> {g.nombre}</li>)}
+    </ul>
+    <ul class="cinta__lista cinta__lista--copia" aria-hidden="true">
+      {giros.map((g) => <li class="cinta__giro"><Sticker nombre={g.icono} color={g.color} forma="redondo" /> {g.nombre}</li>)}
+    </ul>
+  </div>
+  <button class="cinta__pausa" type="button" data-cinta-pausa aria-pressed="false">
+    <span class="cinta__ico cinta__ico--pausa"><Icono nombre="pause" /></span>
+    <span class="cinta__ico cinta__ico--play"><Icono nombre="play" /></span>
+    <span class="sr-only">Pausar la cinta de giros</span>
+  </button>
+</div>
+
+<style>
+  .cinta { position: relative; padding: var(--e-4) var(--orilla); }
+  .cinta__pista { display: flex; }
+  .cinta__lista { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-3) var(--e-5); }
+  .cinta__lista--copia { display: none; }
+  .cinta__giro { display: inline-flex; align-items: center; gap: var(--e-2); font-family: var(--letra-titulo); font-size: clamp(1.05rem, 2.6vw, 1.6rem); white-space: nowrap; }
+  .cinta__giro :global(.sticker) { font-size: 1.15em; }
+  .cinta__pausa { display: none; }
+  :global(html.mov) .cinta { padding: var(--e-4) 0 4rem; overflow: clip; }
+  :global(html.mov) .cinta__pista { width: max-content; animation: cinta-corre 60s linear infinite; }
+  :global(html.mov) .cinta__lista { flex-wrap: nowrap; padding-right: var(--e-5); }
+  :global(html.mov) .cinta__lista--copia { display: flex; }
+  :global(html.mov) .cinta:hover .cinta__pista,
+  :global(html.mov) .cinta:focus-within .cinta__pista,
+  :global(html.mov) .cinta.en-pausa .cinta__pista { animation-play-state: paused; }
+  :global(html.mov) .cinta__pausa {
+    position: absolute;
+    right: var(--orilla);
+    bottom: var(--e-2);
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0.18rem solid var(--blanco);
+    border-radius: 50%;
+    background: var(--tinta);
+    color: var(--blanco);
+    cursor: pointer;
+  }
+  .cinta__ico { grid-area: 1 / 1; display: grid; }
+  .cinta__ico :global(.ico) { width: 1.1rem; height: 1.1rem; fill: currentColor; }
+  .cinta__ico--play { display: none; }
+  .cinta__pausa[aria-pressed="true"] .cinta__ico--play { display: grid; }
+  .cinta__pausa[aria-pressed="true"] .cinta__ico--pausa { display: none; }
+  .cinta__pausa:focus-visible { border-radius: 50%; }
+  @keyframes cinta-corre { to { transform: translateX(-50%); } }
+</style>

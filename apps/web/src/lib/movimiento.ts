@@ -1,25 +1,40 @@
-// Lenguaje de movimiento ¡YAKéDO! (design.md):
-// 1) la mano señala y lo señalado aparece; 2) los íconos son la estela: vuelan, se acomodan, se van;
-// 3) los títulos se arman por palabra y salen hacia arriba; 4) el fondo cambia suave por momento.
-// Mejora progresiva: todo es visible sin JS. Aquí solo se anima "desde" su lugar final.
-// Nunca se usa visibility:hidden en contenido (así Tab no se salta nada).
+// Lenguaje de movimiento ¡YAKéDO! — cada momento tiene su propio mecanismo:
+// portada: el orbe respira y mira · problema: el lío se ordena · frase: palabras que se encienden y stickers que brincan ·
+// video: reproductor fijo con escenas · gigantes: el color se abre en círculo · bento: tarjetas que caen como stickers ·
+// reagenda: el reloj se llena · crece: la pastilla llena la pantalla · panel: carril curvo WebGL ·
+// giros: la colección se abre · cinta que corre · cierre: el orbe se asoma.
+// Mejora progresiva: todo es visible sin JS. Nunca se usa visibility:hidden en contenido (Tab no se salta nada).
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
+import { montarOrbe, type Orbe } from "./orbe";
+import { montarCarril } from "./carril";
+import { montarColeccion } from "./coleccion";
+import { correrLoader } from "./loader";
 
 const $ = <T extends Element = HTMLElement>(sel: string, raiz: ParentNode = document) => raiz.querySelector<T>(sel);
 const $$ = <T extends Element = HTMLElement>(sel: string, raiz: ParentNode = document) =>
   Array.from(raiz.querySelectorAll<T>(sel));
 
 let lenis: Lenis | null = null;
+const orbes = new Map<HTMLElement, Orbe>();
 
 export function iniciar() {
   const raiz = document.documentElement;
   const conMov = raiz.classList.contains("mov");
-  giroQueCambia(conMov);
+
+  // Lo que funciona igual con o sin movimiento
+  $$("[data-orbe]").forEach((o) => {
+    const orbe = montarOrbe(o, conMov, Number(o.dataset.orbeN ?? 900));
+    if (orbe) orbes.set(o, orbe);
+  });
+  const carril = $("[data-carril]");
+  const sinWebGLPorMov = !conMov;
+  if (carril) montarCarril(carril, !sinWebGLPorMov);
   if (!conMov) return;
 
+  cinta();
   gsap.registerPlugin(ScrollTrigger);
   const mm = gsap.matchMedia();
   mm.add("(prefers-reduced-motion: no-preference)", () => {
@@ -33,21 +48,31 @@ export function iniciar() {
     titulos();
     entradas();
     salidas();
-    estelas();
+    vuelan();
+    portada();
     problema();
-    facil();
-    reservan();
+    frase();
+    video();
+    gigantes();
+    bento();
     reagenda();
-    panel();
-    giros();
+    crece();
     cierre();
-    enormes();
-    relojes();
     focoVisible();
+    const col = $("[data-coleccion]");
+    if (col) {
+      const c = montarColeccion(col);
+      ScrollTrigger.addEventListener("refresh", c.medir);
+    }
     // Las secciones fijas cambian dónde empieza todo lo que va después: se calculan primero.
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
-    loader();
+    lenis.stop();
+    correrLoader(() => {
+      document.documentElement.classList.add("cargado");
+      lenis?.start();
+      ScrollTrigger.refresh();
+    }, portadaEntra);
 
     return () => {
       gsap.ticker.remove(tick);
@@ -63,109 +88,30 @@ export function iniciar() {
   document.fonts?.ready.then(() => ScrollTrigger.refresh());
 }
 
-/* ---------- Portada: la palabra del negocio cambia en su lugar ---------- */
-function giroQueCambia(conMov: boolean) {
-  const datos = $("[data-giros]");
-  const texto = $("[data-giro-texto]");
-  const iconos = $$("[data-giro-icono]");
-  if (!datos || !texto || !conMov) return; // con reduced motion la palabra se queda quieta
-  const giros = JSON.parse(datos.textContent || "[]") as { nombre: string; color: string }[];
-  const portada = $("#inicio");
-  let i = 0;
-  let pausa = false;
-  portada?.addEventListener("pointerenter", () => (pausa = true));
-  portada?.addEventListener("pointerleave", () => (pausa = false));
-  portada?.addEventListener("focusin", () => (pausa = true));
-  portada?.addEventListener("focusout", () => (pausa = false));
-  setInterval(() => {
-    if (pausa || document.hidden || !document.documentElement.classList.contains("mov")) return;
-    const sig = (i + 1) % giros.length;
-    const g = giros[sig]!;
-    gsap
-      .timeline()
-      .to([texto, iconos[i]!], { yPercent: -60, opacity: 0, duration: 0.22, ease: "power2.in" })
-      .add(() => {
-        texto.textContent = g.nombre;
-        texto.className = `portada__giro-texto c-${g.color}`;
-        iconos.forEach((ic, k) => ic.classList.toggle("activo", k === sig));
-      })
-      .fromTo(
-        [texto, iconos[sig]!],
-        { yPercent: 60, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.35, ease: "back.out(1.7)" },
-      )
-      .set(iconos[i]!, { clearProps: "all" });
-    i = sig;
-  }, 1900);
-}
-
-/* ---------- Loader ---------- */
-function loader() {
-  const l = $("[data-loader]");
-  if (!l) return;
-  l.style.animation = "none"; // el JS toma el control (el CSS solo era red de seguridad)
-  const icos = $$("[data-loader-ico]", l);
-  const logo = $("[data-loader-logo]", l)!;
-  const letras = $$(".logo__letra", logo);
-  const manos = $$(".logo__mano", logo);
-  lenis?.stop();
-
-  const fin = () => {
-    document.documentElement.classList.add("cargado");
-    lenis?.start();
-    ScrollTrigger.refresh();
-  };
-  const tl = gsap.timeline({ onComplete: fin });
-  tl.from(icos, {
-    x: () => gsap.utils.random(-70, 70) + "vw",
-    y: () => gsap.utils.random(-70, 70) + "vh",
-    rotation: () => gsap.utils.random(-200, 200),
-    scale: 0.2,
-    opacity: 0,
-    duration: 0.9,
-    stagger: 0.05,
-    ease: "power3.out",
-  })
-    .from(letras, { yPercent: 120, opacity: 0, stagger: 0.06, duration: 0.5, ease: "back.out(1.6)" }, 0.25)
-    .to($(".erelo__minutos", logo), { rotation: 720, svgOrigin: "50 55", duration: 1.25, ease: "power2.inOut" }, 0.25)
-    .to($(".erelo__horas", logo), { rotation: 360, svgOrigin: "50 55", duration: 1.25, ease: "power2.inOut" }, 0.25)
-    .from(manos[0]!, { x: -60, opacity: 0, duration: 0.4, ease: "power3.out" }, 0.95)
-    .from(manos[1]!, { x: 60, opacity: 0, duration: 0.4, ease: "power3.out" }, 0.95)
-    .to(manos[0]!, { x: 12, duration: 0.14, yoyo: true, repeat: 1, ease: "power1.inOut" }, 1.35)
-    .to(manos[1]!, { x: -12, duration: 0.14, yoyo: true, repeat: 1, ease: "power1.inOut" }, 1.35)
-    .to(icos, { scale: 0.4, opacity: 0, duration: 0.3, stagger: 0.02 }, 1.6)
-    .to(logo, { scale: 1.6, y: "-12vh", opacity: 0, duration: 0.45, ease: "power2.in" }, 1.7)
-    .to(l, { opacity: 0, duration: 0.35 }, 1.85)
-    .add(portadaEntra(), 1.8);
-
-  // Saltable: cualquier tecla o toque lo termina.
-  const saltar = () => tl.progress(1);
-  addEventListener("keydown", saltar, { once: true });
-  l.addEventListener("pointerdown", saltar, { once: true });
-}
-
+/* ---------- Portada: entra tras el loader; el orbe reacciona al scroll ---------- */
 function portadaEntra() {
   const tl = gsap.timeline();
-  tl.from("[data-portada-palabra], [data-giro]", { yPercent: 80, opacity: 0, stagger: 0.09, duration: 0.6, ease: "power3.out" })
-    .from("[data-portada-sub]", { y: 24, opacity: 0, duration: 0.5, ease: "power3.out" }, 0.25)
-    .from("[data-portada-boton]", { scale: 0.6, opacity: 0, duration: 0.55, ease: "back.out(1.8)" }, 0.35)
-    .from(
-      "#inicio [data-vuela]",
-      {
-        x: (_i: number, el: Element) => ((el as HTMLElement).style.left.startsWith("9") ? -1 : 1) * 160,
-        opacity: 0,
-        scale: 0.3,
-        rotation: () => gsap.utils.random(-90, 90),
-        stagger: 0.04,
-        duration: 0.7,
-        ease: "power3.out",
-      },
-      0.1,
-    );
+  tl.from("[data-portada-palabra]", { yPercent: 115, rotation: 4, stagger: 0.06, duration: 0.55, ease: "power3.out" })
+    .from("[data-portada-sub]", { y: 24, opacity: 0, duration: 0.45, ease: "power3.out" }, 0.2)
+    .from("[data-portada-boton]", { scale: 0.6, opacity: 0, duration: 0.5, ease: "back.out(1.8)" }, 0.3)
+    .from("[data-portada-st]", { scale: 0, rotation: () => gsap.utils.random(-120, 120), stagger: 0.05, duration: 0.5, ease: "back.out(2)" }, 0.1);
   return tl;
 }
 
-/* ---------- Regla 4: el fondo cambia suave por momento ---------- */
+function portada() {
+  const sec = $("#inicio");
+  const orbeEl = $("#orbe-portada");
+  if (!sec || !orbeEl) return;
+  const orbe = orbes.get(orbeEl);
+  lenis?.on("scroll", (l: Lenis) => orbe?.impulso(Math.abs(l.velocity) / 40));
+  // salida: el orbe crece y sube; el texto se va; los stickers se dispersan
+  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top top", end: "bottom top", scrub: 0.6 } });
+  tl.to(orbeEl, { yPercent: -18, scale: 1.18, ease: "none" }, 0)
+    .to(["#titulo-portada", "[data-portada-sub]", "[data-portada-boton]"], { y: -60, opacity: 0, stagger: 0.05, ease: "none" }, 0)
+    .to("[data-portada-st]", { y: () => gsap.utils.random(-220, -80), x: () => gsap.utils.random(-60, 60), rotation: () => gsap.utils.random(-90, 90), opacity: 0, ease: "none" }, 0);
+}
+
+/* ---------- El fondo cambia suave por momento (pasteles que se turnan) ---------- */
 function fondos() {
   $$("[data-fondo]").forEach((sec) => {
     ScrollTrigger.create({
@@ -179,10 +125,9 @@ function fondos() {
   });
 }
 
-/* ---------- Regla 3: títulos que se arman por palabra ---------- */
+/* ---------- Títulos que se arman por palabra ---------- */
 function titulos() {
   $$("[data-titulo]").forEach((h) => {
-    if (h.closest("[data-pin-facil]")) return;
     gsap.from($$(".palabra", h), {
       yPercent: 115,
       rotation: 4,
@@ -197,7 +142,6 @@ function entradas() {
   const variantes: Record<string, gsap.TweenVars> = {
     sube: { y: 60, opacity: 0 },
     izq: { x: -80, opacity: 0 },
-    aviso: { y: 50, scale: 0.7, opacity: 0, rotation: -4 },
   };
   $$("[data-entra]").forEach((el) => {
     gsap.from(el, {
@@ -221,10 +165,9 @@ function salidas() {
   });
 }
 
-/* ---------- Regla 2: la estela de íconos ---------- */
-function estelas() {
+/* ---------- Stickers sueltos que vuelan a su lugar ---------- */
+function vuelan() {
   $$("section").forEach((sec) => {
-    if (sec.id === "inicio") return; // la portada entra con el loader
     const icos = $$("[data-vuela]", sec);
     if (!icos.length) return;
     gsap.from(icos, {
@@ -236,14 +179,6 @@ function estelas() {
       stagger: 0.05,
       ease: "power2.out",
       scrollTrigger: { trigger: sec, start: "top 85%", end: "top 25%", scrub: 0.8 },
-    });
-  });
-  $$(".estela").forEach((e) => {
-    gsap.to(e, {
-      yPercent: -25,
-      opacity: 0,
-      ease: "none",
-      scrollTrigger: { trigger: e.parentElement, start: "bottom 70%", end: "bottom top", scrub: true },
     });
   });
 }
@@ -273,79 +208,166 @@ function problema() {
   );
 }
 
-/* ---------- Así de fácil: la app se arma como video (sección fija) ---------- */
-function facil() {
-  const sec = $("[data-pin-facil]");
+/* ---------- Frase: las palabras se encienden y los stickers brincan entre ellas ---------- */
+function frase() {
+  const sec = $("[data-frase]");
   if (!sec) return;
-  const pasos = $$(".paso", sec);
-  const [p0, p1, p2] = pasos as [HTMLElement, HTMLElement, HTMLElement];
-  gsap.set([p1, p2], { opacity: 0, y: 50 });
-
-  // Entrada del primer paso antes de fijarse
-  gsap.from([...$$(".paso__titulo", p0), $(".cel", p0)], {
-    y: 80,
-    opacity: 0,
-    stagger: 0.15,
-    ease: "power2.out",
-    scrollTrigger: { trigger: sec, start: "top 85%", end: "top 15%", scrub: 0.8 },
+  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top 75%", end: "bottom 70%", scrub: 0.7 } });
+  // se recorre en orden del documento: palabra, palabra, sticker…
+  $$("[data-frase-p], [data-frase-st]", sec).forEach((el) => {
+    if (el.hasAttribute("data-frase-st"))
+      tl.fromTo(el, { scale: 0, rotation: -60 }, { scale: 1, rotation: 0, duration: 0.5, ease: "back.out(2.4)" }, ">-0.1");
+    else tl.fromTo(el, { opacity: 0.16 }, { opacity: 1, duration: 0.3, ease: "none" }, ">-0.05");
   });
+  gsap.to(sec.firstElementChild, { y: -60, opacity: 0, ease: "none", scrollTrigger: { trigger: sec, start: "bottom 45%", end: "bottom top", scrub: true } });
+}
+
+/* ---------- Video de ejemplo: reproductor fijo, escenas al bajar, play/pausa ---------- */
+function video() {
+  const sec = $("[data-pin-video]");
+  if (!sec) return;
+  const esc = $$("[data-escena]", sec);
+  const barra = $("[data-video-progreso]", sec);
+  const en = (i: number, s: string) => $$(s, esc[i]!);
 
   const tl = gsap.timeline({
+    defaults: { ease: "power2.out" },
+    scrollTrigger: {
+      trigger: sec,
+      pin: true,
+      start: "top top",
+      end: "+=700%",
+      scrub: 0.6,
+      refreshPriority: 3,
+      onUpdate: (s) => barra && (barra.style.transform = `scaleX(${s.progress})`),
+    },
+  });
+  const pausa = (d = 0.5) => tl.to({}, { duration: d });
+  const cambia = (a: number, b: number) =>
+    tl.to(esc[a]!, { opacity: 0, x: -30, duration: 0.35, ease: "power2.in" }).fromTo(esc[b]!, { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.4 }, "<0.15");
+
+  // 0 · le habla al orbe
+  tl.from(en(0, "[data-v-orbe]"), { scale: 0.5, opacity: 0, duration: 0.5, ease: "back.out(1.6)" })
+    .from(en(0, "[data-v-onda] i"), { scaleY: 0.12, stagger: 0.025, duration: 0.5 }, "<0.2")
+    .from(en(0, "[data-v-globo]"), { y: 24, opacity: 0, scale: 0.9, duration: 0.5 }, "<0.25");
+  pausa();
+  cambia(0, 1);
+  // 1 · la foto de la lista se vuelve servicios
+  tl.from(en(1, "[data-v-foto]"), { y: -60, rotation: -20, opacity: 0, duration: 0.45 })
+    .from(en(1, "[data-v-servicio]"), { x: -60, opacity: 0, scale: 0.8, stagger: 0.14, duration: 0.4 }, "+=0.15")
+    .to(en(1, "[data-v-foto]"), { scale: 0.82, opacity: 0.55, duration: 0.4 }, "<");
+  pausa();
+  cambia(1, 2);
+  // 2 · tu página ya quedó
+  tl.from(en(2, "[data-v-cel]"), { y: 60, scale: 0.9, duration: 0.4 }).from(en(2, "[data-v-arma]"), { y: 18, opacity: 0, stagger: 0.1, duration: 0.35 }, "<0.15");
+  pausa();
+  cambia(2, 3);
+  // 3 · Carlos aparta + calendario
+  tl.from(en(3, "[data-v-ok]"), { scale: 0.6, opacity: 0, duration: 0.45, ease: "back.out(1.8)" }).from(
+    en(3, "[data-v-cal]"),
+    { y: 24, opacity: 0, scale: 0.8, stagger: 0.15, duration: 0.35, ease: "back.out(2)" },
+    "+=0.1",
+  );
+  pausa();
+  cambia(3, 4);
+  // 4 · Carlos cancela: hueco
+  tl.from(en(4, ".agenda-mini__fila"), { x: 40, opacity: 0, stagger: 0.08, duration: 0.35 })
+    .from(en(4, "[data-v-sale]"), { textDecorationColor: "rgba(212, 91, 144, 0)", duration: 0.3 }, "+=0.1")
+    .from(en(4, "[data-v-libre]"), { x: 20, opacity: 0, duration: 0.3 }, "<0.1")
+    .from(en(4, "[data-v-fila='hueco']"), { scale: 1.06, duration: 0.3, ease: "back.out(3)" }, "<");
+  pausa();
+  cambia(4, 5);
+  // 5 · la lista de espera llena el hueco
+  tl.from(en(5, "[data-v-msg]"), { y: 24, opacity: 0, duration: 0.4 })
+    .fromTo(en(5, "[data-v-si]"), { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(2.4)" }, "+=0.15")
+    .from(en(5, "[data-v-slot]"), { backgroundColor: "rgba(252, 254, 253, 0)", duration: 0.4 }, "+=0.1")
+    .from(en(5, "[data-v-entra]"), { x: 24, opacity: 0, duration: 0.35 }, "<");
+  pausa();
+  cambia(5, 6);
+  // 6 · ¿cómo nos fue? → gráfica
+  tl.from(en(6, "[data-v-orbe2]"), { scale: 0.6, opacity: 0, duration: 0.4 }).from(en(6, "[data-v-barra]"), { scaleX: 0, stagger: 0.15, duration: 0.5 }, "<0.2");
+  pausa(0.7);
+
+  // Play / pausa: recorre el momento solo (desplaza la página a ritmo de video)
+  const btn = $<HTMLButtonElement>("[data-video-play]", sec);
+  const texto = $("[data-video-play-texto]", sec);
+  const st = tl.scrollTrigger!;
+  let jugando = false;
+  const poner = (v: boolean) => {
+    jugando = v;
+    btn?.setAttribute("aria-pressed", String(v));
+    if (texto) texto.textContent = v ? "Pausar el ejemplo" : "Reproducir el ejemplo";
+  };
+  const parar = () => {
+    if (!jugando) return;
+    lenis?.scrollTo(scrollY, { immediate: true, force: true });
+    poner(false);
+  };
+  btn?.addEventListener("click", () => {
+    if (jugando) return parar();
+    if (st.progress > 0.995) lenis?.scrollTo(st.start, { immediate: true, force: true });
+    const desde = Math.max(scrollY, st.start);
+    const resta = (st.end - desde) / (st.end - st.start);
+    poner(true);
+    lenis?.scrollTo(st.end, { duration: Math.max(1.5, resta * 26), easing: (t: number) => t, force: true, onComplete: () => poner(false) });
+  });
+  addEventListener("wheel", parar, { passive: true });
+  addEventListener("touchstart", parar, { passive: true });
+  addEventListener("keydown", (e) => {
+    if (jugando && e.target !== btn) parar();
+  });
+}
+
+/* ---------- Palabras gigantes: el siguiente color se abre en círculo desde el sticker ---------- */
+function gigantes() {
+  const sec = $("[data-pin-gigantes]");
+  if (!sec) return;
+  const capas = $$("[data-gigante]", sec);
+  capas.slice(1).forEach((c) => gsap.set(c, { clipPath: "circle(0% at 50% 40%)" }));
+  const tl = gsap.timeline({
     defaults: { ease: "power2.inOut" },
-    scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=320%", scrub: 0.8, refreshPriority: 2 },
+    scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=220%", scrub: 0.7, refreshPriority: 2 },
   });
-  tl.from($$("[data-onda] i", p0), { scaleY: 0.15, stagger: 0.04, duration: 1 })
-    .from($("[data-globo]", p0), { y: 30, opacity: 0, scale: 0.9, duration: 1 }, "<0.3")
-    .to({}, { duration: 0.6 })
-    .to(p0, { y: -50, opacity: 0, duration: 0.8 })
-    .to(p1, { y: 0, opacity: 1, duration: 0.8 }, "<0.2")
-    .to($("[data-foto]", p1), { scale: 0.75, rotation: 0, opacity: 0.35, y: -6, duration: 1 })
-    .from($$("[data-servicio]", p1), { x: 50, opacity: 0, stagger: 0.25, duration: 0.8 }, "<0.3")
-    .to({}, { duration: 0.6 })
-    .to(p1, { y: -50, opacity: 0, duration: 0.8 })
-    .to(p2, { y: 0, opacity: 1, duration: 0.8 }, "<0.2")
-    .from($$("[data-arma]", p2), { y: 24, opacity: 0, stagger: 0.15, duration: 0.6 }, "<0.3")
-    .to({}, { duration: 0.8 })
-    // salida: el título sube y el celular se va
-    .to($(".paso__titulo", p2), { y: -60, opacity: 0, duration: 0.8 })
-    .to($(".cel", p2), { y: -80, scale: 0.9, opacity: 0, duration: 0.8 }, "<0.1");
+  tl.from($$("[data-gigante-l]", capas[0]!), { yPercent: 110, rotation: 8, opacity: 0, stagger: 0.05, duration: 0.5, ease: "power3.out" }).from(
+    $("[data-gigante-st]", capas[0]!),
+    { scale: 0, rotation: -90, duration: 0.4, ease: "back.out(2)" },
+    "<",
+  );
+  capas.slice(1).forEach((c, i) => {
+    tl.to($$("[data-gigante-l]", capas[i]!), { yPercent: -40, opacity: 0, stagger: 0.03, duration: 0.4 }, "+=0.3")
+      .to(c, { clipPath: "circle(150% at 50% 40%)", duration: 0.9 }, "<0.1")
+      .from($("[data-gigante-st]", c), { scale: 0, rotation: -120, duration: 0.45, ease: "back.out(2)" }, "<0.15")
+      .from($$("[data-gigante-l]", c), { yPercent: 120, rotation: 8, stagger: 0.05, duration: 0.5, ease: "power3.out" }, "<0.1");
+  });
+  tl.to({}, { duration: 0.4 });
 }
 
-/* ---------- Clientes reservan: pantallas apiladas a distinto ritmo ---------- */
-function reservan() {
-  $$("[data-vel]").forEach((capa) => {
-    const vel = Number(capa.dataset.vel ?? 0);
-    const pila = capa.parentElement!;
-    gsap.fromTo(
-      capa,
-      { y: () => vel * innerHeight },
-      { y: () => -vel * innerHeight, ease: "none", scrollTrigger: { trigger: pila, start: "top bottom", end: "bottom top", scrub: true, invalidateOnRefresh: true } },
-    );
-    gsap.from(capa, {
-      x: vel > 0.1 ? -120 : vel < 0 ? 120 : 0,
-      opacity: 0,
-      ease: "power2.out",
-      scrollTrigger: { trigger: pila, start: "top 95%", end: "top 45%", scrub: 0.8 },
-    });
+/* ---------- Bento: las tarjetas caen como stickers sobre la mesa ---------- */
+function bento() {
+  $$("[data-bento-t]").forEach((t, i) => {
+    const tl = gsap.timeline({ scrollTrigger: { trigger: t, start: "top 96%", end: "top 50%", scrub: 0.7 } });
+    tl.from(t, { y: 160, rotation: i % 2 ? 14 : -14, scale: 0.85, opacity: 0, ease: "power3.out", duration: 1 });
+    const si = (els: HTMLElement[], vars: gsap.TweenVars, pos: number) => els.length && tl.from(els, vars, pos);
+    si($$("[data-paso-1], [data-paso-2], [data-paso-3]", t), { x: -30, opacity: 0, stagger: 0.2, duration: 0.5 }, 0.4);
+    si($$("[data-bento-pop]", t), { scale: 0.5, opacity: 0, stagger: 0.15, duration: 0.5, ease: "back.out(2)" }, 0.4);
+    si($$("[data-bento-baja]", t), { y: -50, opacity: 0, duration: 0.5, ease: "back.out(1.6)" }, 0.45);
   });
 }
 
-/* ---------- Momento grande: nadie se queda sin su cita ---------- */
+/* ---------- Momento grande: el reloj se llena ---------- */
 function reagenda() {
   const sec = $("[data-pin-reagenda]");
   if (!sec) return;
-  const slot = $("[data-fila='hueco'] .agenda__slot", sec)!;
+  const arcos = $$("[data-arco]", sec);
+  const lleno = $("[data-lleno]", sec)!;
+  const hueco = $("[data-hueco]", sec)!;
   const sale = $("[data-sale]", sec)!;
-  const raya = $(".agenda__raya", sec)!;
   const entra = $("[data-entra-luis]", sec)!;
-  const msgs = $$("[data-msg]", sec);
-  const apagado = "rgba(252, 254, 253, 0.1)";
-
-  gsap.set(slot, { backgroundColor: apagado, color: "#fcfefd", borderColor: "rgba(252,254,253,0)" });
-  gsap.set(raya, { scaleX: 0 });
-  gsap.set(sale, { opacity: 1 });
-  gsap.set(entra, { opacity: 0, x: 24 });
-  gsap.set(msgs, { opacity: 0, y: 24 });
+  const aguja = $("[data-aguja]", sec)!;
+  const svg = $(".reloj__svg", sec)!;
+  gsap.set(arcos, { strokeDasharray: "1 1", strokeDashoffset: 1 });
+  gsap.set(lleno, { strokeDashoffset: 1 });
+  gsap.set(entra, { opacity: 0, x: 140, y: -160, rotation: 25 });
   gsap.set("[data-re-sub]", { opacity: 0, y: 20 });
 
   gsap.from($$("[data-gran]", sec), {
@@ -354,66 +376,47 @@ function reagenda() {
     ease: "power3.out",
     scrollTrigger: { trigger: sec, start: "top 80%", end: "top 15%", scrub: 0.8 },
   });
-  gsap.from(".agenda__fila", {
-    x: 60,
-    opacity: 0,
-    stagger: 0.1,
-    scrollTrigger: { trigger: sec, start: "top 70%", end: "top 10%", scrub: 0.8 },
-  });
 
   const tl = gsap.timeline({
-    defaults: { ease: "power2.out", duration: 0.8 },
-    scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=260%", scrub: 0.8, refreshPriority: 1 },
+    defaults: { ease: "power2.out", duration: 0.6 },
+    scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=240%", scrub: 0.8, refreshPriority: 1 },
   });
-  tl.to(msgs[0]!, { opacity: 1, y: 0 })
-    .to(raya, { scaleX: 1 }, "<")
-    .to(sale, { opacity: 0.45 }, "<")
-    .to(slot, { backgroundColor: "rgba(252,254,253,0)", borderColor: "rgba(252,254,253,0.55)" }, "<")
-    .to(msgs[1]!, { opacity: 1, y: 0 }, "+=0.3")
-    .fromTo(msgs[2]!, { opacity: 0, y: 24, scale: 0.6 }, { opacity: 1, y: 0, scale: 1, ease: "back.out(2)" }, "+=0.3")
-    .to(sale, { opacity: 0, x: -24 }, "+=0.2")
-    .to(entra, { opacity: 1, x: 0 }, "<0.2")
-    .fromTo("[data-anillo]", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.2 }, "<")
-    .to(slot, { backgroundColor: "#01a66e", color: "#092727", borderColor: "rgba(1,166,110,1)", boxShadow: "0 0 0 8px rgba(1,166,110,0.25), 0 0 48px rgba(1,166,110,0.55)" }, "<")
-    .to(msgs[3]!, { opacity: 1, y: 0 }, "<0.3")
-    .to("[data-re-sub]", { opacity: 1, y: 0 }, "+=0.2")
-    .to({}, { duration: 0.8 })
-    .to(sec.querySelector(".reagenda__caja"), { y: -60, opacity: 0, duration: 0.8, ease: "power2.in" });
+  tl.to(arcos, { strokeDashoffset: 0, stagger: 0.12 })
+    .fromTo(aguja, { rotation: 0, svgOrigin: "100 100" }, { rotation: 300, svgOrigin: "100 100", duration: 2.6, ease: "none" }, 0)
+    .fromTo(hueco, { opacity: 0 }, { opacity: 1, duration: 0.3 })
+    .from(sale, { scale: 0, opacity: 0, duration: 0.35, ease: "back.out(2)" }, "<")
+    .to(sale, { rotation: -40, y: "+=180", x: "-=30", opacity: 0, duration: 0.6, ease: "power2.in" }, "+=0.35")
+    .to(entra, { opacity: 1, x: 0, y: 0, rotation: 3, duration: 0.6, ease: "back.out(1.6)" }, "-=0.15")
+    .to(lleno, { strokeDashoffset: 0, duration: 0.6 }, "<0.25")
+    .to(hueco, { opacity: 0, duration: 0.3 }, "<")
+    .to(svg, { scale: 1.06, duration: 0.18, yoyo: true, repeat: 1, transformOrigin: "50% 50%" })
+    .to("[data-re-sub]", { opacity: 1, y: 0, duration: 0.4 })
+    .to({}, { duration: 0.5 })
+    .to(sec.querySelector(".reagenda__caja"), { y: -60, opacity: 0, duration: 0.6, ease: "power2.in" });
 }
 
-/* ---------- Panel: la pregunta se vuelve gráfica ---------- */
-function panel() {
-  const barras = $$("[data-barra]");
-  if (!barras.length) return;
-  gsap.from(barras, {
-    scaleX: 0,
-    stagger: 0.15,
-    ease: "power2.out",
-    scrollTrigger: { trigger: barras[0]!.closest("figure"), start: "top 80%", end: "top 35%", scrub: 0.8 },
+/* ---------- "Puedes [Hablarle] y listo.": la pastilla crece hasta llenar la pantalla ---------- */
+function crece() {
+  const sec = $("[data-pin-crece]");
+  if (!sec) return;
+  const pastilla = $("[data-crece-pastilla]", sec)!;
+  const escala = () => Math.max(innerWidth / pastilla.offsetWidth, innerHeight / pastilla.offsetHeight) * 3.2;
+  const tl = gsap.timeline({
+    scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=160%", scrub: 0.6, invalidateOnRefresh: true },
   });
-  const orbe = $("[data-orbe-panel]");
-  if (orbe)
-    gsap.fromTo(orbe, { scale: 0.6 }, { scale: 1.08, ease: "sine.inOut", scrollTrigger: { trigger: orbe, start: "top 95%", end: "top 50%", scrub: true } });
+  tl.from(pastilla, { scale: 0.6, rotation: -6, duration: 0.4, ease: "back.out(2)" })
+    .to($("[data-crece-antes]", sec), { xPercent: -70, opacity: 0, duration: 0.6 }, "+=0.2")
+    .to($("[data-crece-despues]", sec), { xPercent: 70, opacity: 0, duration: 0.6 }, "<")
+    .to(pastilla, { scale: escala, rotation: 0, duration: 1.4, ease: "power2.in" }, "<")
+    .to(pastilla.children, { opacity: 0, duration: 0.3 }, "<0.3")
+    .to(pastilla, { opacity: 0, duration: 0.3 });
 }
 
-/* ---------- Todos los giros: vuelan y se acomodan en arco ---------- */
-function giros() {
-  const items = $$("[data-giro-arco]");
-  if (!items.length) return;
-  gsap.from(items, {
-    x: () => gsap.utils.random(-0.45, 0.45) * innerWidth,
-    y: () => gsap.utils.random(-0.4, 0.5) * innerHeight,
-    rotation: () => gsap.utils.random(-120, 120),
-    scale: 0.4,
-    opacity: 0,
-    stagger: { each: 0.03, from: "center" },
-    ease: "power3.out",
-    scrollTrigger: { trigger: items[0]!.closest("ul"), start: "top 95%", end: "center 55%", scrub: 0.9 },
-  });
-}
-
-/* ---------- Cierre: logo gigante letra por letra + botón que crece ---------- */
+/* ---------- Cierre: el orbe se asoma, logo gigante letra por letra ---------- */
 function cierre() {
+  const asoma = $("[data-orbe-asoma] .orbe");
+  if (asoma)
+    gsap.fromTo(asoma, { yPercent: 70 }, { yPercent: 8, ease: "power2.out", scrollTrigger: { trigger: asoma.parentElement, start: "top bottom", end: "bottom bottom", scrub: 0.8 } });
   const logo = $("[data-logo-gigante]");
   if (logo) {
     gsap.from($$(".logo__letra", logo), {
@@ -429,50 +432,30 @@ function cierre() {
       gsap.to(min, { rotation: 360, svgOrigin: "50 55", ease: "none", scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom top", scrub: true } });
   }
   $$("#contenido [data-boton-crece]").forEach((b) => {
-    if (b.closest("#inicio")) return;
-    gsap.fromTo(b, { scale: 0.75 }, { scale: 1.12, ease: "none", scrollTrigger: { trigger: b, start: "top bottom", end: "center 45%", scrub: true } });
+    gsap.fromTo(b, { scale: 0.75 }, { scale: 1.08, ease: "none", scrollTrigger: { trigger: b, start: "top bottom", end: "center 45%", scrub: true } });
   });
 }
 
-/* ---------- Palabras enormes: cruzan la pantalla cortadas por el borde ---------- */
-function enormes() {
-  $$("[data-enorme]").forEach((p) => {
-    const s = Number(p.dataset.enorme ?? 1);
-    gsap.fromTo(
-      p,
-      { xPercent: 30 * s },
-      { xPercent: -45 * s, ease: "none", scrollTrigger: { trigger: p.parentElement, start: "top bottom", end: "bottom top", scrub: true } },
-    );
+/* ---------- Cinta: botón de pausa (además de hover y foco) ---------- */
+function cinta() {
+  const c = $("[data-cinta]");
+  const b = $<HTMLButtonElement>("[data-cinta-pausa]", c ?? document);
+  if (!c || !b) return;
+  b.addEventListener("click", () => {
+    const pausada = c.classList.toggle("en-pausa");
+    b.setAttribute("aria-pressed", String(pausada));
+    b.querySelector(".sr-only")!.textContent = pausada ? "Reanudar la cinta de giros" : "Pausar la cinta de giros";
   });
-  // Cierre: el logo gigante se desliza un poco (cortado por el borde)
-  const logo = $("[data-logo-gigante]");
-  if (logo)
-    gsap.fromTo(logo, { xPercent: 8 }, { xPercent: -6, ease: "none", scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom top", scrub: true } });
-}
-
-/* ---------- Abstracto del reloj: arcos y manecillas giran con el scroll ---------- */
-function relojes() {
-  $$("[data-gira]").forEach((g) => {
-    const vel = Number(g.dataset.gira ?? 1);
-    const sec = g.closest(".momento, section, div") ?? g;
-    gsap.fromTo(
-      g,
-      { rotation: -90 * vel, svgOrigin: "100 100" },
-      { rotation: 90 * vel, svgOrigin: "100 100", ease: "none", scrollTrigger: { trigger: sec, start: "top bottom", end: "bottom top", scrub: true } },
-    );
-  });
-  const aguja = $("[data-anillo-aguja]");
-  if (aguja) gsap.fromTo(aguja, { rotation: -120, svgOrigin: "100 100" }, { rotation: 128, svgOrigin: "100 100", ease: "none", scrollTrigger: { trigger: aguja.closest("section"), start: "top 60%", end: "bottom top", scrub: true } });
 }
 
 /* ---------- Tab: lo enfocado siempre queda a la vista (no a media animación) ---------- */
 function focoVisible() {
   document.addEventListener("focusin", (e) => {
     const el = e.target as HTMLElement;
-    if (!el || el === document.body || el.closest("[data-barra]")) return;
+    if (!el || el === document.body || el.closest("[data-barra], [data-pin-video], dialog")) return;
     const r = el.getBoundingClientRect();
     if (r.top < innerHeight * 0.2 || r.bottom > innerHeight * 0.6) {
-      window.scrollTo({ top: scrollY + r.top - innerHeight * 0.35, behavior: "instant" });
+      lenis?.scrollTo(scrollY + r.top - innerHeight * 0.35, { immediate: true, force: true });
       ScrollTrigger.update();
     }
   });

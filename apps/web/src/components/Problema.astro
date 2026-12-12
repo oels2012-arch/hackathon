@@ -1,6 +1,7 @@
 ---
 import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
+import Sticker from "./Sticker.astro";
 import { problema } from "../contenido";
 const giros = [-6, 4, -3, 7];
 const corr = ["-4%", "6%", "-8%", "3%"];
@@ -21,9 +22,9 @@ const corr = ["-4%", "6%", "-8%", "3%"];
         <Icono nombre="notebook-pen" color="miel" class="libreta__ico" />
         {problema.libreta.map((l, i) => <p class:list={["libreta__linea", (i === 1 || i === 3) && "tachada"]}>{l}</p>)}
       </div>
-      <Icono vinil nombre="calendar-x" color="rosa" class="problema__flota problema__flota--a" data-vuela />
-      <Icono vinil nombre="clock" color="miel" class="problema__flota problema__flota--b" data-vuela />
-      <Icono vinil nombre="x" color="rosa" class="problema__flota problema__flota--c" data-vuela />
+      <Sticker nombre="calendar-x" color="rosa" class="problema__flota problema__flota--a" data-vuela />
+      <Sticker nombre="clock" color="miel" forma="redondo" class="problema__flota problema__flota--b" data-vuela />
+      <Sticker nombre="x" color="uva" class="problema__flota problema__flota--c" data-vuela />
     </div>
     <p class="insight problema__insight" data-entra="sube">{problema.insight}</p>
   </div>
@@ -98,15 +99,14 @@ const corr = ["-4%", "6%", "-8%", "3%"];
     text-decoration-thickness: 2px;
     color: var(--tinta-suave);
   }
-  .problema__flota {
+  .problema :global(.problema__flota) {
     position: absolute;
-    width: 3.5rem;
-    height: 3.5rem;
+    font-size: 2.4rem;
   }
-  .problema__flota { z-index: 0; }
-  .problema__flota--a { right: 0; top: -3.25rem; rotate: -12deg; }
-  .problema__flota--b { right: 2%; bottom: 4%; rotate: 10deg; }
-  .problema__flota--c { left: 2%; bottom: 22%; }
+  .problema :global(.problema__flota) { z-index: 2; }
+  .problema :global(.problema__flota--a) { right: 0; top: -3.25rem; }
+  .problema :global(.problema__flota--b) { right: 2%; bottom: 4%; }
+  .problema :global(.problema__flota--c) { left: 2%; bottom: 22%; }
   .problema__insight {
     font-family: var(--letra-titulo);
     font-weight: 400;

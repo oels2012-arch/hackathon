@@ -1,0 +1,25 @@
+---
+// Ícono tipo calcomanía (geniestudio.app): relleno plano de color del logo, borde blanco grueso,
+// inclinación "al azar" (estable: sale del nombre) y sombra corta. Siempre decorativo.
+import { iconos } from "../iconos";
+interface Props {
+  nombre: string;
+  color?: "verde" | "azul" | "uva" | "rosa" | "miel" | "tinta";
+  forma?: "redondo" | "cuadro";
+  giro?: number;
+  class?: string;
+  [k: string]: unknown;
+}
+const { nombre, color = "verde", forma = "cuadro", giro, class: clase = "", ...resto } = Astro.props;
+let h = 0;
+for (const ch of nombre + color) h = (h * 31 + ch.charCodeAt(0)) % 997;
+const inclina = giro ?? ((h % 17) - 8); // -8°…8°
+---
+<span
+  class:list={["sticker", `sticker--${color}`, `sticker--${forma}`, clase]}
+  style={`--inclina:${inclina}deg`}
+  aria-hidden="true"
+  {...resto}
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false" set:html={iconos[nombre] ?? ""} />
+</span>

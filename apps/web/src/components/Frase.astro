@@ -1,0 +1,42 @@
+---
+// Frase con stickers metidos entre las palabras (Genie: "learns your 🙂 brand, 🙂 tone of voice…").
+// Al bajar, las palabras se encienden una por una y cada sticker brinca a su lugar.
+import Sticker from "./Sticker.astro";
+import { frase } from "../contenido";
+const texto = frase.map((f) => f.texto).join(" ");
+---
+<section class="momento frase" style="--fondo-momento: var(--fondo-verde)" data-fondo="--fondo-verde" aria-label="Así de fácil empiezas" data-frase>
+  <p class="contenedor frase__texto">
+    <span class="sr-only">{texto}</span>
+    <span aria-hidden="true">
+      {frase.map((f) => (
+        <>
+          {f.sticker && <Sticker nombre={f.sticker.icono} color={f.sticker.color} class="frase__st" data-frase-st />}
+          {f.texto.split(" ").map((p) => <><span class="frase__p" data-frase-p>{p}</span>{" "}</>)}
+        </>
+      ))}
+    </span>
+  </p>
+</section>
+
+<style>
+  .frase {
+    min-height: 90svh;
+    display: grid;
+    align-items: center;
+  }
+  .frase__texto {
+    font-family: var(--letra-titulo);
+    font-size: clamp(2rem, 7.4vw, 5.6rem);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    max-width: 18ch;
+  }
+  .frase__p { display: inline-block; }
+  .frase :global(.frase__st) {
+    font-size: 0.95em;
+    margin-inline: 0.08em 0.18em;
+    translate: 0 -0.06em;
+  }
+</style>

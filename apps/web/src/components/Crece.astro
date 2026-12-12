@@ -1,0 +1,41 @@
+---
+// "Puedes [🎙 Hablarle] y listo.": la pastilla crece con el scroll hasta casi llenar la pantalla (Genie "+ Create").
+// No es un botón real (el único botón es "Pruébalo gratis"): es parte de la frase.
+import Sticker from "./Sticker.astro";
+import { crece } from "../contenido";
+---
+<section class="momento crece" style="--fondo-momento: var(--fondo-base)" data-fondo="--fondo-base" data-pin-crece aria-label={`${crece.antes} ${crece.boton} ${crece.despues}`}>
+  <p class="crece__frase" aria-hidden="true">
+    <span class="crece__p" data-crece-antes>{crece.antes}</span>
+    <span class="crece__pastilla" data-crece-pastilla><Sticker nombre="mic" color="verde" forma="redondo" class="crece__st" /><span>{crece.boton}</span></span>
+    <span class="crece__p" data-crece-despues>{crece.despues}</span>
+  </p>
+</section>
+
+<style>
+  .crece { min-height: 70svh; display: grid; place-items: center; overflow: clip; }
+  .crece__frase {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25em 0.35em;
+    font-family: var(--letra-titulo);
+    font-size: clamp(2rem, 7.5vw, 6rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+  .crece__pastilla {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.18em 0.6em 0.18em 0.2em;
+    border-radius: var(--r-pastilla);
+    background: var(--tinta);
+    color: var(--blanco);
+    box-shadow: var(--tarjeta-sombra);
+    will-change: transform;
+  }
+  .crece :global(.crece__st) { font-size: 0.8em; }
+  :global(html.mov) .crece { min-height: 100svh; }
+</style>

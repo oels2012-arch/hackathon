@@ -1,15 +1,18 @@
 ---
+// Cierre: el orbe se asoma desde abajo (como la nube de Genie al final) + logo gigante + el único botón.
 import Logo from "./Logo.astro";
 import Boton from "./Boton.astro";
-import Estela from "./Estela.astro";
+import Orbe from "./Orbe.astro";
 import { marca } from "../contenido";
 ---
-<section class="momento cierre reticula" style="--fondo-momento: var(--fondo-verde)" data-fondo="--fondo-verde" aria-labelledby="t-cierre">
-  <Estela cuantos={8} />
+<section class="momento cierre" style="--fondo-momento: var(--fondo-verde)" data-fondo="--fondo-verde" aria-labelledby="t-cierre">
   <div class="contenedor cierre__caja">
     <h2 class="cierre__lema" id="t-cierre" data-entra="sube">{marca.lema}</h2>
     <div class="cierre__logo" data-logo-gigante><Logo /></div>
     <div data-boton-crece><Boton /></div>
+  </div>
+  <div class="cierre__asoma" data-orbe-asoma>
+    <Orbe class="cierre__orbe" n={900} />
   </div>
 </section>
 <footer class="pie">
@@ -18,11 +21,19 @@ import { marca } from "../contenido";
 </footer>
 
 <style>
-  .cierre { padding-block: var(--e-9); }
+  .cierre { padding-block: var(--e-9) 0; }
   .cierre__caja { position: relative; z-index: 1; display: grid; justify-items: center; gap: var(--e-6); text-align: center; }
   .cierre__lema { font-family: var(--letra-titulo); font-weight: 400; font-size: var(--t-subtitulo); line-height: 1.05; }
-  .cierre__logo { font-size: clamp(4rem, 19vw, 22rem); white-space: nowrap; justify-self: center; }
-  .cierre__caja { overflow: visible; }
+  .cierre__logo { font-size: clamp(3.2rem, 15vw, 16rem); white-space: nowrap; justify-self: center; }
+  .cierre__asoma {
+    position: relative;
+    height: clamp(9rem, 30vw, 20rem);
+    margin-top: var(--e-6);
+    overflow: clip;
+    display: grid;
+    justify-items: center;
+  }
+  .cierre :global(.cierre__orbe) { width: clamp(16rem, 56vw, 38rem); }
   .pie {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e-2);
     padding: var(--e-5) var(--orilla);
