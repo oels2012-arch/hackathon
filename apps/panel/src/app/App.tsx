@@ -22,7 +22,7 @@ import { CarrilTareas } from '../tareas/CarrilTareas';
 import { Chispas } from '../tareas/Chispas';
 import { iniciarTarea } from '../tareas/tareas';
 import { Conexiones } from '../conexiones/Conexiones';
-import { miPlan, type Plan } from '../plan';
+import { abrirPaywall, miPlan, type Plan } from '../plan';
 import type { IdOpcion } from '../escenas/Config';
 import { palabras } from '../palabras';
 import { Tema } from './Tema';
@@ -192,6 +192,16 @@ export function App() {
     setClave((c) => c + 1);
     setTimeout(() => setConfirmacion(null), 4000);
   }, [fuente]);
+
+  // Web (12 dic): los botones de precios llegan con ?pagar=pro|negocio y abren directo la pantalla de pago de ese plan.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('pagar');
+    if (q !== 'pro' && q !== 'negocio') return;
+    const t = setTimeout(() => {
+      void abrirPaywall(q === 'pro' ? 'Plan Pro' : 'Plan Negocio', { recomendado: q, escena: 'pago', compra: q }).then((p) => { if (p) setPlan(p); });
+    }, 2200);
+    return () => clearTimeout(t);
+  }, []);
 
   const cerebro = useCerebro({
     seccion: idSeccion,

@@ -112,9 +112,9 @@ export const plan = {
   moneda: "MXN al mes",
   // Planes finales de Eddy (fuente: PRODUCT.md "Cómo gana dinero").
   planes: [
-    { nombre: "Gratis", precio: "$0", color: "gratis", destacado: false, incluye: ["Agenda y reservas", "Recordatorios por correo", "1 sucursal, 3 personas"] },
-    { nombre: "Pro", precio: "$349", color: "voz", destacado: true, incluye: ["Le hablas al panel", "Cobra en línea y avisa por WhatsApp", "Prueba 14 días gratis"] },
-    { nombre: "Negocio", precio: "$899", color: "negocio", destacado: false, incluye: ["Todo lo de Pro", "Chatbot de WhatsApp e Instagram", "Hasta 3 sucursales y 10 personas"] },
+    { nombre: "Gratis", precio: "$0", color: "gratis", destacado: false, cta: "Empieza gratis", ruta: "/gratis", incluye: ["Agenda y reservas", "Recordatorios por correo", "1 sucursal, 3 personas"] },
+    { nombre: "Pro", precio: "$349", color: "voz", destacado: true, etiqueta: "Recomendado · Bestseller", cta: "Quiero Pro", ruta: "/gratis?pagar=pro", incluye: ["Le hablas al panel", "Cobra en línea y avisa por WhatsApp", "Prueba 14 días gratis"] },
+    { nombre: "Negocio", precio: "$899", color: "negocio", destacado: false, cta: "Quiero Negocio", ruta: "/gratis?pagar=negocio", incluye: ["Todo lo de Pro", "Chatbot de WhatsApp e Instagram", "Hasta 3 sucursales y 10 personas"] },
   ],
   linea: "Recargas de créditos cuando las necesites.",
 };
