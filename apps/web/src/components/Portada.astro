@@ -18,7 +18,7 @@ import { portada } from "../contenido";
   </div>
   <div class="contenedor portada__caja">
     <div class="portada__orbe-caja" data-portada-orbe><Orbe id="orbe-portada" class="portada__orbe" /></div>
-    <h1 class="titulo portada__titulo" id="titulo-portada">
+    <h1 class="titulo titulo--arcoiris portada__titulo" id="titulo-portada">
       {portada.titulo.split(" ").map((p, i, a) => (<><span class="palabra-caja"><span class="palabra" data-portada-palabra>{p}</span></span>{i < a.length - 1 ? " " : ""}</>))}
     </h1>
     <p class="insight portada__sub" data-portada-sub>{portada.sub}</p>
@@ -50,9 +50,9 @@ import { portada } from "../contenido";
   .portada__titulo {
     font-size: var(--t-portada);
     font-weight: var(--peso-portada);
-    color: var(--verde-titulo);
+    color: var(--verde-titulo); /* respaldo si no hay degradado (base.css: .titulo--arcoiris) */
     max-width: 11ch;
-    line-height: 0.95;
+    line-height: 0.98;
     letter-spacing: var(--tracking-gigante);
   }
   .portada__sub {
