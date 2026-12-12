@@ -6,4 +6,4 @@
 5. [x] Panel: `api.ts`, `flujo.ts`, `interpretarPerfil`, `PantallaAlta`, `Revision` con funciones Pro, voz `useVozPlatica`.
 6. [x] Capturas Playwright 390/1440 (`progress/capturas/t041-alta-*`).
 7. [x] Revisor independiente del diff de api-clientes; aplicar lo que tenga razón.
-8. [ ] Commit a main; publicar SOLO el panel; 📣 a infraestructura para publicar api-clientes.
+8. [x] Commit a main; publicar SOLO el panel (versión 46173e1c); 📣 a infraestructura para publicar api-clientes.
