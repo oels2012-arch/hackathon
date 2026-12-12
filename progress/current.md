@@ -3,7 +3,7 @@
 ## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
 - **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
 - **Fuera de main todavía (no se perdió, está en su pestaña):**
-  1. **T-037 planes finales** — rama `worktree-agent-a83f7998158204ca0` (609fd50), en revisor independiente. Si aprueba: integrar y 📣 al panel (detalle al final de este archivo).
+  1. **T-037 planes finales** — rama `worktree-agent-a83f7998158204ca0` (609fd50). **Revisor: CAMBIOS NECESARIOS (2 huecos de dinero)**: (a) prueba vencida con cobro fallido se queda en Pro → tratar prueba vencida como Gratis al leer plan, gastar créditos y pedir voz + escuchar `customer.subscription.updated`; (b) dos pagos de prueba en dos pestañas → la 2ª suscripción queda viva y cobra $349 sin Pro → cancelarla en Stripe cuando la base diga "ya usó prueba/ya paga". Menor: `/oir` debe exigir WAV PCM (byte 20 = 1). **Ojo demo:** `/gratis` y `/pro` sin sesión pierden Whisper (`/oir` da 401) → probar antes o darles sesión de ejemplo. Después de arreglar: integrar y 📣 al panel (detalle al final de este archivo).
   2. **T-038 panel minimalista alrededor del orbe** — rama `worktree-agent-a106f0b5669da2913` (25d1187), commit hecho, sin revisar ni integrar. Una sesión de Claude seguía abierta al cierre (pid 89033).
   3. **Pestaña web** (`~/deskathon-wt/web`, rama `t-050-web`): 26 archivos cambiados sin guardar (último cambio 9:47 pm: loader, orbe, chispas, lluvia; borra `lib/voz.ts`). No se tocaron: los guarda quien los hizo.
 - Las ~22 carpetas de subagentes en `.claude/worktrees/` ya están en main salvo las 2 de arriba; se pueden limpiar cuando T-037 y T-038 entren.
