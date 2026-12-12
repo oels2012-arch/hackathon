@@ -7,8 +7,12 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 
 marca="$(git rev-parse --git-common-dir)/.ultima-revision-main"
 ahora=$(date +%s); antes=$(cat "$marca" 2>/dev/null || echo 0)
+# La búsqueda en GitHub corre en segundo plano: el mensaje nunca espera a la red
+# (antes, con varias sesiones y red lenta, el hook se pasaba de 15 s y trababa el prompt).
 if [ "$evento" = "SessionStart" ] || [ $((ahora - antes)) -ge 60 ]; then
-  GIT_TERMINAL_PROMPT=0 git fetch -q origin main 2>/dev/null && echo "$ahora" > "$marca"
+  echo "$ahora" > "$marca"
+  ( GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=10 \
+      git fetch -q origin main >/dev/null 2>&1 & ) >/dev/null 2>&1
 fi
 
 nuevos=$(git log --format='%h %an: %s' HEAD..origin/main 2>/dev/null | head -10)
