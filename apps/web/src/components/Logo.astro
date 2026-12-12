@@ -1,5 +1,5 @@
 ---
-// Wordmark ¡YAKéDO!: YAK + é-reloj + DO, con manos que señalan al centro.
+// Wordmark ¡YAKéDO!: YAK + é-reloj + DO, con manos que señalan al centro. Cada letra lleva su --i (orden) para armarse en cascada.
 import ERelo from "./ERelo.astro";
 import Mano from "./Mano.astro";
 interface Props { manos?: boolean; class?: string; etiqueta?: boolean }
@@ -8,7 +8,7 @@ const { manos = false, class: clase = "", etiqueta = true } = Astro.props;
 <span class:list={["logo", clase]} role={etiqueta ? "img" : undefined} aria-label={etiqueta ? "¡YAKéDO!" : undefined} aria-hidden={etiqueta ? undefined : "true"}>
   {manos && <Mano class="logo__mano logo__mano--izq" />}
   <span class="logo__palabra" aria-hidden="true">
-    <span class="logo__letra">Y</span><span class="logo__letra">A</span><span class="logo__letra">K</span><span class="logo__letra logo__letra--e"><ERelo /></span><span class="logo__letra">D</span><span class="logo__letra">O</span>
+    <span class="logo__letra" style="--i:0">Y</span><span class="logo__letra" style="--i:1">A</span><span class="logo__letra" style="--i:2">K</span><span class="logo__letra logo__letra--e" style="--i:3"><ERelo /></span><span class="logo__letra" style="--i:4">D</span><span class="logo__letra" style="--i:5">O</span>
   </span>
   {manos && <Mano espejo class="logo__mano logo__mano--der" />}
 </span>
@@ -34,10 +34,6 @@ const { manos = false, class: clase = "", etiqueta = true } = Astro.props;
     width: 0.8em;
     margin-inline: 0.02em;
     translate: 0 0.08em;
-  }
-  .logo__letra--e :global(svg) {
-    width: 100%;
-    height: auto;
   }
   .logo :global(.logo__mano) {
     width: 1.35em;

@@ -1,23 +1,28 @@
 // Pantallas de EJEMPLO para el carril curvo, dibujadas en código (canvas 2D). No son capturas reales (el panel va a cambiar).
-// v4: cada pantalla = UNA acción del producto, con su color del logo:
-// alta (rosa) · reserva en 3 toques (azul) · recordatorio (miel) · cancelación → reagendado solo (uva) · "¿cómo nos fue?" (verde, anillos).
-// Colores y letra salen de los tokens CSS.
+// v5 (Eddy): cada pantalla es un mini "video" en bucle: arriba la pregunta dicha en voz alta (se escribe sola)
+// y abajo el panel se arma como respuesta. Gráficos simples, casi sin texto, que se leen de un vistazo.
+//   hoy (azul): la agenda se arma · fue (verde): los anillos se llenan · mueve (uva): la cita se desliza al jueves ·
+//   precios (rosa): la lista se llena · recuerda (miel): los avisos aparecen en el teléfono.
+// dibujar(ctx, t): t ∈ [0,1) es el momento del bucle. Cuadro quieto = QUIETO. Colores y letra salen de los tokens CSS.
 
 export const ANCHO = 1600;
 export const ALTO = 900;
+export const QUIETO = 0.8;
+export const DURACION = 4.6; // segundos por vuelta del bucle
 
 type Color = "verde" | "azul" | "uva" | "rosa" | "miel";
-type Tok = Record<"tinta" | "suave" | "linea" | "sup" | "fondo" | Color | `${Color}Texto`, string>;
+type Tok = Record<"tinta" | "suave" | "sup" | Color | `${Color}Texto`, string>;
+type C = CanvasRenderingContext2D;
+export interface Pantalla { id: string; pregunta: string; color: Color }
+export type Dibujo = (ctx: C, t: number) => void;
 
 function tokens(): Tok {
   const cs = getComputedStyle(document.documentElement);
   const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
   return {
     tinta: v("--tinta", "#092727"),
-    suave: "rgba(9,39,39,0.6)",
-    linea: "rgba(9,39,39,0.10)",
+    suave: "rgba(9,39,39,0.55)",
     sup: v("--blanco", "#fcfefd"),
-    fondo: v("--fondo", "#f4f8f6"),
     verde: v("--verde", "#01a66e"),
     azul: v("--azul", "#0e82b5"),
     uva: v("--uva", "#6558b2"),
@@ -32,350 +37,336 @@ function tokens(): Tok {
 }
 
 const LETRA = "'Geist Variable', 'Geist', sans-serif";
-type C = CanvasRenderingContext2D;
+const lim = (x: number) => Math.min(1, Math.max(0, x));
+const tramo = (t: number, a: number, b: number) => lim((t - a) / (b - a));
+const sale = (x: number) => 1 - Math.pow(1 - x, 3); // ease-out
+const rebota = (x: number) => {
+  const c1 = 1.70158, c3 = c1 + 1;
+  return x <= 0 ? 0 : 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+};
 
-/** #rrggbb + alfa → rgba() (para velos y sombras de color) */
 function alfa(hex: string, a: number) {
   const h = hex.replace("#", "");
   const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
-function caja(ctx: C, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
 function texto(ctx: C, s: string, x: number, y: number, tam: number, peso: number, color: string, alinea: CanvasTextAlign = "left") {
   ctx.font = `${peso} ${tam}px ${LETRA}`;
   ctx.fillStyle = color;
   ctx.textAlign = alinea;
-  ctx.textBaseline = "alphabetic";
+  ctx.textBaseline = "middle";
   ctx.fillText(s, x, y);
 }
-function linea(ctx: C, x1: number, y1: number, x2: number, y2: number, color: string, g = 2) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = g;
-  ctx.lineCap = "round";
+function circulo(ctx: C, x: number, y: number, r: number, color: string) {
+  ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
-}
-function circulo(ctx: C, x: number, y: number, r: number, relleno: string | CanvasGradient) {
-  ctx.fillStyle = relleno;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
   ctx.fill();
 }
-function palomita(ctx: C, x: number, y: number, s: number, color: string, g = 6) {
+function trazo(ctx: C, color: string, g: number) {
   ctx.strokeStyle = color;
   ctx.lineWidth = g;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+}
+function palomita(ctx: C, x: number, y: number, s: number, color: string, p = 1) {
+  if (p <= 0) return;
+  trazo(ctx, color, s * 0.2);
   ctx.beginPath();
   ctx.moveTo(x - s * 0.5, y);
-  ctx.lineTo(x - s * 0.12, y + s * 0.38);
-  ctx.lineTo(x + s * 0.55, y - s * 0.4);
-  ctx.stroke();
-}
-function orbito(ctx: C, cx: number, cy: number, r: number, t: Tok) {
-  const ga = Math.PI * (3 - Math.sqrt(5));
-  const n = 260;
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (i / (n - 1)) * 2;
-    const rr = Math.sqrt(1 - y * y);
-    const a = ga * i;
-    const z = Math.sin(a) * rr;
-    const k = (r * 1.2) / (1.9 - z * 0.6);
-    ctx.globalAlpha = 0.25 + ((z + 1) / 2) * 0.75;
-    circulo(ctx, cx + Math.cos(a) * rr * k, cy + y * k, r / 55, y < -0.25 ? t.verde : y < 0.35 ? t.azul : t.uva);
+  const a = lim(p * 2);
+  ctx.lineTo(x - s * 0.5 + s * 0.38 * a, y + s * 0.38 * a);
+  if (p > 0.5) {
+    const b = lim(p * 2 - 1);
+    ctx.lineTo(x - s * 0.12 + s * 0.67 * b, y + s * 0.38 - s * 0.78 * b);
   }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = t.tinta;
-  ctx.beginPath();
-  ctx.ellipse(cx - r * 0.14, cy + r * 0.04, r * 0.065, r * 0.085, -0.2, 0, Math.PI * 2);
-  ctx.ellipse(cx + r * 0.12, cy - r * 0.04, r * 0.09, r * 0.105, -0.14, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-/** Fondo común: superficie blanca + un halo del color de la acción en una esquina (gráfico, nunca detrás de texto) + encabezado */
-function base(ctx: C, t: Tok, color: Color, titulo: string) {
-  ctx.fillStyle = t.sup;
-  ctx.fillRect(0, 0, ANCHO, ALTO);
-  const g = ctx.createRadialGradient(ANCHO, ALTO, 0, ANCHO, ALTO, 900);
-  g.addColorStop(0, alfa(t[color], 0.22));
-  g.addColorStop(1, alfa(t[color], 0));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, ANCHO, ALTO);
-  circulo(ctx, 92, 92, 14, t[color]);
-  texto(ctx, "El Güero Barbería", 124, 103, 30, 600, t.tinta);
-  texto(ctx, titulo, 80, 200, 64, 640, t[`${color}Texto`]);
-}
-
-/* 1 · Alta: la foto de la lista de precios se vuelve servicios */
-function alta(ctx: C, t: Tok) {
-  base(ctx, t, "rosa", "Tu lista de precios, leída");
-  // foto inclinada
-  ctx.save();
-  ctx.translate(380, 560);
-  ctx.rotate(-0.07);
-  ctx.shadowColor = alfa(t.tinta, 0.18);
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 18;
-  caja(ctx, -230, -250, 460, 500, 18);
-  ctx.fillStyle = "#fffdf7";
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ["Corte ........ 150", "Barba ........ 100", "Corte+barba .. 220", "Niño ......... 120"].forEach((l, i) => {
-    texto(ctx, l, -180, -130 + i * 92, 34, 400, alfa(t.tinta, 0.7));
-  });
-  // línea de lectura
-  const g = ctx.createLinearGradient(0, 30, 0, 70);
-  g.addColorStop(0, alfa(t.rosa, 0));
-  g.addColorStop(1, alfa(t.rosa, 0.45));
-  ctx.fillStyle = g;
-  ctx.fillRect(-230, 20, 460, 50);
-  linea(ctx, -230, 70, 230, 70, t.rosa, 5);
-  ctx.restore();
-  // flecha
-  linea(ctx, 700, 560, 820, 560, t.rosa, 8);
-  ctx.strokeStyle = t.rosa;
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.moveTo(792, 530);
-  ctx.lineTo(824, 560);
-  ctx.lineTo(792, 590);
   ctx.stroke();
-  // servicios
-  const serv: [string, string][] = [["Corte", "$150"], ["Barba", "$100"], ["Corte + barba", "$220"], ["Niño", "$120"]];
-  serv.forEach(([n, p], i) => {
-    const y = 380 + i * 110;
-    circulo(ctx, 920, y - 12, 26, alfa(t.rosa, 0.16));
-    palomita(ctx, 920, y - 12, 24, t.rosaTexto, 5);
-    texto(ctx, n, 970, y, 40, 560, t.tinta);
-    texto(ctx, p, 1500, y, 44, 680, t.rosaTexto, "right");
-    linea(ctx, 900, y + 40, 1500, y + 40, t.linea);
-  });
 }
 
-/* 2 · Reserva en 3 toques: servicio → hora → listo */
-function reserva(ctx: C, t: Tok) {
-  base(ctx, t, "azul", "Apartan en 3 toques");
-  const xs = [110, 600, 1090];
-  xs.forEach((x, i) => {
-    // teléfono
-    ctx.save();
-    ctx.shadowColor = alfa(t.azul, 0.22);
-    ctx.shadowBlur = 50;
-    ctx.shadowOffsetY = 20;
-    caja(ctx, x, 290, 400, 560, 44);
-    ctx.fillStyle = t.sup;
-    ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = alfa(t.tinta, 0.12);
-    ctx.lineWidth = 2;
-    caja(ctx, x, 290, 400, 560, 44);
-    ctx.stroke();
-    // número del toque
-    circulo(ctx, x + 200, 290, 40, t.azul);
-    texto(ctx, String(i + 1), x + 200, 305, 40, 700, t.sup, "center");
-  });
-  // 1: servicio
-  ["Corte", "Barba", "Corte + barba"].forEach((s, i) => {
-    const y = 380 + i * 110;
-    const sel = i === 0;
-    ctx.strokeStyle = sel ? t.azul : alfa(t.tinta, 0.14);
-    ctx.lineWidth = sel ? 5 : 2;
-    caja(ctx, 150, y, 320, 84, 42);
-    ctx.stroke();
-    texto(ctx, s, 310, y + 54, 32, sel ? 640 : 480, sel ? t.azulTexto : t.tinta, "center");
-  });
-  // 2: hora
-  texto(ctx, "Jueves 12", 800, 400, 32, 600, t.tinta, "center");
-  ["12:00", "1:30", "4:00", "5:30"].forEach((h, i) => {
-    const x = 640 + (i % 2) * 165;
-    const y = 450 + Math.floor(i / 2) * 120;
-    const sel = h === "4:00";
-    if (sel) {
-      caja(ctx, x, y, 150, 90, 45);
-      ctx.fillStyle = t.azul;
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = alfa(t.tinta, 0.14);
-      ctx.lineWidth = 2;
-      caja(ctx, x, y, 150, 90, 45);
+/** Fondo de color + la pregunta dicha (micrófono + texto que se escribe solo). Devuelve el alfa del cuadro (fundido al final del bucle). */
+function base(ctx: C, k: Tok, c: Color, pregunta: string, t: number) {
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = k.sup;
+  ctx.fillRect(0, 0, ANCHO, ALTO);
+  // velo del color + dos círculos grandes (gráfico, nunca detrás del texto)
+  ctx.fillStyle = alfa(k[c], 0.1);
+  ctx.fillRect(0, 0, ANCHO, ALTO);
+  circulo(ctx, ANCHO - 120, ALTO + 80, 520, alfa(k[c], 0.14));
+  circulo(ctx, -60, -120, 300, alfa(k[c], 0.1));
+  // micrófono con ondas que laten mientras "habla"
+  const habla = t < 0.24 ? 1 : 0;
+  const mx = 130, my = 130;
+  circulo(ctx, mx, my, 58, k[c]);
+  trazo(ctx, k.sup, 9);
+  ctx.beginPath();
+  ctx.roundRect(mx - 14, my - 32, 28, 44, 14);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(mx, my - 2, 26, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.moveTo(mx, my + 24);
+  ctx.lineTo(mx, my + 34);
+  ctx.stroke();
+  if (habla) {
+    for (let i = 1; i <= 2; i++) {
+      const f = (t * 9 + i * 0.5) % 1;
+      ctx.globalAlpha = (1 - f) * 0.5;
+      trazo(ctx, k[c], 6);
+      ctx.beginPath();
+      ctx.arc(mx, my, 62 + f * 40, 0, Math.PI * 2);
       ctx.stroke();
     }
-    texto(ctx, h, x + 75, y + 58, 32, 600, sel ? t.sup : t.tinta, "center");
-  });
-  // 3: listo
-  const g = ctx.createRadialGradient(1270, 470, 10, 1290, 490, 110);
-  g.addColorStop(0, alfa(t.azul, 0.7));
-  g.addColorStop(1, t.azul);
-  circulo(ctx, 1290, 490, 100, g);
-  palomita(ctx, 1290, 492, 90, t.sup, 14);
-  texto(ctx, "¡Listo!", 1290, 680, 50, 700, t.azulTexto, "center");
-  texto(ctx, "Jue 4:00 p. m.", 1290, 740, 32, 480, t.tinta, "center");
+    ctx.globalAlpha = 1;
+  }
+  // la pregunta se escribe letra por letra
+  const n = Math.round(pregunta.length * sale(tramo(t, 0.02, 0.2)));
+  texto(ctx, pregunta.slice(0, n), 230, 134, 78, 680, k.tinta);
+  if (n < pregunta.length && n > 0) {
+    ctx.font = `680 78px ${LETRA}`;
+    const w = ctx.measureText(pregunta.slice(0, n)).width;
+    ctx.fillStyle = k[c];
+    ctx.fillRect(238 + w, 100, 6, 68);
+  }
 }
 
-/* 3 · Recordatorio un día antes */
-function recordatorio(ctx: C, t: Tok) {
-  base(ctx, t, "miel", "Le recuerda un día antes");
-  // teléfono con pantalla de bloqueo
+/* 1 · ¿Quién viene hoy? → la agenda del día se arma */
+function hoy(ctx: C, k: Tok, t: number) {
+  const filas = [
+    { h: "10:00", c: k.azul, w: 0.62 },
+    { h: "11:30", c: k.verde, w: 0.42 },
+    { h: "1:00", c: k.uva, w: 0.74 },
+    { h: "4:00", c: k.rosa, w: 0.52 },
+  ];
+  filas.forEach((f, i) => {
+    const p = sale(tramo(t, 0.24 + i * 0.09, 0.5 + i * 0.09));
+    const y = 330 + i * 140;
+    ctx.globalAlpha = p;
+    texto(ctx, f.h, 150, y, 54, 600, k.suave);
+    circulo(ctx, 390, y, 38 * rebota(p), f.c);
+    trazo(ctx, f.c, 46);
+    ctx.beginPath();
+    ctx.moveTo(470, y);
+    ctx.lineTo(470 + Math.max(1, 900 * f.w * p), y);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* 2 · ¿Cómo nos fue? → anillos de colores que se llenan + total */
+function fue(ctx: C, k: Tok, t: number) {
+  const cx = 800, cy = 540;
+  const an = [
+    { r: 270, f: 0.82, c: k.verde },
+    { r: 205, f: 0.6, c: k.azul },
+    { r: 140, f: 0.46, c: k.uva },
+  ];
+  an.forEach((a, i) => {
+    trazo(ctx, alfa(k.tinta, 0.07), 44);
+    ctx.beginPath();
+    ctx.arc(cx, cy, a.r, 0, Math.PI * 2);
+    ctx.stroke();
+    const p = sale(tramo(t, 0.24 + i * 0.08, 0.66 + i * 0.08));
+    if (p <= 0) return;
+    trazo(ctx, a.c, 44);
+    ctx.beginPath();
+    ctx.arc(cx, cy, a.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a.f * p);
+    ctx.stroke();
+  });
+  const p = sale(tramo(t, 0.3, 0.75));
+  ctx.globalAlpha = lim(p * 3);
+  texto(ctx, "$" + Math.round(19200 * p).toLocaleString("es-MX"), cx, cy, 76, 720, k.tinta, "center");
+  ctx.globalAlpha = 1;
+}
+
+/* 3 · Mueve a Carlos al jueves → la cita se desliza de miércoles a jueves */
+function mueve(ctx: C, k: Tok, t: number) {
+  const cols = [{ x: 420, d: "Mié" }, { x: 1080, d: "Jue" }];
+  cols.forEach((c) => {
+    texto(ctx, c.d, c.x, 300, 54, 640, k.suave, "center");
+    trazo(ctx, alfa(k.tinta, 0.1), 4);
+    ctx.beginPath();
+    ctx.moveTo(c.x - 230, 345);
+    ctx.lineTo(c.x + 230, 345);
+    ctx.stroke();
+    // citas de relleno (barras suaves)
+    trazo(ctx, alfa(k.tinta, 0.08), 34);
+    ctx.beginPath();
+    ctx.moveTo(c.x - 200, 420);
+    ctx.lineTo(c.x + 120, 420);
+    ctx.moveTo(c.x - 200, 700);
+    ctx.lineTo(c.x + 60, 700);
+    ctx.stroke();
+  });
+  const p = tramo(t, 0.28, 0.62);
+  const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  // hueco que deja
+  if (p > 0) {
+    ctx.setLineDash([16, 14]);
+    trazo(ctx, alfa(k.uva, 0.55 * lim(p * 3)), 5);
+    ctx.beginPath();
+    ctx.roundRect(cols[0]!.x - 220, 500, 440, 130, 30);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const x = cols[0]!.x + (cols[1]!.x - cols[0]!.x) * e;
+  const y = 565 - Math.sin(Math.PI * e) * 70;
   ctx.save();
-  ctx.shadowColor = alfa(t.miel, 0.3);
-  ctx.shadowBlur = 60;
-  ctx.shadowOffsetY = 24;
-  caja(ctx, 160, 260, 520, 700, 60);
-  const g = ctx.createLinearGradient(160, 260, 680, 960);
-  g.addColorStop(0, t.tinta);
-  g.addColorStop(1, "#14403d");
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.restore();
-  texto(ctx, "9:41", 420, 420, 110, 600, t.sup, "center");
-  // notificación
-  caja(ctx, 195, 500, 450, 170, 30);
-  ctx.fillStyle = alfa(t.sup, 0.95);
-  ctx.fill();
-  circulo(ctx, 250, 560, 30, t.miel);
-  // campana
-  ctx.strokeStyle = t.sup;
-  ctx.lineWidth = 4;
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(Math.PI * e) * -0.06);
+  ctx.shadowColor = alfa(k.uva, 0.35);
+  ctx.shadowBlur = 30 * Math.sin(Math.PI * e) + 8;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = k.sup;
   ctx.beginPath();
-  ctx.moveTo(236, 572);
-  ctx.quadraticCurveTo(236, 542, 250, 542);
-  ctx.quadraticCurveTo(264, 542, 264, 572);
+  ctx.roundRect(-220, -65, 440, 130, 30);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  trazo(ctx, k.uva, 7);
+  ctx.stroke();
+  circulo(ctx, -150, 0, 34, k.uva);
+  texto(ctx, "Carlos", -90, 0, 54, 660, k.tinta);
+  texto(ctx, "4:00", 190, 0, 46, 600, k.uvaTexto, "right");
+  ctx.restore();
+  const ok = tramo(t, 0.64, 0.76);
+  if (ok > 0) {
+    circulo(ctx, cols[1]!.x + 250, 520, 46 * rebota(ok), k.uva);
+    palomita(ctx, cols[1]!.x + 250, 520, 46, k.sup, ok);
+  }
+}
+
+/* 4 · Sube tu lista de precios → la foto se lee y la lista se llena */
+function precios(ctx: C, k: Tok, t: number) {
+  // foto inclinada con línea que la lee
+  const pf = sale(tramo(t, 0.2, 0.36));
+  ctx.save();
+  ctx.translate(360, 560);
+  ctx.rotate(-0.08);
+  ctx.globalAlpha = pf;
+  ctx.translate(-120 * (1 - pf), 0);
+  ctx.fillStyle = k.sup;
+  ctx.shadowColor = alfa(k.tinta, 0.18);
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 14;
+  ctx.beginPath();
+  ctx.roundRect(-180, -230, 360, 460, 22);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  for (let i = 0; i < 5; i++) {
+    trazo(ctx, alfa(k.tinta, 0.16), 16);
+    ctx.beginPath();
+    ctx.moveTo(-130, -150 + i * 72);
+    ctx.lineTo(60 - (i % 2) * 50, -150 + i * 72);
+    ctx.stroke();
+  }
+  const lee = tramo(t, 0.3, 0.5);
+  if (lee > 0 && lee < 1) {
+    trazo(ctx, k.rosa, 8);
+    ctx.beginPath();
+    ctx.moveTo(-190, -230 + 460 * lee);
+    ctx.lineTo(190, -230 + 460 * lee);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  const filas = [["Corte", "$150"], ["Barba", "$100"], ["Corte + barba", "$220"]];
+  filas.forEach(([n, pr], i) => {
+    const p = sale(tramo(t, 0.42 + i * 0.09, 0.62 + i * 0.09));
+    if (p <= 0) return;
+    const y = 400 + i * 150;
+    ctx.globalAlpha = p;
+    circulo(ctx, 700, y, 30 * rebota(p), k.rosa);
+    palomita(ctx, 700, y, 30, k.sup, p);
+    texto(ctx, n!, 760 + 30 * (1 - p), y, 58, 600, k.tinta);
+    ctx.setLineDash([4, 18]);
+    trazo(ctx, alfa(k.rosa, 0.6), 7);
+    ctx.beginPath();
+    ctx.moveTo(1180, y);
+    ctx.lineTo(1180 + 120 * p, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    texto(ctx, pr!, 1460, y, 64, 720, k.rosaTexto, "right");
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* 5 · Recuérdales → los avisos aparecen en el teléfono */
+function recuerda(ctx: C, k: Tok, t: number) {
+  const px = 800, py = 600;
+  // teléfono
+  ctx.fillStyle = k.tinta;
+  ctx.beginPath();
+  ctx.roundRect(px - 250, py - 330, 500, 760, 64);
+  ctx.fill();
+  texto(ctx, "9:41", px, py - 220, 72, 640, k.sup, "center");
+  const avisos = ["Ana · mañana 10:00", "Carlos · jue 4:00", "Memo · vie 5:00"];
+  avisos.forEach((a, i) => {
+    const p = tramo(t, 0.28 + i * 0.12, 0.42 + i * 0.12);
+    if (p <= 0) return;
+    const s = rebota(p);
+    const y = py - 90 + i * 140;
+    ctx.save();
+    ctx.translate(px, y);
+    ctx.scale(0.6 + 0.4 * s, 0.6 + 0.4 * s);
+    ctx.globalAlpha = lim(p * 2);
+    ctx.fillStyle = k.sup;
+    ctx.beginPath();
+    ctx.roundRect(-220, -54, 440, 108, 28);
+    ctx.fill();
+    circulo(ctx, -160, 0, 32, k.miel);
+    // campana
+    ctx.fillStyle = k.sup;
+    ctx.beginPath();
+    ctx.moveTo(-178, 10);
+    ctx.quadraticCurveTo(-178, -20, -160, -20);
+    ctx.quadraticCurveTo(-142, -20, -142, 10);
+    ctx.closePath();
+    ctx.fill();
+    circulo(ctx, -160, 15, 5, k.sup);
+    texto(ctx, a, -112, 0, 34, 600, k.tinta);
+    ctx.restore();
+  });
+  ctx.globalAlpha = 1;
+  // campana grande que suena a un lado
+  const sb = tramo(t, 0.26, 0.9);
+  const bx = 1260, by = 420;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(Math.sin(sb * Math.PI * 8) * 0.25 * (1 - sb));
+  trazo(ctx, k.miel, 16);
+  ctx.beginPath();
+  ctx.moveTo(-70, 50);
+  ctx.quadraticCurveTo(-70, -80, 0, -80);
+  ctx.quadraticCurveTo(70, -80, 70, 50);
+  ctx.lineTo(90, 70);
+  ctx.lineTo(-90, 70);
   ctx.closePath();
   ctx.stroke();
-  texto(ctx, "¡YAKéDO!", 296, 552, 24, 600, t.suave);
-  texto(ctx, "Mañana 4:00 p. m.", 296, 598, 32, 680, t.tinta);
-  texto(ctx, "Corte con Toño", 296, 640, 28, 480, t.tinta);
-  // calendario con el día marcado
-  const x0 = 860;
-  const y0 = 360;
-  texto(ctx, "Noviembre", x0, y0, 36, 600, t.tinta);
-  const dias = ["L", "M", "M", "J", "V", "S", "D"];
-  dias.forEach((d, i) => texto(ctx, d, x0 + 30 + i * 90, y0 + 70, 26, 500, t.suave, "center"));
-  for (let k = 0; k < 21; k++) {
-    const c = k % 7;
-    const f = Math.floor(k / 7);
-    const x = x0 + 30 + c * 90;
-    const y = y0 + 150 + f * 100;
-    const n = 2 + k;
-    if (n === 11) circulo(ctx, x, y - 12, 38, alfa(t.miel, 0.18));
-    if (n === 12) {
-      circulo(ctx, x, y - 12, 38, t.miel);
-      texto(ctx, String(n), x, y, 32, 700, t.sup, "center");
-    } else texto(ctx, String(n), x, y, 32, n === 11 ? 680 : 420, n === 11 ? t.mielTexto : t.tinta, "center");
-  }
-  texto(ctx, "Aviso hoy · cita mañana", x0, y0 + 470, 30, 560, t.mielTexto);
-}
-
-/* 4 · Cancelación → se reagenda solo */
-function reagenda(ctx: C, t: Tok) {
-  base(ctx, t, "uva", "Canceló. Ya se llenó.");
-  const filas: [string, string, number][] = [["2:00", "Ana", 0], ["3:00", "Pedro", 0], ["4:00", "Carlos", 1], ["5:00", "Memo", 0]];
-  filas.forEach(([h, q, hueco], i) => {
-    const y = 360 + i * 120;
-    linea(ctx, 110, y + 50, 860, y + 50, t.linea);
-    texto(ctx, h, 110, y + 10, 34, 480, t.suave);
-    if (!hueco) texto(ctx, q, 280, y + 10, 38, 560, t.tinta);
-    else {
-      texto(ctx, q, 280, y + 10, 38, 480, t.rosaTexto);
-      ctx.font = `480 38px ${LETRA}`;
-      const w = ctx.measureText(q).width;
-      linea(ctx, 272, y - 2, 288 + w, y - 2, t.rosa, 5);
-      // Luis entra con su marca
-      ctx.fillStyle = t.uva;
-      caja(ctx, 92, y - 40, 8, 74, 4);
-      ctx.fill();
-      circulo(ctx, 560, y - 2, 26, t.uva);
-      palomita(ctx, 560, y - 2, 22, t.sup, 5);
-      texto(ctx, "Luis", 600, y + 10, 42, 700, t.uvaTexto);
-    }
-  });
-  // lista de espera
-  texto(ctx, "Lista de espera", 1020, 330, 32, 560, t.suave);
-  const espera: [string, string, boolean][] = [["Luis", "Puede a las 4:00", true], ["Iván", "Prefiere la mañana", false], ["Raúl", "Solo sábados", false]];
-  espera.forEach(([n, d, si], i) => {
-    const y = 420 + i * 120;
-    circulo(ctx, 1050, y - 12, 32, si ? t.uva : alfa(t.tinta, 0.08));
-    texto(ctx, n[0]!, 1050, y, 30, 600, si ? t.sup : t.tinta, "center");
-    texto(ctx, n, 1100, y - 6, 36, si ? 680 : 520, si ? t.uvaTexto : t.tinta);
-    texto(ctx, d, 1100, y + 32, 26, 420, t.suave);
-  });
-  // curva de Luis hacia la agenda
-  ctx.strokeStyle = t.uva;
-  ctx.lineWidth = 5;
-  ctx.setLineDash([2, 14]);
-  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(1010, 410);
-  ctx.bezierCurveTo(900, 410, 900, 600, 760, 600);
+  ctx.arc(0, 100, 18, 0, Math.PI);
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.restore();
 }
 
-/* 5 · "¿Cómo nos fue?": anillos de colores con profundidad */
-function pregunta(ctx: C, t: Tok) {
-  base(ctx, t, "verde", "¿Cómo nos fue esta semana?");
-  orbito(ctx, 170, 330, 70, t);
-  texto(ctx, "Toño vendió más: $8,400.", 280, 352, 44, 600, t.tinta);
-  const cx = 520;
-  const cy = 640;
-  const anillos: [string, number, Color][] = [["Toño", 8400, "verde"], ["Memo", 6100, "azul"], ["Beto", 4700, "uva"]];
-  const max = 8400;
-  anillos.forEach(([, v, c], i) => {
-    const r = 200 - i * 62;
-    const grosor = 46;
-    ctx.lineWidth = grosor;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = alfa(t[c], 0.14);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-    const fin = -Math.PI / 2 + (v / max) * 0.82 * Math.PI * 2;
-    const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    g.addColorStop(0, alfa(t[c], 0.55));
-    g.addColorStop(1, t[c]);
+const DIBUJOS: Record<string, (ctx: C, k: Tok, t: number) => void> = { hoy, fue, mueve, precios, recuerda };
+
+/** Devuelve, por pantalla, una función que dibuja su cuadro en el momento t del bucle (en un lienzo de cualquier tamaño 16:9). */
+export function crearDibujos(datos: Pantalla[]): Dibujo[] {
+  const k = tokens();
+  return datos.map((d) => (ctx: C, t: number) => {
+    const w = ctx.canvas.width;
     ctx.save();
-    ctx.shadowColor = alfa(t[c], 0.5);
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 10;
-    ctx.strokeStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, -Math.PI / 2, fin);
-    ctx.stroke();
+    ctx.setTransform(w / ANCHO, 0, 0, w / ANCHO, 0, 0);
+    base(ctx, k, d.color, d.pregunta, t);
+    (DIBUJOS[d.id] ?? (() => {}))(ctx, k, t);
+    // fundido al final del bucle para que vuelva a empezar sin brinco
+    const f = tramo(t, 0.93, 1);
+    if (f > 0) {
+      ctx.globalAlpha = f;
+      ctx.fillStyle = k.sup;
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.fillStyle = alfa(k[d.color], 0.1);
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+    }
     ctx.restore();
-    // brillo en la punta
-    circulo(ctx, cx + Math.cos(fin) * r, cy + Math.sin(fin) * r, grosor * 0.18, alfa(t.sup, 0.7));
-  });
-  texto(ctx, "$19,200", cx, cy + 16, 46, 700, t.tinta, "center");
-  anillos.forEach(([q, v, c], i) => {
-    const y = 560 + i * 100;
-    circulo(ctx, 920, y - 12, 16, t[c]);
-    texto(ctx, q, 960, y, 40, 560, t.tinta);
-    texto(ctx, "$" + v.toLocaleString("es-MX"), 1480, y, 44, 700, t[`${c}Texto`], "right");
-    linea(ctx, 900, y + 40, 1480, y + 40, t.linea);
-  });
-}
-
-const DIBUJOS: Record<string, (c: C, t: Tok) => void> = { alta, reserva, recordatorio, reagenda, pregunta };
-
-/** Dibuja cada pantalla en su lienzo (espera a que cargue Geist para que el texto salga con la letra correcta) */
-export async function generarPantallas(ids: string[]): Promise<HTMLCanvasElement[]> {
-  try {
-    await Promise.all([document.fonts.load(`400 32px ${LETRA}`), document.fonts.load(`600 32px ${LETRA}`), document.fonts.load(`700 32px ${LETRA}`)]);
-  } catch {
-    /* si falla, se dibuja con la letra de respaldo */
-  }
-  const t = tokens();
-  return ids.map((id) => {
-    const c = document.createElement("canvas");
-    c.width = ANCHO;
-    c.height = ALTO;
-    const ctx = c.getContext("2d")!;
-    (DIBUJOS[id] ?? pregunta)(ctx, t);
-    return c;
+    ctx.globalAlpha = 1;
   });
 }

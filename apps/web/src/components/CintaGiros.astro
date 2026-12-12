@@ -1,17 +1,19 @@
 ---
 // Justo después de la portada: la frase y el carrusel de negocios que corre solo.
+// v5: "fácil." con UN solo color (sin degradado), letras un poco más sueltas, y las palabras entran y salen
+// en escalera ligada al scroll (lib/movimiento.ts → escalera()).
 import Cinta from "./Cinta.astro";
 import Titulo from "./Titulo.astro";
 import { cintaGiros } from "../contenido";
 ---
-<section class="momento cinta-giros" aria-labelledby="t-cinta-giros">
-  <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" resaltes={cintaGiros.resaltes} data-salida />
+<section class="momento cinta-giros" data-escalera-sec aria-labelledby="t-cinta-giros">
+  <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" resaltes={cintaGiros.resaltes} data-escalera />
   <Cinta />
 </section>
 
 <style>
   /* minmax(0, 1fr): sin esto la cinta (miles de px de ancho) estiraba la columna y el título se iba a ~5,500 px */
-  .cinta-giros { padding-inline: 0; padding-block: var(--e-7) var(--e-8); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); }
+  .cinta-giros { padding-inline: 0; padding-block: var(--aire-seccion); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); }
   .cinta-giros :global(.cinta-giros__titulo) {
     text-align: center;
     justify-self: center;
@@ -19,6 +21,10 @@ import { cintaGiros } from "../contenido";
     padding-inline: var(--orilla);
     font-size: clamp(2.4rem, 7.2vw, 6rem);
     font-weight: var(--peso-portada);
-    letter-spacing: var(--tracking-gigante);
+    letter-spacing: var(--tracking-escalera);
+    word-spacing: var(--espacio-palabra);
+    line-height: 1.02;
   }
+  /* la escalera necesita que las palabras se vean fuera de su línea mientras suben */
+  .cinta-giros :global(.cinta-giros__titulo .palabra-caja) { overflow: visible; }
 </style>

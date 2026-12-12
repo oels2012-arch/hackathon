@@ -1,14 +1,12 @@
 ---
-// Loader (~3.2 s): partículas de colores llegan de todos lados y se arman en YAK + é-reloj + DO,
-// las manos entran señalando, la manecilla da su vuelta y el logo remata con un rebote "¡listo!".
-// Luego el logo se deshace en partículas que forman el orbe de la portada.
+// Loader v5 (Eddy): sin partículas. Las dos manos en pistolita bajan suave de arriba a su lugar (curva larga)
+// y las letras de ¡YAKéDO! se arman una por una; la manecilla de la é-reloj da su vuelta y las manos señalan.
+// TODO es CSS con transform/opacity: corre en la tarjeta de video y no se traba mientras el JS prepara la página.
 // Solo existe con movimiento (html.mov). Saltable con cualquier tecla o toque. Si el JS falla, se quita solo por CSS.
 import Logo from "./Logo.astro";
 ---
 <div class="loader" data-loader aria-hidden="true">
-  <canvas class="loader__lienzo" data-loader-lienzo />
-  <div class="loader__logo" data-loader-logo><Logo manos etiqueta={false} /></div>
-  <p class="loader__listo" data-loader-listo>¡listo!</p>
+  <div class="loader__logo"><Logo manos etiqueta={false} /></div>
 </div>
 
 <style>
@@ -20,28 +18,46 @@ import Logo from "./Logo.astro";
     display: grid;
     place-items: center;
     background: var(--fondo);
-    animation: loader-sale 0.3s 3.6s var(--curva) forwards;
+    /* red de seguridad: si el JS no llega, se va solo */
+    animation: loader-fuera 0.6s 4.5s var(--curva) forwards;
   }
+  :global(html.mov) .loader.sale { animation: loader-fuera 0.7s var(--curva) forwards; }
   :global(html.mov.cargado) .loader { display: none; }
-  .loader__lienzo {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
   .loader__logo {
     position: relative;
     font-size: clamp(1.8rem, 8.4vw, 7rem);
   }
-  .loader__listo {
-    position: absolute;
-    left: 50%;
-    top: calc(50% + clamp(2.2rem, 9vw, 5.5rem));
-    translate: -50% 0;
-    font-weight: var(--peso-titulo);
-    font-size: clamp(1.1rem, 3.6vw, 1.6rem);
-    color: var(--verde-texto);
-    opacity: 0;
+  :global(html.mov) .loader.sale .loader__logo { animation: logo-sube 0.7s var(--curva) forwards; }
+
+  /* Manos: bajan desde arriba con curva larga, se asientan y luego señalan dos veces */
+  .loader :global(.logo__mano) {
+    animation:
+      mano-baja 1.15s cubic-bezier(0.22, 1, 0.36, 1) both,
+      mano-senala 0.5s 1.35s ease-in-out 2 alternate;
+    will-change: transform;
   }
-  @keyframes loader-sale { to { opacity: 0; visibility: hidden; } }
+  .loader :global(.logo__mano--der) { animation-delay: 0.08s, 1.35s; --senala: -1; }
+  /* Letras: suben, crecen y se enderezan en cascada */
+  .loader :global(.logo__letra) {
+    animation: letra-arma 0.85s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+    animation-delay: calc(0.3s + var(--i) * 0.075s);
+    transform-origin: 50% 90%;
+    will-change: transform, opacity;
+  }
+  .loader :global(.erelo__min) { animation: manecilla 1.2s 0.45s cubic-bezier(0.65, 0, 0.35, 1) both; }
+
+  @keyframes mano-baja {
+    from { transform: translateY(-62vh) rotate(-22deg); opacity: 0; }
+    30% { opacity: 1; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes mano-senala { to { translate: calc(var(--senala, 1) * 0.14em) 0; } }
+  @keyframes letra-arma {
+    from { transform: translateY(0.7em) scale(0.4) rotate(-10deg); opacity: 0; }
+    45% { opacity: 1; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes manecilla { from { transform: rotate(-360deg); } to { transform: rotate(0deg); } }
+  @keyframes loader-fuera { to { opacity: 0; visibility: hidden; } }
+  @keyframes logo-sube { to { transform: translateY(-12vh) scale(0.7); } }
 </style>

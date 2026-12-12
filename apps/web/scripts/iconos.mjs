@@ -13,6 +13,7 @@ const nombres = [
   "stethoscope", "flower-2", "sparkles", "smile", "hand", "pen-tool", "paw-print", "apple", "brain",
   "activity", "wrench", "leaf", "dumbbell", "music", "car", "hand-heart", "scale", "book-open",
   "hospital", "glasses", "person-standing", "dog", "image", "chevron-down", "arrow-right", "play", "pause", "clipboard-list", "store", "upload", "chevron-left", "chevron-right", "maximize-2", "zoom-in", "calendar-plus", "users", "ear", "heart", "plus",
+  "calendar-sync", "calendar-clock", "credit-card", "banknote", "message-circle-more", "user-check", "bell-ring", "list-checks", "audio-lines", "receipt", "sparkle", "phone",
 ];
 
 const salida = {};

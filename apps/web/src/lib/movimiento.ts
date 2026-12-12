@@ -1,78 +1,100 @@
-// Lenguaje de movimiento ¡YAKéDO! v4 — menos secciones, una sola historia, continuo; cada elemento entra Y sale,
-// easing largo (expo/power4) y scrub suavizado (Lenis con lerp del token --suavizado; nada de saltos):
-// portada: el orbe se asienta, titular por palabras, íconos que flotan · títulos: líneas enmascaradas en dos tiempos (Savor) ·
-// video: la historia de El Güero de punta a punta, una composición que se transforma con el scroll ·
-// gigantes: una palabra a la vez, cada una sale antes de que entre la otra · panel: carril curvo WebGL llevado por el scroll
-// (una acción por pantalla, con inercia) · giros: la colección se abre · plan: llega desde el fondo con profundidad ·
-// cierre: el wordmark se arma de borde a borde y el orbe se asoma.
+// Lenguaje de movimiento ¡YAKéDO! v5 — continuo; cada elemento entra Y sale, easing largo (expo/power4),
+// scrub suavizado (Lenis con lerp del token --suavizado).
+// v5 (Eddy): rendimiento primero → el loader es CSS puro y la preparación se hace en pedazos mientras corre;
+// todo lo que dibuja cada cuadro va en UN bucle (gsap.ticker) y se pausa fuera de pantalla; el carril WebGL se arma al acercarse.
+// Momentos: portada (botón magnético) · "Manejar tus citas…" en escalera · video de El Güero (un protagonista a la vez) ·
+// palabras gigantes con ícono que se dibuja y chispas · carril continuo · giros · plan · cierre. Lluvia de partículas al bajar.
+// Para no dejar pantallas vacías: la última escena de cada sección fija NO se desvanece; la sección se va con el scroll.
 // Mejora progresiva: todo es visible sin JS. Nunca se usa visibility:hidden en contenido (Tab no se salta nada).
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
-import { montarOrbe, type Orbe, type Expresion } from "./orbe";
+import { montarOrbe, type OrbeVivo } from "./orbe";
 import { montarCarril, type Carril } from "./carril";
 import { montarColeccion } from "./coleccion";
-import { montarVoz } from "./voz";
+import { montarLluvia } from "./lluvia";
+import { montarChispas } from "./chispas";
 import { correrLoader } from "./loader";
 
 const $ = <T extends Element = HTMLElement>(sel: string, raiz: ParentNode = document) => raiz.querySelector<T>(sel);
 const $$ = <T extends Element = HTMLElement>(sel: string, raiz: ParentNode = document) =>
   Array.from(raiz.querySelectorAll<T>(sel));
+/** cede el hilo principal un momento (para no hacer una sola tarea larga) */
+const respira = () => new Promise<void>((r) => setTimeout(r, 0));
 
 let lenis: Lenis | null = null;
-const orbes = new Map<HTMLElement, Orbe>();
+const orbes = new Map<HTMLElement, OrbeVivo>();
 let carril: Carril | null = null;
 
 export function iniciar() {
   const raiz = document.documentElement;
   const conMov = raiz.classList.contains("mov");
-
-  // Lo que funciona igual con o sin movimiento
-  $$("[data-orbe]").forEach((o) => {
-    const orbe = montarOrbe(o, conMov, Number(o.dataset.orbeN ?? 900));
-    if (orbe) orbes.set(o, orbe);
-  });
-  const c = $("[data-carril]");
-  if (c) carril = montarCarril(c, conMov);
-  if (!conMov) return;
-
+  if (!conMov) {
+    $$("[data-orbe]").forEach((o) => {
+      const orbe = montarOrbe(o, false, Number(o.dataset.orbeN ?? 900));
+      if (orbe) orbes.set(o, orbe);
+    });
+    const c = $("[data-carril]");
+    if (c) montarCarril(c, false);
+    return;
+  }
   cinta();
   gsap.registerPlugin(ScrollTrigger);
   const mm = gsap.matchMedia();
   mm.add("(prefers-reduced-motion: no-preference)", () => {
-    const lerp = parseFloat(getComputedStyle(raiz).getPropertyValue("--suavizado")) || 0.075;
+    const lerp = parseFloat(getComputedStyle(raiz).getPropertyValue("--suavizado")) || 0.1;
     lenis = new Lenis({ autoRaf: false, anchors: true, lerp });
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (t: number) => lenis?.raf(t * 1000);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
-
-    titulos();
-    entradas();
-    salidas();
-    vuelan();
-    portada();
-    video();
-    gigantes();
-    panel();
-    plan();
-    cierre();
-    focoVisible();
-    const col = $("[data-coleccion]");
-    if (col) {
-      const cc = montarColeccion(col);
-      ScrollTrigger.addEventListener("refresh", cc.medir);
-    }
-    // Las secciones fijas cambian dónde empieza todo lo que va después: se calculan primero.
-    ScrollTrigger.sort();
-    ScrollTrigger.refresh();
     lenis.stop();
-    correrLoader(() => {
-      document.documentElement.classList.add("cargado");
-      lenis?.start();
+    gsap.set("#orbe-portada", { opacity: 0 });
+
+    // La preparación va en pedazos: el loader (CSS) sigue fluido mientras tanto.
+    const lista = (async () => {
+      $$("[data-orbe]").forEach((o) => {
+        const orbe = montarOrbe(o, true, Number(o.dataset.orbeN ?? 900));
+        if (orbe) orbes.set(o, orbe);
+      });
+      await respira();
+      const c = $("[data-carril]");
+      if (c) carril = montarCarril(c, true);
+      await respira();
+      titulos();
+      entradas();
+      salidas();
+      escalera();
+      portada();
+      botones();
+      await respira();
+      video();
+      await respira();
+      gigantes();
+      panel();
+      await respira();
+      plan();
+      cierre();
+      focoVisible();
+      const col = $("[data-coleccion]");
+      if (col) {
+        const cc = montarColeccion(col);
+        ScrollTrigger.addEventListener("refresh", cc.medir);
+      }
+      await respira();
+      // Las secciones fijas cambian dónde empieza todo lo que va después: se calculan primero.
+      ScrollTrigger.sort();
       ScrollTrigger.refresh();
-    }, portadaEntra);
+      await respira();
+      const ll = $<HTMLCanvasElement>("[data-lluvia]");
+      if (ll) montarLluvia(ll);
+    })();
+
+    correrLoader(lista, () => {
+      lenis?.start();
+      portadaEntra();
+    });
 
     return () => {
       gsap.ticker.remove(tick);
@@ -91,15 +113,12 @@ export function iniciar() {
 /* ---------- Portada: tras el loader el orbe se asienta, el titular entra por palabras y los íconos se acomodan flotando ---------- */
 function portadaEntra() {
   const desde = [
-    [-60, -30],
-    [60, -40],
-    [-80, 20],
-    [80, 10],
-    [-50, 50],
-    [50, 50],
+    [-60, -30], [60, -40], [-50, -20], [50, -20], [-80, 20],
+    [80, 10], [-50, 50], [50, 50], [-30, 60], [30, 60],
   ];
   const tl = gsap.timeline();
-  tl.fromTo("[data-portada-orbe]", { scale: 0.88 }, { scale: 1, duration: 1.6, ease: "expo.out" }, 0)
+  tl.fromTo("#orbe-portada", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power2.out" }, 0)
+    .fromTo("[data-portada-orbe]", { scale: 0.6 }, { scale: 1, duration: 1.6, ease: "expo.out" }, 0)
     .from("[data-portada-palabra]", { yPercent: 110, duration: 1.15, stagger: 0.08, ease: "expo.out" }, 0.1)
     .from("[data-portada-sub]", { y: 28, opacity: 0, duration: 1.2, ease: "expo.out" }, 0.45)
     .from("[data-portada-boton]", { y: 22, opacity: 0, duration: 1.2, ease: "expo.out" }, 0.6)
@@ -136,7 +155,7 @@ function portada() {
 /* ---------- Títulos (estilo Savor): líneas enmascaradas que suben desde abajo de su línea, en dos tiempos:
    la primera parte de la frase llega primero y la otra se completa después, con el scroll ---------- */
 function titulos() {
-  $$("[data-titulo]").forEach((h) => {
+  $$("[data-titulo]:not([data-escalera])").forEach((h) => {
     const ps = $$(".palabra", h);
     if (!ps.length) return;
     let corte = ps.findIndex((p, i) => i < ps.length - 1 && /[.,?!:]$/.test(p.textContent ?? ""));
@@ -185,194 +204,227 @@ function salidas() {
   });
 }
 
-/* ---------- Íconos sueltos que flotan a su lugar ---------- */
-function vuelan() {
-  $$("section").forEach((sec) => {
-    const icos = $$("[data-vuela]", sec);
-    if (!icos.length) return;
-    gsap.from(icos, {
-      x: (i: number) => (i % 2 ? 140 : -140),
-      y: 160,
-      rotation: (i: number) => (i % 2 ? 40 : -40),
-      scale: 0.4,
-      opacity: 0,
-      stagger: 0.08,
-      ease: "power3.out",
-      scrollTrigger: { trigger: sec, start: "top 85%", end: "top 25%", scrub: 1 },
+/* ---------- "Manejar tus citas nunca había sido tan fácil.": las palabras entran en escalera (cada una un escalón más abajo
+   y un poco después) y salen igual, hacia arriba. Ligado al scroll. ---------- */
+function escalera() {
+  const h = $("[data-escalera]");
+  const sec = h?.closest("section");
+  if (!h || !sec) return;
+  const ps = $$(".palabra", h);
+  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top 92%", end: "bottom 8%", scrub: 1 } });
+  tl.fromTo(
+    ps,
+    { y: (i: number) => `${1.1 + i * 0.16}em`, opacity: 0 },
+    { y: 0, opacity: 1, duration: 1, stagger: 0.12, ease: "power3.out" },
+  )
+    .to({}, { duration: 1.1 })
+    .to(ps, { y: (i: number) => `${-(0.7 + i * 0.12)}em`, opacity: 0, duration: 1, stagger: 0.12, ease: "power2.in" });
+}
+
+/* ---------- Botón "Pruébalo gratis": magnético (se acerca al puntero) y el texto lo sigue un poco más ---------- */
+function botones() {
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  $$("[data-boton]").forEach((b) => {
+    const tx = $("[data-boton-texto]", b);
+    const bx = gsap.quickTo(b, "x", { duration: 0.5, ease: "power3" });
+    const by = gsap.quickTo(b, "y", { duration: 0.5, ease: "power3" });
+    const lx = tx ? gsap.quickTo(tx, "x", { duration: 0.5, ease: "power3" }) : null;
+    const ly = tx ? gsap.quickTo(tx, "y", { duration: 0.5, ease: "power3" }) : null;
+    b.addEventListener("pointermove", (e) => {
+      const r = b.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      bx(dx * 0.28);
+      by(dy * 0.4);
+      lx?.(dx * 0.1);
+      ly?.(dy * 0.14);
+    });
+    b.addEventListener("pointerleave", () => {
+      bx(0);
+      by(0);
+      lx?.(0);
+      ly?.(0);
     });
   });
 }
 
-/* ---------- Video de ejemplo: una composición fija que se transforma con el scroll ---------- */
+/* ---------- Video de El Güero v5: UN protagonista a la vez, centrado. Cada "tiempo" entra, se queda y sale antes del siguiente.
+   presentación → (por historia) dice → hace (el orbe) → queda (el resultado). La última escena no se desvanece. ---------- */
 function video() {
   const sec = $("[data-pin-video]");
   if (!sec) return;
-  const esc = $$("[data-escena]", sec);
+  const tiempos = $$("[data-tiempo]", sec);
+  const orbeCaja = $("[data-video-orbe]", sec);
   const orbeEl = $("#orbe-video", sec);
   const orbe = orbeEl ? orbes.get(orbeEl) : undefined;
-  const lienzo = $<HTMLCanvasElement>("[data-voz]", sec);
-  const boca = $("[data-boca]", sec);
-  const voz = lienzo && boca && orbeEl ? montarVoz(lienzo, boca, orbeEl) : null;
-  const en = (i: number, s: string) => $$(s, esc[i]!);
-
-  // marcas de expresión y voz a lo largo de la línea de tiempo
-  const marcas: { t: number; e: Expresion; voz: number; sentido: 1 | -1 }[] = [];
+  const puntos = $$("[data-punto]", sec);
+  const ENTRA = 0.55;
+  const QUEDA = 0.75;
+  const SALE = 0.45;
   const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
-  const marca = (e: Expresion, v = 0, sentido: 1 | -1 = 1) => marcas.push({ t: tl.duration(), e, voz: v, sentido });
-  const pausa = (d = 0.45) => tl.to({}, { duration: d });
-  const habla = (i: number) => tl.from(en(i, "[data-w]"), { opacity: 0, y: 8, duration: 0.14, stagger: 0.045, ease: "power2.out" });
-  const entra = (i: number) => {
-    if (i > 0) tl.to(esc[i - 1]!, { opacity: 0, y: -14, duration: 0.35, ease: "power2.inOut" });
-    tl.fromTo(esc[i]!, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4 }, i > 0 ? "<0.12" : 0);
-    tl.from(en(i, "[data-v-sub]"), { yPercent: 60, opacity: 0, duration: 0.4 }, "<");
-  };
-  const aparece = (sel: string, i: number, extra: gsap.TweenVars = {}, pos: gsap.Position = ">") =>
-    tl.from(en(i, sel), { y: 18, opacity: 0, stagger: 0.12, duration: 0.4, ...extra }, pos);
+  const marcas: { t: number; fin: number; tipo: string; historia: number }[] = [];
+  gsap.set(tiempos, { opacity: 0 });
+  if (orbeCaja) gsap.set(orbeCaja, { opacity: 0, scale: 0.5 });
+  let historia = -1;
 
-  // 0 · Don Beto le cuenta su negocio
-  marca("normal");
-  entra(0);
-  marca("normal", 1, 1);
-  habla(0);
-  marca("pensando", 0);
-  aparece("[data-v]", 0, {}, "+=0.15");
-  marca("feliz");
-  pausa();
-  // 1 · sube la foto de sus precios: la lee y salen los servicios
-  entra(1);
-  marca("normal", 1, 1);
-  habla(1);
-  marca("pensando", 0);
-  tl.from(en(1, "[data-v-foto]"), { x: -50, rotation: -14, opacity: 0, duration: 0.5 }, "<0.1")
-    .fromTo(en(1, "[data-v-escaneo]"), { opacity: 1, top: "0%" }, { top: "100%", duration: 0.6, ease: "none" })
-    .to(en(1, "[data-v-escaneo]"), { opacity: 0, duration: 0.1 });
-  marca("sorpresa");
-  aparece("[data-v]", 1, { x: -20, y: 0 });
-  marca("feliz");
-  pausa();
-  // 2 · su página ya quedó (habla el orbe)
-  entra(2);
-  marca("feliz", 1, -1);
-  habla(2);
-  marca("feliz", 0);
-  aparece("[data-v]", 2, { y: 24, stagger: 0.1 });
-  pausa();
-  // 3 · Carlos aparta + calendario
-  entra(3);
-  marca("normal", 1, -1);
-  habla(3);
-  marca("normal", 0);
-  aparece("[data-v]", 3, { y: 0, scale: 0.85, ease: "back.out(1.8)" });
-  marca("feliz");
-  pausa();
-  // 4 · Carlos cancela: queda un hueco
-  entra(4);
-  marca("sorpresa", 1, -1);
-  habla(4);
-  marca("sorpresa", 0);
-  aparece(".v-agenda__fila", 4, { x: 24, y: 0, stagger: 0.08 }, "<0.1");
-  tl.from(en(4, "[data-v-tacha]"), { scaleX: 0, duration: 0.35 }).from(en(4, "[data-v-libre]"), { x: 16, opacity: 0, duration: 0.3 });
-  marca("pensando");
-  pausa(0.3);
-  // 5 · la lista de espera lo llena ("¿Le aviso?" → "Sí")
-  entra(5);
-  marca("normal", 1, -1);
-  habla(5);
-  marca("normal", 0);
-  tl.from(en(5, "[data-v-resp]"), { y: 14, opacity: 0, duration: 0.35 }, "+=0.1");
-  marca("normal", 0.8, 1);
-  tl.to({}, { duration: 0.25 });
-  marca("feliz", 0);
-  tl.from(en(5, "[data-v-entra]"), { x: 20, opacity: 0, duration: 0.4 }).from(en(5, "[data-v-marca]"), { scaleY: 0, duration: 0.35 }, "<");
-  pausa();
-  // 6 · ¿cómo nos fue esta semana? → gráfica por barbero
-  entra(6);
-  marca("normal", 1, 1);
-  habla(6);
-  marca("pensando", 0);
-  aparece("[data-v]", 6, {}, "+=0.1");
-  tl.from(en(6, "[data-v-arco]"), {
-    strokeDashoffset: (_: number, el: Element) => Number((el as HTMLElement).style.getPropertyValue("--f")) || 0.8,
-    stagger: 0.18,
-    duration: 0.9,
-    ease: "power3.inOut",
-  }, "<0.1");
-  tl.from(en(6, ".v-anillos__svg"), { rotation: -60, scale: 0.85, duration: 1.1, ease: "power3.out" }, "<");
-  marca("feliz");
-  pausa(0.7);
-  // salida: la escena se va hacia arriba antes de soltar la sección
-  tl.to($(".video__escenario", sec), { y: -60, opacity: 0, duration: 0.6, ease: "power2.in" });
+  tiempos.forEach((el, i) => {
+    const tipo = el.dataset.tiempo!;
+    if (tipo === "dice") historia++;
+    // el siguiente tiempo entra cuando el anterior va a media salida: nunca queda la pantalla vacía
+    const t0 = i * (ENTRA + QUEDA + SALE * 0.5);
+    const ultimo = i === tiempos.length - 1;
+    marcas.push({ t: t0, fin: t0 + ENTRA + QUEDA + SALE * 0.5, tipo, historia });
+    const linea = $$("[data-linea]", el);
+    tl.set(el, { opacity: 1 }, t0);
+    if (tipo === "intro") {
+      tl.fromTo($$("[data-trazo]", el), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: ENTRA, stagger: 0.06, ease: "power2.inOut" }, t0)
+        .fromTo($("[data-intro-ico]", el), { scale: 0.5, rotation: -30 }, { scale: 1, rotation: 0, duration: ENTRA }, t0)
+        .fromTo(linea, { yPercent: 70, opacity: 0 }, { yPercent: 0, opacity: 1, duration: ENTRA }, t0 + 0.15);
+    } else if (tipo === "dice") {
+      tl.fromTo($$("[data-onda] span", el), { scaleY: 0 }, { scaleY: 1, duration: 0.3, stagger: 0.04, clearProps: "transform" }, t0)
+        .fromTo($$("[data-w]", el), { y: "0.5em", opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: ENTRA / 8 }, t0 + 0.08);
+    } else if (tipo === "hace") {
+      if (orbeCaja) tl.fromTo(orbeCaja, { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: ENTRA, ease: "back.out(1.6)" }, t0);
+      tl.fromTo(linea, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: ENTRA }, t0 + 0.1);
+    } else {
+      const res = $$("[data-res]", el);
+      const id = el.closest<HTMLElement>("[data-historia]")?.dataset.historia;
+      if (id === "precios") {
+        tl.fromTo(res, { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, stagger: 0.1 }, t0)
+          .fromTo($$("[data-guia]", el), { scaleX: 0 }, { scaleX: 1, duration: 0.35, stagger: 0.1 }, t0 + 0.1);
+      } else if (id === "aparta") {
+        tl.fromTo($("[data-res-cita]", el), { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: ENTRA, ease: "back.out(1.7)" }, t0)
+          .fromTo(res, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: 0.08 }, t0 + 0.12);
+      } else if (id === "hueco") {
+        tl.fromTo($("[data-res-gira]", el), { rotation: -180, scale: 0.5 }, { rotation: 0, scale: 1, duration: ENTRA }, t0)
+          .fromTo($$("[data-trazo]", el), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: ENTRA, stagger: 0.04 }, t0)
+          .fromTo($("[data-res-sale]", el), { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.25 }, t0 + 0.05)
+          .fromTo($("[data-res-entra]", el), { opacity: 0, y: 40, scale: 0.8 }, { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: "back.out(1.8)" }, t0 + 0.3);
+      } else if (id === "semana") {
+        const arcos = $$<SVGElement>("[data-arco]", el);
+        tl.fromTo(arcos, { strokeDashoffset: (_: number, a: Element) => Number((a as HTMLElement).style.getPropertyValue("--f")) || 0.8 }, { strokeDashoffset: 0, duration: ENTRA + 0.2, stagger: 0.1, ease: "power3.inOut" }, t0)
+          .fromTo(res, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: 0.08 }, t0 + 0.2);
+      }
+      tl.fromTo(linea, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, t0 + 0.2);
+    }
+    // salida: se va hacia arriba antes de que entre el siguiente (la última escena se queda)
+    const ts = t0 + ENTRA + QUEDA;
+    if (!ultimo) {
+      if (tipo === "dice") tl.to($$("[data-w]", el), { y: "-0.6em", opacity: 0, duration: SALE, stagger: 0.02, ease: "power2.in" }, ts);
+      else tl.to(el, { y: -50, opacity: 0, duration: SALE, ease: "power2.in" }, ts);
+      if (tipo === "hace" && orbeCaja) tl.to(orbeCaja, { opacity: 0, scale: 0.6, duration: SALE, ease: "power2.in" }, ts);
+      tl.set(el, { opacity: 0 }, ts + SALE);
+    } else tl.to({}, { duration: QUEDA * 0.6 }, ts);
+  });
 
-  let ultima = -1;
+  let activo = -1;
+  let expresion: "pensando" | "feliz" | "" = "";
+  // se lee en cada cuadro de la línea de tiempo (no del scroll): así sigue al scrub suavizado hasta el final
+  tl.eventCallback("onUpdate", () => {
+    const t = tl.time();
+    let k = 0;
+    for (let i = 0; i < marcas.length; i++) if (marcas[i]!.t <= t + 0.001) k = i;
+    const m = marcas[k]!;
+    // el orbe solo se dibuja mientras se ve (entra, piensa y sale)
+    orbe?.permitir(!!orbeCaja && Number(gsap.getProperty(orbeCaja, "opacity")) > 0.01);
+    if (m.tipo === "hace") {
+      const e = (t - m.t) / (m.fin - m.t) < 0.6 ? "pensando" : "feliz";
+      if (e !== expresion) {
+        expresion = e;
+        orbe?.expresion(e, true);
+      }
+    }
+    if (m.historia !== activo) {
+      activo = m.historia;
+      puntos.forEach((p, i) => p.toggleAttribute("data-activo", i === activo));
+    }
+  });
   ScrollTrigger.create({
     trigger: sec,
     pin: true,
     start: "top top",
-    end: `+=${esc.length * 105}%`,
-    scrub: 1,
+    end: `+=${tiempos.length * 40}%`,
+    scrub: 0.8,
     animation: tl,
     refreshPriority: 5,
-    onUpdate: () => {
-      const t = tl.time();
-      let k = 0;
-      for (let i = 0; i < marcas.length; i++) if (marcas[i]!.t <= t + 0.001) k = i;
-      if (k !== ultima) {
-        ultima = k;
-        const m = marcas[k]!;
-        orbe?.expresion(m.e, true);
-        voz?.poner(m.voz, m.sentido);
-      }
-    },
     onToggle: (s) => {
       if (!s.isActive) {
         orbe?.libre();
-        voz?.poner(0, 1);
-        ultima = -1;
+        expresion = "";
       }
     },
   });
 }
 
-/* ---------- Palabras grandes: UNA a la vez. Cada palabra entra (sus letras suben dentro de su línea, que hace de máscara),
-   se queda un momento y SALE por completo (las letras siguen subiendo y se esconden) antes de que entre la siguiente.
-   Hay un respiro vacío entre palabras: nunca se ven dos a la vez. ---------- */
+/* ---------- Palabras grandes: UNA a la vez. Las letras suben dentro de su línea, el ícono se DIBUJA trazo por trazo
+   al mismo tiempo y las chispas llegan y lo rodean; al salir, las letras se esconden, el ícono se borra y las chispas explotan.
+   La última palabra se queda (sin pantalla vacía al final). ---------- */
 function gigantes() {
   const sec = $("[data-pin-gigantes]");
   if (!sec) return;
   const capas = $$("[data-gigante]", sec);
+  const icos = $$("[data-gigante-ico]", sec);
+  const lienzo = $<HTMLCanvasElement>("[data-chispas]", sec);
+  const chispas = lienzo ? montarChispas(lienzo, (lienzo.dataset.colores ?? "").split(","), icos) : null;
+  if (chispas) ScrollTrigger.addEventListener("refresh", chispas.medir);
   gsap.set(capas, { opacity: 0 });
-  const tl = gsap.timeline({
-    defaults: { immediateRender: false },
-    scrollTrigger: { trigger: sec, pin: true, start: "top top", end: `+=${capas.length * 95}%`, scrub: 1.2, refreshPriority: 4 },
-  });
   const ENTRA = 0.9;
   const QUEDA = 0.7;
   const SALE = 0.7;
-  const RESPIRO = 0.25;
+  const RESPIRO = -0.35; // negativo: la siguiente palabra empieza a entrar mientras la anterior termina de salir
   const ciclo = ENTRA + QUEDA + SALE + RESPIRO;
+  const tl = gsap.timeline({ defaults: { immediateRender: false } });
   capas.forEach((c, i) => {
     const lado = i % 2 === 0 ? -1 : 1;
     const letras = $$("[data-gigante-l]", c);
-    const ico = $("[data-gigante-ico]", c);
+    const ico = icos[i];
+    const trazos = ico ? $$("[data-trazo]", ico) : [];
     const t0 = i * ciclo;
+    const ultima = i === capas.length - 1;
     gsap.set(letras, { yPercent: 130 });
-    if (ico) gsap.set(ico, { scale: 0.3, opacity: 0 });
+    gsap.set(trazos, { strokeDashoffset: 1 });
     tl.set(c, { opacity: 1 }, t0)
-      .fromTo(c, { xPercent: lado * 10 }, { xPercent: 0, duration: ENTRA + QUEDA, ease: "power2.out" }, t0)
-      .fromTo(letras, { yPercent: 130 }, { yPercent: 0, duration: ENTRA, stagger: { each: 0.05, from: lado < 0 ? "start" : "end" }, ease: "power3.out" }, t0);
-    if (ico) tl.fromTo(ico, { scale: 0.3, opacity: 0, rotation: lado * 60 }, { scale: 1, opacity: 1, rotation: 0, duration: ENTRA, ease: "back.out(1.6)" }, t0 + 0.1);
-    // salida completa
+      .fromTo(c, { xPercent: lado * 8 }, { xPercent: 0, duration: ENTRA + QUEDA, ease: "power2.out" }, t0)
+      .fromTo(letras, { yPercent: 130 }, { yPercent: 0, duration: ENTRA, stagger: { each: 0.05, from: lado < 0 ? "start" : "end" }, ease: "power3.out" }, t0)
+      .fromTo(trazos, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: ENTRA, stagger: 0.08, ease: "power2.inOut" }, t0);
+    if (ico) tl.fromTo(ico, { scale: 0.4, rotation: lado * 40 }, { scale: 1, rotation: 0, duration: ENTRA, ease: "back.out(1.5)" }, t0);
+    if (ultima) return;
     const ts = t0 + ENTRA + QUEDA;
     tl.to(letras, { yPercent: -130, duration: SALE, stagger: { each: 0.04, from: lado < 0 ? "start" : "end" }, ease: "power3.in" }, ts)
-      .to(c, { xPercent: -lado * 10, duration: SALE, ease: "power2.in" }, ts);
-    if (ico) tl.to(ico, { scale: 0.3, opacity: 0, duration: SALE * 0.8, ease: "power2.in" }, ts);
+      .to(trazos, { strokeDashoffset: -1, duration: SALE * 0.9, stagger: 0.05, ease: "power2.in" }, ts)
+      .to(c, { xPercent: -lado * 8, duration: SALE, ease: "power2.in" }, ts);
+    if (ico) tl.to(ico, { scale: 1.3, duration: SALE, ease: "power2.in" }, ts);
     tl.set(c, { opacity: 0 }, ts + SALE);
   });
-  tl.to({}, { duration: RESPIRO });
+  tl.to({}, { duration: QUEDA * 0.6 });
+  let velocidad = 0;
+  tl.eventCallback("onUpdate", () => {
+    if (!chispas) return;
+    // fase de las chispas a partir del momento de la línea de tiempo
+    const t = tl.time();
+    const i = Math.max(0, Math.min(capas.length - 1, Math.floor((t - RESPIRO * 0.5) / ciclo)));
+    const lt = t - i * ciclo;
+    let f: number;
+    if (lt < ENTRA) f = lt / ENTRA - 1;
+    else if (lt < ENTRA + QUEDA || i === capas.length - 1) f = 0;
+    else f = Math.min(1, (lt - ENTRA - QUEDA) / SALE);
+    chispas.poner(i, f, velocidad);
+  });
+  ScrollTrigger.create({
+    trigger: sec,
+    pin: true,
+    start: "top top",
+    end: `+=${capas.length * 85}%`,
+    scrub: 1,
+    animation: tl,
+    refreshPriority: 4,
+    onToggle: (s) => chispas?.activar(s.isActive),
+    onUpdate: (s) => (velocidad = s.getVelocity()),
+  });
 }
 
-/* ---------- Panel: la sección se queda fija y el scroll LLEVA el carril de forma continua.
-   Cada pantalla descansa un momento al centro (meseta) y luego fluye a la siguiente; el carril le pone inercia. ---------- */
+/* ---------- Panel: la sección se queda fija y el scroll LLEVA el carril de forma continua: sin mesetas muertas,
+   cada giro de la rueda lo mueve (curva suave que nunca se queda quieta). El carril le pone inercia. ---------- */
 function panel() {
   const sec = $("[data-pin-panel]");
   if (!sec || !carril) return;
@@ -384,28 +436,20 @@ function panel() {
     ease: "power3.out",
     scrollTrigger: { trigger: sec, start: "top 85%", end: "top 25%", scrub: 1 },
   });
-  // meseta: el primer y último 28% de cada tramo se queda quieto; en medio, curva suave (smoothstep)
-  const meseta = (x: number) => {
-    const t = Math.min(1, Math.max(0, (x - 0.28) / 0.44));
-    return t * t * (3 - 2 * t);
-  };
-  const FIN = 0.88; // después de la última pantalla, la sección sale
-  const tl = gsap.timeline({
-    scrollTrigger: {
-      trigger: sec,
-      pin: true,
-      start: "top top",
-      end: `+=${n * 70}%`,
-      scrub: true,
-      refreshPriority: 1,
-      onUpdate: (s) => {
-        const p = (Math.min(s.progress, FIN) / FIN) * (n - 1);
-        const k = Math.floor(p);
-        c.seguir(k + meseta(p - k));
-      },
+  // mitad lineal + mitad smoothstep: se asienta un poco en cada pantalla pero la pendiente nunca es cero
+  const curva = (x: number) => 0.45 * x + 0.55 * x * x * (3 - 2 * x);
+  ScrollTrigger.create({
+    trigger: sec,
+    pin: true,
+    start: "top top",
+    end: `+=${n * 55}%`,
+    refreshPriority: 1,
+    onUpdate: (s) => {
+      const p = s.progress * (n - 1);
+      const k = Math.min(n - 2, Math.floor(p));
+      c.seguir(k + curva(p - k));
     },
   });
-  tl.to({}, { duration: FIN }).to([$("[data-panel-cabeza]", sec), $("[data-carril]", sec)], { y: -70, opacity: 0, stagger: 0.03, duration: 1 - FIN, ease: "power2.in" });
 }
 
 /* ---------- Plan: las columnas llegan desde el fondo con profundidad (inclinadas, lejos → al frente), una por una;
@@ -433,11 +477,11 @@ function plan() {
   mm.add("(min-width: 60rem)", () => {
     const tl = gsap.timeline({
       defaults: { ease: "power3.out" },
-      scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=240%", scrub: 1, refreshPriority: 0.5 },
+      scrollTrigger: { trigger: sec, pin: true, start: "top top", end: "+=170%", scrub: 1, refreshPriority: 0.5 },
     });
     cols.forEach((c, i) => entra(tl, c, i * 0.85));
     if (linea) tl.from(linea, { opacity: 0, y: 20, duration: 0.5 });
-    tl.to({}, { duration: 0.6 }).to($(".plan__caja", sec), { y: -60, opacity: 0, duration: 0.6, ease: "power2.in" });
+    tl.to({}, { duration: 0.4 }); // sin desvanecer: la sección se va con el scroll (nada de pantalla vacía)
   });
   mm.add("(max-width: 59.99rem)", () => {
     cols.forEach((c) => {
@@ -461,9 +505,9 @@ function cierre() {
       ease: "power4.out",
       scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom bottom", scrub: 1 },
     });
-    const min = $(".erelo__minutos", logo);
+    const min = $(".erelo__min", logo);
     if (min)
-      gsap.to(min, { rotation: 360, svgOrigin: "50 55", ease: "none", scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom bottom", scrub: 1 } });
+      gsap.to(min, { rotation: 360, ease: "none", scrollTrigger: { trigger: logo, start: "top bottom", end: "bottom bottom", scrub: 1 } });
   }
   $$("#contenido [data-boton-crece]").forEach((b) => {
     gsap.fromTo(b, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, ease: "power3.out", scrollTrigger: { trigger: b, start: "top bottom", end: "center 60%", scrub: 1 } });

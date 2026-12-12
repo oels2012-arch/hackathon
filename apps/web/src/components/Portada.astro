@@ -1,6 +1,7 @@
 ---
 // Portada: el orbe protagonista (reacciona al cursor y hace gestos), titular en verde de marca, sub y el botón.
 // Alrededor, íconos de línea sueltos que flotan (sin marco, sin fondo, sin sombra).
+// v5: 10 íconos (agenda, voz, recordatorio, reagendar, cobro, cliente, chat…) con trazo de 3 px.
 import Orbe from "./Orbe.astro";
 import Icono from "./Icono.astro";
 import Boton from "./Boton.astro";
@@ -59,26 +60,36 @@ import { portada } from "../contenido";
   }
   .portada__boton { margin-top: var(--e-2); }
   .portada__iconos { position: absolute; inset: 0; pointer-events: none; }
-  .portada__ico { position: absolute; display: block; font-size: clamp(2.4rem, 5.4vw, 4.6rem); }
+  .portada__ico { position: absolute; display: block; font-size: clamp(2.3rem, 4.4vw, 4.2rem); }
   .portada__flota { display: block; }
-  .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: var(--trazo-grueso); }
-  :global(html.mov) .portada__flota { animation: flota var(--d) ease-in-out infinite alternate; }
+  /* trazo de 3 px (token) sin importar el tamaño */
+  .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: var(--trazo-portada); }
+  :global(html.mov) .portada__flota { animation: flota var(--d) ease-in-out infinite alternate; will-change: transform; }
   @keyframes flota {
-    from { transform: translate(0, -0.08em) rotate(calc(var(--r) * -4deg)); }
-    to { transform: translate(0.05em, 0.1em) rotate(calc(var(--r) * 5deg)); }
+    from { transform: translate(0, -0.1em) rotate(calc(var(--r) * -6deg)); }
+    to { transform: translate(0.06em, 0.12em) rotate(calc(var(--r) * 6deg)); }
   }
-  .portada__ico--0 { left: 9%; top: 18%; }
-  .portada__ico--1 { right: 10%; top: 15%; }
-  .portada__ico--2 { left: 5%; top: 54%; }
-  .portada__ico--3 { right: 6%; top: 50%; }
-  .portada__ico--4 { left: 15%; bottom: 10%; }
-  .portada__ico--5 { right: 14%; bottom: 12%; }
+  /* escritorio: un anillo de íconos alrededor del orbe y el titular, sin tocar el texto */
+  .portada__ico--0 { left: 8%; top: 16%; }
+  .portada__ico--1 { right: 9%; top: 14%; }
+  .portada__ico--2 { left: 18%; top: 34%; font-size: clamp(1.9rem, 3.4vw, 3.2rem); }
+  .portada__ico--3 { right: 19%; top: 32%; font-size: clamp(1.9rem, 3.4vw, 3.2rem); }
+  .portada__ico--4 { left: 4%; top: 50%; }
+  .portada__ico--5 { right: 5%; top: 48%; }
+  .portada__ico--6 { left: 13%; bottom: 12%; }
+  .portada__ico--7 { right: 13%; bottom: 14%; }
+  .portada__ico--8 { left: 27%; bottom: 5%; font-size: clamp(1.9rem, 3.4vw, 3.2rem); }
+  .portada__ico--9 { right: 28%; bottom: 6%; font-size: clamp(1.9rem, 3.4vw, 3.2rem); }
   @media (max-width: 40rem) {
-    .portada__ico { font-size: 2rem; }
-    .portada__ico--0 { left: 6%; top: 13%; }
-    .portada__ico--1 { right: 7%; top: 12%; }
-    .portada__ico--2 { left: 4%; top: 34%; }
-    .portada__ico--3 { right: 4%; top: 32%; }
-    .portada__ico--4, .portada__ico--5 { display: none; }
+    .portada__ico { font-size: 2.1rem; }
+    .portada__ico--0 { left: 5%; top: 12%; }
+    .portada__ico--1 { right: 6%; top: 11%; }
+    .portada__ico--2 { left: 3%; top: 26%; font-size: 1.8rem; }
+    .portada__ico--3 { right: 3%; top: 25%; font-size: 1.8rem; }
+    .portada__ico--4 { left: 4%; top: 40%; font-size: 1.8rem; }
+    .portada__ico--5 { right: 4%; top: 39%; font-size: 1.8rem; }
+    .portada__ico--6 { left: 5%; bottom: 4%; }
+    .portada__ico--7 { right: 5%; bottom: 4%; }
+    .portada__ico--8, .portada__ico--9 { display: none; }
   }
 </style>

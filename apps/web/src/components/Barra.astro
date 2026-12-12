@@ -1,9 +1,9 @@
 ---
-// Barra integrada a la página: mismo fondo, sin franja ni borde, solo el logo pequeño. El botón vive en la portada y el cierre.
+// Barra integrada a la página: mismo fondo, sin franja ni borde. v5: arriba a la izquierda, el logo con sus manitas en pistolita.
 import Logo from "./Logo.astro";
 ---
 <header class="barra" data-barra>
-  <a class="barra__logo" href="#inicio" aria-label="¡YAKéDO!, ir al inicio"><Logo etiqueta={false} /></a>
+  <a class="barra__logo" href="#inicio" aria-label="¡YAKéDO!, ir al inicio"><Logo manos etiqueta={false} /></a>
 </header>
 
 <style>
@@ -19,9 +19,17 @@ import Logo from "./Logo.astro";
     background: transparent;
   }
   .barra__logo {
-    font-size: clamp(1.05rem, 3.4vw, 1.3rem);
+    font-size: clamp(1.05rem, 3.4vw, 1.35rem);
     text-decoration: none;
     color: var(--tinta);
     border-radius: var(--r-chico);
   }
+  .barra__logo :global(.logo) { gap: 0.28em; }
+  .barra__logo :global(.logo__mano) { width: 1.25em; }
+  /* las manitas señalan al pasar el puntero o con foco */
+  .barra__logo :global(.logo__mano) { transition: translate var(--dur-media) var(--curva); }
+  .barra__logo:hover :global(.logo__mano--izq),
+  .barra__logo:focus-visible :global(.logo__mano--izq) { translate: 0.12em 0; }
+  .barra__logo:hover :global(.logo__mano--der),
+  .barra__logo:focus-visible :global(.logo__mano--der) { translate: -0.12em 0; }
 </style>

@@ -1,6 +1,8 @@
 ---
 // "Pregúntale. La pantalla responde.": carril curvo (WebGL) grande, con pantallas de EJEMPLO dibujadas en código.
-// El scroll lo avanza pantalla por pantalla (la sección se queda fija); también se arrastra y se mueve con flechas.
+// v5: cada pantalla es un mini video en bucle (la pregunta dicha → el panel se arma solo); solo se anima la del centro.
+// El scroll lo lleva de forma continua (cada giro de rueda se nota); también se arrastra y se mueve con flechas.
+// Detrás, un halo del color de la pantalla del centro (más color, nunca detrás de texto).
 // Sin WebGL o con reduced motion: carril nativo con scroll-snap. Sin JS: la lista de pantallas en texto.
 import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
@@ -12,6 +14,7 @@ import { panel } from "../contenido";
     <p class="insight panel__sub" data-entra="sube">{panel.sub}</p>
   </div>
   <div class="carril" data-carril>
+    <span class="carril__halo" data-carril-halo aria-hidden="true"></span>
     <ul class="carril__nativo" data-carril-nativo aria-label="Pantallas de ejemplo del panel">
       {panel.pantallas.map((c, i) => (
         <li class="carril__item">
@@ -39,7 +42,7 @@ import { panel } from "../contenido";
   </div>
   <dialog class="amplia" data-amplia aria-label="Pantalla de ejemplo ampliada">
     <button class="amplia__cerrar" type="button" data-amplia-cerrar><Icono nombre="x" /><span class="sr-only">Cerrar</span></button>
-    <img class="amplia__img" data-amplia-img alt="" width="1600" height="900" />
+    <canvas class="amplia__img" data-amplia-img role="img" aria-label="" width="1600" height="900"></canvas>
   </dialog>
   <script type="application/json" data-carril-datos set:html={JSON.stringify(panel.pantallas)} />
 </section>
@@ -48,7 +51,22 @@ import { panel } from "../contenido";
   .panel { padding-inline: 0; }
   .panel__caja { display: grid; gap: var(--e-3); padding-inline: var(--orilla); justify-items: center; text-align: center; }
   .panel__titulo { max-width: 14ch; font-size: clamp(2rem, 5.6vw, 4.6rem); }
-  .carril { position: relative; margin-top: var(--e-6); }
+  .carril { position: relative; margin-top: var(--e-5); }
+  .carril__halo {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: min(110vw, 80rem);
+    height: clamp(14rem, 52vw, 40rem);
+    max-height: 56svh;
+    translate: -50% 0;
+    color: var(--azul);
+    background: radial-gradient(closest-side, color-mix(in oklch, currentColor 34%, transparent), transparent);
+    transition: color var(--dur-lenta) var(--curva);
+    pointer-events: none;
+    display: none;
+  }
+  :global(.carril--gl) .carril__halo { display: block; }
   .carril__nativo {
     display: flex;
     gap: var(--e-5);
@@ -71,7 +89,7 @@ import { panel } from "../contenido";
     cursor: zoom-in;
   }
   .carril__img { display: block; aspect-ratio: 16 / 9; border-radius: var(--r-medio); border: var(--grosor) solid var(--linea); background: var(--superficie); overflow: hidden; }
-  .carril__img :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .carril__img :global(canvas) { width: 100%; height: 100%; }
   .carril__alt { font-size: var(--t-insight); font-weight: var(--peso-titulo); letter-spacing: -0.02em; }
   .acc-verde { color: var(--verde-texto); }
   .acc-azul { color: var(--azul-texto); }
@@ -132,7 +150,7 @@ import { panel } from "../contenido";
     overflow: visible;
   }
   .amplia::backdrop { background: color-mix(in oklch, var(--tinta) 72%, transparent); }
-  .amplia__img { width: 100%; height: auto; border-radius: var(--r-medio); }
+  .amplia__img { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--r-medio); }
   .amplia__cerrar {
     position: absolute;
     right: -0.6rem;

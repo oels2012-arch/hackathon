@@ -1,14 +1,15 @@
 // Carril curvo arrastrable ("Kinetic Portfolio") en WebGL puro, sin librerías.
 // Especificación: planos 16:9 subdivididos 26×20, half-width 1.5, half-height 0.84375, centros cada 3.35,
 // índices que se envuelven; x mundial = centro + vértice; z = -0.15·x²; deriva vertical sin(x·0.65)·0.14;
-// cámara a 4.3. Arrastrar un ancho de viewport = 4.2 lugares. Posición mostrada → objetivo con 1-pow(.88, dt/16).
-// Texturas tipo cover, dibujadas en código (lib/pantallas.ts: pantallas de EJEMPLO, no capturas reales).
-// Además de arrastrar, el scroll mueve el objetivo slot por slot (irA). Click amplía en un <dialog>. Se pausa fuera de pantalla.
-import { generarPantallas } from "./pantallas";
+// cámara a 4.3. Arrastrar un ancho de viewport = 4.2 lugares.
+// v5 (rendimiento + Eddy): el WebGL se arma solo cuando la sección está cerca de la pantalla; las pantallas son mini videos
+// (lib/pantallas.ts) y SOLO la del centro se anima (≈30 cuadros/s, lienzo chico); las demás muestran un cuadro quieto.
+// Sin capturas PNG. Un solo bucle (gsap.ticker) y solo mientras se ve. El halo de atrás toma el color de la del centro.
+import gsap from "gsap";
+import { crearDibujos, QUIETO, DURACION, type Pantalla as Datos, type Dibujo } from "./pantallas";
 
-interface Pantalla { id: string; alt: string }
+interface Pantalla extends Datos { alt: string }
 export interface Carril {
-  irA(slot: number): void;
   /** el scroll lleva el carril de forma continua (posición en "pantallas", con decimales) */
   seguir(pos: number): void;
   total: number;
@@ -87,30 +88,43 @@ function malla() {
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
+const dprMax = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dpr-max")) || 1.5;
+
 export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null {
   const seccion = raiz.closest("section")!;
   const datos = JSON.parse(seccion.querySelector("[data-carril-datos]")?.textContent || "[]") as Pantalla[];
   const dialogo = seccion.querySelector<HTMLDialogElement>("[data-amplia]")!;
-  const imgGrande = dialogo.querySelector<HTMLImageElement>("[data-amplia-img]")!;
+  const lienzoGrande = dialogo.querySelector<HTMLCanvasElement>("[data-amplia-img]")!;
   const vivo = raiz.querySelector<HTMLElement>("[data-carril-vivo]")!;
-  // leyenda de la acción que está al centro (una por pantalla)
+  const halo = raiz.querySelector<HTMLElement>("[data-carril-halo]");
+  const dibujos: Dibujo[] = crearDibujos(datos);
+  // leyenda de la acción que está al centro (una por pantalla) + color del halo
   const acciones = Array.from(seccion.querySelectorAll<HTMLElement>("[data-accion]"));
   let accionActual = -1;
   const marcarAccion = (k: number) => {
     if (k === accionActual) return;
     accionActual = k;
     acciones.forEach((a, i) => (a.dataset.pos = i < k ? "antes" : i > k ? "despues" : "actual"));
+    if (halo) halo.style.color = `var(--${datos[k]!.color})`;
   };
-  const urls: string[] = [];
-  let lienzos: HTMLCanvasElement[] = [];
 
-  const ampliar = (i: number) => {
-    const k = mod(i, datos.length);
-    if (!urls[k]) return;
-    imgGrande.src = urls[k]!;
-    imgGrande.alt = datos[k]!.alt;
-    dialogo.showModal();
+  // Diálogo ampliado: la pantalla corre su bucle mientras está abierto
+  let tDialogo = 0;
+  let kDialogo = 0;
+  const ctxGrande = lienzoGrande.getContext("2d")!;
+  const animaDialogo = (_: number, dt: number) => {
+    tDialogo = (tDialogo + dt / 1000 / DURACION) % 1;
+    dibujos[kDialogo]!(ctxGrande, tDialogo);
   };
+  const ampliar = (i: number) => {
+    kDialogo = mod(i, datos.length);
+    tDialogo = 0;
+    lienzoGrande.setAttribute("aria-label", datos[kDialogo]!.alt);
+    dibujos[kDialogo]!(ctxGrande, QUIETO);
+    dialogo.showModal();
+    if (usarGL) gsap.ticker.add(animaDialogo);
+  };
+  dialogo.addEventListener("close", () => gsap.ticker.remove(animaDialogo));
   dialogo.querySelector("[data-amplia-cerrar]")!.addEventListener("click", () => dialogo.close());
   dialogo.addEventListener("click", (e) => {
     if (e.target === dialogo) dialogo.close(); // clic en el fondo
@@ -118,32 +132,65 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   raiz.querySelectorAll<HTMLButtonElement>("[data-carril-abrir]").forEach((a) =>
     a.addEventListener("click", () => ampliar(Number(a.dataset.carrilAbrir))),
   );
-  // Las pantallas de ejemplo se dibujan en código; sirven al carril nativo, al WebGL y al diálogo.
-  const listas = generarPantallas(datos.map((d) => d.id)).then((ls) => {
-    lienzos = ls;
-    ls.forEach((c, i) => {
-      urls[i] = c.toDataURL("image/png");
-      const hueco = raiz.querySelector<HTMLElement>(`[data-carril-img="${i}"]`);
-      if (hueco) {
-        const img = new Image(1600, 900);
-        img.src = urls[i]!;
-        img.alt = "";
-        img.decoding = "async";
-        hueco.replaceChildren(img);
-      }
-    });
-    raiz.classList.add("carril--listo");
-    return ls;
-  });
-  if (!usarGL || !datos.length) return null;
 
+  // Carril nativo (sin WebGL / sin movimiento): cuadros quietos, dibujados solo cuando se acercan
+  const pintarNativo = () => {
+    datos.forEach((_, i) => {
+      const hueco = raiz.querySelector<HTMLElement>(`[data-carril-img="${i}"]`);
+      if (!hueco || hueco.firstChild) return;
+      const c = document.createElement("canvas");
+      c.width = 960;
+      c.height = 540;
+      dibujos[i]!(c.getContext("2d")!, QUIETO);
+      hueco.append(c);
+    });
+  };
+  if (!usarGL || !datos.length) {
+    const io = new IntersectionObserver(([e]) => {
+      if (e!.isIntersecting) {
+        io.disconnect();
+        pintarNativo();
+      }
+    }, { rootMargin: "100% 0px" });
+    io.observe(raiz);
+    return null;
+  }
+
+  // Estado del movimiento (existe desde ya: el scroll lo puede mover antes de que el WebGL esté listo)
+  let objetivo = 0;
+  let posScroll = 0;
+  let desfase = 0;
+  let arrastrando = false;
+  let armado = false;
+  const fijarDesfase = () => (desfase = objetivo - posScroll);
   const caja = raiz.querySelector<HTMLElement>("[data-carril-gl]")!;
+  caja.hidden = false;
+  raiz.classList.add("carril--gl");
+  marcarAccion(0);
+
+  const armar = () => {
+    if (armado) return;
+    armado = true;
+    if (!armarGL()) {
+      caja.hidden = true;
+      raiz.classList.remove("carril--gl");
+      pintarNativo();
+    }
+  };
+  // se arma cuando la sección está a una pantalla de distancia
+  const ioArmar = new IntersectionObserver(([e]) => {
+    if (e!.isIntersecting) {
+      ioArmar.disconnect();
+      armar();
+    }
+  }, { rootMargin: "120% 0px" });
+  ioArmar.observe(caja);
+
+  function armarGL(): boolean {
   const lienzo = document.createElement("canvas");
   const gl = lienzo.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: true });
-  if (!gl) return null; // sin WebGL: se queda el carril nativo
-  caja.hidden = false;
+  if (!gl) return false;
   caja.append(lienzo);
-  raiz.classList.add("carril--gl");
 
   const sh = (tipo: number, src: string) => {
     const s = gl.createShader(tipo)!;
@@ -156,9 +203,8 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    caja.hidden = true;
-    raiz.classList.remove("carril--gl");
-    return null;
+    lienzo.remove();
+    return false;
   }
   gl.useProgram(prog);
   const m = malla();
@@ -185,40 +231,51 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   gl.clearColor(0, 0, 0, 0);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
-  // Texturas: menta mientras se dibujan las pantallas
-  const texturas = datos.map((_, i) => {
+  // Un lienzo chico por pantalla (cuadro quieto); el del centro se redibuja en su bucle
+  const chico = innerWidth < 700;
+  const TW = chico ? 720 : 1024;
+  const texturas = datos.map(() => {
+    const c = document.createElement("canvas");
+    c.width = TW;
+    c.height = Math.round((TW * 9) / 16);
+    // lienzo en memoria normal (no en GPU): subirlo como textura no obliga a la GPU a "leer de regreso"
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
+    // color de espera (menta) mientras se dibuja su cuadro, una pantalla por cuadro (sin tirones)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([238, 244, 242, 255]));
-    const reg = { t, asp: 16 / 9 };
-    listas.then(() => {
-      const c = lienzos[i]!;
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      reg.asp = c.width / c.height;
-      sucio = true;
-    });
-    return reg;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { t, c, ctx, asp: 16 / 9 };
   });
 
-  // Estado del movimiento
-  let objetivo = 0;
-  let mostrado = 0;
+  const llenar = (i: number) => {
+    if (i >= texturas.length) return;
+    const r = texturas[i]!;
+    dibujos[i]!(r.ctx, QUIETO);
+    subir(r);
+    sucio = true;
+    setTimeout(() => llenar(i + 1), 20);
+  };
+  setTimeout(() => llenar(0), 0);
+
+  let mostrado = objetivo;
   let vel = 0;
   let sucio = true;
-  let ancho = 1;
-  let alto = 1;
   let escala = 1;
   let proy = perspectiva(FOV, 1, 0.1, 100);
+  // bucle de la pantalla del centro
+  let animada = -1;
+  let tBucle = 0;
+  let acumulado = 0;
 
   const medir = () => {
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    ancho = caja.clientWidth;
-    alto = caja.clientHeight;
+    const dpr = Math.min(dprMax(), devicePixelRatio || 1);
+    const ancho = caja.clientWidth;
+    const alto = caja.clientHeight;
+    if (!ancho || !alto) return;
     lienzo.width = Math.round(ancho * dpr);
     lienzo.height = Math.round(alto * dpr);
     gl.viewport(0, 0, lienzo.width, lienzo.height);
@@ -249,50 +306,83 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
       gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
     }
   };
+  const subir = (reg: (typeof texturas)[number]) => {
+    gl.bindTexture(gl.TEXTURE_2D, reg.t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, reg.c);
+  };
 
-  // Bucle: solo mientras está en pantalla
-  let raf = 0;
-  let enPantalla = false;
-  let tAnt = 0;
-  let arrastrando = false;
-  const paso = (t: number) => {
-    const dt = tAnt ? Math.min(64, t - tAnt) : 16;
-    tAnt = t;
+  // Un solo bucle para todo (gsap.ticker), y solo mientras el carril se ve
+  const paso = (_: number, dtMs: number) => {
+    const dt = Math.min(64, dtMs || 16);
     const antes = mostrado;
-    // inercia suave: se acerca al objetivo sin brincos (más bajo el factor = más lento y sedoso)
-    mostrado += (objetivo - mostrado) * (1 - Math.pow(0.92, dt / 16));
+    // inercia suave pero viva: cada giro de rueda se nota enseguida
+    mostrado += (objetivo - mostrado) * (1 - Math.pow(0.84, dt / 16));
     const v = ((mostrado - antes) / dt) * 16;
-    vel += (v * 2.2 - vel) * 0.12;
-    marcarAccion(mod(Math.round(mostrado), datos.length));
-    const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.0005;
-    if (!quieto || sucio) {
-      if (quieto) {
-        mostrado = objetivo;
-        vel = 0;
+    vel += (v * 2.2 - vel) * 0.14;
+    const centro = mod(Math.round(mostrado), datos.length);
+    marcarAccion(centro);
+    // la pantalla del centro corre su mini video (~30 cuadros/s); al cambiar, la anterior vuelve a su cuadro quieto
+    if (centro !== animada) {
+      if (animada >= 0) {
+        const r = texturas[animada]!;
+        dibujos[animada]!(r.ctx, QUIETO);
+        subir(r);
       }
+      animada = centro;
+      tBucle = 0;
+    }
+    tBucle = (tBucle + dt / 1000 / DURACION) % 1;
+    acumulado += dt;
+    if (acumulado >= 33) {
+      acumulado = 0;
+      const r = texturas[animada]!;
+      dibujos[animada]!(r.ctx, tBucle);
+      subir(r);
+      sucio = true;
+    }
+    const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.0005;
+    if (quieto) {
+      mostrado = objetivo;
+      vel = 0;
+    }
+    if (!quieto || sucio) {
       dibujar();
       sucio = false;
     }
-    if (enPantalla) raf = requestAnimationFrame(paso);
   };
   new IntersectionObserver(([e]) => {
-    enPantalla = e!.isIntersecting;
-    cancelAnimationFrame(raf);
-    if (enPantalla) {
-      tAnt = 0;
+    gsap.ticker.remove(paso);
+    if (e!.isIntersecting) {
       sucio = true;
-      raf = requestAnimationFrame(paso);
+      gsap.ticker.add(paso);
     }
   }).observe(caja);
 
+  clicEnPantalla = (clientX: number) => {
+    const r = caja.getBoundingClientRect();
+    const ndc = ((clientX - r.left) / r.width) * 2 - 1;
+    let mejor = Math.round(mostrado);
+    let dist = Infinity;
+    for (let s = Math.floor(mostrado) - 3; s <= Math.floor(mostrado) + 4; s++) {
+      const x = (s - mostrado) * PASO * escala;
+      const z = -0.15 * ((s - mostrado) * PASO) ** 2 * escala - CAM;
+      const sx = (proy[0]! * x) / -z;
+      const d = Math.abs(sx - ndc);
+      if (d < dist) {
+        dist = d;
+        mejor = s;
+      }
+    }
+    return mejor;
+  };
+  return true;
+  }
+
+  let clicEnPantalla = (_x: number) => Math.round(objetivo);
   const actual = () => mod(Math.round(objetivo), datos.length);
   const anunciar = () => {
     vivo.textContent = `${datos[actual()]!.alt}. ${actual() + 1} de ${datos.length}.`;
   };
-  // lo que la persona movió a mano (arrastre, flechas, rueda) se respeta encima de lo que lleva el scroll
-  let posScroll = 0;
-  let desfase = 0;
-  const fijarDesfase = () => (desfase = objetivo - posScroll);
   const asentar = (impulso = 0) => {
     objetivo = Math.round(objetivo + impulso);
     fijarDesfase();
@@ -307,6 +397,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   let ultT = 0;
   let velPuntero = 0;
   caja.addEventListener("pointerdown", (e) => {
+    armar();
     arrastrando = true;
     x0 = ultX = e.clientX;
     ultT = performance.now();
@@ -329,22 +420,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     if (!arrastrando) return;
     arrastrando = false;
     if (movido < 6) {
-      // clic: ¿qué pantalla quedó bajo el puntero?
-      const r = caja.getBoundingClientRect();
-      const ndc = ((e.clientX - r.left) / r.width) * 2 - 1;
-      let mejor = Math.round(mostrado);
-      let dist = Infinity;
-      for (let s = Math.floor(mostrado) - 3; s <= Math.floor(mostrado) + 4; s++) {
-        const x = (s - mostrado) * PASO * escala;
-        const z = -0.15 * ((s - mostrado) * PASO) ** 2 * escala - CAM;
-        const sx = (proy[0]! * x) / -z;
-        const d = Math.abs(sx - ndc);
-        if (d < dist) {
-          dist = d;
-          mejor = s;
-        }
-      }
-      ampliar(mejor);
+      ampliar(clicEnPantalla(e.clientX)); // clic: amplía la pantalla que quedó bajo el puntero
       return;
     }
     // asienta con un poco de inercia
@@ -381,24 +457,16 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     fijarDesfase();
     anunciar();
   });
+  caja.addEventListener("focus", armar);
 
-  let ultimoScroll = 0;
-  marcarAccion(0);
   return {
     total: datos.length,
     seguir(pos: number) {
       // solo si el scroll de verdad se movió (un foco o un refresh no deben borrar lo que la persona eligió)
-      if (Math.abs(pos - posScroll) < 0.002) return;
+      if (Math.abs(pos - posScroll) < 0.0005) return;
       posScroll = pos;
       if (arrastrando) return;
       objetivo = pos + desfase;
-    },
-    // solo cuando el scroll cambia de pantalla: el arrastre y las flechas se respetan entre un cambio y otro
-    irA(slot: number) {
-      if (arrastrando || slot === ultimoScroll) return;
-      ultimoScroll = slot;
-      objetivo = slot;
-      anunciar();
     },
   };
 }

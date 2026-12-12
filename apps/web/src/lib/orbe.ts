@@ -4,8 +4,12 @@
 // - Los ojos se dibujan en el mismo lienzo y tienen expresión: parpadeo, sorpresa (crecen), pensando (se encogen y miran arriba),
 //   feliz (arco ^ ^) y mirar a los lados. En reposo cambian solos, suave; en el video se fijan según la escena.
 // Colores desde los tokens --orbe-1…3 y --orbe-ojos (nada suelto).
+// v5 (rendimiento): corre en el bucle único (gsap.ticker), solo si se ve Y si su escena lo permite; nitidez tope --dpr-max;
+// en móvil usa ~55% de las partículas.
+import gsap from "gsap";
 
 interface Punto { x: number; y: number; z: number; s: number }
+const NIVELES = 4; // niveles de profundidad (transparencia) para dibujar por grupos
 
 export type Expresion = "normal" | "sorpresa" | "pensando" | "feliz" | "lados";
 interface Ojos { abre: number; tam: number; feliz: number; lx: number; ly: number }
@@ -59,7 +63,8 @@ export class Orbe {
   private oy: Float32Array;
   private vx: Float32Array;
   private vy: Float32Array;
-  private raf = 0;
+  private dprMax = 1.5;
+  private grupos: number[][] = Array.from({ length: 3 * NIVELES }, () => []);
   private ang = 0;
   private energia = 0;
   private impulsoMeta = 0;
@@ -92,6 +97,7 @@ export class Orbe {
     const cs = getComputedStyle(lienzo);
     this.colores = [1, 2, 3].map((i) => cs.getPropertyValue(`--orbe-${i}`).trim() || "#01a66e") as [string, string, string];
     this.colorOjos = cs.getPropertyValue("--orbe-ojos").trim() || "#092727";
+    this.dprMax = parseFloat(cs.getPropertyValue("--dpr-max")) || 1.5;
   }
 
   /** Fija una expresión (el video la usa por escena). `fija=false` la muestra y luego regresa al ciclo solo. */
@@ -114,20 +120,16 @@ export class Orbe {
     this.impulsoMeta = Math.min(1, Math.max(this.impulsoMeta, v));
   }
 
+  private paso = () => this.dibujar(performance.now());
   iniciar() {
     if (this.corriendo) return;
     this.corriendo = true;
     this.t0 = performance.now();
-    const paso = (t: number) => {
-      if (!this.corriendo) return;
-      this.dibujar(t);
-      this.raf = requestAnimationFrame(paso);
-    };
-    this.raf = requestAnimationFrame(paso);
+    gsap.ticker.add(this.paso);
   }
   detener() {
     this.corriendo = false;
-    cancelAnimationFrame(this.raf);
+    gsap.ticker.remove(this.paso);
   }
   /** Un cuadro quieto (reduced motion) */
   quieto() {
@@ -157,7 +159,7 @@ export class Orbe {
   private dibujar(t: number, quieto = false) {
     const c = this.lienzo;
     const ctx = this.ctx;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(this.dprMax, devicePixelRatio || 1);
     const w = c.clientWidth;
     const h = c.clientHeight;
     if (!w || !h) return;
@@ -245,12 +247,25 @@ export class Orbe {
       px = cx + x * k + this.ox[i]!;
       py = cy + y * k + this.oy[i]!;
       const prof = (z + 1) / 2;
-      ctx.globalAlpha = 0.18 + prof * 0.82;
-      ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
       const r = (R / 160) * (0.9 + prof * 1.7 + this.energia * 1.2);
+      // se agrupan por color y profundidad: 12 rellenos por cuadro en vez de uno por partícula
+      const g = (p.y < -0.25 ? 0 : p.y < 0.35 ? 1 : 2) * NIVELES + Math.min(NIVELES - 1, Math.floor(prof * NIVELES));
+      const b = this.grupos[g]!;
+      b.push(px, py, r);
+    }
+    const cols = [c1, c2, c3];
+    for (let g = 0; g < this.grupos.length; g++) {
+      const b = this.grupos[g]!;
+      if (!b.length) continue;
+      ctx.globalAlpha = 0.18 + ((g % NIVELES) + 0.5) / NIVELES * 0.82;
+      ctx.fillStyle = cols[Math.floor(g / NIVELES)]!;
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
+      for (let j = 0; j < b.length; j += 3) {
+        ctx.moveTo(b[j]! + b[j + 2]!, b[j + 1]!);
+        ctx.arc(b[j]!, b[j + 1]!, b[j + 2]!, 0, Math.PI * 2);
+      }
       ctx.fill();
+      b.length = 0;
     }
     ctx.globalAlpha = 1;
     this.dibujarOjos(ctx, cx, cy, S, tt, s);
@@ -311,18 +326,36 @@ export class Orbe {
   }
 }
 
+export interface OrbeVivo extends Orbe {
+  /** la escena decide si el orbe se dibuja (p. ej. en el video solo cuando está a la vista) */
+  permitir(v: boolean): void;
+}
+
 /** Conecta un orbe del DOM: [data-orbe] > canvas. Se pausa fuera de pantalla. */
-export function montarOrbe(raiz: HTMLElement, conMov: boolean, n = 900): Orbe | null {
+export function montarOrbe(raiz: HTMLElement, conMov: boolean, n = 900): OrbeVivo | null {
   const lienzo = raiz.querySelector<HTMLCanvasElement>("canvas");
   if (!lienzo || !lienzo.getContext) return null;
-  const orbe = new Orbe(lienzo, n);
+  const cuantas = innerWidth < 700 ? Math.round(n * 0.55) : n;
+  const orbe = new Orbe(lienzo, cuantas) as OrbeVivo;
   raiz.classList.add("orbe--vivo");
   if (!conMov) {
+    orbe.permitir = () => {};
     orbe.quieto();
     addEventListener("resize", () => orbe.quieto());
     return orbe;
   }
   escucharPuntero();
-  new IntersectionObserver(([e]) => (e!.isIntersecting ? orbe.iniciar() : orbe.detener())).observe(raiz);
+  let visible = false;
+  let permitido = true;
+  const decide = () => (visible && permitido ? orbe.iniciar() : orbe.detener());
+  orbe.permitir = (v: boolean) => {
+    if (v === permitido) return;
+    permitido = v;
+    decide();
+  };
+  new IntersectionObserver(([e]) => {
+    visible = e!.isIntersecting;
+    decide();
+  }).observe(raiz);
   return orbe;
 }

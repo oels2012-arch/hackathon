@@ -1,18 +1,22 @@
 ---
 // Ícono de línea (Lucide, MIT) inline. Trazo fino constante a cualquier tamaño (ver .ico en base.css).
+// `dibujo`: cada trazo lleva pathLength="1" para dibujarse con el scroll (stroke-dashoffset 1 → 0);
+// esos íconos usan trazo en unidades del dibujo (engorda con el tamaño: protagonistas grandes).
 import { iconos } from "../iconos";
 interface Props {
   nombre: string;
   color?: string;
   class?: string;
   titulo?: string;
+  dibujo?: boolean;
   [k: string]: unknown;
 }
-const { nombre, color, class: clase = "", titulo, ...resto } = Astro.props;
-const html = iconos[nombre] ?? "";
+const { nombre, color, class: clase = "", titulo, dibujo = false, ...resto } = Astro.props;
+let html = iconos[nombre] ?? "";
+if (dibujo) html = html.replace(/<(path|rect|circle|line|polyline|ellipse)\b/g, '<$1 pathLength="1" data-trazo');
 ---
 <svg
-  class:list={["ico", color && `c-${color}`, clase]}
+  class:list={["ico", dibujo && "ico--dibujo", color && `c-${color}`, clase]}
   xmlns="http://www.w3.org/2000/svg"
   viewBox="0 0 24 24"
   fill="none"
