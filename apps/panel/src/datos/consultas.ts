@@ -463,3 +463,137 @@ export function clientesNuevos(d: Datos, desde: Date, ahora: Date): string[] {
   for (const c of d.citas) if (c.estado === 'atendida' && c.fin <= ahora && !esDePaso(c.cliente_id) && !primera.has(c.cliente_id)) primera.set(c.cliente_id, c.inicio);
   return [...primera.entries()].filter(([, f]) => f >= desde).map(([id]) => nombreDe(d.clientes, id));
 }
+
+// ── T-050 · Finanzas: gastos, utilidad, margen y punto de equilibrio ─────────────────────────────────────────
+/** Periodos de finanzas: los de siempre + los últimos 30 días ("¿cómo va el negocio en el último mes?"). */
+export type PeriodoFin = Periodo | 'ultimos_30';
+
+export function rangoFin(periodo: PeriodoFin, ahora: Date): Rango {
+  if (periodo !== 'ultimos_30') return rangoPeriodo(periodo, ahora);
+  const desde = sumarDias(inicioDelDia(ahora), -29);
+  return { desde, hasta: ahora, desdeAnt: sumarDias(desde, -30), hastaAnt: desde };
+}
+
+export interface RubroGasto { rubro: string; categoria: 'fijo' | 'operacion'; monto: number; variable: boolean; detalle?: string }
+
+/** Gastos entre dos fechas, juntos por rubro (de mayor a menor). Comisiones y terminal salen de lo cobrado. */
+export function gastosEntre(d: Datos, desde: Date, hasta: Date): RubroGasto[] {
+  const f = d.finanzas;
+  if (!f) return [];
+  const porRubro = new Map<string, RubroGasto>();
+  const sumar = (g: Omit<RubroGasto, 'monto'>, monto: number) => {
+    const x = porRubro.get(g.rubro) ?? { ...g, monto: 0 };
+    x.monto += monto;
+    porRubro.set(g.rubro, x);
+  };
+  const cs = cobradas(d, desde, hasta);
+  const conComision = new Set(d.personas.filter((p) => f.comision.personas.includes(p.nombre)).map((p) => p.id));
+  const comision = Math.round((suma(d, cs.filter((c) => conComision.has(c.persona_id))) * f.comision.pct) / 100) * 100;
+  if (comision) sumar({ rubro: f.comision.rubro, categoria: 'fijo', variable: true, detalle: `${Math.round(f.comision.pct * 100)} % de lo que cobran ${f.comision.personas.join(' y ')}` }, comision);
+  for (const g of f.gastos) {
+    if (g.fecha >= desde && g.fecha <= hasta) sumar({ rubro: g.rubro, categoria: g.categoria, variable: !!g.variable, ...(g.detalle ? { detalle: g.detalle } : {}) }, g.monto_centavos);
+  }
+  const terminal = Math.round((suma(d, cs) * f.terminal.tarjeta * f.terminal.pct) / 100) * 100;
+  if (terminal) sumar({ rubro: f.terminal.rubro, categoria: 'operacion', variable: true, detalle: `${(f.terminal.pct * 100).toLocaleString('es-MX')} % de lo cobrado con tarjeta` }, terminal);
+  return [...porRubro.values()].sort((a, b) => b.monto - a.monto);
+}
+
+/** Margen en % con un decimal (null si no hubo ventas). */
+const margenDe = (v: number, utilidad: number) => (v > 0 ? Math.round((utilidad / v) * 1000) / 10 : null);
+
+export interface Finanzas {
+  periodo: PeriodoFin;
+  ventas: number;
+  gastos: number;
+  fijos: number;
+  operacion: number;
+  utilidad: number;
+  /** % (un decimal); null si no hubo ventas. */
+  margen: number | null;
+  por_rubro: RubroGasto[];
+  mas_alto?: RubroGasto;
+  anterior: { ventas: number; gastos: number; utilidad: number; margen: number | null };
+  tendencia: 'sube' | 'baja' | 'igual';
+}
+
+export function finanzas(d: Datos, periodo: PeriodoFin, ahora: Date): Finanzas {
+  const r = rangoFin(periodo, ahora);
+  const por_rubro = gastosEntre(d, r.desde, r.hasta);
+  const v = suma(d, cobradas(d, r.desde, r.hasta));
+  const gastos = por_rubro.reduce((s, g) => s + g.monto, 0);
+  const fijos = por_rubro.filter((g) => g.categoria === 'fijo').reduce((s, g) => s + g.monto, 0);
+  const vAnt = suma(d, cobradas(d, r.desdeAnt, r.hastaAnt));
+  const gAnt = gastosEntre(d, r.desdeAnt, r.hastaAnt).reduce((s, g) => s + g.monto, 0);
+  const utilidad = v - gastos;
+  const uAnt = vAnt - gAnt;
+  const umbral = Math.max(Math.abs(uAnt) * 0.03, 50000);
+  return {
+    periodo, ventas: v, gastos, fijos, operacion: gastos - fijos, utilidad, margen: margenDe(v, utilidad), por_rubro, ...(por_rubro[0] ? { mas_alto: por_rubro[0] } : {}),
+    anterior: { ventas: vAnt, gastos: gAnt, utilidad: uAnt, margen: margenDe(vAnt, uAnt) },
+    tendencia: utilidad - uAnt > umbral ? 'sube' : uAnt - utilidad > umbral ? 'baja' : 'igual',
+  };
+}
+
+/**
+ * Punto de equilibrio (al mes): cuánto hay que vender para cubrir los gastos. Sale del último mes completo:
+ * gastos que no se mueven con las ventas ÷ (1 − lo que se llevan los gastos que sí se mueven por cada peso vendido).
+ */
+export function puntoEquilibrio(d: Datos, ahora: Date): { mensual: number; servicios: number; llevas_mes: number; falta: number; alcanzado: boolean } {
+  const base = finanzas(d, 'mes_pasado', ahora);
+  const fijosPuros = base.por_rubro.filter((g) => !g.variable).reduce((s, g) => s + g.monto, 0);
+  const variables = base.gastos - fijosPuros;
+  const contribucion = base.ventas > 0 ? 1 - variables / base.ventas : 0;
+  const mensual = contribucion > 0 ? Math.round(fijosPuros / contribucion / 100) * 100 : 0;
+  const tk = ticketPromedio(d, 'mes_pasado', ahora).promedio || 1;
+  const llevas_mes = ventas(d, 'mes', ahora).total;
+  return { mensual, servicios: Math.ceil(mensual / tk), llevas_mes, falta: Math.max(0, mensual - llevas_mes), alcanzado: llevas_mes >= mensual };
+}
+
+/** Lo que se dijo ("luz", "la renta", "cuánto le pago al equipo") → el rubro. */
+const SINONIMOS_RUBRO: [RegExp, RegExp][] = [
+  [/\b(?:luz|cfe|electricidad|energia)\b/, /^luz/],
+  [/\brenta\b|\balquiler\b/, /^renta/],
+  [/\bagua\b/, /^agua/],
+  [/\bgas\b|\bboiler\b/, /^gas/],
+  [/\binternet\b|\btelefono\b|\bwifi\b/, /^internet/],
+  [/\bcontador\b|\bcontabilidad\b/, /^contador/],
+  [/\bsoftware\b|\bsuscripcion|\byakedo\b|\bapps?\b|\bsistema\b/, /^software/],
+  [/\binsumos?\b|\bnavajas?\b|\bcera\b|\bshampoo\b|\btoallas?\b|\bmaterial\b|\besmaltes?\b/, /^insumos/],
+  [/\blimpieza\b|\bcloro\b/, /^limpieza/],
+  [/\bmantenimiento\b|\bmaquinas?\b|\bcuchillas?\b|\breparacion/, /^mantenimiento/],
+  [/\bpublicidad\b|\banuncios?\b|\bredes\b|\bfacebook\b|\binstagram\b|\bmarketing\b/, /^publicidad/],
+  [/\bimss\b|\bseguro social\b|\bcuotas\b/, /^imss/],
+  [/\bterminal\b|\btarjeta\b|\bbanco\b/, /^comision de la terminal/],
+  [/\bcomision(?:es)?\b|\bsueldos?\b|\bnomina\b|\bequipo\b|\b(?:le|les) pago\b/, /^comisiones/],
+];
+export function rubroPorNombre(d: Datos, dicho?: string): string | undefined {
+  if (!dicho?.trim() || !d.finanzas) return undefined;
+  const t = sinAcentos(dicho);
+  const rubros = [...new Set([...d.finanzas.gastos.map((g) => g.rubro), d.finanzas.comision.rubro, d.finanzas.terminal.rubro])];
+  // Palabra completa: "gasté" no es "Gas".
+  const directo = rubros.find((r) => sinAcentos(r) === t || ` ${t.replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${sinAcentos(r).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `));
+  if (directo) return directo;
+  for (const [dice, rubro] of SINONIMOS_RUBRO) {
+    if (!dice.test(t)) continue;
+    const r = rubros.find((x) => rubro.test(sinAcentos(x)));
+    if (r) return r;
+  }
+  // "¿Cuánto les pago a mis (personas del giro)?" → comisiones.
+  const v = d.negocio.vocabulario;
+  if (new RegExp(`\\b(?:${sinAcentos(v.personas)}|${sinAcentos(v.persona)})\\b`).test(t)) return d.finanzas.comision.rubro;
+  return undefined;
+}
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** Mes por mes (los últimos `n`, el actual al final): ventas, gastos, utilidad y margen. */
+export function finanzasPorMes(d: Datos, ahora: Date, n = 4): { etiqueta: string; ventas: number; gastos: number; utilidad: number; margen: number | null; actual: boolean }[] {
+  const out: { etiqueta: string; ventas: number; gastos: number; utilidad: number; margen: number | null; actual: boolean }[] = [];
+  for (let k = n - 1; k >= 0; k--) {
+    const desde = new Date(ahora.getFullYear(), ahora.getMonth() - k, 1);
+    const hasta = k === 0 ? ahora : new Date(ahora.getFullYear(), ahora.getMonth() - k + 1, 1);
+    const v = suma(d, cobradas(d, desde, hasta));
+    const g = gastosEntre(d, desde, hasta).reduce((s, x) => s + x.monto, 0);
+    out.push({ etiqueta: MESES_CORTOS[desde.getMonth()]!, ventas: v, gastos: g, utilidad: v - g, margen: margenDe(v, v - g), actual: k === 0 });
+  }
+  return out;
+}

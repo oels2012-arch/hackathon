@@ -41,10 +41,27 @@ export interface Datos {
   turnos?: Record<string, [number, number]>;
   /** Dirección y teléfono del local (para "¿dónde estamos?"). */
   local?: { direccion: string; telefono: string };
+  /** T-050 · Gastos del negocio (lo pagado) y cómo se calculan los que dependen de las ventas. */
+  finanzas?: FinanzasEj;
 }
 export interface LugarEj { id: string; nombre: string; persona: string; x: number; y: number }
 
-interface Plantilla extends Omit<Datos, 'citas' | 'espera' | 'ofertas' | 'nuevos'> {
+/** Fijos = se pagan aunque no venga nadie (renta, sueldos/comisiones, IMSS…); operación = lo del día a día (luz, insumos…). */
+export type CategoriaGasto = 'fijo' | 'operacion';
+export interface GastoEj { id: string; fecha: Date; rubro: string; categoria: CategoriaGasto; monto_centavos: number; detalle?: string; /** Sube o baja con las ventas (insumos). */ variable?: boolean }
+export interface FinanzasEj {
+  /** Comisión de cada persona sobre lo que cobra (0.45 = 45 %). El dueño no cobra comisión. */
+  comision: { pct: number; personas: string[]; rubro: string };
+  /** Terminal de cobro: % que cobra el banco sobre lo pagado con tarjeta (`tarjeta` = parte de las ventas con tarjeta). */
+  terminal: { pct: number; tarjeta: number; rubro: string };
+  gastos: GastoEj[];
+}
+/** Regla para generar un gasto: cada mes (día del mes), cada semana (día de la semana, 1 = lunes) o cada quincena (días 1 y 16). */
+interface ReglaGasto { rubro: string; categoria: CategoriaGasto; monto: number; varia: number; cada: 'mes' | 'semana' | 'quincena'; dia: number; detalle?: string; variable?: boolean }
+interface PlantillaFinanzas { comision: FinanzasEj['comision']; terminal: FinanzasEj['terminal']; reglas: ReglaGasto[] }
+
+interface Plantilla extends Omit<Datos, 'citas' | 'espera' | 'ofertas' | 'nuevos' | 'finanzas'> {
+  finanzas?: PlantillaFinanzas;
   /** Hueco que se libera hoy y la persona de la lista de espera que puede tomarlo. */
   cancelacionHoy: { persona: string; hora: number; servicio: string; quienCancela: string; quienLlena: string };
   espera: { cliente: string; servicio: string; diasAtras: number; preferencia: string | null }[];
@@ -182,6 +199,26 @@ const BARBERIA: Plantilla = {
   turnos: { Beto: [10, 20], Toño: [11, 19], Memo: [12, 20] },
   local: { direccion: 'Av. Juárez 214, Centro', telefono: '55 1234 5678' },
   dePaso: 7,
+  // T-050 · Gastos de una barbería de 3 sillas en México (pesos de 2026, en centavos). Ventas ~$70–80 mil al mes:
+  // comisiones 45 % de lo que cobran Toño y Memo (Beto es el dueño), terminal 3.5 % del 60 % que pagan con tarjeta.
+  finanzas: {
+    comision: { pct: 0.45, personas: ['Toño', 'Memo'], rubro: 'Comisiones de los barberos' },
+    terminal: { pct: 0.035, tarjeta: 0.6, rubro: 'Comisión de la terminal' },
+    reglas: [
+      { rubro: 'Renta del local', categoria: 'fijo', monto: 1200000, varia: 0, cada: 'mes', dia: 1 },
+      { rubro: 'IMSS y cuotas', categoria: 'fijo', monto: 325000, varia: 0.03, cada: 'mes', dia: 17, detalle: 'Seguro de Toño y Memo' },
+      { rubro: 'Contador', categoria: 'fijo', monto: 180000, varia: 0, cada: 'mes', dia: 10 },
+      { rubro: 'Software y suscripciones', categoria: 'fijo', monto: 102700, varia: 0, cada: 'mes', dia: 1, detalle: 'YAKéDO $499, música $129, diseño $399' },
+      { rubro: 'Internet y teléfono', categoria: 'fijo', monto: 64900, varia: 0, cada: 'mes', dia: 5 },
+      { rubro: 'Luz (CFE)', categoria: 'operacion', monto: 145000, varia: 0.12, cada: 'mes', dia: 8 },
+      { rubro: 'Agua', categoria: 'operacion', monto: 38000, varia: 0.1, cada: 'mes', dia: 14 },
+      { rubro: 'Gas', categoria: 'operacion', monto: 52000, varia: 0.15, cada: 'mes', dia: 20, detalle: 'Boiler para toallas calientes' },
+      { rubro: 'Insumos', categoria: 'operacion', monto: 68000, varia: 0.25, cada: 'semana', dia: 1, variable: true, detalle: 'Navajas, cera, shampoo, talco y toallas' },
+      { rubro: 'Limpieza', categoria: 'operacion', monto: 32000, varia: 0.2, cada: 'quincena', dia: 1, detalle: 'Cloro, desinfectante y bolsas' },
+      { rubro: 'Mantenimiento', categoria: 'operacion', monto: 90000, varia: 0.5, cada: 'mes', dia: 24, detalle: 'Afilado y cuchillas de máquinas, ajuste de sillas' },
+      { rubro: 'Publicidad en redes', categoria: 'operacion', monto: 150000, varia: 0, cada: 'mes', dia: 3, detalle: 'Anuncios en Instagram y Facebook' },
+    ],
+  },
 };
 
 const UNAS: Plantilla = {
@@ -211,6 +248,17 @@ const UNAS: Plantilla = {
   ],
   turnos: { Lupita: [11, 19], Karla: [12, 19] },
   dePaso: 1,
+  finanzas: {
+    comision: { pct: 0.4, personas: ['Karla'], rubro: 'Comisiones' },
+    terminal: { pct: 0.035, tarjeta: 0.5, rubro: 'Comisión de la terminal' },
+    reglas: [
+      { rubro: 'Renta del local', categoria: 'fijo', monto: 650000, varia: 0, cada: 'mes', dia: 1 },
+      { rubro: 'Software y suscripciones', categoria: 'fijo', monto: 49900, varia: 0, cada: 'mes', dia: 1, detalle: 'YAKéDO' },
+      { rubro: 'Internet y teléfono', categoria: 'fijo', monto: 49900, varia: 0, cada: 'mes', dia: 5 },
+      { rubro: 'Luz (CFE)', categoria: 'operacion', monto: 70000, varia: 0.12, cada: 'mes', dia: 8 },
+      { rubro: 'Insumos', categoria: 'operacion', monto: 90000, varia: 0.25, cada: 'semana', dia: 2, variable: true, detalle: 'Esmaltes, acrílico, limas' },
+    ],
+  },
 };
 
 export const NEGOCIOS_EJEMPLO = { 'el-guero-barberia': BARBERIA, 'unas-lupita': UNAS } as const;
@@ -401,8 +449,40 @@ export function crearDatos(slug: SlugEjemplo = 'el-guero-barberia', ahora: Date 
   const hace7 = sumarDias(hoy, -6);
   const nuevos = p.clientes.filter((c) => { const f = primera.get(c.id); return f && f >= hace7 && f <= ahora; }).map((c) => c.nombre);
 
-  const { cancelacionHoy: _c, espera: _e, dePaso: _p, ...base } = p;
-  return { ...base, clientes: p.clientes.map((c) => ({ ...c })), citas, espera, ofertas, nuevos, notas: { ...(p.notas ?? {}) } };
+  const { cancelacionHoy: _c, espera: _e, dePaso: _p, finanzas: fin, ...base } = p;
+  return {
+    ...base, clientes: p.clientes.map((c) => ({ ...c })), citas, espera, ofertas, nuevos, notas: { ...(p.notas ?? {}) },
+    ...(fin ? { finanzas: { comision: { ...fin.comision }, terminal: { ...fin.terminal }, gastos: crearGastos(fin.reglas, hoy, ahora) } } : {}),
+  };
+}
+
+/**
+ * T-050 · Lo que se pagó desde el primer mes con historia hasta hoy (nada en el futuro). Fijo por mes del calendario:
+ * el recibo de luz de noviembre es el mismo hoy y mañana (la variación sale del mes, no del día).
+ */
+function crearGastos(reglas: ReglaGasto[], hoy: Date, ahora: Date): GastoEj[] {
+  const inicio = sumarDias(hoy, -DIAS_HISTORIA);
+  const out: GastoEj[] = [];
+  const meter = (r: ReglaGasto, k: number, fecha: Date, llave: number) => {
+    if (fecha > ahora || fecha < new Date(inicio.getFullYear(), inicio.getMonth(), 1)) return;
+    const monto = Math.round((r.monto * (1 + (h(llave, k, 31) - 0.5) * 2 * r.varia)) / 100) * 100;
+    out.push({ id: `g${out.length + 1}`, fecha, rubro: r.rubro, categoria: r.categoria, monto_centavos: monto, ...(r.detalle ? { detalle: r.detalle } : {}), ...(r.variable ? { variable: true } : {}) });
+  };
+  for (let m = new Date(inicio.getFullYear(), inicio.getMonth(), 1); m <= ahora; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    const llaveMes = m.getFullYear() * 12 + m.getMonth();
+    const finMes = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    reglas.forEach((r, k) => {
+      if (r.cada === 'mes') meter(r, k, new Date(m.getFullYear(), m.getMonth(), Math.min(r.dia, finMes), 9), llaveMes);
+      if (r.cada === 'quincena') for (const dd of [r.dia, r.dia + 15]) meter(r, k, new Date(m.getFullYear(), m.getMonth(), Math.min(dd, finMes), 9), llaveMes * 2 + (dd > 15 ? 1 : 0));
+      if (r.cada === 'semana') {
+        for (let dd = 1; dd <= finMes; dd++) {
+          const f = new Date(m.getFullYear(), m.getMonth(), dd, 9);
+          if (f.getDay() === r.dia % 7) meter(r, k, f, numDia(f));
+        }
+      }
+    });
+  }
+  return out.sort((a, b) => a.fecha.getTime() - b.fecha.getTime());
 }
 
 /** Ventas sin cita (cliente de paso): cuentan en ventas y en la agenda, pero no son un cliente de la lista. */

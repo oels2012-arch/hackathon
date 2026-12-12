@@ -6,9 +6,11 @@
  * T-044: más consultas (ayer y días concretos, servicios y precios, equipo, horario, un cliente por nombre,
  * ticket promedio, mejor día, lo más vendido, próximas citas, ocupación, clientes nuevos, resumen) y
  * `datos_negocio`: el respaldo con el resumen del negocio para lo que no encaje (así nunca dice "no puedo").
+ * T-050: finanzas (gastos, margen, utilidad, resumen del negocio, punto de equilibrio) y "los últimos 30 días".
  * La definición que ve ElevenLabs (nombres, enums y descripciones) está en `DEFINICION_RESPONDER` / `DEFINICION_DATOS_NEGOCIO`.
  */
 import type { Datos } from '../datos/ejemplo';
+import { rubroPorNombre, type PeriodoFin } from '../datos/consultas';
 import type { Periodo, RespuestaCompleta } from '../datos/esquemas';
 import { fechaDiaSemana, normalizar, responder, resumenNegocio, type Intencion } from '../orbe/catalogo';
 import { dinero, numero } from '../palabras';
@@ -17,14 +19,17 @@ export const CONSULTAS_ASISTENTE = [
   'ventas', 'citas', 'huecos', 'cancelaciones', 'clientes_frecuentes', 'no_han_vuelto', 'lista_espera',
   'servicios', 'equipo', 'horario', 'cliente', 'ticket_promedio', 'mejor_dia', 'servicio_mas_vendido',
   'proximas_citas', 'ocupacion', 'clientes_nuevos', 'resumen',
+  'gastos', 'margen', 'utilidad', 'resumen_negocio', 'punto_equilibrio',
 ] as const;
 export type ConsultaAsistente = (typeof CONSULTAS_ASISTENTE)[number];
 export const PERIODOS_ASISTENTE: Periodo[] = ['hoy', 'ayer', 'semana', 'semana_pasada', 'mes', 'mes_pasado'];
+/** T-050 · En finanzas también "los últimos 30 días" ("¿cómo va el negocio en el último mes?"). */
+export const PERIODOS_FIN: PeriodoFin[] = [...PERIODOS_ASISTENTE, 'ultimos_30'];
 export const DIAS_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'] as const;
 
 export interface ParamsResponder {
   consulta: ConsultaAsistente;
-  periodo?: Periodo;
+  periodo?: PeriodoFin;
   agrupar_por?: 'total' | 'persona' | 'servicio' | 'dia';
   /** Días desde hoy: 0 hoy, 1 mañana, -1 ayer (de -60 a 14). */
   dia?: number;
@@ -35,6 +40,8 @@ export interface ParamsResponder {
   persona?: string;
   cliente?: string;
   servicio?: string;
+  /** T-050 · Solo `gastos`: un gasto en particular ("luz", "renta", "insumos"). */
+  gasto?: string;
 }
 
 export function personaPorNombre(d: Datos, nombre?: string): string | undefined {
@@ -44,7 +51,9 @@ export function personaPorNombre(d: Datos, nombre?: string): string | undefined 
 }
 
 const iso = (f: Date) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
-const periodoValido = (p?: string): Periodo | undefined => (PERIODOS_ASISTENTE as string[]).includes(p ?? '') ? (p as Periodo) : undefined;
+// "Los últimos 30 días" en una consulta que no es de finanzas = el mes.
+const periodoValido = (p?: string): Periodo | undefined => p === 'ultimos_30' ? 'mes' : (PERIODOS_ASISTENTE as string[]).includes(p ?? '') ? (p as Periodo) : undefined;
+const periodoFinValido = (p?: string): PeriodoFin | undefined => (PERIODOS_FIN as string[]).includes(p ?? '') ? (p as PeriodoFin) : undefined;
 
 /** El día pedido: fecha > día de la semana > días desde hoy > periodo "ayer"/"hoy". */
 function cuandoDe(p: ParamsResponder, ahora: Date, pasado: boolean): { dia?: number; fecha?: string } {
@@ -94,6 +103,14 @@ export function intencionDe(p: ParamsResponder, d: Datos, ahora = new Date()): I
     case 'ocupacion': return { consulta: 'ocupacion', periodo: periodo === 'ayer' ? 'semana' : periodo ?? 'semana' };
     case 'clientes_nuevos': return { consulta: 'clientes_nuevos', periodo: periodo ?? 'semana' };
     case 'resumen': return { consulta: 'resumen' };
+    case 'gastos': {
+      const rubro = rubroPorNombre(d, p.gasto);
+      return { consulta: 'gastos', periodo_fin: periodoFinValido(p.periodo) ?? 'mes', ...(rubro ? { rubro } : {}) };
+    }
+    case 'margen': return { consulta: 'margen', periodo_fin: periodoFinValido(p.periodo) ?? 'mes' };
+    case 'utilidad': return { consulta: 'utilidad', periodo_fin: periodoFinValido(p.periodo) ?? 'mes' };
+    case 'resumen_negocio': return { consulta: 'resumen_negocio', periodo_fin: periodoFinValido(p.periodo) ?? 'ultimos_30' };
+    case 'punto_equilibrio': return { consulta: 'equilibrio' };
     default: return { consulta: 'resumen' };
   }
 }
@@ -104,7 +121,7 @@ export function intencionDe(p: ParamsResponder, d: Datos, ahora = new Date()): I
  */
 export function resumenParaVoz(r: RespuestaCompleta): string {
   const base = { titulo: r.titulo, frase: r.frase, ...(r.voz ? { datos: r.voz } : {}) };
-  const fmt = (v: number, unidad: string, moneda?: string) => (unidad === 'dinero' ? dinero(v, moneda) : numero(v));
+  const fmt = (v: number, unidad: string, moneda?: string) => (unidad === 'dinero' ? dinero(v, moneda) : unidad === 'porcentaje' ? `${numero(v)}%` : numero(v));
   if (r.sugeridas) return JSON.stringify({ ...base, nota: 'No encontré eso. Usa datos_negocio o sugiere una de estas.', sugeridas: r.sugeridas });
   if (r.tipo === 'cifra') {
     const { valor, unidad, moneda, comparacion } = r.datos;
@@ -137,7 +154,8 @@ export const DESCRIPCION_RESPONDER =
   'Arma en la pantalla la respuesta a una pregunta del dueño (cifra, gráfica o tabla) con datos reales del negocio y regresa un resumen ' +
   'con las cifras YA en pesos para decirlas en voz alta. Úsala para CUALQUIER pregunta del negocio: ventas (hoy, ayer, un día, semana, mes), ' +
   'citas, huecos, cancelaciones, clientes, un cliente por nombre, servicios y precios, equipo, horario, ticket promedio, mejor día, ' +
-  'lo más vendido, próximas citas, ocupación, clientes nuevos o un resumen.';
+  'lo más vendido, próximas citas, ocupación, clientes nuevos o un resumen; y FINANZAS: gastos (todos o uno: luz, renta, insumos…), ' +
+  'margen neto, utilidad (lo que queda después de gastos), cómo va el negocio (ventas, gastos, utilidad, margen y tendencia) y punto de equilibrio.';
 
 export const DEFINICION_RESPONDER = {
   type: 'object',
@@ -149,12 +167,15 @@ export const DEFINICION_RESPONDER = {
       'lista_espera; servicios = servicios y precios ("¿cuánto cuesta…?"); equipo = quién trabaja y cuánto vendió cada uno; horario = días y horas; ' +
       'cliente = todo de un cliente por su nombre (última visita, cuántas veces, favorito); ticket_promedio = cuánto deja cada cliente en promedio; ' +
       'mejor_dia = día más fuerte o más flojo; servicio_mas_vendido; proximas_citas = las siguientes citas (de alguien del equipo o de todos); ' +
-      'ocupacion = qué tan llena está la agenda de cada quien; clientes_nuevos; resumen = panorama del negocio.',
+      'ocupacion = qué tan llena está la agenda de cada quien; clientes_nuevos; resumen = panorama del día (citas, ventas, lista de espera); ' +
+      'gastos = cuánto se gastó (por rubro, o uno con el parámetro gasto); margen = margen neto en %; utilidad = lo que queda después de gastos (ganancia); ' +
+      'resumen_negocio = "¿cómo va el negocio?": ventas, gastos, utilidad, margen y tendencia; punto_equilibrio = cuánto hay que vender al mes para cubrir gastos.',
       { enum: [...CONSULTAS_ASISTENTE] }),
     periodo: prop('string',
-      "Periodo para ventas, cancelaciones, ticket_promedio, mejor_dia, servicio_mas_vendido, ocupacion o clientes_nuevos. 'ayer' = solo el día de ayer. " +
-      "Si no dice: ventas = hoy ('cómo nos fue' = semana); ticket y lo más vendido = mes.",
-      { enum: PERIODOS_ASISTENTE }),
+      "Periodo para ventas, cancelaciones, ticket_promedio, mejor_dia, servicio_mas_vendido, ocupacion, clientes_nuevos, gastos, margen, utilidad o resumen_negocio. " +
+      "'ayer' = solo el día de ayer. 'ultimos_30' = los últimos 30 días ('el último mes'), solo para finanzas. " +
+      "Si no dice: ventas = hoy ('cómo nos fue' = semana); ticket, lo más vendido, gastos, margen y utilidad = mes; resumen_negocio = ultimos_30.",
+      { enum: PERIODOS_FIN }),
     agrupar_por: prop('string', "Solo ventas de un periodo: total, o repartido por persona del equipo, por servicio o día por día. 'cómo nos fue' = persona.", { enum: ['total', 'persona', 'servicio', 'dia'] }),
     dia: prop('integer', 'Un día contado desde hoy: 0 = hoy, 1 = mañana, -1 = ayer, -2 = antier. Sirve para ventas, citas, huecos y cancelaciones.'),
     dia_semana: prop('string', "Un día de la semana sin acento ('viernes'). Para ventas o cancelaciones es el más reciente que ya pasó; para citas y huecos, el próximo.", { enum: [...DIAS_SEMANA] }),
@@ -162,10 +183,12 @@ export const DEFINICION_RESPONDER = {
     persona: prop('string', 'Nombre de la persona del equipo si pregunta por alguien en particular; vacío si no.'),
     cliente: prop('string', "Solo consulta 'cliente': el nombre del cliente tal como lo dijo el dueño."),
     servicio: prop('string', "Solo consulta 'servicios': el servicio por el que pregunta tal como lo dijo; vacío para la lista completa."),
+    gasto: prop('string', "Solo consulta 'gastos': el gasto por el que pregunta tal como lo dijo ('luz', 'renta', 'agua', 'gas', 'insumos', 'publicidad', 'comisiones', 'contador', 'internet', 'terminal'); vacío para todos."),
   },
 } as const;
 
 export const DESCRIPCION_DATOS_NEGOCIO =
   'Respaldo: regresa un resumen compacto del negocio (servicios y precios, equipo y horarios, dirección, ventas de hoy/ayer/semana/mes, ' +
-  'ticket promedio, quién vendió más, día más fuerte, cliente más fiel, cancelaciones, lista de espera). No cambia la pantalla. ' +
+  'ticket promedio, quién vendió más, día más fuerte, cliente más fiel, cancelaciones, lista de espera, y FINANZAS: gastos por rubro de este mes y del pasado, ' +
+  'utilidad, margen neto, mes por mes y punto de equilibrio). No cambia la pantalla. ' +
   'Úsala cuando la pregunta no encaje en responder_en_pantalla o para completar un dato; nunca digas que no puedes sin antes llamarla.';

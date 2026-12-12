@@ -40,6 +40,9 @@ export const FIJAS = {
   vendiste: 'vendiste', lleva: 'lleva', pesos: 'pesos', tu_mejor_dia_fue: 'Tu mejor día fue',
   quien_mas_vendio_fue: 'Quien más vendió fue', lo_que_mas_se_vende_es: 'Lo que más se vende es', ventas: 'ventas.',
   registre: 'Registré', cuanto_fue: '¿De cuánto fue?',
+  // Finanzas (T-050)
+  de_gastos: 'de gastos', tuviste: 'tuviste', en: 'en', el_gasto_mas_alto_es: 'El gasto más alto es', gastaste: 'gastaste',
+  tu_margen_es: 'Tu margen es de', te_quedan: 'Te quedan', te_quedaron: 'Te quedaron', de_ganancia: 'de ganancia.', vas_abajo: 'Vas abajo por',
   // Equipo
   lleva_su_dia_al: 'lleva su día al', por_ciento: 'por ciento.', la_agenda_mas_llena_es_la_de: 'La agenda más llena es la de',
   no_viene: 'no viene', reviso_sus_citas: 'Reviso sus citas para moverlas.', entra: 'entra', y_sale: 'y sale',
@@ -51,6 +54,7 @@ export const FIJAS = {
   // Periodos
   p_hoy: 'Hoy', p_ayer: 'Ayer', p_semana: 'Esta semana', p_semana_pasada: 'La semana pasada', p_semana_proxima: 'La próxima semana',
   p_fin_de_semana: 'Este fin de semana', p_quincena: 'Esta quincena', p_mes: 'Este mes', p_mes_pasado: 'El mes pasado',
+  p_ultimo_mes: 'En el último mes',
 } as const;
 export type IdFija = keyof typeof FIJAS;
 
@@ -87,6 +91,9 @@ export interface Hechos {
   sale?: Hora | string;
   /** T-044: precio del servicio por el que preguntó (pesos). */
   precio?: number;
+  /** T-050: finanzas del periodo (pesos). `vendido` = ventas, `porcentaje` = margen neto, `top` = el gasto más alto. */
+  gastado?: number;
+  utilidad?: number;
 }
 
 export interface Respuesta { piezas: Pieza[]; texto: string }
@@ -103,7 +110,7 @@ const dinero = (pesos: number): Pieza => ({ t: 'd', pesos: Math.round(pesos) });
 const cuenta = (n: number): Pieza[] => (n === 0 ? [f('ninguna_cita')] : n === 1 ? [f('una_cita')] : [{ t: 'n', n, fem: true }, f('citas')]);
 const PERIODO: Record<Periodo, IdFija> = {
   hoy: 'p_hoy', ayer: 'p_ayer', semana: 'p_semana', semana_pasada: 'p_semana_pasada', semana_proxima: 'p_semana_proxima',
-  fin_de_semana: 'p_fin_de_semana', quincena: 'p_quincena', mes: 'p_mes', mes_pasado: 'p_mes_pasado',
+  fin_de_semana: 'p_fin_de_semana', quincena: 'p_quincena', mes: 'p_mes', mes_pasado: 'p_mes_pasado', ultimo_mes: 'p_ultimo_mes',
 };
 const PASADO = new Set<Periodo>(['ayer', 'semana_pasada', 'mes_pasado']);
 
@@ -180,6 +187,7 @@ function piezasDe(i: Intencion, x: Hechos, v: Vocabulario): Pieza[] {
       if (x.ultimoServicio) return [f('mira'), f('la_ultima_vez'), ...nom(d.cliente), f('se_hizo'), { t: 'v', palabra: x.ultimoServicio }];
       return [f('va'), f('aqui_esta'), ...nom(d.cliente)];
     case 'ventas.dia':
+      if (d.finanzas) return piezasFinanzas(i, x);
       if (x.vendido === undefined) return [f('va'), f('aqui_lo_tienes')];
       return [f('va'), ...(d.dia && !d.periodo ? dia(d.dia) : [f(PERIODO[per])]), f(PASADO.has(per) || d.dia ? 'vendiste' : 'llevas'), dinero(x.vendido),
         ...(x.diaTop ? [f('tu_mejor_dia_fue'), ...dia(x.diaTop)] : [])];
@@ -209,6 +217,32 @@ function piezasDe(i: Intencion, x: Hechos, v: Vocabulario): Pieza[] {
       return [f('va'), f('aqui_configuracion')];
     default:
       return [f('no_entendi')];
+  }
+}
+
+/** T-050 · Gastos, margen, utilidad y "¿cómo va el negocio?" (van en la escena de ventas). */
+function piezasFinanzas(i: Intencion, x: Hechos): Pieza[] {
+  const d = i.datos;
+  const per: Periodo = d.periodo ?? (d.finanzas === 'resumen' ? 'ultimo_mes' : 'mes');
+  const pasado = PASADO.has(per);
+  const P = f(PERIODO[per]);
+  const queda = (u: number): Pieza[] => (u >= 0 ? [f(pasado ? 'te_quedaron' : 'te_quedan'), dinero(u), f('de_ganancia')] : [f('vas_abajo'), dinero(-u)]);
+  switch (d.finanzas) {
+    case 'gastos':
+      if (x.gastado === undefined) return [f('va'), f('aqui_lo_tienes')];
+      return [f('va'), P, f(pasado ? 'tuviste' : 'llevas'), dinero(x.gastado), f('de_gastos'),
+        ...(d.rubro ? [f('en'), { t: 'v' as const, palabra: d.rubro }] : x.top ? [f('el_gasto_mas_alto_es'), { t: 'v' as const, palabra: x.top.nombre.toLocaleLowerCase('es-MX') }] : [])];
+    case 'margen':
+      if (x.porcentaje === undefined || x.utilidad === undefined) return [f('va'), f('aqui_lo_tienes')];
+      if (x.utilidad < 0) return [f('mira'), P, f('vas_abajo'), dinero(-x.utilidad)];
+      return [f('va'), P, f('tu_margen_es'), { t: 'n', n: Math.round(x.porcentaje) }, f('por_ciento'), ...queda(x.utilidad)];
+    case 'utilidad':
+      if (x.utilidad === undefined) return [f('va'), f('aqui_lo_tienes')];
+      return [x.utilidad >= 0 ? f('va') : f('mira'), P, ...queda(x.utilidad)];
+    case 'resumen':
+    default:
+      if (x.vendido === undefined || x.gastado === undefined || x.utilidad === undefined) return [f('va'), f('aqui_lo_tienes')];
+      return [f('va'), P, f('vendiste'), dinero(x.vendido), f('y'), f('gastaste'), dinero(x.gastado), ...queda(x.utilidad)];
   }
 }
 

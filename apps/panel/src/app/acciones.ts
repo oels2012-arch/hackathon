@@ -16,7 +16,7 @@ import {
 } from '../escenas/datos';
 import type { CitaEj, Datos } from '../datos/ejemplo';
 import { inicioDelDia } from '../datos/ejemplo';
-import { ventas } from '../datos/consultas';
+import { finanzas, rubroPorNombre, ventas, type PeriodoFin } from '../datos/consultas';
 import type { Periodo as PeriodoVentas } from '../datos/esquemas';
 import type { IdEscena, IdSeccion } from './secciones';
 
@@ -212,6 +212,8 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       return consulta(i, id, { ultimoServicio: f.ultimo.split(' · ')[0] }, f);
     }
     case 'ventas.dia': {
+      // T-050: gastos, margen, utilidad, "¿cómo va el negocio?" → las barras de la escena "por persona" con esos montos.
+      if (x.finanzas) return pasoFinanzas(i, d, ahora);
       // "Las ventas de ayer" / "¿cuánto vendí el lunes?": la escena enfoca ese día y la cifra es la de ese día.
       if (x.dia && x.dia.fecha < isoDe(ahora)) {
         const r = ejemplo.ventasRecientes(x.dia.fecha, x.dia.dicho);
@@ -274,6 +276,34 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
     default:
       return consulta(i, 'hoy.resumen', {});
   }
+}
+
+/**
+ * T-050 · Finanzas en /gratis. La escena "ventas por persona" pinta barras con cualquier etiqueta y su frase dice
+ * "<la primera> va arriba: $X", así que las etiquetas se leen bien ("Lo vendido va arriba", "Renta del local va arriba").
+ */
+function pasoFinanzas(i: Intencion, d: Datos, ahora: Date): Paso {
+  const x = i.datos;
+  const PER: Record<string, PeriodoFin> = { hoy: 'hoy', ayer: 'ayer', semana: 'semana', semana_pasada: 'semana_pasada', mes: 'mes', mes_pasado: 'mes_pasado', ultimo_mes: 'ultimos_30' };
+  const per = PER[x.periodo ?? ''] ?? (x.finanzas === 'resumen' ? 'ultimos_30' : 'mes');
+  const f = finanzas(d, per, ahora);
+  const moneda = d.negocio.moneda;
+  if (x.finanzas === 'gastos') {
+    const rubro = rubroPorNombre(d, x.rubro);
+    const uno = rubro ? f.por_rubro.find((g) => g.rubro === rubro) : undefined;
+    // Un gasto en particular: solo su barra (la frase de la escena dice "<el primero> va arriba", y con más barras mentiría).
+    const puntos = (rubro ? [uno ?? { rubro, monto: 0 }] : f.por_rubro).slice(0, 6).map((g) => ({ etiqueta: g.rubro, valor: g.monto }));
+    const top = f.por_rubro[0];
+    return consulta(i, 'ventas.persona', { gastado: (rubro ? uno?.monto ?? 0 : f.gastos) / 100, ...(top ? { top: { nombre: top.rubro, valor: top.monto / 100 } } : {}) },
+      { unidad: 'dinero', moneda, puntos: puntos.length ? puntos : [{ etiqueta: 'Gastos', valor: 0 }] }, 'Sumando gastos…', 'Gastos');
+  }
+  const puntos = [
+    { etiqueta: 'Lo vendido', valor: f.ventas },
+    { etiqueta: 'Lo gastado', valor: f.gastos },
+    { etiqueta: f.utilidad >= 0 ? 'Lo que queda' : 'Lo que falta', valor: Math.abs(f.utilidad) },
+  ];
+  return consulta(i, 'ventas.persona', { vendido: f.ventas / 100, gastado: f.gastos / 100, utilidad: f.utilidad / 100, ...(f.margen !== null ? { porcentaje: f.margen } : {}) },
+    { unidad: 'dinero', moneda, puntos }, 'Sacando cuentas…', x.finanzas === 'margen' ? 'Margen' : 'Cuentas');
 }
 
 /** Todos los pasos de una frase (hasta 3 órdenes). */

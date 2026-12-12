@@ -26,7 +26,7 @@ export interface Contexto {
 
 export interface Hora { h: number; m: number; texto: string }
 export interface Dia { fecha: string; dicho: string }
-export type Periodo = 'hoy' | 'ayer' | 'semana' | 'semana_pasada' | 'semana_proxima' | 'fin_de_semana' | 'quincena' | 'mes' | 'mes_pasado';
+export type Periodo = 'hoy' | 'ayer' | 'semana' | 'semana_pasada' | 'semana_proxima' | 'fin_de_semana' | 'quincena' | 'mes' | 'mes_pasado' | 'ultimo_mes';
 export type OpcionConfig = 'negocio' | 'servicios' | 'equipo' | 'reservas' | 'alma' | 'conexiones' | 'plan';
 
 export interface DatosIntencion {
@@ -47,6 +47,13 @@ export interface DatosIntencion {
   nombreNuevo?: boolean;
   /** clientes.frecuentes: pregunta por los que dejaron de venir (no por el más fiel). */
   perdidos?: boolean;
+  /**
+   * T-050 · ventas.dia: la pregunta es de finanzas (no de ventas). Va en la escena de ventas con otros números:
+   * gastos (por rubro o uno), margen neto, utilidad o "¿cómo va el negocio?".
+   */
+  finanzas?: 'gastos' | 'margen' | 'utilidad' | 'resumen';
+  /** T-050 · Un gasto en particular, tal como se dijo ("luz", "renta"). */
+  rubro?: string;
 }
 
 export interface Intencion {
@@ -238,6 +245,7 @@ function extraerTiempo(seg: string, ahora: Date): { dia?: Dia; periodo?: Periodo
   else if (/\bfin de semana\b|\bfinde\b/.test(seg)) out.periodo = 'fin_de_semana';
   else if (/\bsemana\b|\bsemanal\b/.test(seg)) out.periodo = 'semana';
   else if (/\bmes pasado\b/.test(seg)) out.periodo = 'mes_pasado';
+  else if (/\bultimo mes\b|\bultimos (?:30|treinta) dias\b/.test(seg)) out.periodo = 'ultimo_mes';
   else if (/\bmes\b|\bmensual\b/.test(seg)) out.periodo = 'mes';
   else if (/\bquincena\b/.test(seg)) out.periodo = 'quincena';
 
@@ -257,6 +265,24 @@ function extraerTiempo(seg: string, ahora: Date): { dia?: Dia; periodo?: Periodo
     }
   }
   return out;
+}
+
+// ── Finanzas (T-050) ───────────────────────────────────────────────────────────────────────────────────────
+const RE_FIN_RESUMEN = /\bcomo (?:va|esta|anda|vamos con) (?:el|mi) negocio\b|\bfinanzas\b|\bnumeros del negocio\b|\bestado de resultados\b/;
+const RE_FIN_MARGEN = /\bmargen\b|\brentab/;
+const RE_FIN_GASTOS = /\bgast(?:e|o|os|amos|aste|ado|ar)\b|\begresos?\b|\bpague (?:de|en|por)\b|\ben que se (?:me )?(?:va|fue) (?:el dinero|la lana)\b/;
+const RE_FIN_UTILIDAD = /\butilidad\b|\bganancias?\b|\b(?:me|nos) (?:queda|quedan|quedo|quedaron)\b|\b(?:neto|neta)\b|\ben limpio\b|\blimpi[oa]s?\b/;
+const RUBROS = /\b(luz|renta|agua|gas|internet|telefono|contador|insumos|navajas|cera|shampoo|toallas|limpieza|mantenimiento|publicidad|anuncios|redes|comisiones|sueldos|nomina|imss|terminal|software|suscripciones)\b/;
+
+/** "¿Cuál es mi margen?", "¿cuánto gasté en luz?", "¿cómo va el negocio?" → finanzas (en la escena de ventas). */
+function finanzasDe(seg: string): Pick<DatosIntencion, 'finanzas' | 'rubro'> | undefined {
+  const rubro = seg.match(RUBROS)?.[1];
+  const conRubro = rubro ? { rubro } : {};
+  if (RE_FIN_MARGEN.test(seg)) return { finanzas: 'margen' };
+  if (RE_FIN_RESUMEN.test(seg)) return { finanzas: 'resumen' };
+  if (RE_FIN_GASTOS.test(seg) || (rubro && /\b(?:cuanto|que tanto) (?:pague|pagamos|pago|me cuesta|nos cuesta|me sale|se fue)\b/.test(seg))) return { finanzas: 'gastos', ...conRubro };
+  if (RE_FIN_UTILIDAD.test(seg)) return { finanzas: 'utilidad' };
+  return undefined;
 }
 
 // ── Puntuación ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -326,6 +352,7 @@ function completarAccion(id: IdIntencion, seg: string, d: DatosIntencion, ents: 
   if (id === 'citas.espera') d.accion = /\bactualiza/.test(seg) ? 'actualizar' : /\b(?:anota|apunta|agrega)/.test(seg) ? 'anotar' : /\b(?:pasale|dale|daselo|pasaselo) (?:el|ese) lugar/.test(seg) ? 'avisar' : /\b(?:avisa|llama|marca|ofrece|escribe)/.test(seg) ? 'avisar' : 'consultar';
   if (id === 'equipo.horarios' && /\bno (?:viene|va a venir|trabaja|va a trabajar|puede|va a estar|esta|llega)\b|descans|vacacion|dia libre|permiso|incapacidad/.test(seg)) d.accion = 'ausencia';
   if (id === 'clientes.frecuentes' && PERDIDOS.test(seg)) d.perdidos = true;
+  if (id === 'ventas.dia') Object.assign(d, finanzasDe(seg) ?? {});
   if (id === 'clientes.ficha') {
     const nota = seg.match(/\b(?:anota|apunta)(?:le|me)? que (.+)$/) ?? seg.match(/(@c\d+ (?:prefiere|le gusta|es alergic).+)$/);
     if (nota) { d.nota = devolverNombres(nota[1]!, ents); d.accion = 'anotar'; }
@@ -362,6 +389,8 @@ export function entender(texto: string, ctx: Contexto = {}): Entendido {
 
   type Paso = { seg: string; id?: IdIntencion; puntos: number };
   const pasos: Paso[] = partes.map((seg) => {
+    // T-050: finanzas gana (son preguntas de dinero que no son ventas).
+    if (finanzasDe(seg)) return { seg, id: 'ventas.dia' as IdIntencion, puntos: UMBRAL + 4 };
     const [mejor] = puntuar(seg);
     return !soloEntidades(seg) && mejor && mejor.puntos >= UMBRAL ? { seg, id: mejor.id, puntos: mejor.puntos } : { seg, puntos: 0 };
   });

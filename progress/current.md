@@ -3,6 +3,12 @@
 ## ✅ T-051 Tu página de citas (12 dic) — panel, Configuración → "Página de reservas"
 - Abre una pantalla con: la liga en grande (copiar / ver), el QR (descarga PNG para el mostrador), el botón HTML para la web del dueño (con vista previa) y 3 pasos (Instagram, Maps, WhatsApp). Gratis y Pro. También se abre por voz/texto ("pásame mi liga", "mi QR").
 - Dependencia nueva en el panel: `uqr` 0.1.3 (QR sin dependencias). Spec `specs/T-051-pagina-de-citas/`; capturas `progress/capturas/t051-*`.
+## 📣 T-050 · FINANZAS Y SALUDO DEL ASISTENTE (12 dic, mediodía)
+- El negocio de ejemplo ya tiene **gastos** (3 meses + el actual, fijos por mes del calendario): renta $12,000, comisiones 45 % de Toño y Memo, IMSS, contador, software (YAKéDO $499), internet, luz, agua, gas, insumos semanales, limpieza, mantenimiento, publicidad y terminal 3.5 %. Margen de un mes completo ~30–40 %. Ojo: las ventas de ejemplo son ~$70–80 mil al mes (no 90–130); los gastos se ajustaron a eso.
+- Asistente (/pro y /gratis) contesta: gastos (todos o uno: "¿cuánto gasté en luz?"), margen neto, utilidad, "¿cómo va el negocio?" (últimos 30 días) y punto de equilibrio. `datos_negocio` ya trae finanzas.
+- ElevenLabs: saludo "Hola, {{dueno}}, ¿cómo estás hoy?" solo al abrir la voz con el orbe; el prompt ya no repite "Don Beto" ni dice "el panel solo me da…". Herramientas con consultas y periodo `ultimos_30` nuevos.
+- 📣 **Panel (rediseño de gráficas):** las respuestas nuevas usan los tipos de siempre (`cifra` con unidad `porcentaje`, `grafica` barras con `destacado`); sin tipo nuevo.
+- 📣 **/gratis:** 11 frases fijas nuevas en `specs/T-031/guion-voz.md` (de gastos, te quedan, tu margen es de…) aún SIN grabar: mientras no estén, esas respuestas salen solo en texto.
 
 ## 📣 T-041 ONBOARDING CON IA (12 dic, madrugada) → INFRAESTRUCTURA
 - ✅ **api-clientes publicada por infra (12 dic 0:15).** ~~Falta publicar api-clientes desde main~~ (`cd apps/api-clientes && npx wrangler deploy`). **No hay migraciones nuevas:** el perfil (cobro, sucursales, dolores, deseos, notas) vive en el dato `negocio` del borrador (`alta_dato.datos.perfil`).

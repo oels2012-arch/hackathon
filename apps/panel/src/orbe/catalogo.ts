@@ -12,7 +12,7 @@ import type { Datos } from '../datos/ejemplo';
 import {
   agenda, buscarClientes, cancelaciones, cancelacionesDeUnDia, clienteInfo, clientes, clientesNuevos, DIAS_LARGOS, equipo, horario,
   inicioSemana, listaEspera, mejorDia, ocupacion, proximasCitas, servicioPorNombre, servicios, serviciosMasVendidos, ticketPromedio,
-  ventas, ventasDeUnDia,
+  ventas, ventasDeUnDia, finanzas, finanzasPorMes, gastosEntre, puntoEquilibrio, rangoFin, rubroPorNombre, type PeriodoFin,
 } from '../datos/consultas';
 import { RespuestaCompletaEsquema, type Periodo, type RespuestaCompleta, type Tono } from '../datos/esquemas';
 import { cambio, cuando, dinero, haceDias, hora, mayuscula, numero, palabras } from '../palabras';
@@ -22,7 +22,10 @@ export const CONSULTAS = [
   'ventas_total', 'ventas_por', 'ventas_dia', 'citas_del_dia', 'huecos_libres', 'cancelaciones',
   'clientes_frecuentes', 'no_han_vuelto', 'lista_espera',
   'servicios', 'equipo', 'horario', 'cliente', 'ticket_promedio', 'mejor_dia', 'servicio_top', 'proximas_citas',
-  'ocupacion', 'clientes_nuevos', 'resumen', 'fuera_de_catalogo',
+  'ocupacion', 'clientes_nuevos', 'resumen',
+  // T-050 · finanzas
+  'gastos', 'margen', 'utilidad', 'resumen_negocio', 'equilibrio',
+  'fuera_de_catalogo',
 ] as const;
 export type Consulta = (typeof CONSULTAS)[number];
 
@@ -39,6 +42,10 @@ export interface Intencion {
   cliente?: string;
   /** Cómo dijo el servicio el dueño. */
   servicio?: string;
+  /** T-050 · Periodo de finanzas (gana sobre `periodo`): también "los últimos 30 días". */
+  periodo_fin?: PeriodoFin;
+  /** T-050 · Un gasto en particular ("luz", "renta"): el rubro tal como está en los datos. */
+  rubro?: string;
 }
 
 export const normalizar = (s: string) =>
@@ -79,6 +86,28 @@ function diaDe(t: string, ahora: Date, pasado: boolean): { dia?: number; fecha?:
   return {};
 }
 
+/** T-050 · Periodo de una pregunta de finanzas ("el último mes" = los últimos 30 días). */
+function periodoFinDe(t: string, porDefecto: PeriodoFin): PeriodoFin {
+  if (tiene(t, 'ultimo mes', 'ultimos 30', 'ultimos treinta', 'ultimas 4 semanas', 'ultimas cuatro semanas')) return 'ultimos_30';
+  return /\b(?:hoy|ayer|semana|mes)\b/.test(t) ? periodoDe(t, 'mes') : porDefecto;
+}
+const FIN_EQUILIBRIO = ['punto de equilibrio', 'para no perder', 'salir tablas', 'salir a mano', 'cuanto necesito vender', 'cuanto tengo que vender', 'cubrir mis gastos', 'cubrir los gastos'];
+const FIN_UTILIDAD = ['utilidad', 'ganancia', 'me queda', 'nos queda', 'me quedo', 'nos quedo', 'me quedan', 'me quedaron', 'gane limpio', 'ganamos limpio', 'gane de verdad', 'gane en realidad', 'despues de gastos', 'libre de gastos', 'neto', 'neta', 'en limpio'];
+const FIN_RESUMEN = ['como va el negocio', 'como esta el negocio', 'como anda el negocio', 'como vamos de dinero', 'como van las finanzas', 'mis finanzas', 'las finanzas', 'como van los numeros', 'numeros del negocio', 'estado de resultados', 'salud del negocio'];
+
+/** T-050 · Preguntas de dinero que no son ventas: gastos, margen, utilidad, punto de equilibrio y "¿cómo va el negocio?". */
+function entenderFinanzas(t: string, d: Datos): Intencion | undefined {
+  if (tiene(t, ...FIN_EQUILIBRIO)) return { consulta: 'equilibrio' };
+  if (tiene(t, 'margen', 'rentab')) return { consulta: 'margen', periodo_fin: periodoFinDe(t, 'mes') };
+  if (tiene(t, ...FIN_RESUMEN)) return { consulta: 'resumen_negocio', periodo_fin: periodoFinDe(t, 'ultimos_30') };
+  const rubro = rubroPorNombre(d, t);
+  const esGasto = tiene(t, 'gast', 'egreso', 'en que se me va', 'en que se va el dinero', 'en que se fue') ||
+    (!!rubro && /\b(?:pague|pagamos|pago|pagar|cuesta|cuestan|se fue|recibo)\b/.test(t));
+  if (esGasto) return { consulta: 'gastos', periodo_fin: periodoFinDe(t, 'mes'), ...(rubro ? { rubro } : {}) };
+  if (tiene(t, ...FIN_UTILIDAD)) return { consulta: 'utilidad', periodo_fin: periodoFinDe(t, 'mes') };
+  return undefined;
+}
+
 const PASADO = /\b(?:vendi|vendimos|vendio|gane|ganamos|gano|saque|sacamos|cobre|cobramos|hice|hicimos|fue|fueron|estuvo|tuve|tuvimos|cancelaron|cancelo|vino|vinieron|falto|faltaron|nos fue|me fue|le fue)\b/;
 
 export function entender(pregunta: string, d: Datos, ahora: Date = new Date()): Intencion {
@@ -93,6 +122,8 @@ export function entender(pregunta: string, d: Datos, ahora: Date = new Date()): 
   const conMayuscula = pregunta.match(/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,})*/g) ?? [];
   const cliente = conMayuscula.map((x) => buscarClientes(d, x)[0]).find(Boolean);
 
+  const fin = entenderFinanzas(t, d);
+  if (fin) return fin;
   if (tiene(t, 'lista de espera', 'en espera', 'esperando')) return { consulta: 'lista_espera' };
   if (tiene(t, 'no han vuelto', 'no ha vuelto', 'no han regresado', 'no ha regresado', 'dejaron de venir', 'perdi', 'hace mucho')) return { consulta: 'no_han_vuelto' };
   if (tiene(t, 'frecuente', 'fiel', 'mejores clientes', 'mas vienen', 'mas viene', 'consentid')) return { consulta: 'clientes_frecuentes' };
@@ -147,6 +178,9 @@ const contraPeriodo: Record<Periodo, string> = {
   hoy: 'vs. el mismo día la semana pasada', ayer: 'vs. el mismo día la semana anterior', semana: 'vs. la semana pasada',
   semana_pasada: 'vs. la semana anterior', mes: 'vs. el mes pasado', mes_pasado: 'vs. el mes anterior',
 };
+const etiquetaFin: Record<PeriodoFin, string> = { ...etiquetaPeriodo, ultimos_30: 'en los últimos 30 días' };
+const deFin: Record<PeriodoFin, string> = { ...dePeriodo, ultimos_30: 'de los últimos 30 días' };
+const contraFin: Record<PeriodoFin, string> = { ...contraPeriodo, mes: 'vs. el mes pasado a estas alturas', ultimos_30: 'vs. los 30 días anteriores' };
 
 function fraseCambio(pct: number | null, que: string): string {
   if (pct === null) return `Primer periodo con ${que}.`;
@@ -183,7 +217,11 @@ function diasAbiertos(dias: number[]): string {
 }
 
 export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): RespuestaCompleta {
-  return { ...responderSinTono(i, d, ahora), tono: TONO[i.consulta] };
+  const r = responderSinTono(i, d, ahora);
+  // T-050: si las finanzas van en negativo, el color avisa.
+  const enRojo = (i.consulta === 'margen' || i.consulta === 'utilidad' || i.consulta === 'resumen_negocio') &&
+    ((r.tipo === 'cifra' && r.datos.valor < 0) || (r.tipo === 'grafica' && (r.datos.destacado?.valor ?? 0) < 0));
+  return { ...r, tono: enRojo ? 'alerta' : TONO[i.consulta] };
 }
 
 function noEncontrado(titulo: string, frase: string, v: Vocabulario): RespuestaCompleta {
@@ -536,6 +574,89 @@ function responderSinTono(i: Intencion, d: Datos, ahora: Date): RespuestaComplet
         voz: r as unknown as Record<string, unknown>,
       };
     }
+    case 'gastos': return respuestaGastos(i, d, ahora);
+    case 'margen': {
+      const periodo = i.periodo_fin ?? i.periodo ?? 'mes';
+      const x = finanzas(d, periodo, ahora);
+      const pe = puntoEquilibrio(d, ahora);
+      const cerrado = periodo === 'mes' && ahora.getDate() < 20 ? finanzas(d, 'mes_pasado', ahora) : undefined;
+      const m = x.margen ?? 0;
+      return {
+        tipo: 'cifra',
+        titulo: `Margen neto ${deFin[periodo]}`,
+        frase: !x.ventas
+          ? `Aún no hay ventas ${etiquetaFin[periodo]}.`
+          : `${x.utilidad >= 0 ? `De cada $100 que vendes te quedan $${numero(Math.round(m))}` : `Vas abajo por ${$(-x.utilidad)}: los gastos pasan a lo vendido`}.${cerrado && cerrado.margen !== null ? ` El mes pasado cerró en ${numero(cerrado.margen)}%.` : ''}`,
+        // Contra qué se compara: el mes en curso, contra cómo cerró el mes pasado (comparar contra un margen negativo no dice nada).
+        datos: { valor: m, unidad: 'porcentaje', ...(cerrado && cerrado.margen !== null ? { comparacion: { valor: cerrado.margen, etiqueta: 'vs. cómo cerró el mes pasado' } } : x.anterior.margen !== null && x.anterior.margen > 0 ? { comparacion: { valor: x.anterior.margen, etiqueta: contraFin[periodo] } } : {}) },
+        voz: {
+          ...vozFinanzas(x, periodo, $),
+          ...(cerrado ? { mes_pasado_cerro_con_margen: `${numero(cerrado.margen ?? 0)}%`, nota: 'La renta y los fijos del mes se pagan al principio; el margen del mes en curso sube conforme se vende.' } : {}),
+          punto_de_equilibrio_al_mes: $(pe.mensual),
+        },
+      };
+    }
+    case 'utilidad': {
+      const periodo = i.periodo_fin ?? i.periodo ?? 'mes';
+      const x = finanzas(d, periodo, ahora);
+      const pct = cambio(x.utilidad, x.anterior.utilidad);
+      return {
+        tipo: 'grafica',
+        titulo: x.utilidad >= 0 ? `Lo que te queda ${etiquetaFin[periodo]}` : `Vas abajo ${etiquetaFin[periodo]}`,
+        frase: x.utilidad >= 0
+          ? `Vendiste ${$(x.ventas)}, gastaste ${$(x.gastos)}: te quedan ${$(x.utilidad)}.${pct === null || x.anterior.utilidad <= 0 ? '' : ` ${fraseCambio(pct, 'utilidad')}`}`
+          : `Vendiste ${$(x.ventas)} y gastaste ${$(x.gastos)}.`,
+        datos: {
+          forma: 'barras', unidad: 'dinero', moneda,
+          puntos: [
+            { etiqueta: 'Vendiste', valor: x.ventas },
+            { etiqueta: 'Gastos fijos', valor: x.fijos },
+            { etiqueta: 'Operación', valor: x.operacion },
+            { etiqueta: x.utilidad >= 0 ? 'Te queda' : 'Faltan', valor: Math.abs(x.utilidad), resaltar: true },
+          ],
+          destacado: { valor: x.utilidad, comparacion: { valor: x.anterior.utilidad, etiqueta: contraFin[periodo] } },
+        },
+        voz: vozFinanzas(x, periodo, $),
+      };
+    }
+    case 'resumen_negocio': {
+      const periodo = i.periodo_fin ?? i.periodo ?? 'ultimos_30';
+      const x = finanzas(d, periodo, ahora);
+      const meses = finanzasPorMes(d, ahora, 4);
+      const pe = puntoEquilibrio(d, ahora);
+      const tendencia = x.tendencia === 'sube' ? 'Vas mejor que antes' : x.tendencia === 'baja' ? 'Vas un poco abajo de antes' : 'Vas parejo';
+      return {
+        tipo: 'grafica',
+        titulo: `Cómo va el negocio ${etiquetaFin[periodo]}`,
+        frase: x.ventas
+          ? `Vendiste ${$(x.ventas)}, gastaste ${$(x.gastos)} y te quedan ${$(x.utilidad)}: ${numero(x.margen ?? 0)}% de margen. ${tendencia}.`
+          : `Aún no hay ventas ${etiquetaFin[periodo]}.`,
+        datos: {
+          forma: 'barras', unidad: 'dinero', moneda,
+          puntos: meses.map((m) => ({ etiqueta: m.actual ? `${m.etiqueta} (va)` : m.etiqueta, valor: Math.max(0, m.utilidad), ...(m.actual ? { resaltar: true } : {}) })),
+          destacado: { valor: x.utilidad, comparacion: { valor: x.anterior.utilidad, etiqueta: contraFin[periodo] } },
+        },
+        voz: {
+          ...vozFinanzas(x, periodo, $),
+          tendencia: x.tendencia === 'sube' ? 'mejor que el periodo anterior' : x.tendencia === 'baja' ? 'abajo del periodo anterior' : 'parejo con el periodo anterior',
+          grafica: 'lo que quedó (utilidad) mes por mes',
+          mes_por_mes: meses.map((m) => `${m.etiqueta}${m.actual ? ' (en curso)' : ''}: vendiste ${$(m.ventas)}, gastaste ${$(m.gastos)}, quedaron ${$(m.utilidad)} (${numero(m.margen ?? 0)}%)`),
+          punto_de_equilibrio_al_mes: $(pe.mensual),
+        },
+      };
+    }
+    case 'equilibrio': {
+      const pe = puntoEquilibrio(d, ahora);
+      return {
+        tipo: 'cifra',
+        titulo: `Para cubrir gastos: ${$(pe.mensual)} al mes`,
+        frase: pe.alcanzado
+          ? `Este mes ya llevas ${$(pe.llevas_mes)}: lo que vendas de aquí en adelante ya es ganancia (menos comisiones).`
+          : `Son unos ${numero(pe.servicios)} ${v.servicios}. Este mes llevas ${$(pe.llevas_mes)}; te faltan ${$(pe.falta)}.`,
+        datos: { valor: pe.mensual, unidad: 'dinero', moneda, comparacion: { valor: pe.llevas_mes, etiqueta: 'lo que llevas este mes' } },
+        voz: { punto_de_equilibrio_al_mes: $(pe.mensual), servicios_al_mes: pe.servicios, llevas_este_mes: $(pe.llevas_mes), te_falta: $(pe.falta), ya_cubierto: pe.alcanzado, como_se_calcula: 'con los gastos del mes pasado' },
+      };
+    }
     case 'fuera_de_catalogo':
     default:
       return {
@@ -546,6 +667,60 @@ function responderSinTono(i: Intencion, d: Datos, ahora: Date): RespuestaComplet
         sugeridas: sugeridas(v),
       };
   }
+}
+
+/** T-050 · Lo que el asistente dice de las finanzas de un periodo (ya en pesos). */
+function vozFinanzas(x: ReturnType<typeof finanzas>, periodo: PeriodoFin, $: (c: number) => string): Record<string, unknown> {
+  return {
+    periodo: etiquetaFin[periodo], vendiste: $(x.ventas), gastaste: $(x.gastos), gastos_fijos: $(x.fijos), gastos_de_operacion: $(x.operacion),
+    te_queda_utilidad: $(x.utilidad), margen_neto: `${numero(x.margen ?? 0)}%`, gasto_mas_alto: x.mas_alto ? `${x.mas_alto.rubro} (${$(x.mas_alto.monto)})` : '—',
+    antes: { vendiste: $(x.anterior.ventas), gastaste: $(x.anterior.gastos), te_quedo: $(x.anterior.utilidad), margen: `${numero(x.anterior.margen ?? 0)}%`, cual: contraFin[periodo].replace(/^vs\. /, '') },
+  };
+}
+
+/** T-050 · Gastos: todos por rubro (barras) o uno en particular (cifra). */
+function respuestaGastos(i: Intencion, d: Datos, ahora: Date): RespuestaCompleta {
+  const periodo = i.periodo_fin ?? i.periodo ?? 'mes';
+  const moneda = d.negocio.moneda;
+  const $ = (c: number) => dinero(c, moneda);
+  const x = finanzas(d, periodo, ahora);
+  if (i.rubro) {
+    const r = rangoFin(periodo, ahora);
+    const este = x.por_rubro.find((g) => g.rubro === i.rubro);
+    const antes = gastosEntre(d, r.desdeAnt, r.hastaAnt).find((g) => g.rubro === i.rubro)?.monto ?? 0;
+    const ultimo = [...(d.finanzas?.gastos ?? [])].reverse().find((g) => g.rubro === i.rubro && g.fecha <= ahora);
+    const monto = este?.monto ?? 0;
+    const pctDelTotal = x.gastos ? Math.round((monto / x.gastos) * 100) : 0;
+    return {
+      tipo: 'cifra',
+      titulo: `${i.rubro} ${deFin[periodo]}`,
+      frase: monto
+        ? `${pctDelTotal}% de tus gastos ${etiquetaFin[periodo]}.${este?.detalle ? ` ${este.detalle}.` : ''}`
+        : `${mayuscula(etiquetaFin[periodo])} no has pagado ${i.rubro.toLocaleLowerCase('es-MX')}.${ultimo ? ` El último pago fue el ${ultimo.fecha.toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}: ${$(ultimo.monto_centavos)}.` : ''}`,
+      datos: { valor: monto, unidad: 'dinero', moneda, comparacion: { valor: antes, etiqueta: contraFin[periodo] } },
+      voz: {
+        gasto: i.rubro, periodo: etiquetaFin[periodo], pagaste: $(monto), antes: $(antes), porcentaje_de_tus_gastos: `${pctDelTotal}%`,
+        ...(este?.detalle ? { que_incluye: este.detalle } : {}),
+        ...(ultimo ? { ultimo_pago: `${ultimo.fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}: ${$(ultimo.monto_centavos)}` } : {}),
+      },
+    };
+  }
+  const top = x.por_rubro.slice(0, 7);
+  const resto = x.por_rubro.slice(7).reduce((s, g) => s + g.monto, 0);
+  const puntos = [...top.map((g, k) => ({ etiqueta: g.rubro, valor: g.monto, ...(k === 0 ? { resaltar: true } : {}) })), ...(resto ? [{ etiqueta: 'Otros', valor: resto }] : [])];
+  return {
+    tipo: 'grafica',
+    titulo: `Gastos ${deFin[periodo]}: ${$(x.gastos)}`,
+    frase: x.gastos
+      ? `${$(x.fijos)} fijos y ${$(x.operacion)} de operación. Lo más alto: ${x.mas_alto!.rubro.toLocaleLowerCase('es-MX')}.`
+      : `${mayuscula(etiquetaFin[periodo])} no hay gastos registrados.`,
+    datos: {
+      forma: 'barras', unidad: 'dinero', moneda,
+      puntos: puntos.length ? puntos : [{ etiqueta: '—', valor: 0 }],
+      destacado: { valor: x.gastos, comparacion: { valor: x.anterior.gastos, etiqueta: contraFin[periodo] } },
+    },
+    voz: { ...vozFinanzas(x, periodo, $), por_gasto: x.por_rubro.map((g) => `${g.rubro} (${g.categoria === 'fijo' ? 'fijo' : 'operación'}): ${$(g.monto)}`) },
+  };
 }
 
 /**
@@ -588,6 +763,27 @@ export function resumenNegocio(d: Datos, ahora: Date = new Date()) {
     },
     cancelaciones_esta_semana: can.canceladas, no_vinieron_esta_semana: can.no_vinieron,
     lista_espera: d.espera.length,
+    ...(d.finanzas ? { finanzas: finanzasParaVoz(d, ahora) } : {}),
+  };
+}
+
+/** T-050 · Finanzas para el respaldo `datos_negocio`: gastos, utilidad, margen, punto de equilibrio, mes por mes. */
+function finanzasParaVoz(d: Datos, ahora: Date) {
+  const $ = (c: number) => dinero(c, d.negocio.moneda);
+  const corto = (p: PeriodoFin) => {
+    const x = finanzas(d, p, ahora);
+    return { vendiste: $(x.ventas), gastaste: $(x.gastos), fijos: $(x.fijos), operacion: $(x.operacion), te_queda: $(x.utilidad), margen_neto: `${numero(x.margen ?? 0)}%`, gasto_mas_alto: x.mas_alto ? `${x.mas_alto.rubro} (${$(x.mas_alto.monto)})` : '—' };
+  };
+  const mes = finanzas(d, 'mes', ahora);
+  const pasado = finanzas(d, 'mes_pasado', ahora);
+  const pe = puntoEquilibrio(d, ahora);
+  return {
+    como_se_cuenta: 'gastos = lo pagado en el periodo; las comisiones del equipo y de la terminal salen de lo cobrado. Fijos: renta, comisiones, IMSS, contador, software, internet. Operación: luz, agua, gas, insumos, limpieza, mantenimiento, publicidad, terminal.',
+    este_mes: corto('mes'), mes_pasado: corto('mes_pasado'), ultimos_30_dias: corto('ultimos_30'),
+    gastos_este_mes: mes.por_rubro.map((g) => `${g.rubro}: ${$(g.monto)}`),
+    gastos_mes_pasado: pasado.por_rubro.map((g) => `${g.rubro}: ${$(g.monto)}`),
+    mes_por_mes: finanzasPorMes(d, ahora, 4).map((m) => `${m.etiqueta}${m.actual ? ' (en curso)' : ''}: vendiste ${$(m.ventas)}, gastaste ${$(m.gastos)}, quedaron ${$(m.utilidad)} (${numero(m.margen ?? 0)}%)`),
+    punto_de_equilibrio: `${$(pe.mensual)} al mes (unos ${pe.servicios} servicios); este mes llevas ${$(pe.llevas_mes)}${pe.alcanzado ? ', ya cubierto' : `, faltan ${$(pe.falta)}`}`,
   };
 }
 
@@ -596,6 +792,7 @@ const TONO: Record<Consulta, Tono> = {
   clientes_frecuentes: 'clientes', no_han_vuelto: 'clientes', lista_espera: 'espera', fuera_de_catalogo: 'espera',
   servicios: 'ventas', equipo: 'agenda', horario: 'agenda', cliente: 'clientes', ticket_promedio: 'ventas', mejor_dia: 'ventas',
   servicio_top: 'ventas', proximas_citas: 'agenda', ocupacion: 'agenda', clientes_nuevos: 'clientes', resumen: 'ventas',
+  gastos: 'ventas', margen: 'ventas', utilidad: 'ventas', resumen_negocio: 'ventas', equilibrio: 'ventas',
 };
 
 /** Camino completo (local): entender → responder → validar (R23). */

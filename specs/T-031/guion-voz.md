@@ -16,7 +16,7 @@
 | Cancela la de las 4 | `f-listo` · `f-cancele_la_cita` · `h-16-00` · `f-se_libero_un_lugar` · `h-16-00` · `f-con` · `nom-luis` | ¡Listo! Cancelé la cita a las cuatro. ¡Se liberó un lugar a las cuatro con Luis! (la pregunta la hace el aviso) |
 | ¿Cuánto vendí esta semana? | `f-va` · `f-p_semana` · `f-llevas` · `n-8` · `n-mil` · `c-400` · `n-50` · `f-pesos` | ¡Va! Esta semana llevas ocho mil cuatrocientos cincuenta pesos. |
 
-## 1. Frases fijas (93)
+## 1. Frases fijas (105)
 Las piezas que arman cada respuesta. Tono optimista, sonrisa en la voz, ritmo ágil. Cada una se graba sola, sin pausa al inicio ni al final.
 
 | Archivo | Se dice |
@@ -94,6 +94,16 @@ Las piezas que arman cada respuesta. Tono optimista, sonrisa en la voz, ritmo á
 | `f-ventas.mp3` | ventas. |
 | `f-registre.mp3` | Registré |
 | `f-cuanto_fue.mp3` | ¿De cuánto fue? |
+| `f-de_gastos.mp3` | de gastos |
+| `f-tuviste.mp3` | tuviste |
+| `f-en.mp3` | en |
+| `f-el_gasto_mas_alto_es.mp3` | El gasto más alto es |
+| `f-gastaste.mp3` | gastaste |
+| `f-tu_margen_es.mp3` | Tu margen es de |
+| `f-te_quedan.mp3` | Te quedan |
+| `f-te_quedaron.mp3` | Te quedaron |
+| `f-de_ganancia.mp3` | de ganancia. |
+| `f-vas_abajo.mp3` | Vas abajo por |
 | `f-lleva_su_dia_al.mp3` | lleva su día al |
 | `f-por_ciento.mp3` | por ciento. |
 | `f-la_agenda_mas_llena_es_la_de.mp3` | La agenda más llena es la de |
@@ -115,6 +125,7 @@ Las piezas que arman cada respuesta. Tono optimista, sonrisa en la voz, ritmo á
 | `f-p_quincena.mp3` | Esta quincena |
 | `f-p_mes.mp3` | Este mes |
 | `f-p_mes_pasado.mp3` | El mes pasado |
+| `f-p_ultimo_mes.mp3` | En el último mes |
 
 ## 2. Números (120)
 Con estos se arma cualquier cantidad y cualquier monto hasta 99,999 ("mil" + "doscientos" + "cincuenta" + "pesos"). Los que terminan en `f` son para contar citas y visitas ("una cita", "veintiuna citas"). Tono neutro y parejo para que peguen bien entre sí.

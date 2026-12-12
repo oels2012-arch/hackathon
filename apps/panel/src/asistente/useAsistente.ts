@@ -181,6 +181,10 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       connectionType: cual === 'voz' ? 'webrtc' : 'websocket',
       textOnly: cual === 'texto',
       dynamicVariables: variables(datos),
+      // T-050 · El agente saluda UNA vez ("Hola, {{dueno}}, ¿cómo estás hoy?", su first_message) solo cuando el dueño
+      // abre la voz tocando el orbe (micrófono abierto). Si la sesión se abre para leer una frase del panel o contestar
+      // algo escrito, va sin saludo (first_message vacío).
+      ...(cual === 'voz' && microAbierto.current ? {} : { overrides: { agent: { firstMessage: '' } } }),
       clientTools: herramientas(),
       ...eventos(cual),
     } as Parameters<typeof Conversation.startSession>[0]);
