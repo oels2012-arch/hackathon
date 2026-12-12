@@ -10,7 +10,7 @@
  */
 import { Hono, type Context } from 'hono';
 import {
-  AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
+  AgendaEntradaEsquema, AgendaEsquema, CitaCanceladaEsquema, CitaPublicaEsquema, CitaCreadaEsquema, CrearCitaEntradaEsquema,
   DisponibilidadEntradaEsquema, DisponibilidadEsquema, IdEsquema, NegocioPublicoEsquema, SlugEsquema,
   type CitaCancelada, type CrearCitaEntrada, type NegocioPublico,
 } from '@deskathon/shared';
@@ -53,8 +53,11 @@ function errorDeReserva(e: unknown): unknown {
   }
 }
 
+const esFutura = (c: Ctx, inicio: string, margenMin: number) =>
+  Date.parse(inicio) > puertosDe(c).reloj.ahora().getTime() + margenMin * 60_000;
+
 function exigirFutura(c: Ctx, inicio: string, margenMin: number): void {
-  if (Date.parse(inicio) <= puertosDe(c).reloj.ahora().getTime() + margenMin * 60_000) {
+  if (!esFutura(c, inicio, margenMin)) {
     throw new FalloApi('DATOS_INVALIDOS', {
       mensaje: margenMin > 0 ? 'Esa hora ya pasó o es muy pronto. Elige otra.' : 'Esa hora ya pasó. Elige otra.',
     });
@@ -151,6 +154,27 @@ reservas.get('/negocios/:slug/disponibilidad', async (c) => {
 reservas.post('/negocios/:slug/citas', async (c) => {
   const slug = slugDe(c);
   const e = await validarCuerpo(c, CrearCitaEntradaEsquema);
+  // Reintento tardío: si la hora ya no tiene margen pero la llave ya apartó esa cita, se regresa la cita (con su
+  // liga) en vez del 400 "muy pronto". Solo cuando hace falta: el camino normal sigue siendo un solo viaje.
+  if (e.llave_intento && !esFutura(c, e.inicio, MARGEN_RESERVA_MIN)) {
+    let previa: Fila[][];
+    try {
+      previa = await sinSesion(c, (sql) => [
+        sql`select * from reintento_publico_llave(${slug}, ${e.servicio_id}, ${e.persona_id}, ${e.inicio}, ${e.llave_intento})`,
+        sql`select negocio_publico(${slug}) as datos`,
+      ]);
+    } catch (err) {
+      throw errorDeReserva(err);
+    }
+    const f = previa[0]?.[0] as FilaReserva | undefined;
+    if (f) {
+      const n = validarSalida(NegocioPublicoEsquema, previa[1]?.[0]?.datos);
+      return c.json(citaCreada(f, e, {
+        persona: n.personas.find((p) => p.id === f.persona_id)?.nombre ?? '',
+        servicio: n.servicios.find((s) => s.id === e.servicio_id)?.nombre ?? '',
+      }), 201);
+    }
+  }
   exigirFutura(c, e.inicio, MARGEN_RESERVA_MIN);
   let filas: Fila[][];
   try {
@@ -170,12 +194,28 @@ reservas.post('/negocios/:slug/citas', async (c) => {
   }), 201);
 });
 
+// Ver la cita antes de cancelar: solo negocio, servicio, persona, inicio y estado. Liga mala → 404, siempre igual.
+const LIGA_MALA = 'Esa liga no es válida.';
+reservas.get('/citas/cancelar/:token', async (c) => {
+  const token = c.req.param('token');
+  if (!TOKEN.test(token)) throw new FalloApi('NO_ENCONTRADO', { mensaje: LIGA_MALA });
+  const [[f] = []] = await sinSesion(c, (sql) => [sql`select * from ver_cita_publica(${token})`]);
+  if (!f) throw new FalloApi('NO_ENCONTRADO', { mensaje: LIGA_MALA });
+  return c.json(validarSalida(CitaPublicaEsquema, {
+    negocio: { nombre: f.negocio, zona_horaria: f.zona_horaria },
+    servicio: f.servicio,
+    persona: f.persona,
+    inicio: iso(f.inicio),
+    estado: f.estado,
+  }));
+});
+
 // R13, R15, R16: cancelar con la liga privada. Nunca revela datos de la cita.
 reservas.post('/citas/cancelar/:token', async (c) => {
   const token = c.req.param('token');
-  if (!TOKEN.test(token)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Esa liga no es válida.' });
+  if (!TOKEN.test(token)) throw new FalloApi('NO_ENCONTRADO', { mensaje: LIGA_MALA });
   const [[f] = []] = await sinSesion(c, (sql) => [sql`select * from cancelar_publico(${token})`]);
-  return responderCancelacion(c, f as FilaCancelada | undefined, 'cliente', 'Esa liga no es válida.');
+  return responderCancelacion(c, f as FilaCancelada | undefined, 'cliente', LIGA_MALA);
 });
 
 // ── Del dueño ───────────────────────────────────────────────────────────────────────────────────────────────────
