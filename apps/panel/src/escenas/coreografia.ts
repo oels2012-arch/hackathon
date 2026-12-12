@@ -110,7 +110,8 @@ export const ESCENA: Variants = QUIETO
  * T-042 · Empalme entre escenas: la nueva se monta este tiempo después de que la vieja empieza a salir,
  * ≈ 300 ms antes de que la vieja termine (salida ≈ DESARME_MAX + persiana ≈ 0.5 s). Nunca hay pantalla vacía.
  */
-export const EMPALME_MS = QUIETO ? 60 : Math.round((DESARME_MAX + DUR.media * 0.8 - 0.3) * 1000);
+// T-045: sin barrido, el empalme es más corto (≈ 100 ms): lo nuevo ya se arma mientras lo viejo termina de cerrarse.
+export const EMPALME_MS = QUIETO ? 60 : Math.round((DESARME_MAX + DUR.media * 0.8 - 0.4) * 1000);
 
 /** La línea guía de donde nace la escena (y adonde regresa al salir). */
 export const GUIA: Variants = QUIETO

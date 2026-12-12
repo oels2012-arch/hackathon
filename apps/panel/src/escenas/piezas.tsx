@@ -5,7 +5,7 @@ import type { Vocabulario } from '@deskathon/shared';
 import { palabras } from '../palabras';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { Estrella } from '../graficas/Estrella';
-import { APARECE, ESCENA, ETAPAS, GUIA, REMATE, TIEMPO, TRAZO } from './coreografia';
+import { APARECE, ESCENA, ETAPAS, FILA, GUIA, REMATE, TIEMPO, TRAZO } from './coreografia';
 import { Sube, TextoArmado } from './textoArmado';
 import { vocabularioEjemplo } from './datos';
 
@@ -38,7 +38,7 @@ export function Escena({ id, tono, frase, clase, children, pie }: MarcoProps) {
  * y se desarma al salir. Ver textoArmado.tsx (T-040). El lector de pantalla lee la frase completa.
  */
 export function Insight({ texto }: { texto: string }) {
-  return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto + 0.15} />;
+  return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto} />;
 }
 
 /** Cuenta de `desde` a `hasta` empezando en `retraso` s. Sin movimiento: el valor final directo. */
@@ -84,28 +84,53 @@ export function Marca({ retraso = TIEMPO.remate, clase = '' }: { retraso?: numbe
   );
 }
 
-/** Palomita que se traza: "listo, quedó". */
+/** Palomita que se traza: "listo, quedó". T-045: solo el trazo, sin anillo alrededor. */
 export function Palomita({ retraso, clase = '', propia = false }: { retraso: number; clase?: string; /** true si aparece después de que la escena ya entró. */ propia?: boolean }) {
   return (
     <motion.svg className={`palomita ${clase}`} viewBox="0 0 48 48" aria-hidden="true" variants={APARECE} custom={retraso} {...(propia ? { initial: 'oculto', animate: 'visible' } : {})}>
-      <motion.circle cx="24" cy="24" r="21" variants={TRAZO} custom={retraso} />
-      <motion.path d="M14 25 l7 7 l13 -15" variants={TRAZO} custom={retraso + 0.2} />
+      <motion.path d="M8 25 l11 11 l21 -24" variants={TRAZO} custom={retraso + 0.1} />
     </motion.svg>
+  );
+}
+
+/**
+ * T-045 · Ícono de línea que se DIBUJA al entrar (cada trazo, uno tras otro) y se destraza al salir.
+ * `trazos`: rutas SVG en un lienzo de 48×48. Es protagonista: va grande, del color de la sección.
+ */
+export function IconoTrazo({ trazos, retraso = TIEMPO.grafico, clase = '' }: { trazos: string[]; retraso?: number; clase?: string }) {
+  return (
+    <svg className={`icono-trazo ${clase}`} viewBox="0 0 48 48" aria-hidden="true">
+      {trazos.map((d, i) => <motion.path key={i} d={d} variants={TRAZO} custom={retraso + i * 0.12} />)}
+    </svg>
+  );
+}
+
+/** Íconos de línea de las escenas de Citas (48×48). */
+export const TRAZOS = {
+  calendario: ['M8 12 H40 V40 H8 Z', 'M8 20 H40', 'M16 6 V14 M32 6 V14'],
+  agendado: ['M8 12 H40 V40 H8 Z', 'M8 20 H40', 'M16 6 V14 M32 6 V14', 'M17 30 L22 35 L32 25'],
+  cancelado: ['M8 12 H40 V40 H8 Z', 'M8 20 H40', 'M16 6 V14 M32 6 V14', 'M19 26 L29 36 M29 26 L19 36'],
+  espera: ['M12 6 H36 M12 42 H36', 'M14 6 C14 18 34 18 34 24 C34 30 14 30 14 42', 'M34 6 C34 18 14 18 14 24 C14 30 34 30 34 42', 'M18 38 H30'],
+} as const;
+
+/**
+ * T-045 · Un renglón de lista sin caja: dato a la izquierda (hora, cifra), nombre grande y un detalle.
+ * Cada texto se arma palabra por palabra; el renglón entra de lado y sale en escalera inversa.
+ */
+export function Renglon({ i, dato, titulo, detalle, estiloDetalle, id, destacado = false }: {
+  i: number; dato?: string; titulo: string; detalle?: string; estiloDetalle?: CSSProperties; id?: string; destacado?: boolean;
+}) {
+  const t = TIEMPO.grafico + 0.3 + i * 0.12;
+  return (
+    <motion.li className={`renglon${destacado ? ' es-destacado' : ''}`} variants={FILA} custom={i} id={id}>
+      {dato && <TextoArmado className="renglon__dato" texto={dato} retraso={t} />}
+      <TextoArmado className="renglon__titulo" texto={titulo} retraso={t + 0.06} acento={false} />
+      {detalle && <span className="renglon__detalle" style={estiloDetalle}><TextoArmado texto={detalle} retraso={t + 0.14} acento={false} /></span>}
+    </motion.li>
   );
 }
 
 /** Variable CSS del color de cada persona (0, 1, 2…). */
 export function colorPersona(i: number): CSSProperties {
   return { '--p': `var(--persona-${i % 4})` } as CSSProperties;
-}
-
-/** Leyenda: quién es cada color. */
-export function Leyenda({ personas, retraso = TIEMPO.grafico }: { personas: { nombre: string; color: number }[]; retraso?: number }) {
-  return (
-    <motion.ul className="leyenda" variants={APARECE} custom={retraso}>
-      {personas.map((p) => (
-        <li key={p.nombre} style={colorPersona(p.color)}><span className="leyenda__punto" aria-hidden="true" />{p.nombre}</li>
-      ))}
-    </motion.ul>
-  );
 }

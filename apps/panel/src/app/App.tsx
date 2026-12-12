@@ -30,7 +30,6 @@ import { Logo } from './Logo';
 import { Loader } from './Loader';
 import type { Hablando } from '../voz/hablar';
 import { Fondo } from './Fondo';
-import { Barrido } from './Barrido';
 import { Lados } from './Lados';
 import { Escenario } from './Escenario';
 import { ESCENA_INICIO, rutaDe, useRuta } from './ruta';
@@ -324,9 +323,17 @@ export function App() {
       <Fondo seccion={idSeccion} />
       <a className="saltar" href="#escenario">Saltar al contenido</a>
       <header className="barra">
-        <a href="/" className="barra__marca" onClick={(e) => { e.preventDefault(); irA(null); }} aria-label="¡YAKéDO!, regresar al inicio">
-          <Logo />
-        </a>
+        <div className="barra__izq">
+          {/* T-045 · Flecha para regresar a Inicio (conserva /pro o /gratis). Solo cuando hay escena. */}
+          {!reposo && (
+            <a href={rutaDe(null)} className="barra__atras" onClick={(e) => { e.preventDefault(); irA(null); }} aria-label="Regresar a Inicio">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 H5 M11 5 L4 12 L11 19" /></svg>
+            </a>
+          )}
+          <a href={rutaDe(null)} className="barra__marca" onClick={(e) => { e.preventDefault(); irA(null); }} aria-label="¡YAKéDO!, regresar al inicio">
+            <Logo />
+          </a>
+        </div>
         <div className="barra__der">
           {DEMO ? (
             <div className="barra__plan" data-plan={DEMO}>
@@ -382,7 +389,6 @@ export function App() {
       <AltaEnPanel vocabulario={negocio.vocabulario} listo={!cargando} />
 
       <Chispas />
-      <Barrido seccion={idSeccion} />
       {cargando && <Loader alTerminar={() => setCargando(false)} />}
     </div>
   );

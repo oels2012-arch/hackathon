@@ -53,18 +53,6 @@
 }
 .fondo__polvo { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--sec); }
 
-/* ── Barrido de video al cambiar de sección ───────────────────── */
-.barrido {
-  position: fixed; inset: 0; z-index: 40; pointer-events: none;
-  background: var(--sec);
-  animation: barrido var(--dur-barrido) var(--curva-barrido) both;
-}
-@keyframes barrido {
-  0% { clip-path: polygon(0 0, 0 0, -15% 100%, -15% 100%); }
-  45%, 55% { clip-path: polygon(0 0, 115% 0, 100% 100%, -15% 100%); }
-  100% { clip-path: polygon(115% 0, 115% 0, 100% 100%, 100% 100%); }
-}
-
 /* ── Orbe vivo ──────────────────────────────────────────────── */
 .orbe--grande { margin: 0; width: min(100%, 36rem); padding-top: var(--esp-2); gap: var(--esp-4); }
 .orbe__lado { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-3); width: 100%; min-width: 0; }
@@ -178,7 +166,8 @@
 .lados {
   position: fixed; inset: auto 0 0 0; z-index: 20; height: calc(var(--barra-movil) + env(safe-area-inset-bottom));
   padding: 0 var(--margen-lado) env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: space-between;
-  background: color-mix(in oklch, var(--color-superficie) 92%, transparent); backdrop-filter: blur(12px);
+  /* T-045: fondo sólido; nada de la escena se asoma tenue por detrás */
+  background: var(--color-superficie);
   border-top: 1px solid var(--color-linea);
 }
 .lado {
@@ -352,7 +341,6 @@
 
 /* ── Reducir movimiento: la misma historia, solo fundidos ───── */
 @media (prefers-reduced-motion: reduce) {
-  .barrido { display: none; }
   /* Sin animación larga: el color cambia con un fundido corto */
   .fondo { transition-duration: var(--dur-rapida); transition-delay: 0s; }
   .fondo__luces, .fondo__reja, .fondo__anillos::before, .fondo__anillos::after, [data-trabajando], .senal { animation: none !important; }
@@ -451,6 +439,27 @@
 .erelo--gira .erelo__minutos { animation: gira-reloj 0.7s linear infinite; }
 .erelo--gira .erelo__horas { animation: gira-reloj 4.2s linear infinite; }
 .barra__marca { display: inline-flex; font-size: var(--texto-l); }
+
+/* ── T-045 · Flecha para regresar a Inicio, antes del logo (sin círculo ni caja; foco visible) ── */
+.barra__izq { display: flex; align-items: center; gap: var(--esp-2); min-width: 0; }
+.barra__atras {
+  display: inline-grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; margin-left: calc(var(--esp-2) * -1);
+  color: var(--color-texto); border-radius: var(--radio-s); animation: atras-entra var(--dur-media) var(--curva-entra) both;
+}
+.barra__atras svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: translate var(--dur-media) var(--curva-entra); }
+.barra__atras:hover { color: var(--sec); }
+.barra__atras:hover svg { translate: calc(var(--esp-1) * -1) 0; }
+.barra__atras:focus-visible { outline: 3px solid var(--sec); outline-offset: 2px; }
+@keyframes atras-entra { from { opacity: 0; translate: var(--esp-3) 0; } }
+@media (prefers-reduced-motion: reduce) { .barra__atras { animation: aparece var(--dur-media) linear both; } .barra__atras svg { transition: none; } }
+/* En el celular, con la flecha, el logo se queda sin las manos para que nada se encime */
+@media (max-width: 767px) {
+  .barra__izq { flex: none; gap: var(--esp-1); }
+  .barra__izq:has(.barra__atras) .logo__mano { display: none; }
+  .barra__der { min-width: 0; }
+  /* T-045: sin desvanecido arriba del pie: lo que queda debajo no se asoma "tenue"; se corta limpio */
+  .pie::before { display: none; }
+}
 
 /* ── Loader de inicio ── */
 .loader { position: fixed; inset: 0; z-index: 90; background: var(--color-fondo); display: grid; justify-items: center; align-content: start; cursor: progress; }

@@ -24,7 +24,10 @@
 .escena[data-tono='agenda'], .escena[data-tono='espera'] { --tono: var(--seccion-citas); --tono-suave: var(--seccion-citas-suave); }
 .escena[data-tono='clientes'] { --tono: var(--seccion-clientes); --tono-suave: var(--seccion-clientes-suave); }
 .escena[data-tono='config'] { --tono: var(--seccion-config); --tono-suave: var(--seccion-config-suave); }
+.escena[data-tono='alerta'] { --tono: var(--tono-alerta); --tono-suave: var(--tono-alerta-suave); }
 .escena__grafico { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--esp-5); }
+/* T-045 · Celular: menos alto entre bloques para que lo importante quepa antes del pie */
+@media (max-width: 47.99rem) { .escena { gap: var(--esp-5); } .renglones { gap: var(--esp-3); } }
 
 /* Insight: centrado, en escalera (línea por línea), nunca párrafo */
 .insight {
@@ -48,34 +51,52 @@
 .marca .estrella { width: 100%; height: 100%; }
 .marca .estrella path { fill: var(--tono); }
 .marca .estrella .estrella__hueco { fill: var(--color-superficie); opacity: 1; }
-.palomita { width: 2.5rem; height: 2.5rem; }
-.palomita circle { fill: var(--color-superficie); stroke: var(--color-bien); stroke-width: 3.5; }
-.palomita path { stroke: var(--color-bien); stroke-width: 4.5; }
+.palomita { width: 2.5rem; height: 2.5rem; fill: none; overflow: visible; }
+.palomita path { stroke: var(--color-bien); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .contador { font-variant-numeric: tabular-nums; }
 
-.leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-2) var(--esp-5); font-weight: var(--peso-medio); }
-.leyenda li { display: inline-flex; align-items: center; gap: var(--esp-2); }
-.leyenda__punto { width: 0.9rem; height: 0.9rem; border-radius: var(--radio-total); background: var(--p); flex: none; }
 
-/* ── Calendario de la semana ─────────────────────────────── */
-.semana { --cabeza: 3.75rem; --alto: clamp(12rem, calc(100dvh - var(--alto-pie, 0px) - 29rem), 26rem); position: relative; width: 100%; max-width: 48rem; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
-.semana__horas { position: relative; margin-top: calc(var(--cabeza) + var(--esp-2)); height: var(--alto); }
-.semana__horas li, .dia__horas li { position: absolute; left: 0; translate: 0 -50%; font-family: var(--letra-dato); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
-.semana__dias { display: grid; grid-template-columns: repeat(var(--dias), minmax(0, 1fr)); gap: var(--esp-1); }
-.semana__dia { position: relative; display: flex; flex-direction: column; gap: var(--esp-2); }
-.semana__cabeza { height: var(--cabeza); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; color: var(--color-texto-suave); }
-.semana__cabeza b { font-family: var(--letra-titulo); font-size: var(--texto-l); font-weight: var(--peso-normal); color: var(--color-texto); }
-.semana__dia.es-hoy .semana__cabeza span { color: var(--color-texto); font-weight: var(--peso-fuerte); }
-.semana__dia.es-lleno .semana__cabeza, .semana__dia.es-lleno .semana__cabeza b { color: var(--tono); }
-.semana__columna { position: relative; height: var(--alto); }
-.semana__riel { position: absolute; inset: 0; border-radius: var(--radio-m); background: var(--color-superficie-2); transform-origin: top; }
-.semana__bloque { position: absolute; background: var(--p); clip-path: inset(1px 1px round calc(var(--radio-s) / 3)); }
-.semana__aro {
-  position: absolute; inset: calc(var(--esp-1) * -1); border-radius: var(--radio-m);
-  border: 3px solid var(--tono); box-shadow: 0 0 0 var(--esp-1) color-mix(in oklab, var(--tono) 22%, transparent);
+/* ── Semana (T-045): una cifra por día que cuenta + barra que crece; abajo, las próximas cinco citas ── */
+.semana {
+  width: 100%; max-width: 46rem; display: grid; grid-template-columns: repeat(var(--dias), minmax(0, 1fr));
+  gap: var(--esp-2); align-items: end;
 }
-.semana__cuenta { display: flex; flex-direction: column; align-items: center; font-family: var(--letra-titulo); font-size: var(--texto-l); color: var(--tono); line-height: 1; }
-.semana__marca { width: 2.75rem; height: 2.75rem; margin-top: var(--esp-1); }
+.semana__dia { display: grid; grid-template-rows: 2.25rem auto 5rem auto; justify-items: center; align-items: end; gap: var(--esp-2); min-width: 0; }
+.semana__marca-lugar { display: grid; place-items: end center; height: 100%; }
+.semana__marca { width: 2rem; height: 2rem; }
+.semana__cifra { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1; color: var(--color-texto-suave); }
+.semana__pista { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.semana__barra { display: block; width: min(100%, 2.75rem); border-radius: var(--radio-s); background: var(--tono-suave); transform-origin: bottom; }
+.semana__etiqueta { color: var(--color-texto-suave); font-weight: var(--peso-medio); }
+.semana__dia.es-hoy .semana__etiqueta { color: var(--color-texto); font-weight: var(--peso-fuerte); }
+.semana__dia.es-lleno .semana__cifra { color: var(--tono); }
+.semana__dia.es-lleno .semana__barra { background: var(--tono); }
+
+.proximas { width: 100%; max-width: 40rem; display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-3); position: relative; }
+.proximas__linea { display: block; height: 2px; border-radius: var(--radio-total); background: color-mix(in oklab, var(--tono) 45%, transparent); transform-origin: left; }
+.proximas__titulo { text-align: left; font-family: var(--letra-titulo); font-size: var(--texto-l); font-weight: var(--peso-normal); }
+
+/* Renglones (sin cajas): hora del color de la sección · nombre grande · quién atiende, en su color */
+.renglones { width: 100%; max-width: 40rem; display: flex; flex-direction: column; gap: var(--esp-4); }
+.renglon {
+  display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); grid-template-areas: 'd t' 'd x';
+  column-gap: var(--esp-4); row-gap: 0; text-align: left; align-items: baseline;
+}
+.renglon:not(:has(.renglon__dato)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 't' 'x'; }
+.renglon__dato { grid-area: d; font-family: var(--letra-dato); font-size: var(--texto-l); font-variant-numeric: tabular-nums; color: var(--tono); }
+.renglon__titulo { grid-area: t; font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.renglon__detalle { grid-area: x; color: var(--p, var(--color-texto-suave)); font-weight: var(--peso-medio); }
+.renglon.es-destacado .renglon__titulo { color: var(--tono); }
+
+/* Cifra con su ícono que se dibuja (cancelaciones, lista de espera) */
+.cifra-icono { display: flex; align-items: center; justify-content: center; gap: var(--esp-5); }
+.cifra-icono__icono { width: 4.25rem; height: 4.25rem; }
+.cifra-icono__dato { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.cifra-icono__cifra { font-family: var(--letra-titulo); font-size: calc(var(--texto-cifra) * 0.75); line-height: 0.95; color: var(--tono); }
+.cifra-icono__pie { font-size: var(--texto-l); color: var(--color-texto-suave); }
+
+/* Ícono de línea que se dibuja (protagonista) */
+.icono-trazo { fill: none; stroke: var(--tono); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 
 /* ── Mapa del local (retrofuturista) ─────────────────────── */
 .local {
@@ -106,44 +127,45 @@
 .local__leyenda li { display: inline-flex; align-items: center; gap: var(--esp-2); }
 .local__punto { width: 0.9rem; height: 0.9rem; border-radius: var(--radio-total); background: var(--e); box-shadow: 0 0 0.5rem var(--e); }
 
-/* ── Agenda de un día (día, agendar, reagendar) ──────────── */
-.dia { --alto: clamp(15rem, 42dvh, 30rem); width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: var(--esp-3); }
-.dia__cabezas { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-left: 1.75rem; font-weight: var(--peso-medio); }
-.dia__cabezas li { display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); min-width: 0; }
-.dia__cuerpo { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); }
-.dia__horas { position: relative; height: var(--alto); }
-.dia__carriles { position: relative; height: var(--alto); }
-.dia__carril { position: absolute; top: 0; bottom: 0; }
-.dia__riel { position: absolute; inset: 0 var(--esp-1); border-radius: var(--radio-m); background: var(--color-superficie-2); transform-origin: top; }
-.dia__bloque {
-  position: absolute; display: flex; align-items: center; overflow: hidden; padding-left: var(--esp-4);
-  background: color-mix(in oklab, var(--p) 32%, var(--color-superficie)); box-shadow: inset 0.3rem 0 0 var(--p);
-  clip-path: inset(1px var(--esp-1) round var(--radio-s));
+/* ── Un día (T-045): un renglón por persona con su línea del día ── */
+.jornada { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: var(--esp-5); }
+.jornada__fila {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'n c' 'p p';
+  align-items: end; gap: var(--esp-2) var(--esp-4); text-align: left;
 }
-.dia__texto { font-size: var(--texto-s); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-/* T-022: cita nueva que llegó desde la página del negocio: aro verde del acento. */
-:root { --aro-web: 3px; }
-.dia__bloque--web { box-shadow: inset 0.3rem 0 0 var(--p), inset 0 0 0 var(--aro-web) var(--color-acento); }
-.dia__web { color: var(--color-acento); font-weight: var(--peso-fuerte); }
-/* En el teléfono la columna es angosta: solo "Nueva" (el aro verde y el título dicen el resto). */
-.dia__desde { display: none; }
-@media (min-width: 48rem) { .dia__desde { display: inline; } }
-.semana__bloque--web { box-shadow: inset 0 0 0 var(--aro-web) var(--color-acento); }
-.dia__bloque--nuevo, .dia__bloque--mueve {
-  clip-path: none; border-radius: var(--radio-s); font-weight: var(--peso-fuerte);
-  background: color-mix(in oklab, var(--p) 45%, var(--color-superficie)); box-shadow: inset 0.35rem 0 0 var(--p);
-  transition: box-shadow var(--dur-media) var(--curva-entra), background var(--dur-media) var(--curva-entra);
-}
-.dia__bloque--nuevo { inset: 0 var(--esp-1); }
-.dia__bloque--mueve.es-arriba { box-shadow: inset 0.35rem 0 0 var(--p), var(--sombra-flota); }
-.dia__nuevo { position: absolute; z-index: 2; }
-.dia__onda { position: absolute; inset: 0; border-radius: var(--radio-m); border: 3px solid var(--p); }
-/* La palomita va en la esquina de arriba, fuera del texto: nunca tapa el nombre */
-.dia__palomita { position: absolute; right: calc(var(--esp-2) * -1); top: 0; translate: 0 -75%; width: 1.75rem; height: 1.75rem; z-index: 3; }
-.dia__viajero { position: absolute; top: 0; height: 100%; pointer-events: none; z-index: 2; }
-.dia__ancla { position: absolute; left: 0; right: 0; }
-.dia__huella { position: absolute; border: 2px dashed var(--p); border-radius: var(--radio-s); clip-path: inset(0 var(--esp-1) round var(--radio-s)); }
-.dia__destino { position: absolute; border: 2px dashed var(--tono); border-radius: var(--radio-s); background: color-mix(in oklab, var(--tono) 12%, transparent); }
+.jornada__nombre { grid-area: n; font-family: var(--letra-titulo); font-size: var(--texto-l); color: var(--p); }
+.jornada__cuenta { grid-area: c; }
+.jornada__cifra { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1; }
+.jornada__fila.es-max .jornada__cifra { color: var(--tono); }
+.jornada__fila > .pista, .jornada__fila > .eje { grid-area: p; }
+.jornada__fila--eje { margin-top: calc(var(--esp-4) * -1); }
+
+/* La línea del día: base fina que se traza; cada cita es un segmento grueso del color de su persona */
+.pista { position: relative; display: block; width: 100%; height: 1.75rem; }
+.pista__base { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: var(--radio-total); background: color-mix(in oklab, var(--p, var(--tono)) 35%, transparent); transform-origin: left; }
+.pista__cita { position: absolute; top: 15%; height: 70%; border-radius: var(--radio-s); background: var(--p, var(--tono)); transform-origin: bottom; clip-path: inset(0 1px round var(--radio-s)); }
+.pista__cita--web { background: var(--color-acento); }
+.pista__cita--nueva { top: -10%; height: 120%; background: var(--tono); clip-path: none; box-shadow: var(--sombra-flota); z-index: 2; }
+.pista__huella { position: absolute; top: 5%; height: 90%; border: 2px dashed var(--tono); border-radius: var(--radio-s); transform-origin: bottom; }
+.pista__ahora { position: absolute; top: -30%; height: 160%; width: 3px; margin-left: -1.5px; border-radius: var(--radio-total); background: var(--color-texto); transform-origin: bottom; }
+.eje { position: relative; display: block; width: 100%; height: 1.5rem; }
+.eje__hora { position: absolute; top: 0; translate: -50% 0; color: var(--color-texto-suave); font-family: var(--letra-dato); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eje__hora:first-child { translate: 0 0; }
+.eje__hora:last-child { translate: -100% 0; }
+
+/* ── Un momento (agendar, reagendar): ícono o flecha protagonista, la hora grande, quién y su línea ── */
+.momento { width: 100%; max-width: 34rem; display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); position: relative; }
+.momento__icono { width: 4.25rem; height: 4.25rem; margin-bottom: var(--esp-2); }
+.momento { --cifra-media: calc(var(--texto-cifra) * 0.7); }
+.momento__hora { font-family: var(--letra-titulo); font-size: var(--cifra-media); line-height: 0.95; letter-spacing: var(--tracking-cifra); white-space: nowrap; }
+.momento__quien { font-family: var(--letra-titulo); font-size: var(--texto-xl); line-height: 1.1; }
+.momento__detalle { font-size: var(--texto-l); color: var(--p, var(--color-texto-suave)); font-weight: var(--peso-medio); }
+.momento__pista { width: 100%; display: flex; flex-direction: column; gap: var(--esp-2); margin-top: var(--esp-6); }
+.momento__palomita { width: 2.5rem; height: 2.5rem; flex: none; align-self: center; }
+.mueve { display: flex; align-items: center; justify-content: center; gap: var(--esp-3); font-family: var(--letra-titulo); line-height: 1; }
+.mueve__antes { font-size: var(--texto-xl); color: var(--color-texto-suave); white-space: nowrap; }
+.mueve__despues { font-size: var(--cifra-media); letter-spacing: var(--tracking-cifra); white-space: nowrap; }
+.mueve__flecha { width: 3.5rem; height: 3.5rem; fill: none; stroke: var(--tono); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ── Cifra protagonista (resumen, nuevos, registrar) ─────── */
 .protagonista { position: relative; display: grid; justify-items: center; align-content: center; gap: var(--esp-2); padding: var(--esp-7) var(--esp-4); width: 100%; }
@@ -251,23 +273,50 @@
 .horarios__franja { position: absolute; top: 0; bottom: 0; border-radius: var(--radio-total); background: var(--p); transform-origin: left; }
 .horarios__horas { grid-area: h; color: var(--color-texto-suave); }
 
-/* Configuración (T-038): nada de cards. Ícono pequeño + texto de acompañamiento, mucho aire. */
-.opciones { width: 100%; max-width: 46rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-5) var(--esp-4); }
+/* Configuración (T-045): nada de cards. El ícono MANDA (grande, se dibuja al entrar) y el texto va debajo. */
+.opciones { width: 100%; max-width: 64rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-5) var(--esp-2); }
+.opciones > li:last-child:nth-child(3n + 1) { grid-column: 2; }
 .opcion {
-  position: relative; width: 100%; display: flex; align-items: center; gap: var(--esp-3); text-align: left;
-  padding: var(--esp-2); border: 0; border-radius: var(--radio-m); background: none;
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--esp-3); text-align: center;
+  padding: var(--esp-3) var(--esp-2); border: 0; border-radius: var(--radio-m); background: none; color: var(--color-texto);
 }
-.opcion__icono { width: 2.25rem; height: 2.25rem; flex: none; stroke: var(--tono); stroke-width: 2.6; transition: transform var(--dur-media) var(--curva-entra); }
-.opcion:hover .opcion__icono { transform: translateY(-2px) scale(1.08); }
-.opcion__texto { font-weight: var(--peso-fuerte); font-size: var(--texto-m); line-height: 1.2; }
-.opcion:hover .opcion__texto { text-decoration: underline; text-decoration-color: var(--tono); text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
-.opcion__candado { position: static; width: 1.25rem; height: 1.25rem; stroke: var(--color-texto-suave); flex: none; }
+.opcion__icono { width: 3.75rem; height: 3.75rem; flex: none; fill: none; stroke: var(--tono); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; transition: transform var(--dur-media) var(--curva-entra); }
+.opcion:hover .opcion__icono { transform: translateY(-3px) scale(1.06); }
+.opcion__texto { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--esp-1) var(--esp-2); font-weight: var(--peso-fuerte); font-size: var(--texto-m); line-height: 1.2; }
+.opcion:hover .opcion__texto { color: var(--tono); }
+.opcion__candado { position: static; width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--color-texto-suave); stroke-width: 2; flex: none; }
 
 @media (min-width: 48rem) {
-  .escena { gap: var(--esp-5); }
-  .semana { grid-template-columns: 2.25rem minmax(0, 1fr); }
-  .semana__dias { gap: var(--esp-3); }
-  .opciones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-7) var(--esp-6); }
+  .escena { gap: var(--esp-6); }
+  .semana { gap: var(--esp-5); }
+  .semana__dia { grid-template-rows: 2.5rem auto 7rem auto; }
+  .renglon { grid-template-columns: 5.5rem minmax(0, 1fr) auto; grid-template-areas: 'd t x'; }
+  .renglon:not(:has(.renglon__dato)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 't x'; }
+  .renglon__detalle { text-align: right; }
+  .jornada__fila { grid-template-columns: 7rem minmax(0, 1fr) 4rem; grid-template-areas: 'n p c'; align-items: center; gap: var(--esp-5); }
+  .jornada__cuenta { text-align: right; }
+  .jornada__fila--eje { margin-top: calc(var(--esp-3) * -1); }
+  .cifra-icono__icono, .momento__icono { width: 7rem; height: 7rem; }
+  .cifra-icono__cifra { font-size: var(--texto-cifra); }
+  /* 7 opciones: 4 arriba y 3 centradas abajo, íconos grandes */
+  .opciones { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--esp-7) var(--esp-5); }
+  .opciones > li { grid-column: span 2; }
+  .opciones > li:nth-child(5) { grid-column: 2 / span 2; }
+  .opciones > li:last-child:nth-child(3n + 1) { grid-column: span 2; }
+  .opcion__icono { width: 6.5rem; height: 6.5rem; }
+  .opcion__texto { font-size: var(--texto-l); }
+}
+
+/* Escritorio ancho: la semana y lo que sigue, lado a lado (todo cabe sin bajar) */
+@media (min-width: 64rem) {
+  .escena--semana { width: min(100%, 66rem); }
+  .escena--semana .escena__grafico { flex-direction: row; align-items: center; justify-content: center; gap: var(--esp-8); }
+  .escena--semana .semana { flex: 1 1 34rem; max-width: 36rem; gap: var(--esp-4); }
+  .escena--semana .semana__cifra { font-size: calc(var(--texto-xl) * 0.85); }
+  .escena--semana .proximas { flex: 0 1 22rem; max-width: 24rem; }
+  .escena--semana .renglon { grid-template-columns: 5rem minmax(0, 1fr); grid-template-areas: 'd t' 'd x'; }
+  .escena--semana .renglon__detalle { text-align: left; }
+  .escena--semana .proximas__linea { display: none; }
 }
 
 @keyframes traza-base { from { transform: scaleX(0); opacity: 0; } }

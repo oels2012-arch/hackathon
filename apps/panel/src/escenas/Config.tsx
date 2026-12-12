@@ -1,5 +1,6 @@
 /**
- * ESTRELLA · Configuración: opciones grandes con ícono propio de línea (se traza y luego se llena).
+ * ESTRELLA · Configuración: opciones con ícono GRANDE de línea que se dibuja al entrar (T-045: el ícono manda,
+ * el texto lo acompaña debajo). Sin cajas.
  * Fondo gris morado. Las de paga llevan candado mientras el plan sea gratis.
  * `datos`: { plan?: 'gratis' | 'pro' | 'negocio'; onElegir?: (id) => void }.
  */
@@ -7,14 +8,19 @@ import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { APARECE, PASO, TIEMPO, TRAZO } from './coreografia';
 import { Escena } from './piezas';
+import { TextoArmado } from './textoArmado';
 
 export type IdOpcion = 'negocio' | 'servicios' | 'equipo' | 'reservas' | 'alma' | 'conexiones' | 'plan';
 export interface DatosConfig { plan?: 'gratis' | 'pro' | 'negocio'; onElegir?: (id: IdOpcion) => void }
 
 export const SENALAR = 'escena-config-opciones';
 
-export function frase(): string {
-  return '¿Qué quieres ajustar?';
+const NOMBRE_PLAN = { gratis: 'Gratis', pro: 'Pro', negocio: 'Negocio' } as const;
+
+/** T-045 · Frase de entrada: qué estás viendo y en qué plan estás. */
+export function frase(datos?: unknown): string {
+  const plan = (datos && typeof datos === 'object' ? (datos as DatosConfig).plan : undefined) ?? 'gratis';
+  return `Estás en el plan ${NOMBRE_PLAN[plan]}. Toca lo que quieras ajustar.`;
 }
 
 /** Trazos de cada ícono (viewBox 48×48). Cada string es una línea que se dibuja. */
@@ -66,7 +72,7 @@ export function EscenaConfig({ datos }: { datos?: unknown }) {
   const d = (datos && typeof datos === 'object' ? datos : {}) as DatosConfig;
   const gratis = !d.plan || d.plan === 'gratis';
   return (
-    <Escena id="config.inicio" tono="config" clase="config" frase={frase()}>
+    <Escena id="config.inicio" tono="config" clase="config" frase={frase(d)}>
       <ul className="opciones" id={SENALAR}>
         {OPCIONES.map((o, i) => {
           const t = TIEMPO.grafico + i * PASO.icono * 1.5;
@@ -75,8 +81,10 @@ export function EscenaConfig({ datos }: { datos?: unknown }) {
             <motion.li key={o.id} variants={APARECE} custom={t}>
               <button type="button" className="opcion" data-opcion={o.id} onClick={() => d.onElegir?.(o.id)} aria-label={cerrado ? `${o.texto} (de paga)` : o.texto}>
                 <Icono id={o.id} retraso={t + 0.1} />
-                <span className="opcion__texto">{o.texto}</span>
-                {cerrado && <Candado />}
+                <span className="opcion__texto">
+                  <TextoArmado texto={o.texto} retraso={t + 0.3} acento={false} />
+                  {cerrado && <Candado />}
+                </span>
               </button>
             </motion.li>
           );

@@ -9,7 +9,7 @@ import {
   diaLargo, ejemplo, horaTexto, usar, vocabularioEjemplo,
   type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosPerdidos, type DatosRanking, type DatosResumen, type DatosSiguiente, type DatosVentasFoco,
 } from './datos';
-import { Contador, Escena, colorPersona, useVocabulario } from './piezas';
+import { Contador, Escena, IconoTrazo, Renglon, TRAZOS, colorPersona, useVocabulario } from './piezas';
 import { Anillo, BarrasVivas, ColumnasVivas, Filas } from './vivas';
 import { TextoArmado } from './textoArmado';
 
@@ -76,7 +76,7 @@ export function EscenaSiguiente({ datos }: { datos?: unknown }) {
   );
 }
 
-/* ── Citas · Cancelaciones ───────────────────────────────── */
+/* ── Citas · Cancelaciones (T-045: ícono que se dibuja, una cifra y tres nombres) ── */
 const dCancel = (x: unknown) => usar<DatosCancelaciones>(x, ['total', 'filas'], ejemplo.cancelaciones);
 export const SENALAR_CANCEL = 'escena-cancelaciones-aviso';
 export function fraseCancel(x?: unknown): string {
@@ -88,10 +88,16 @@ export function EscenaCancelaciones({ datos }: { datos?: unknown }) {
   const d = dCancel(datos);
   return (
     <Escena id="citas.cancelaciones" tono="alerta" clase="listado" frase={fraseCancel(d)}>
-      <div className="listado">
-        <p className="listado__cifra"><Contador valor={d.total} formato={numero} /></p>
-        <Filas filas={d.filas} />
+      <div className="cifra-icono">
+        <IconoTrazo trazos={[...TRAZOS.cancelado]} clase="cifra-icono__icono" />
+        <span className="cifra-icono__dato">
+          <Contador valor={d.total} retraso={TIEMPO.grafico + 0.2} formato={numero} clase="cifra-icono__cifra" />
+          <TextoArmado className="cifra-icono__pie" texto={d.total === 1 ? 'cita se cayó' : 'citas se cayeron'} retraso={TIEMPO.grafico + 0.4} acento={false} />
+        </span>
       </div>
+      <ol className="renglones">
+        {d.filas.slice(0, 3).map((f, i) => <Renglon key={`${f.titulo}-${i}`} i={i} titulo={f.titulo} detalle={`${f.extra ? `${f.extra} · ` : ''}${f.detalle}`} />)}
+      </ol>
       {d.propuesta && (
         <TextoArmado como="p" className="sugerencia" id={SENALAR_CANCEL} texto={`Se liberó un lugar a las ${d.propuesta.libre} · ¿Actualizo la lista de espera?`} retraso={TIEMPO.remate + 0.4} />
       )}
@@ -99,23 +105,31 @@ export function EscenaCancelaciones({ datos }: { datos?: unknown }) {
   );
 }
 
-/* ── Citas · Lista de espera ─────────────────────────────── */
+/* ── Citas · Lista de espera (T-045: reloj de arena que se dibuja, la cifra y los primeros tres) ── */
 const dEspera = (x: unknown) => usar<DatosLista>(x, ['total', 'filas'], ejemplo.espera);
 export const SENALAR_ESPERA = 'escena-espera-primera';
 export function fraseEspera(x?: unknown, v?: Vocabulario): string {
   const d = dEspera(x);
   if (!d.total) return 'Nadie espera lugar ahorita.';
-  return `${numero(d.total)} ${voc(v).clientes} esperan lugar.`;
+  return `${numero(d.total)} ${voc(v).clientes} esperan lugar; ${primer(d.filas[0]?.titulo ?? '')} va primero.`;
 }
 export function EscenaEspera({ datos }: { datos?: unknown }) {
   const d = dEspera(datos);
   const v = useVocabulario();
   return (
     <Escena id="citas.espera" tono="espera" clase="listado" frase={fraseEspera(d, v)}>
-      <div className="listado">
-        <p className="listado__cifra"><Contador valor={d.total} formato={numero} /></p>
-        <Filas filas={d.filas} idPrimera={SENALAR_ESPERA} />
+      <div className="cifra-icono">
+        <IconoTrazo trazos={[...TRAZOS.espera]} clase="cifra-icono__icono" />
+        <span className="cifra-icono__dato">
+          <Contador valor={d.total} retraso={TIEMPO.grafico + 0.2} formato={numero} clase="cifra-icono__cifra" />
+          <TextoArmado className="cifra-icono__pie" texto="esperan lugar" retraso={TIEMPO.grafico + 0.4} acento={false} />
+        </span>
       </div>
+      <ol className="renglones">
+        {d.filas.slice(0, 3).map((f, i) => (
+          <Renglon key={`${f.titulo}-${i}`} i={i} titulo={f.titulo} detalle={`${f.detalle}${f.extra ? ` · ${f.extra}` : ''}`} destacado={i === 0} id={i === 0 ? SENALAR_ESPERA : undefined} />
+        ))}
+      </ol>
     </Escena>
   );
 }
