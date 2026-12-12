@@ -9,7 +9,7 @@ import type { Vocabulario } from '@deskathon/shared';
 export interface PersonaEj { id: string; nombre: string; servicios: string[]; carga: number }
 export interface ServicioEj { id: string; nombre: string; duracion_min: number; precio_centavos: number; peso: number }
 export interface ClienteEj { id: string; nombre: string; ritmo: 'frecuente' | 'normal' | 'perdido' }
-export interface CitaEj { id: string; persona_id: string; servicio_id: string; cliente_id: string; inicio: Date; fin: Date; estado: 'apartada' | 'hecha' | 'cancelada' | 'no_vino' }
+export interface CitaEj { id: string; persona_id: string; servicio_id: string; cliente_id: string; inicio: Date; fin: Date; estado: 'confirmada' | 'atendida' | 'cancelada' | 'no_vino' }
 export interface EsperaEj { id: string; cliente_id: string; servicio_id: string; desde: Date; preferencia: string | null }
 export interface OfertaEj { id: string; cliente_id: string; persona_id: string; servicio_id: string; inicio: Date; estado: 'pendiente' | 'aprobada' | 'rechazada' }
 
@@ -200,7 +200,7 @@ export function crearDatos(slug: SlugEjemplo = 'el-guero-barberia', ahora: Date 
           finD.setMinutes(fin);
           const pasada = finD <= ahora;
           const q = rnd();
-          const estado: CitaEj['estado'] = !pasada ? 'apartada' : q < 0.05 ? 'cancelada' : q < 0.08 ? 'no_vino' : 'hecha';
+          const estado: CitaEj['estado'] = !pasada ? 'confirmada' : q < 0.05 ? 'cancelada' : q < 0.08 ? 'no_vino' : 'atendida';
           citas.push({ id: `c${++n}`, persona_id: persona.id, servicio_id: servicio.id, cliente_id: cliente.id, inicio, fin: finD, estado });
         }
         minuto = fin + (ocupa ? 0 : 10);

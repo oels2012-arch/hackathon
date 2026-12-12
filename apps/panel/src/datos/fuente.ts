@@ -46,7 +46,7 @@ export function fuenteEjemplo(slug: SlugEjemplo = SLUG_POR_DEFECTO, datos?: Dato
       if (!o || o.estado !== 'pendiente') return;
       o.estado = 'aprobada';
       const s = d.servicios.find((x) => x.id === o.servicio_id)!;
-      d.citas.push({ id: `c-${id}`, persona_id: o.persona_id, servicio_id: o.servicio_id, cliente_id: o.cliente_id, inicio: o.inicio, fin: new Date(o.inicio.getTime() + s.duracion_min * 60000), estado: 'apartada' });
+      d.citas.push({ id: `c-${id}`, persona_id: o.persona_id, servicio_id: o.servicio_id, cliente_id: o.cliente_id, inicio: o.inicio, fin: new Date(o.inicio.getTime() + s.duracion_min * 60000), estado: 'confirmada' });
       d.espera = d.espera.filter((e) => e.cliente_id !== o.cliente_id);
     },
     rechazar: async (id) => {

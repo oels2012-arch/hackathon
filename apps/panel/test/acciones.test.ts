@@ -88,7 +88,7 @@ describe('reagendar', () => {
     const x = p!.datos as DatosReagendar;
     expect(x.mover.ini).toBe(15 * 60 + 20);
     expect(x.a.ini).toBe(18 * 60);
-    const movida = base().d.citas.find((c) => c.inicio.getHours() * 60 + c.inicio.getMinutes() === x.a.ini && c.estado === 'apartada');
+    const movida = base().d.citas.find((c) => c.inicio.getHours() * 60 + c.inicio.getMinutes() === x.a.ini && c.estado === 'confirmada');
     expect(movida).toBeDefined();
   });
 });

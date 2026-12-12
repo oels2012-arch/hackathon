@@ -4,12 +4,13 @@
  * Dinero en centavos + moneda. Fechas ISO.
  */
 import { z } from 'zod';
-import { RespuestaPanelEsquema } from '@deskathon/shared';
+import { RespuestaPanelEsquema, EstadoCitaPanelEsquema } from '@deskathon/shared';
 
 const Id = z.string().min(1);
 const Iso = z.string().min(10);
 
-export const EstadoCitaEsquema = z.enum(['apartada', 'hecha', 'cancelada', 'no_vino']);
+// Mismos estados que la base y apps/shared (confirmada · atendida · cancelada · no_vino).
+export const EstadoCitaEsquema = EstadoCitaPanelEsquema;
 
 export const VistaAgendaEsquema = z.object({
   dia: Iso,

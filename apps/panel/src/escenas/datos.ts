@@ -99,7 +99,7 @@ function acomodarDemo(d: Datos, ahora: Date) {
     const inicio = new Date(ini);
     const fin = new Date(ini + s.duracion_min * 60000);
     quitar(pid, inicio.getTime(), fin.getTime());
-    d.citas.push({ id: `demo-${pid}-${ini}`, persona_id: pid, servicio_id: s.id, cliente_id: d.clientes[cliente % d.clientes.length]!.id, inicio, fin, estado: 'apartada' });
+    d.citas.push({ id: `demo-${pid}-${ini}`, persona_id: pid, servicio_id: s.id, cliente_id: d.clientes[cliente % d.clientes.length]!.id, inicio, fin, estado: 'confirmada' });
   };
   const redondo = (x: number) => Math.round(x / 600000) * 600000;
   // p0: atendiendo ahora (empezó hace 10 min).
@@ -284,7 +284,7 @@ export const ejemplo = {
   ficha(): DatosFicha {
     const { d, ahora } = base();
     const c = d.clientes[0]!;
-    const suyas = d.citas.filter((x) => x.cliente_id === c.id && x.estado === 'hecha' && x.fin <= ahora);
+    const suyas = d.citas.filter((x) => x.cliente_id === c.id && x.estado === 'atendida' && x.fin <= ahora);
     const ultima = suyas[suyas.length - 1];
     const primera = suyas[0];
     const cada = suyas.length > 1 && primera && ultima ? Math.round((ultima.inicio.getTime() - primera.inicio.getTime()) / 86400000 / (suyas.length - 1)) : 0;
@@ -355,7 +355,7 @@ export function buscarLibre(citas: Bloque[], persona: number, desde: number, dur
 function conteoVisitas(d: Datos, desde: Date, hasta: Date): Map<string, { n: number; ultima: Date | null }> {
   const m = new Map<string, { n: number; ultima: Date | null }>();
   for (const c of d.citas) {
-    if (c.estado !== 'hecha' || c.inicio < desde || c.fin > hasta) continue;
+    if (c.estado !== 'atendida' || c.inicio < desde || c.fin > hasta) continue;
     const x = m.get(c.cliente_id) ?? { n: 0, ultima: null };
     x.n++;
     if (!x.ultima || c.inicio > x.ultima) x.ultima = c.inicio;

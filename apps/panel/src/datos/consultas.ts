@@ -1,7 +1,7 @@
 /**
  * Consultas del panel sobre los datos. Son funciones puras: hoy corren con los datos de ejemplo
  * en el navegador; cuando existan las tablas, el cajón `panel/` de la API hace lo mismo en SQL.
- * Ventas = citas "hecha" (lo cobrado). Cancelaciones y "no vino" no suman.
+ * Ventas = citas "atendida" (lo cobrado). Cancelaciones y "no vino" no suman.
  */
 import { inicioDelDia, sumarDias, type CitaEj, type Datos } from './ejemplo';
 import type { Periodo, VistaAgenda, VistaClientes, VistaListaEspera, VistaVentas } from './esquemas';
@@ -41,7 +41,7 @@ export function rangoPeriodo(periodo: Periodo, ahora: Date): { desde: Date; hast
 }
 
 function cobradas(d: Datos, desde: Date, hasta: Date, personaId?: string): CitaEj[] {
-  return d.citas.filter((c) => c.estado === 'hecha' && c.inicio >= desde && c.fin <= hasta && (!personaId || c.persona_id === personaId));
+  return d.citas.filter((c) => c.estado === 'atendida' && c.inicio >= desde && c.fin <= hasta && (!personaId || c.persona_id === personaId));
 }
 
 export function agenda(d: Datos, dia: Date): VistaAgenda {
@@ -88,7 +88,7 @@ export function agenda(d: Datos, dia: Date): VistaAgenda {
 export function clientes(d: Datos, ahora: Date): VistaClientes {
   const mes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
   const mesAnt = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-  const hechas = d.citas.filter((c) => c.estado === 'hecha' && c.fin <= ahora);
+  const hechas = d.citas.filter((c) => c.estado === 'atendida' && c.fin <= ahora);
   const activos = new Set(hechas.filter((c) => c.inicio >= mes).map((c) => c.cliente_id));
   const activosAnt = new Set(hechas.filter((c) => c.inicio >= mesAnt && c.inicio < mes).map((c) => c.cliente_id));
   const porCliente = new Map<string, { visitas: number; ultima: Date }>();
@@ -98,7 +98,7 @@ export function clientes(d: Datos, ahora: Date): VistaClientes {
     if (c.inicio > x.ultima) x.ultima = c.inicio;
     porCliente.set(c.cliente_id, x);
   }
-  const conFuturas = new Set(d.citas.filter((c) => c.estado === 'apartada').map((c) => c.cliente_id));
+  const conFuturas = new Set(d.citas.filter((c) => c.estado === 'confirmada').map((c) => c.cliente_id));
   const filas = [...porCliente.entries()].map(([id, x]) => ({ id, nombre: nombreDe(d.clientes, id), ...x }));
   const dias = (f: Date) => Math.floor((ahora.getTime() - f.getTime()) / 86400000);
   return {

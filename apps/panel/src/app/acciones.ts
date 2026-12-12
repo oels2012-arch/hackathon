@@ -101,8 +101,8 @@ function citaDe(d: Datos, dia: Date, ahora: Date, cliente?: string, horaMin?: nu
   const conCliente = c ? delDia.filter((x) => x.cliente_id === c.id) : [];
   const porHora = (l: CitaEj[]) => (horaMin === undefined ? undefined : [...l].sort((a, b) => Math.abs(minDe(a.inicio) - horaMin) - Math.abs(minDe(b.inicio) - horaMin))[0]);
   if (conCliente.length) return porHora(conCliente) ?? conCliente.find((x) => x.inicio > ahora) ?? conCliente[0];
-  if (horaMin !== undefined) return porHora(delDia.filter((x) => x.estado === 'apartada'));
-  return delDia.find((x) => x.inicio > ahora && x.estado === 'apartada');
+  if (horaMin !== undefined) return porHora(delDia.filter((x) => x.estado === 'confirmada'));
+  return delDia.find((x) => x.inicio > ahora && x.estado === 'confirmada');
 }
 
 // ── Pasos ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -255,7 +255,7 @@ const horaTexto24 = (min: number) => `${Math.floor(min / 60)}:${String(min % 60)
 
 function fichaDe(d: Datos, ahora: Date, clienteId: string) {
   const c = d.clientes.find((x) => x.id === clienteId)!;
-  const suyas = d.citas.filter((x) => x.cliente_id === c.id && x.estado === 'hecha' && x.fin <= ahora);
+  const suyas = d.citas.filter((x) => x.cliente_id === c.id && x.estado === 'atendida' && x.fin <= ahora);
   const ultima = suyas[suyas.length - 1];
   const primera = suyas[0];
   const cada = suyas.length > 1 && primera && ultima ? Math.round((ultima.inicio.getTime() - primera.inicio.getTime()) / 86400000 / (suyas.length - 1)) : 0;
@@ -322,7 +322,7 @@ function agendar(i: Intencion, d: Datos, ahora: Date): Paso {
   if (nuevoCliente) d.clientes.push(nuevoCliente);
   const cita: CitaEj = {
     id: `voz-${Date.now()}-${Math.round(Math.random() * 1e4)}`, persona_id: persona.id, servicio_id: servicio.id,
-    cliente_id: (c ?? nuevoCliente)!.id, inicio: enMin(dia, ini), fin: enMin(dia, ini + dur), estado: 'apartada',
+    cliente_id: (c ?? nuevoCliente)!.id, inicio: enMin(dia, ini), fin: enMin(dia, ini + dur), estado: 'confirmada',
   };
   d.citas.push(cita);
   d.citas.sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
@@ -461,7 +461,7 @@ export function ocuparLugar(o: { cliente: string; persona: string; servicio: str
   const s = d.servicios.find((x) => x.nombre === o.servicio) ?? d.servicios[0]!;
   if (!c) return () => {};
   const inicio = new Date(o.inicio);
-  const cita: CitaEj = { id: `espera-${inicio.getTime()}`, persona_id: p.id, servicio_id: s.id, cliente_id: c.id, inicio, fin: new Date(inicio.getTime() + s.duracion_min * 60000), estado: 'apartada' };
+  const cita: CitaEj = { id: `espera-${inicio.getTime()}`, persona_id: p.id, servicio_id: s.id, cliente_id: c.id, inicio, fin: new Date(inicio.getTime() + s.duracion_min * 60000), estado: 'confirmada' };
   d.citas.push(cita);
   d.citas.sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
   const espera = d.espera;
