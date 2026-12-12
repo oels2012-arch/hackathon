@@ -8,10 +8,10 @@ export function Aviso({ oferta, confirmacion, onContestar }: Props) {
   return (
     <div className="aviso-zona" aria-live="polite">
       {oferta ? (
-        <div className="aviso" role="region" aria-label="Aviso de la lista de espera">
+        <div className="aviso" role="region" aria-label="Aviso de reagendamiento">
           <span className="aviso__icono" aria-hidden="true" />
           <p className="aviso__texto">
-            Se liberó un lugar. <strong>{oferta.cliente.split(' ')[0]}</strong> puede {cuando(oferta.inicio)} a las {hora(oferta.inicio)} con {oferta.persona}. ¿Le aviso?
+            <span className="aviso__etiqueta">Reagendamiento:</span> se liberó un lugar. <strong>{oferta.cliente.split(' ')[0]}</strong> puede {cuando(oferta.inicio)} a las {hora(oferta.inicio)} con {oferta.persona}. ¿Le aviso?
           </p>
           <div className="aviso__botones">
             <button type="button" className="boton boton--principal" onClick={() => onContestar(oferta, true)}>Sí, avísale</button>

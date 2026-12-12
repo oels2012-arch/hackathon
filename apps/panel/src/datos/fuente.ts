@@ -13,6 +13,8 @@ export interface NegocioPanel { nombre: string; dueno: string; vocabulario: Voca
 
 export interface Fuente {
   negocio(): NegocioPanel;
+  /** Datos crudos para que el asistente corra sus consultas (en la API, esto lo hará el Worker). */
+  datos(): Datos;
   agenda(dia: Date): Promise<VistaAgenda>;
   clientes(): Promise<VistaClientes>;
   listaEspera(): Promise<VistaListaEspera>;
@@ -29,6 +31,7 @@ export function fuenteEjemplo(slug: SlugEjemplo = SLUG_POR_DEFECTO): Fuente {
   const d: Datos = crearDatos(slug);
   const ahora = () => new Date();
   return {
+    datos: () => d,
     negocio: () => ({ nombre: d.negocio.nombre, dueno: d.negocio.dueno, vocabulario: d.negocio.vocabulario, moneda: d.negocio.moneda, slug: d.negocio.slug }),
     agenda: async (dia) => agenda(d, dia),
     clientes: async () => clientes(d, ahora()),
