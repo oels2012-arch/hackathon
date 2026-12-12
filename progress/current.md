@@ -136,3 +136,7 @@ Safari ya mantiene la sesión (el proxy /api funciona). Lo que Eddy pide cambiar
 10. **Menú circular del orbe:** se encima con lo de abajo (Histórico/Ventas quedan debajo) y los botones son círculos de color. Prefiere el ícono gráfico del color de la sección, sin círculo.
 11. **Hablar:** partículas que reaccionan a la voz según qué tanto la detectan (nivel del micrófono).
 12. **"Las ventas de ayer":** la UI no cambió nada y no respondió. Debe cambiar en tiempo real y contestar. Se nota que no está conectada a la voz real. **El demo debe funcionar de punta a punta.**
+## 📣 Diego → Eddy: cambio en apps/shared (11 dic noche)
+- `apps/shared/src/reservas.ts`: `CrearCitaEntradaEsquema.llave_intento` (UUID opcional) y `CitaCreadaEsquema.repetida` (opcional). Nada se rompe para quien no los manda. Migración nueva `0202_reservas_llave.sql` (función `reservar_publico_llave`; `reservar_publico` intacta para el llenahuecos).
+- `apps/api-clientes/wrangler.jsonc`: ORIGENES sin localhost. Ojo: mientras DEMO=1, `base/cors.ts` sigue dejando pasar localhost (T-010 R23); se cierra al apagar DEMO.
+- En curso (rama t-108): mover/reagendar cita, registrar venta, agregar cliente directo y sillas, con migración 0502.
