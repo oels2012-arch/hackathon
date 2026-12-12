@@ -7,8 +7,8 @@
 import type { Vocabulario } from '@deskathon/shared';
 import type { Datos } from '../datos/ejemplo';
 import { agenda, cancelaciones, clientes, listaEspera, ventas } from '../datos/consultas';
-import { RespuestaCompletaEsquema, type Periodo, type RespuestaCompleta } from '../datos/esquemas';
-import { cambio, cuando, dinero, hora, mayuscula, numero, palabras } from '../palabras';
+import { RespuestaCompletaEsquema, type Periodo, type RespuestaCompleta, type Tono } from '../datos/esquemas';
+import { cambio, cuando, dinero, haceDias, hora, mayuscula, numero, palabras } from '../palabras';
 import { inicioDelDia, sumarDias } from '../datos/ejemplo';
 
 export const CONSULTAS = [
@@ -88,6 +88,10 @@ function fraseCambio(pct: number | null, que: string): string {
 }
 
 export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): RespuestaCompleta {
+  return { ...responderSinTono(i, d, ahora), tono: TONO[i.consulta] };
+}
+
+function responderSinTono(i: Intencion, d: Datos, ahora: Date): RespuestaCompleta {
   const v = palabras(d.negocio.vocabulario);
   const moneda = d.negocio.moneda;
   const persona = i.persona_id ? d.personas.find((p) => p.id === i.persona_id) : undefined;
@@ -135,7 +139,10 @@ export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): Res
         tipo: 'lista',
         titulo: `${mayuscula(cuandoTxt)}${persona ? ` con ${persona.nombre}` : ''}: ${numero(filas.length)} ${filas.length === 1 ? 'cita' : 'citas'}${(i.dia ?? 0) === 0 ? ' por delante' : ''}`,
         frase: filas.length ? `La siguiente: ${filas[0]!.cliente} a las ${hora(filas[0]!.inicio)}.` : `No hay citas ${cuandoTxt}${(i.dia ?? 0) === 0 ? ' por delante' : ''}.`,
-        datos: { filas: filas.slice(0, 12).map((c) => ({ texto: `${hora(c.inicio)} · ${c.cliente}`, detalle: `${c.servicio} con ${c.persona}` })) },
+        datos: {
+          filas: filas.slice(0, 12).map((c) => ({ texto: `${hora(c.inicio)} · ${c.cliente}`, detalle: `${c.servicio} con ${c.persona}` })),
+          tabla: { encabezados: ['Hora', mayuscula(v.cliente), mayuscula(v.servicio), mayuscula(v.persona)], filas: filas.slice(0, 12).map((c) => [hora(c.inicio), c.cliente, c.servicio, c.persona]) },
+        },
       };
     }
     case 'huecos_libres': {
@@ -153,7 +160,13 @@ export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): Res
         tipo: 'lista',
         titulo: `Huecos ${cuandoTxt}: ${numero(filas.length)}`,
         frase: filas.length ? `${numero(Math.round(min / 6) / 10)} horas libres en total. Buen momento para avisarle a la lista de espera.` : `Sin huecos ${cuandoTxt}: todo lleno.`,
-        datos: { filas: filas.slice(0, 12).map((h) => ({ texto: `${hora(h.inicio)} – ${hora(h.fin)}`, detalle: `con ${h.persona}` })) },
+        datos: {
+          filas: filas.slice(0, 12).map((h) => ({ texto: `${hora(h.inicio)} – ${hora(h.fin)}`, detalle: `con ${h.persona}` })),
+          tabla: {
+            encabezados: ['Desde', 'Hasta', mayuscula(v.persona), 'Libre'],
+            filas: filas.slice(0, 12).map((h) => [hora(h.inicio), hora(h.fin), h.persona, `${Math.round((new Date(h.fin).getTime() - new Date(h.inicio).getTime()) / 60000)} min`]),
+          },
+        },
       };
     }
     case 'cancelaciones': {
@@ -162,7 +175,7 @@ export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): Res
       return {
         tipo: 'cifra',
         titulo: `Cancelaciones de ${etiquetaPeriodo[periodo]}`,
-        frase: x.total ? `${dinero(x.perdido, moneda)} que se iban a perder. El llenahuecos ya busca quién los ocupe.` : `Nadie ha cancelado ${etiquetaPeriodo[periodo]}.`,
+        frase: x.total ? `${dinero(x.perdido, moneda)} que se iban a perder. El reagendamiento ya busca quién los ocupe.` : `Nadie ha cancelado ${etiquetaPeriodo[periodo]}.`,
         datos: { valor: x.total, unidad: 'numero', comparacion: { valor: x.anterior, etiqueta: contraPeriodo[periodo] } },
       };
     }
@@ -173,7 +186,10 @@ export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): Res
         tipo: 'lista',
         titulo: `Tus ${v.clientes} más fieles`,
         frase: top ? `${top.nombre} ha venido ${top.visitas} veces. Vale un detalle.` : `Aún no hay ${v.clientes} frecuentes.`,
-        datos: { filas: x.frecuentes.map((f) => ({ texto: f.nombre, detalle: `${f.visitas} visitas` })) },
+        datos: {
+          filas: x.frecuentes.map((f) => ({ texto: f.nombre, detalle: `${f.visitas} visitas` })),
+          tabla: { encabezados: [mayuscula(v.cliente), 'Visitas', 'Última vez'], filas: x.frecuentes.map((f) => [f.nombre, String(f.visitas), haceDias(f.ultima, ahora)]) },
+        },
       };
     }
     case 'no_han_vuelto': {
@@ -182,16 +198,22 @@ export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): Res
         tipo: 'lista',
         titulo: `${mayuscula(v.clientes)} que no han vuelto`,
         frase: x.no_han_vuelto.length ? `${x.no_han_vuelto.length} con más de un mes sin venir. Un mensaje los puede traer de regreso.` : `Todos tus ${v.clientes} han vuelto este mes.`,
-        datos: { filas: x.no_han_vuelto.map((f) => ({ texto: f.nombre, detalle: `${f.dias} días sin venir` })) },
+        datos: {
+          filas: x.no_han_vuelto.map((f) => ({ texto: f.nombre, detalle: `${f.dias} días sin venir` })),
+          tabla: { encabezados: [mayuscula(v.cliente), 'Sin venir'], filas: x.no_han_vuelto.map((f) => [f.nombre, `${f.dias} días`]) },
+        },
       };
     }
     case 'lista_espera': {
       const x = listaEspera(d);
       return {
         tipo: 'lista',
-        titulo: `Lista de espera: ${x.personas.length}`,
+        titulo: `En espera de un lugar: ${x.personas.length}`,
         frase: x.ofertas_pendientes.length ? `Hay ${x.ofertas_pendientes.length === 1 ? 'un hueco' : `${x.ofertas_pendientes.length} huecos`} que alguien de aquí puede tomar.` : `Nadie espera por ahora.`,
-        datos: { filas: x.personas.map((p) => ({ texto: p.nombre, detalle: `${p.servicio}${p.preferencia ? ` · ${p.preferencia}` : ''}` })) },
+        datos: {
+          filas: x.personas.map((p) => ({ texto: p.nombre, detalle: `${p.servicio}${p.preferencia ? ` · ${p.preferencia}` : ''}` })),
+          tabla: { encabezados: [mayuscula(v.cliente), mayuscula(v.servicio), 'Prefiere', 'Espera'], filas: x.personas.map((p) => [p.nombre, p.servicio, p.preferencia ?? '—', haceDias(p.desde, ahora)]) },
+        },
       };
     }
     case 'fuera_de_catalogo':
@@ -205,6 +227,11 @@ export function responder(i: Intencion, d: Datos, ahora: Date = new Date()): Res
       };
   }
 }
+
+const TONO: Record<Consulta, Tono> = {
+  ventas_total: 'ventas', ventas_por: 'ventas', citas_del_dia: 'agenda', huecos_libres: 'agenda', cancelaciones: 'alerta',
+  clientes_frecuentes: 'clientes', no_han_vuelto: 'clientes', lista_espera: 'espera', fuera_de_catalogo: 'espera',
+};
 
 /** Camino completo (local): entender → responder → validar (R23). */
 export function preguntar(pregunta: string, d: Datos, ahora: Date = new Date()): RespuestaCompleta {

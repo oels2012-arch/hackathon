@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fuenteEjemplo, slugDeLaLiga } from '../datos/fuente';
 import type { Oferta, RespuestaCompleta } from '../datos/esquemas';
 import { Orbe } from '../orbe/Orbe';
+import { useAsistente, type VistaPedida } from '../asistente/useAsistente';
+import { Tema } from './Tema';
 import { sugeridas } from '../orbe/catalogo';
 import { Esquinas, type Atajo } from './Esquinas';
 import { useRuta, type Ruta } from './ruta';
@@ -14,7 +16,6 @@ import { Respuesta } from '../vistas/Respuesta';
 import { dinero, mayuscula, numero, palabras } from '../palabras';
 
 const SONDEO_MS = 20_000;
-const LIMITE_IA_MS = 8_000;
 
 function saludoDelDia(nombre: string) {
   const h = new Date().getHours();
@@ -28,7 +29,6 @@ export function App() {
   const v = palabras(negocio.vocabulario);
   const { ruta, ir } = useRuta();
 
-  const [pensando, setPensando] = useState(false);
   const [respuesta, setRespuesta] = useState<{ r: RespuestaCompleta; pregunta: string } | null>(null);
   const [oferta, setOferta] = useState<Oferta | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function App() {
       setDatosEsquinas({
         '/agenda': `${numero(pendientes)} citas por delante`,
         '/clientes': `${numero(c.activos_mes)} este mes`,
-        '/lista-espera': `${numero(e.personas.length)} esperando`,
+        '/lista-espera': `${numero(e.personas.length)} en lista de espera`,
         '/ventas': `${dinero(ve.total, ve.moneda)} hoy`,
       });
     });
@@ -71,18 +71,23 @@ export function App() {
     setTimeout(() => setConfirmacion(null), 5000);
   }, [fuente]);
 
-  const preguntar = useCallback(async (texto: string) => {
-    setPensando(true);
-    const limite = new Promise<never>((_, no) => setTimeout(() => no(new Error('tiempo')), LIMITE_IA_MS));
-    let r: RespuestaCompleta;
-    try {
-      r = await Promise.race([fuente.preguntar(texto), limite]);
-    } catch {
-      r = { tipo: 'lista', titulo: 'No pude contestar ahorita', frase: 'Prueba con una de estas:', datos: { filas: [] }, sugeridas: sugeridas(v) };
-    }
-    setPensando(false);
-    ir('/respuesta', () => setRespuesta({ r, pregunta: texto }));
-  }, [fuente, ir, v]);
+  const RUTA_DE: Record<VistaPedida, Ruta> = { agenda: '/agenda', clientes: '/clientes', lista_espera: '/lista-espera', ventas: '/ventas' };
+  const ofertaRef = useRef<Oferta | null>(null);
+  ofertaRef.current = oferta;
+  const datosRef = useRef(datosEsquinas);
+  datosRef.current = datosEsquinas;
+
+  const asistente = useAsistente(fuente.datos(), {
+    mostrarRespuesta: (r, pregunta) => ir('/respuesta', () => setRespuesta({ r, pregunta })),
+    abrirVista: (v) => { ir(RUTA_DE[v]); return datosRef.current[RUTA_DE[v]] ?? 'Listo, ya está en pantalla.'; },
+    contestarReagendamiento: async (avisar) => {
+      const o = ofertaRef.current;
+      if (!o) return 'No hay ningún aviso pendiente.';
+      await contestar(o, avisar);
+      return avisar ? `Listo, se le avisó a ${o.cliente.split(' ')[0]}.` : 'Va, no se le avisa.';
+    },
+  });
+  const preguntar = asistente.preguntarTexto;
 
   // Escape regresa al orbe (R9).
   useEffect(() => {
@@ -100,7 +105,7 @@ export function App() {
   const atajos: Atajo[] = [
     { ruta: '/agenda', texto: 'Agenda', dato: datosEsquinas['/agenda'] },
     { ruta: '/clientes', texto: mayuscula(v.clientes), dato: datosEsquinas['/clientes'] },
-    { ruta: '/lista-espera', texto: 'Lista de espera', dato: datosEsquinas['/lista-espera'] },
+    { ruta: '/lista-espera', texto: 'Reagendamiento', dato: datosEsquinas['/lista-espera'] },
     { ruta: '/ventas', texto: 'Ventas', dato: datosEsquinas['/ventas'] },
   ];
 
@@ -114,22 +119,25 @@ export function App() {
         <a href="/" className="barra__marca" onClick={(e) => { e.preventDefault(); ir('/'); }} aria-label="¡YAKéDO!, regresar al orbe">
           ¡YAK<span className="barra__e">é</span>DO!
         </a>
-        <p className="barra__negocio">{negocio.nombre}<span className="barra__demo">ejemplo</span></p>
+        <div className="barra__der">
+          <p className="barra__negocio">{negocio.nombre}<span className="barra__demo">ejemplo</span></p>
+          <Tema />
+        </div>
       </header>
 
       <Aviso oferta={rutaVista === '/lista-espera' ? null : oferta} confirmacion={confirmacion} onContestar={contestar} />
 
       <main id="principal" className="principal">
         {enInicio ? (
-          <Orbe modo="grande" pensando={pensando} onPreguntar={preguntar} saludo={saludoDelDia(negocio.dueno)} sugeridas={sugeridas(v)} />
+          <Orbe modo="grande" estado={asistente.estado} modoVoz={asistente.modoVoz} dicho={asistente.dicho} oido={asistente.oido} volumen={asistente.volumen} onVoz={asistente.alternarVoz} onPreguntar={preguntar} saludo={saludoDelDia(negocio.dueno)} sugeridas={sugeridas(v)} />
         ) : (
           <>
             <div className="principal__arriba">
               <button type="button" className="regresar" onClick={() => ir('/')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6" /></svg>
-                <span>Orbe</span>
+                <span>Inicio</span>
               </button>
-              <Orbe modo="chico" pensando={pensando} onPreguntar={preguntar} />
+              <Orbe modo="chico" estado={asistente.estado} modoVoz={asistente.modoVoz} dicho={asistente.dicho} oido={asistente.oido} volumen={asistente.volumen} onVoz={asistente.alternarVoz} onPreguntar={preguntar} />
             </div>
             {rutaVista === '/agenda' && <Agenda fuente={fuente} version={version} />}
             {rutaVista === '/clientes' && <Clientes fuente={fuente} />}

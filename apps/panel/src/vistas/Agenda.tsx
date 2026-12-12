@@ -32,7 +32,7 @@ export function Agenda({ fuente, version }: { fuente: Fuente; version: number })
   const lineaAhora = i === 0 && ahora.getTime() > abre && ahora.getTime() < cierra ? pos(ahora.toISOString()) : null;
 
   return (
-    <section className="vista vista--agenda">
+    <section className="vista vista--agenda" data-tono="agenda">
       <Encabezado titulo={`Agenda de ${cuando(dia)}`} frase={resumen} />
       <div className="dias" role="radiogroup" aria-label="Día">
         {Array.from({ length: 7 }, (_, k) => {

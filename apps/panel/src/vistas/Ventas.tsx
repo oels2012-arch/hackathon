@@ -22,7 +22,7 @@ export function Ventas({ fuente }: { fuente: Fuente }) {
   const top = x?.por_persona[0];
 
   return (
-    <section className="vista vista--ventas">
+    <section className="vista vista--ventas" data-tono="ventas">
       <Encabezado
         titulo="Ventas"
         frase={x ? (x.total ? `${top?.etiqueta} va arriba. ${x.citas} ${v.servicios} cobrados.` : 'Aún no hay ventas en este periodo.') : undefined}
