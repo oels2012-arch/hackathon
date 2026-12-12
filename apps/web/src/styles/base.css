@@ -171,56 +171,6 @@ button {
 .t-miel {
   color: var(--miel);
 }
-/* v7: textura. La palabra de color lleva dos tonos vecinos del logo + grano, dentro de la letra.
-   Si el navegador no recorta fondo a texto, se queda el color plano de arriba. */
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .t-verde:not(.letras-sueltas),
-  .t-azul:not(.letras-sueltas),
-  .t-uva:not(.letras-sueltas),
-  .t-rosa:not(.letras-sueltas),
-  .t-miel:not(.letras-sueltas),
-  .titulo--arcoiris .palabra {
-    color: transparent;
-    -webkit-background-clip: text;
-    background-clip: text;
-    /* aire para acentos y ¿¡ que salen de la caja de la palabra (si no, el recorte se los come) */
-    padding: 0.14em 0.05em;
-    margin: -0.14em -0.05em;
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
-  }
-  .t-verde:not(.letras-sueltas) { background-image: var(--grano), var(--tono-verde); }
-  .t-azul:not(.letras-sueltas) { background-image: var(--grano), var(--tono-azul); }
-  .t-uva:not(.letras-sueltas) { background-image: var(--grano), var(--tono-uva); }
-  .t-rosa:not(.letras-sueltas) { background-image: var(--grano), var(--tono-rosa); }
-  .t-miel:not(.letras-sueltas) { background-image: var(--grano), var(--tono-miel); }
-  .t-verde:not(.letras-sueltas),
-  .t-azul:not(.letras-sueltas),
-  .t-uva:not(.letras-sueltas),
-  .t-rosa:not(.letras-sueltas),
-  .t-miel:not(.letras-sueltas) {
-    background-size: var(--arcoiris-grano-tam), 100% 100%;
-  }
-  /* Titular arcoíris: cada palabra agarra un tramo distinto del mismo degradado, que viaja lento */
-  .titulo--arcoiris .palabra {
-    background-image: var(--grano), var(--arcoiris);
-    background-size: var(--arcoiris-grano-tam), var(--arcoiris-tam);
-    background-position: 0 0, 0% 50%;
-  }
-  .titulo--arcoiris .palabra-caja:nth-child(3n + 2) .palabra { background-position: 0 0, 45% 50%; }
-  .titulo--arcoiris .palabra-caja:nth-child(3n + 3) .palabra { background-position: 0 0, 90% 50%; }
-  @media (prefers-reduced-motion: no-preference) {
-    .titulo--arcoiris .palabra {
-      animation: arcoiris var(--arcoiris-vuelta) ease-in-out infinite alternate;
-    }
-    .titulo--arcoiris .palabra-caja:nth-child(3n + 2) .palabra { animation-delay: calc(var(--arcoiris-vuelta) * -0.45); }
-    .titulo--arcoiris .palabra-caja:nth-child(3n + 3) .palabra { animation-delay: calc(var(--arcoiris-vuelta) * -0.9); }
-  }
-}
-@keyframes arcoiris {
-  from { background-position: 0 0, 0% 50%; }
-  to { background-position: 0 0, 100% 50%; }
-}
 .etiqueta-ejemplo {
   font-size: var(--t-mini);
   font-weight: 500;

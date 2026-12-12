@@ -36,21 +36,6 @@
   /* acento único de "fácil." (verde del reloj, versión título) */
   --acento-facil: var(--verde-titulo);
 
-  /* v7: textura de color en títulos. Arcoíris del logo en sus versiones de título (todas ≥ 3:1 sobre el fondo:
-     verde-titulo 4.37 · azul 4.02 · uva 5.46 · rosa 3.44), con el grano encima para que se sienta "impreso".
-     Va DENTRO de las letras (background-clip: text), nunca como caja detrás. */
-  /* sin el salto rosa → verde (en medio sale lodo café): va de ida y regresa, y se mezcla en oklab para que no se ensucie */
-  --arcoiris: linear-gradient(100deg in oklab, var(--verde-titulo) 0%, var(--azul) 24%, var(--uva) 50%, var(--rosa) 76%, var(--uva) 100%);
-  --arcoiris-tam: 320% 100%;
-  --arcoiris-vuelta: 14s; /* el degradado viaja lento, ida y vuelta (sin animar con reduced motion) */
-  --arcoiris-grano-tam: 180px; /* grano dentro de la letra */
-  /* Palabras de color en títulos: dos tonos vecinos del logo en vez de un color plano */
-  --tono-verde: linear-gradient(100deg, var(--verde-titulo) 30%, var(--azul-texto));
-  --tono-azul: linear-gradient(100deg, var(--azul) 30%, var(--uva));
-  --tono-uva: linear-gradient(100deg, var(--uva) 30%, var(--rosa-texto));
-  --tono-rosa: linear-gradient(100deg, var(--rosa) 30%, var(--uva));
-  --tono-miel: linear-gradient(100deg, var(--miel) 30%, var(--rosa-texto));
-
   /* Velos de color para gráficos (nunca detrás de palabras) */
   --verde-velo: color-mix(in oklch, var(--verde) 16%, transparent);
   --azul-velo: color-mix(in oklch, var(--azul) 16%, transparent);
