@@ -1,0 +1,129 @@
+/* Copia de apps/panel/src/estilo/tokens.css (Eddy, 11 dic). No editar aquí los valores: si cambian en el panel, se vuelve a copiar. */
+/*
+ * TOKENS del panel (T-030, R31), sacados del logo elegido (design-system/recursos/logo-elegido.pdf):
+ * tinta verde-azulada profunda, la é-reloj verde y los íconos de colores.
+ * Único lugar con valores visuales. Si la sesión web publica design-system/tokens.css con estos nombres, se reemplaza.
+ * Psicología del color por sección: agenda = azul (orden, confianza) · clientes = ámbar (calidez, cercanía) ·
+ * reagendamiento = morado (paciencia, transformación) · ventas = verde (dinero, crecimiento) · alerta = coral.
+ */
+:root {
+  color-scheme: light;
+  --color-fondo: oklch(97.6% 0.008 175);
+  --color-superficie: oklch(99.2% 0.004 175);
+  --color-superficie-2: oklch(94.5% 0.012 175);
+  --color-linea: oklch(88% 0.015 175);
+  --color-texto: oklch(24% 0.035 205);
+  --color-texto-suave: oklch(44% 0.03 205);
+  --color-acento: oklch(58% 0.15 160);
+  --color-acento-texto: oklch(99% 0 0);
+  --color-foco: oklch(58% 0.15 160);
+  --color-bien: oklch(52% 0.15 158);
+  --color-mal: oklch(55% 0.19 25);
+  --color-hueco: oklch(90% 0.06 160);
+
+  --tono-agenda: oklch(58% 0.16 248);
+  --tono-clientes: oklch(70% 0.16 68);
+  --tono-espera: oklch(55% 0.2 295);
+  --tono-ventas: oklch(60% 0.16 158);
+  --tono-alerta: oklch(62% 0.19 28);
+  --tono-agenda-suave: oklch(92% 0.045 248);
+  --tono-clientes-suave: oklch(94% 0.06 75);
+  --tono-espera-suave: oklch(93% 0.045 295);
+  --tono-ventas-suave: oklch(93% 0.05 158);
+  --tono-alerta-suave: oklch(94% 0.045 28);
+
+  /* Profundidad del fondo: luces suaves de los colores de la marca */
+  --fondo-luz-1: oklch(88% 0.08 160 / 0.55);
+  --fondo-luz-2: oklch(86% 0.07 248 / 0.45);
+  --fondo-luz-3: oklch(88% 0.07 295 / 0.35);
+  --fondo-sombra: oklch(24% 0.035 205 / 0.06);
+  --sombra-flota: 0 24px 60px -24px oklch(24% 0.035 205 / 0.28), 0 2px 6px -2px oklch(24% 0.035 205 / 0.08);
+
+  /* Orbe de partículas */
+  --orbe-1: oklch(62% 0.16 158);
+  --orbe-2: oklch(60% 0.16 248);
+  --orbe-3: oklch(58% 0.2 295);
+  --orbe-ojos: oklch(20% 0.03 205);
+  --orbe-brillo: oklch(62% 0.16 158 / 0.18);
+
+  /* Tipografía: la del logo (Archivo Black) para titulares; Archivo para texto. Nada menor a 16 px. */
+  --letra-titulo: 'Archivo Black', 'Archivo', 'Arial Black', sans-serif;
+  --letra-texto: 'Archivo', 'Avenir Next', sans-serif;
+  --texto-xs: 1rem;
+  --texto-s: 1rem;
+  --texto-m: 1.0625rem;
+  --texto-l: clamp(1.2rem, 1.1rem + 0.4vw, 1.4rem);
+  --texto-xl: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem);
+  --texto-cifra: clamp(4rem, 2.2rem + 8vw, 9rem);
+  --peso-normal: 400;
+  --peso-medio: 600;
+  --peso-fuerte: 800;
+
+  /* Espacio */
+  --esp-1: 0.25rem;
+  --esp-2: 0.5rem;
+  --esp-3: 0.75rem;
+  --esp-4: 1rem;
+  --esp-5: 1.5rem;
+  --esp-6: 2rem;
+  --esp-7: 3rem;
+  --esp-8: 4.5rem;
+  --margen-lado: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+
+  /* Forma */
+  --radio-s: 0.5rem;
+  --radio-m: 0.875rem;
+  --radio-l: 1.5rem;
+  --radio-total: 999px;
+
+  /* Movimiento (ritmo medio) */
+  --dur-rapida: 160ms;
+  --dur-media: 380ms;
+  --dur-lenta: 720ms;
+  --curva-entra: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --curva-sale: cubic-bezier(0.4, 0, 1, 1);
+
+  --orbe-grande: min(72vw, 19rem, 34dvh);
+  --orbe-chico: 3rem;
+  --barra-movil: 4.75rem;
+}
+
+/* Noche: tinta profunda; las luces brillan más */
+:root[data-tema='noche'] {
+  color-scheme: dark;
+  --color-fondo: oklch(17% 0.03 210);
+  --color-superficie: oklch(21% 0.032 210);
+  --color-superficie-2: oklch(25% 0.034 210);
+  --color-linea: oklch(32% 0.03 210);
+  --color-texto: oklch(96% 0.01 175);
+  --color-texto-suave: oklch(78% 0.02 200);
+  --color-acento: oklch(74% 0.16 160);
+  --color-acento-texto: oklch(17% 0.03 210);
+  --color-foco: oklch(80% 0.14 160);
+  --color-bien: oklch(78% 0.16 158);
+  --color-mal: oklch(74% 0.16 25);
+  --color-hueco: oklch(32% 0.07 160);
+
+  --tono-agenda: oklch(72% 0.15 248);
+  --tono-clientes: oklch(80% 0.15 75);
+  --tono-espera: oklch(72% 0.17 295);
+  --tono-ventas: oklch(76% 0.17 158);
+  --tono-alerta: oklch(74% 0.17 28);
+  --tono-agenda-suave: oklch(30% 0.07 248);
+  --tono-clientes-suave: oklch(32% 0.06 75);
+  --tono-espera-suave: oklch(30% 0.08 295);
+  --tono-ventas-suave: oklch(30% 0.07 158);
+  --tono-alerta-suave: oklch(31% 0.07 28);
+
+  --fondo-luz-1: oklch(45% 0.13 160 / 0.4);
+  --fondo-luz-2: oklch(40% 0.13 248 / 0.38);
+  --fondo-luz-3: oklch(38% 0.15 295 / 0.32);
+  --fondo-sombra: oklch(5% 0.02 210 / 0.5);
+  --sombra-flota: 0 24px 60px -20px oklch(5% 0.02 210 / 0.7);
+
+  --orbe-1: oklch(80% 0.17 158);
+  --orbe-2: oklch(74% 0.15 248);
+  --orbe-3: oklch(74% 0.17 295);
+  --orbe-ojos: oklch(97% 0.01 175);
+  --orbe-brillo: oklch(76% 0.17 158 / 0.22);
+}
