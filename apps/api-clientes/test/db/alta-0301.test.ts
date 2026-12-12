@@ -117,7 +117,7 @@ describe('publicar_alta (R25, R27)', () => {
   it('todo o nada: un servicio que nombra a alguien fuera del equipo deshace TODO', async () => {
     await guardar(A.negocio_id, await version(A.negocio_id), 'servicio', { nombre: 'Barba', precio_centavos: 10000, duracion_min: 30, personas: ['Fantasma'] });
     await guardar(A.negocio_id, await version(A.negocio_id), 'horario', { persona: null, dias: [1, 2, 3, 4, 5, 6], abre: '10:00', cierra: '20:00' });
-    await como(A.negocio_id, [`UPDATE alta SET paso = 'revision'`]);
+    for (const p of ['equipo', 'servicios', 'horarios', 'clientes', 'revision']) await como(A.negocio_id, [`UPDATE alta SET paso = '${p}'`]);
     await como(A.negocio_id, [`UPDATE alta_dato SET estado = 'confirmado' WHERE tipo = 'vocabulario'`]);
     const v0 = await version(A.negocio_id);
     const e = await err(() => como(A.negocio_id, ['SELECT * FROM publicar_alta($1)', [v0]]));
