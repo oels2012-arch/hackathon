@@ -1,5 +1,16 @@
 # Modelo de negocio — ¡YAKéDO! (11 dic 2026, v2 corregida con Eddy)
 
+> **⚠️ PLANES FINALES:** ver `adr/0008-planes-finales.md`. Pro **$349** y Negocio **$899** (el chatbot "Recepcionista" ya no es extra: es parte de Negocio). Las tablas de abajo con $299/$698 son el borrador anterior.
+>
+> | Por cliente al mes | Pro $349 | Negocio $899 |
+> |---|---|---|
+> | IVA | −$48.14 | −$124.01 |
+> | Stripe | −$20.89 | −$48.32 |
+> | Limpio | $279.97 | $726.67 |
+> | IA + voz + Whisper (peor caso, cadena propia) | −$23.98 | −$63.00 |
+> | **Ganancia** | **$256 (91%)** | **$664 (91%)** |
+
+
 Tipo de cambio 19.92 MXN/USD (Banxico, 11 dic). **Precios con IVA incluido**: el precio se come IVA y Stripe.
 Fuentes oficiales: Cloudflare (workers-ai/platform/pricing, workers/platform/pricing), ElevenLabs (pricing/api), Anthropic (pricing), Neon (pricing), Composio (pricing/platform), Stripe MX (stripe.com/mx/pricing).
 

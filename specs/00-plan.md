@@ -88,12 +88,14 @@ Servidor propio con modelo local cuantizado con *tool calling*; cobro por crédi
 ## 6b. Costo del MVP (menos de ~$25 USD)
 Cloudflare y Neon: $0 (gratis). ElevenLabs Agents: ~$0.08 USD/min (Creator $22/mes; confirmar). Claude para leer documentos: centavos. WhatsApp de prueba: $0.
 
-## 7. Modelo de negocio (hipótesis, `investigacion/08-benchmark-precios-citas.md`)
+## 7. Modelo de negocio — PLANES FINALES (Eddy, 11 dic noche)
+Fuente única: `PRODUCT.md` ("Cómo gana dinero") y `adr/0008-planes-finales.md`. Precios con IVA incluido.
 | Plan | Precio | Qué trae |
 |---|---|---|
-| Gratis | $0 | Página de reservas, agenda, alta platicada, panel básico |
-| Pro | $299 MXN/mes hasta 3 personas (+$79 c/u) | Recordatorios, llenahuecos, panel por voz libre |
-| Recepcionista | +$399 MXN/mes | Bot de WhatsApp (después, requiere Meta) |
+| Gratis | $0 | Agenda, reservas, panel programado sin IA ni voz (contesta escrito), recordatorios por correo |
+| Prueba Pro | 14 días con tarjeta | Todo Pro, tope de gasto $40 MXN |
+| Pro | $349/mes | Voz IQUORA, IA 180 créditos, cobrar en línea, WhatsApp, lista de espera automática |
+| Negocio | $899/mes | Todo Pro + chatbot WhatsApp/Instagram + hasta 3 sucursales y 10 personas |
 
 ## 8. Después del hackathon
 1. Dominio y marca ¡YAKéDO!; logo final. 2. Cloudflare de pago ($5 USD/mes) y Neon por uso con respaldos.
