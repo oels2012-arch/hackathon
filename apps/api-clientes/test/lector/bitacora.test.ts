@@ -7,7 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { ArchivoSubidoEsquema, type DatoAlta } from '@deskathon/shared';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
 import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
-import { filaBitacora } from '../../src/base/ia-gasto';
+import { filaBitacora, registrarEjecucion } from '../../src/base/ia-gasto';
+import type { SqlNeon } from '../../src/base/puertos';
 import { IAOpenRouter, INSTRUCCION_LECTOR, mensajesLector } from '../../src/base/openrouter';
 import { aceptacionLector } from '../../src/alta/propuestas';
 import { GUERO } from '../apoyo';
@@ -93,6 +94,33 @@ describe('cada lectura queda ligada a su archivo (R11)', () => {
     expect(filaBitacora({ ...base, producto: 'asistente', tarea: 'asistente', archivoId: ARCHIVO }).archivo_id).toBeNull();
     await expect(b.pg.query(`insert into ia_ejecucion (producto, tarea, escalon, modelo_pedido, resultado, archivo_id)
       values ('asistente', 'asistente', 'economico', 'a/b', 'ok', $1)`, [ARCHIVO])).rejects.toThrow(/ia_ejecucion_archivo_ck/);
+  });
+});
+
+describe('la bitácora sigue guardando aunque 0806 no esté aplicada', () => {
+  /** sql falso que solo anota el texto del INSERT (sin base: prueba la forma del SQL). */
+  function sqlQueAnota() {
+    const textos: string[] = [];
+    const sql = ((strings: TemplateStringsArray) => { textos.push(strings.join('?')); return Promise.resolve([]); }) as unknown as SqlNeon;
+    return { sql, textos };
+  }
+  const base = { negocioId: null, tarea: 'lector_foto', escalon: 'economico', modeloPedido: 'a/b', resultado: 'ok' } as const;
+
+  it('sin archivo_id, el INSERT no menciona la columna (voz, asistente, openrouter)', async () => {
+    const { sql, textos } = sqlQueAnota();
+    await registrarEjecucion(sql, { ...base, producto: 'asistente', tarea: 'asistente' });
+    await registrarEjecucion(sql, { ...base, producto: 'lector' });
+    expect(textos).toHaveLength(2);
+    for (const t of textos) {
+      expect(t).toContain('insert into ia_ejecucion');
+      expect(t).not.toContain('archivo_id');
+    }
+  });
+
+  it('con archivo_id del Lector, sí lo incluye', async () => {
+    const { sql, textos } = sqlQueAnota();
+    await registrarEjecucion(sql, { ...base, producto: 'lector', archivoId: ARCHIVO });
+    expect(textos[0]).toContain('archivo_id');
   });
 });
 

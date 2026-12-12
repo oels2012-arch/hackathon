@@ -268,12 +268,21 @@ export function filaBitacora(e: Ejecucion): FilaBitacora {
  */
 export async function registrarEjecucion(sql: SqlNeon, e: Ejecucion): Promise<FilaBitacora> {
   const f = filaBitacora(e);
-  const insertar = (q: SqlNeon | Parameters<Parameters<typeof consultarComoNegocio>[2]>[0]) => q`
+  // archivo_id (0806) va SOLO cuando trae valor: así la API sigue guardando (y el tope sigue contando)
+  // aunque se publique antes de aplicar la migración 0806 en la base.
+  const insertar = (q: SqlNeon | Parameters<Parameters<typeof consultarComoNegocio>[2]>[0]) => f.archivo_id
+    ? q`
     insert into ia_ejecucion (id, negocio_id, producto, tarea, escalon, modelo_pedido, modelo_respondio, generacion_id,
                               tokens_entrada, tokens_salida, costo_usd, latencia_ms, resultado, archivo_id)
     values (${f.id}::uuid, ${f.negocio_id}::uuid, ${f.producto}, ${f.tarea}, ${f.escalon}, ${f.modelo_pedido},
             ${f.modelo_respondio}, ${f.generacion_id}, ${f.tokens_entrada}, ${f.tokens_salida}, ${f.costo_usd}::numeric,
-            ${f.latencia_ms}, ${f.resultado}, ${f.archivo_id}::uuid)`;
+            ${f.latencia_ms}, ${f.resultado}, ${f.archivo_id}::uuid)`
+    : q`
+    insert into ia_ejecucion (id, negocio_id, producto, tarea, escalon, modelo_pedido, modelo_respondio, generacion_id,
+                              tokens_entrada, tokens_salida, costo_usd, latencia_ms, resultado)
+    values (${f.id}::uuid, ${f.negocio_id}::uuid, ${f.producto}, ${f.tarea}, ${f.escalon}, ${f.modelo_pedido},
+            ${f.modelo_respondio}, ${f.generacion_id}, ${f.tokens_entrada}, ${f.tokens_salida}, ${f.costo_usd}::numeric,
+            ${f.latencia_ms}, ${f.resultado})`;
   if (f.negocio_id) await consultarComoNegocio(sql, String(f.negocio_id), (tx) => [insertar(tx)]);
   else await insertar(sql);
   return f;
