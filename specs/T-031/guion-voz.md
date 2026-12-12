@@ -102,6 +102,7 @@ Las piezas que arman cada respuesta. Tono optimista, sonrisa en la voz, ritmo á
 | `f-entra.mp3` | entra |
 | `f-y_sale.mp3` | y sale |
 | `f-aqui_configuracion.mp3` | Aquí está tu configuración. |
+| `f-cuesta.mp3` | cuesta |
 | `f-aqui_lo_tienes.mp3` | Aquí lo tienes. |
 | `f-no_entendi.mp3` | Eso todavía no lo sé hacer. Aquí abajo te dejo ideas. |
 | `f-no_te_escuche.mp3` | Uy, no te escuché bien. ¿Me lo repites? |

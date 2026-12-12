@@ -52,13 +52,16 @@ export const VistaListaEsperaEsquema = z.object({
 export type VistaListaEspera = z.infer<typeof VistaListaEsperaEsquema>;
 
 const Monto = z.number().int();
-const Punto = z.object({ etiqueta: z.string(), valor: Monto });
+/** `resaltar`: ese punto va encendido y los demás tenues (p. ej. "ayer" dentro de la semana). */
+const Punto = z.object({ etiqueta: z.string(), valor: Monto, resaltar: z.boolean().optional() });
 
-export const PeriodoEsquema = z.enum(['hoy', 'semana', 'mes']);
+export const PeriodoEsquema = z.enum(['hoy', 'ayer', 'semana', 'semana_pasada', 'mes', 'mes_pasado']);
 export type Periodo = z.infer<typeof PeriodoEsquema>;
 
 export const VistaVentasEsquema = z.object({
-  periodo: PeriodoEsquema,
+  /** 'dia' = un día concreto ("el viernes"); viene con `fecha`. */
+  periodo: z.union([PeriodoEsquema, z.literal('dia')]),
+  fecha: Iso.optional(),
   moneda: z.string().length(3),
   total: Monto,
   total_anterior: Monto,
@@ -80,7 +83,9 @@ export const DatosGraficaEsquema = z.object({
   forma: z.enum(['barras', 'linea']),
   unidad: z.enum(['dinero', 'numero']),
   moneda: z.string().length(3).optional(),
-  puntos: z.array(z.object({ etiqueta: z.string(), valor: z.number() })).min(1),
+  puntos: z.array(z.object({ etiqueta: z.string(), valor: z.number(), resaltar: z.boolean().optional() })).min(1),
+  /** Cifra grande arriba de la gráfica (p. ej. lo vendido ayer, con su comparación). */
+  destacado: z.object({ valor: z.number(), comparacion: z.object({ valor: z.number(), etiqueta: z.string() }).optional() }).optional(),
 });
 export const DatosListaEsquema = z.object({
   filas: z.array(z.object({ texto: z.string(), detalle: z.string().optional() })),
@@ -95,4 +100,8 @@ export const RespuestaCompletaEsquema = z.discriminatedUnion('tipo', [
 ]);
 /** Color de significado de cada sección (psicología del color, tokens --tono-*). */
 export type Tono = 'agenda' | 'clientes' | 'espera' | 'ventas' | 'alerta';
-export type RespuestaCompleta = z.infer<typeof RespuestaCompletaEsquema> & { sugeridas?: string[]; tono?: Tono };
+/**
+ * `voz`: datos extra (ya en palabras y pesos) que recibe el asistente para decirlos; no se pintan.
+ * Sirve cuando la pantalla es una tabla y la pregunta pide un detalle ("¿cuándo vino por última vez?").
+ */
+export type RespuestaCompleta = z.infer<typeof RespuestaCompletaEsquema> & { sugeridas?: string[]; tono?: Tono; voz?: Record<string, unknown> };

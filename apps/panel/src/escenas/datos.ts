@@ -4,7 +4,7 @@
  * Si es de noche o el día no abre, la demo usa la siguiente tarde que abre (así siempre hay algo que ver).
  */
 import type { Vocabulario } from '@deskathon/shared';
-import { crearDatos, inicioDelDia, sumarDias, SLUG_POR_DEFECTO, type CitaEj, type Datos } from '../datos/ejemplo';
+import { crearDatos, esDePaso, inicioDelDia, sumarDias, SLUG_POR_DEFECTO, type CitaEj, type Datos } from '../datos/ejemplo';
 import { inicioSemana, ventas } from '../datos/consultas';
 
 export type EstadoLugar = 'ocupado' | 'reservado' | 'libre';
@@ -140,7 +140,8 @@ export function bloque(d: Datos, c: CitaEj): Bloque {
   return {
     persona: d.personas.findIndex((p) => p.id === c.persona_id),
     ini: minDe(c.inicio), fin: minDe(c.fin),
-    cliente: nombre(d.clientes, c.cliente_id).split(' ')[0],
+    // T-044: los de paso (sin cita) no están en la lista de clientes.
+    cliente: esDePaso(c.cliente_id) ? 'De paso' : nombre(d.clientes, c.cliente_id).split(' ')[0],
     servicio: nombre(d.servicios, c.servicio_id),
     ...(c.nueva && c.origen ? { origen: c.origen } : {}),
   };

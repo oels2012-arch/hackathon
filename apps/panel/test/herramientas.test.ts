@@ -25,8 +25,8 @@ describe('herramientas del asistente (client tools)', () => {
     expect(personaPorNombre(d, 'TONO')).toBe(d.personas.find((p) => p.nombre === 'Toño')!.id);
     expect(personaPorNombre(d, 'Nadie')).toBeUndefined();
   });
-  it('el día se limita de 0 a 6', () => {
-    expect(intencionDe({ consulta: 'huecos', dia: 40 }, d).dia).toBe(6);
+  it('el día se limita de -60 a 14 (y los huecos nunca en el pasado)', () => {
+    expect(intencionDe({ consulta: 'huecos', dia: 40 }, d).dia).toBe(14); expect(intencionDe({ consulta: 'huecos', dia: -3 }, d).dia).toBe(0);
   });
   it('lo que oye la voz trae las cifras reales', () => {
     const r = ejecutarResponder({ consulta: 'ventas', periodo: 'hoy' }, d, AHORA);

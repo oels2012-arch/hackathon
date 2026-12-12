@@ -44,7 +44,7 @@ export const FIJAS = {
   lleva_su_dia_al: 'lleva su día al', por_ciento: 'por ciento.', la_agenda_mas_llena_es_la_de: 'La agenda más llena es la de',
   no_viene: 'no viene', reviso_sus_citas: 'Reviso sus citas para moverlas.', entra: 'entra', y_sale: 'y sale',
   // Configuración
-  aqui_configuracion: 'Aquí está tu configuración.',
+  aqui_configuracion: 'Aquí está tu configuración.', cuesta: 'cuesta',
   // Generales
   aqui_lo_tienes: 'Aquí lo tienes.', no_entendi: 'Eso todavía no lo sé hacer. Aquí abajo te dejo ideas.',
   no_te_escuche: 'Uy, no te escuché bien. ¿Me lo repites?',
@@ -85,6 +85,8 @@ export interface Hechos {
   porcentaje?: number;
   entra?: Hora | string;
   sale?: Hora | string;
+  /** T-044: precio del servicio por el que preguntó (pesos). */
+  precio?: number;
 }
 
 export interface Respuesta { piezas: Pieza[]; texto: string }
@@ -202,6 +204,8 @@ function piezasDe(i: Intencion, x: Hechos, v: Vocabulario): Pieza[] {
       if (d.persona && x.entra) return [f('va'), ...nom(d.persona), f('entra'), ...hora(x.entra), ...(x.sale ? [f('y_sale'), ...hora(x.sale)] : [])];
       return [f('va'), f('aqui_lo_tienes')];
     case 'config.inicio':
+      // "¿Cuánto cuesta…?" con un servicio → su precio, de los datos (T-044).
+      if (d.servicio && x.precio !== undefined) return [f('va'), { t: 'v', palabra: d.servicio }, f('cuesta'), dinero(x.precio)];
       return [f('va'), f('aqui_configuracion')];
     default:
       return [f('no_entendi')];

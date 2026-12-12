@@ -16,6 +16,8 @@ import {
 } from '../escenas/datos';
 import type { CitaEj, Datos } from '../datos/ejemplo';
 import { inicioDelDia } from '../datos/ejemplo';
+import { ventas } from '../datos/consultas';
+import type { Periodo as PeriodoVentas } from '../datos/esquemas';
 import type { IdEscena, IdSeccion } from './secciones';
 
 export type PlanNegocio = 'gratis' | 'pro' | 'negocio';
@@ -216,6 +218,16 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
         const enFoco = r.puntos[r.foco];
         return consulta(i, id, { vendido: (enFoco?.valor ?? 0) / 100 }, r);
       }
+      // T-044: "este mes", "esta semana", "la semana pasada", "el mes pasado": la cifra y las columnas son las de ESE periodo
+      // (antes "este mes" decía lo de la semana pasada).
+      const per = ({ semana: 'semana', semana_pasada: 'semana_pasada', mes: 'mes', mes_pasado: 'mes_pasado' } as Record<string, PeriodoVentas>)[x.periodo ?? ''];
+      if (per) {
+        const vp = ventas(d, per, ahora);
+        const puntos = vp.por_dia.map((p) => ({ etiqueta: p.etiqueta[0]!.toUpperCase() + p.etiqueta.slice(1), valor: p.valor }));
+        const mejor = [...puntos].sort((a, b) => b.valor - a.valor)[0];
+        const esMes = per === 'mes' || per === 'mes_pasado';
+        return consulta(i, id, { vendido: vp.total / 100, diaTop: mejor?.valor ? (esMes ? `el ${mejor.etiqueta}` : diaLargo(mejor.etiqueta)) : undefined }, { unidad: 'dinero', moneda: d.negocio.moneda, puntos });
+      }
       const v = ejemplo.ventasDia();
       const total = v.puntos.reduce((s, p) => s + p.valor, 0);
       const top = [...v.puntos].sort((a, b) => b.valor - a.valor)[0];
@@ -247,7 +259,9 @@ export function planear(i: Intencion, op: Opciones = { plan: 'gratis' }): Paso {
       return consulta(i, id, suya ? { entra: horaTexto24(suya.entra), sale: horaTexto24(suya.sale) } : {});
     }
     case 'config.inicio': {
-      const paso = consulta(i, id, {});
+      // T-044: si preguntó por un servicio ("¿cuánto cuesta…?"), la voz dice su precio.
+      const serv = x.opcion === 'servicios' || !x.opcion ? servicioDe(d, x.servicio) : undefined;
+      const paso = consulta(i, id, serv ? { precio: serv.precio_centavos / 100 } : {});
       if (x.opcion === 'plan') return { ...paso, paga: { motivo: 'Tu plan' } };
       if (x.opcion === 'alma') return { ...paso, paga: { motivo: 'El alma de tu asistente' } };
       if (x.opcion === 'conexiones') {

@@ -228,6 +228,17 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
 .columnas__valor { font-family: var(--letra-dato); font-size: var(--texto-s); color: var(--color-texto-suave); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
 .columnas__col.es-max .columnas__valor { opacity: 1; color: var(--color-texto); font-weight: var(--peso-fuerte); font-size: var(--texto-m); }
 .columnas__etiqueta { color: var(--color-texto-suave); }
+/* T-044 · Un día en foco ("ayer"): ese encendido con su cifra; los demás quedan en el tono suave. */
+.columnas__col.es-foco .columnas__barra { background: var(--tono, var(--color-acento)); }
+.columnas__col.es-foco .columnas__valor { opacity: 1; color: var(--color-texto); font-weight: var(--peso-fuerte); font-size: var(--texto-m); }
+.columnas__col.es-foco .columnas__etiqueta { color: var(--color-texto); font-weight: var(--peso-fuerte); }
+.barras--foco .barras__fila:first-child .barras__barra { opacity: 0.55; }
+.barras--foco .barras__fila.es-foco .barras__barra { opacity: 1; }
+.barras--foco .es-foco .barras__etiqueta, .barras--foco .es-foco .barras__valor { color: var(--color-texto); font-weight: var(--peso-fuerte); }
+.respuesta__destacado { display: grid; place-items: center; padding-block: var(--esp-2) var(--esp-4); }
+.respuesta__destacado .cifra { align-items: center; }
+/* La cifra del día comparte pantalla con la gráfica: más chica que la cifra sola, para que la semana quepa. */
+.respuesta__destacado .cifra__valor { font-size: calc(var(--texto-cifra) * 0.6); }
 
 /* Listas */
 .lista { display: flex; flex-direction: column; }

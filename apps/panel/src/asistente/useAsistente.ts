@@ -15,7 +15,7 @@ import type { Datos } from '../datos/ejemplo';
 import type { RespuestaCompleta } from '../datos/esquemas';
 import { preguntar as preguntarLocal } from '../orbe/catalogo';
 import { palabras } from '../palabras';
-import { ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
+import { datosNegocio, ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
 import { conDetalle, ponerMicro } from '../voz/micro';
 
 /** T-043 · Con el micrófono en mute y el asistente callado tanto tiempo, la plática se cierra sola (no gasta de más). */
@@ -112,6 +112,8 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       esperando.current?.(true);
       return resumenParaVoz(r);
     },
+    // T-044: respaldo para lo que no encaje en responder_en_pantalla (no cambia la pantalla).
+    datos_negocio: async () => { esperando.current?.(true); return datosNegocio(datos); },
     mostrar_vista: async ({ vista }: { vista: VistaPedida }) => {
       const resumen = manosRef.current.abrirVista(vista);
       esperando.current?.(true);

@@ -10,6 +10,7 @@ import { mayuscula, palabras } from '../palabras';
 
 const PERIODOS: { id: Periodo; texto: string; contra: string }[] = [
   { id: 'hoy', texto: 'Hoy', contra: 'vs. mismo día semana pasada' },
+  { id: 'ayer', texto: 'Ayer', contra: 'vs. el mismo día la semana anterior' },
   { id: 'semana', texto: 'Semana', contra: 'vs. semana pasada' },
   { id: 'mes', texto: 'Mes', contra: 'vs. mes pasado' },
 ];
@@ -39,7 +40,8 @@ export function Ventas({ fuente }: { fuente: Fuente }) {
           <Cifra valor={x.total} unidad="dinero" moneda={x.moneda} comparacion={{ valor: x.total_anterior, etiqueta: p.contra }} />
           {x.total ? (
             <>
-              <Columnas puntos={x.por_dia} unidad="dinero" moneda={x.moneda} titulo={periodo === 'hoy' ? 'Por hora' : 'Por día'} />
+              {/* "Ayer": la semana tenue y ayer encendido (T-044). */}
+              <Columnas puntos={x.por_dia} unidad="dinero" moneda={x.moneda} titulo={periodo === 'hoy' ? 'Por hora' : periodo === 'ayer' ? 'Ayer entre los últimos días' : 'Por día'} />
               <div className="dos-columnas">
                 <div>
                   <h2 className="subtitulo">Por {v.persona}</h2>

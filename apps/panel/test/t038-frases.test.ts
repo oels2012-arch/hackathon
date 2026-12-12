@@ -54,7 +54,7 @@ describe('las 4 frases de la demo', () => {
     const { e, p, texto } = correr('¿cómo está mi semana?');
     expect(e.ok).toBe(true);
     expect(p.escena).toBe('citas.semana');
-    expect(texto).toMatch(/^¡Va! Esta semana tienes \d+ citas\. El día más lleno es \w+ con \d+ citas\.$/);
+    expect(texto).toMatch(/^¡Va! Esta semana tienes \d+ citas\. El día más lleno es [\wáéíóú]+ con \d+ citas\.$/);
   });
 
   it('"cancela la de Juan": cancela, pinta el mapa del local con el lugar libre y ofrece el lugar a la lista de espera', () => {

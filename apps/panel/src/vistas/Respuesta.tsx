@@ -25,6 +25,11 @@ export function Respuesta({ respuesta: r, pregunta, onPreguntar }: Props) {
 
       {r.tipo === 'grafica' && (
         <div className="respuesta__grafica">
+          {r.datos.destacado && (
+            <div className="respuesta__destacado">
+              <Cifra valor={r.datos.destacado.valor} unidad={r.datos.unidad} moneda={r.datos.moneda} comparacion={r.datos.destacado.comparacion} />
+            </div>
+          )}
           {r.datos.puntos.length > 4
             ? <Columnas puntos={r.datos.puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} />
             : <Barras grande puntos={r.datos.puntos} unidad={r.datos.unidad} moneda={r.datos.moneda} titulo={r.titulo} />}

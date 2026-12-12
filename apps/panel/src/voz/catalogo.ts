@@ -164,7 +164,7 @@ export const REGLAS: Record<IdIntencion, Regla[]> = {
   'clientes.frecuentes': [
     [r(`\\b(?:viene|vienen|ha venido|han venido|vino) mas(?: seguido| veces)?\\b`), 5],
     [r(`\\bfrecuentes?\\b`), 5],
-    [r(`\\b(?:mas fieles|mejores clientes|clientes fieles|consentidos|clientes de siempre|los de siempre|clientes de cajon)\\b`), 5],
+    [r(`\\b(?:mas fieles|mas fiel|mejores clientes|mejor cliente|clientes fieles|cliente fiel|consentidos|consentido|clientes de siempre|los de siempre|clientes de cajon)\\b`), 5],
     [r(`\\bno (?:ha|han) (?:venido|vuelto|regresado)\\b`), 5],
     [r(`\\b(?:dejaron|dejo) de venir\\b`), 5],
     [r(`\\b(?:perdidos|se perdieron|se fueron)\\b`), 3],
