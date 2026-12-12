@@ -6,8 +6,11 @@
  * Si no → 403 PROHIBIDO con la forma única. GET/HEAD/OPTIONS no cambian datos y no se revisan.
  * Subir archivos (multipart) usará `contraCsrf({ tipos: ['multipart/form-data'] })` en su ruta.
  *
- * EXCEPCIÓN (T-033): POST /stripe/webhook lo llama Stripe (sin Origin, sin cookie). Su candado es la firma
- * `Stripe-Signature` (plan/firma.ts; además se monta antes del candado). Solo esa ruta exacta y solo POST; nada más se salta el CSRF.
+ * EXCEPCIONES (T-033): webhooks que llaman servicios externos (sin Origin, sin cookie). Su candado es la firma:
+ *   - POST /stripe/webhook → `Stripe-Signature` con STRIPE_WEBHOOK_SECRET (plan/firma.ts; index.ts además lo monta
+ *     antes de CORS/CSRF, así que esta excepción es solo un respaldo).
+ *   - POST /meta/webhook   → `X-Hub-Signature-256` con META_APP_SECRET (conexiones/meta.ts, T-034).
+ * Solo esas rutas EXACTAS y solo POST. Agregar otra aquí exige que su ruta verifique una firma antes de leer nada.
  */
 import { createMiddleware } from 'hono/factory';
 import { origenPermitido } from './cors';
@@ -16,12 +19,15 @@ import type { Entorno } from './tipos';
 
 const CAMBIAN_DATOS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const RUTA_STRIPE_WEBHOOK = '/stripe/webhook';
+export const RUTA_META_WEBHOOK = '/meta/webhook';
+/** POST sin CSRF: solo webhooks firmados (ver arriba). */
+export const WEBHOOKS_FIRMADOS: ReadonlySet<string> = new Set([RUTA_STRIPE_WEBHOOK, RUTA_META_WEBHOOK]);
 
 export function contraCsrf(opciones: { tipos?: string[] } = {}) {
   const tipos = opciones.tipos ?? ['application/json'];
   return createMiddleware<Entorno>(async (c, next) => {
-    const webhookStripe = c.req.method === 'POST' && c.req.path === RUTA_STRIPE_WEBHOOK;
-    if (CAMBIAN_DATOS.has(c.req.method) && !webhookStripe) {
+    const webhookFirmado = c.req.method === 'POST' && WEBHOOKS_FIRMADOS.has(c.req.path);
+    if (CAMBIAN_DATOS.has(c.req.method) && !webhookFirmado) {
       const origen = c.req.header('origin') ?? '';
       if (!origenPermitido(origen, c)) {
         throw new FalloApi('PROHIBIDO', { mensaje: 'Esta petición no viene de una de nuestras pantallas.' });

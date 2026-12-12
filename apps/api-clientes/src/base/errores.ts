@@ -54,6 +54,15 @@ export async function validarCuerpo<T extends z.ZodType>(c: Context<Entorno>, es
   return validar(esquema, datos);
 }
 
+/**
+ * "Servicio externo caído" (Composio, Stripe, Meta…): 503 con un mensaje propio. El catálogo compartido
+ * (@deskathon/shared) aún no tiene un código genérico; mientras, se usa IA_NO_DISPONIBLE (503). Cuando exista
+ * `SERVICIO_NO_DISPONIBLE` en shared (pide el sí de Eddy y Diego), solo se cambia aquí.
+ */
+export function servicioExternoCaido(mensaje = 'Este servicio no está disponible por ahora. Intenta en un momento.', causa?: unknown): FalloApi {
+  return new FalloApi('IA_NO_DISPONIBLE', { mensaje, causa });
+}
+
 function codigoPorEstado(estado: number): CodigoError {
   if (estado === 401) return 'NO_AUTORIZADO';
   if (estado === 403) return 'PROHIBIDO';
