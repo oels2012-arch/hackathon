@@ -24,6 +24,34 @@ function reconocedor(): Reconocedor | null {
 }
 export const hayOido = () => reconocedor() !== null;
 
+/** Respaldo de boca: si ElevenLabs no contesta (sin créditos, sin red), la pregunta se dice con la voz del navegador. */
+function vozNavegador(): SpeechSynthesis | null {
+  return typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+}
+/** Safari (iPhone) solo deja hablar al navegador si la primera vez es dentro del toque: se "despierta" ahí. */
+function despertarNavegador() {
+  const v = vozNavegador();
+  if (!v) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; v.speak(u); } catch { /* sin voz */ }
+}
+function decirNavegador(frase: string): Promise<void> {
+  const v = vozNavegador();
+  if (!v) return new Promise((ok) => setTimeout(ok, 400));
+  return new Promise((ok) => {
+    const tope = setTimeout(ok, 2500 + frase.length * 80);
+    try {
+      v.cancel();
+      const u = new SpeechSynthesisUtterance(frase);
+      u.lang = 'es-MX';
+      const es = v.getVoices().find((x) => x.lang === 'es-MX') ?? v.getVoices().find((x) => x.lang.startsWith('es'));
+      if (es) u.voice = es;
+      u.onend = () => { clearTimeout(tope); ok(); };
+      u.onerror = () => { clearTimeout(tope); ok(); };
+      v.speak(u);
+    } catch { clearTimeout(tope); ok(); }
+  });
+}
+
 /** Pase de la pasarela con la sesión del alta (sin caer a la demo: eso cambiaría de negocio). */
 async function pase(): Promise<string | null> {
   try {
@@ -60,6 +88,10 @@ export function useVozPlatica(op: Opciones) {
   const activaRef = useRef(false);
   const alCallar = useRef<(() => void) | null>(null);
   const oyendo = useRef<Reconocedor | null>(null);
+  /** ElevenLabs falló o colgó: el resto de la plática habla el navegador. */
+  const bocaRota = useRef(false);
+  /** ElevenLabs ya empezó a decir la frase en curso. */
+  const hablando = useRef(false);
 
   const cerrar = useCallback(async () => {
     activaRef.current = false;
@@ -68,6 +100,7 @@ export function useVozPlatica(op: Opciones) {
     try { oyendo.current?.abort(); } catch { /* ya paró */ }
     oyendo.current = null;
     alCallar.current?.();
+    try { vozNavegador()?.cancel(); } catch { /* nada */ }
     const s = sesion.current;
     sesion.current = null;
     if (s) await s.endSession().catch(() => {});
@@ -82,10 +115,11 @@ export function useVozPlatica(op: Opciones) {
       connectionType: 'webrtc',
       dynamicVariables: { modo: 'alta', negocio: 'tu negocio', dueno: 'dueño', hoy: '', clientes: 'clientes', personas: 'personas', persona: 'persona', servicios: 'servicios', equipo: '', catalogo: '' },
       onModeChange: ({ mode }: { mode: 'speaking' | 'listening' }) => {
-        if (mode === 'speaking') setEstado('hablando');
+        if (mode === 'speaking') { hablando.current = true; setEstado('hablando'); }
         else { alCallar.current?.(); alCallar.current = null; }
       },
-      onDisconnect: () => { sesion.current = null; if (activaRef.current) void cerrar(); },
+      // Si ElevenLabs cuelga (sin créditos, sin red), la plática NO se cierra: sigue con la voz del navegador.
+      onDisconnect: () => { sesion.current = null; bocaRota.current = true; alCallar.current?.(); alCallar.current = null; },
     } as Parameters<typeof Conversation.startSession>[0]);
     s.setMicMuted(true);
     sesion.current = s;
@@ -95,13 +129,24 @@ export function useVozPlatica(op: Opciones) {
   /** Dice la frase con la voz IQUORA y espera a que termine (o un tiempo de sobra). */
   const decir = useCallback(async (frase: string) => {
     if (opRef.current.boca === false) { await new Promise((ok) => setTimeout(ok, 400)); return; }
-    const s = await abrirBoca();
+    setEstado('hablando');
+    if (bocaRota.current) { await decirNavegador(frase); return; }
+    let s: Sesion;
+    try { s = await abrirBoca(); } catch { bocaRota.current = true; await decirNavegador(frase); return; }
     const t0 = performance.now();
+    hablando.current = false;
     await new Promise<void>((ok) => {
       const tope = setTimeout(ok, 3000 + frase.length * 90);
       alCallar.current = () => { clearTimeout(tope); ok(); };
-      s.sendUserMessage(pedirLectura(frase));
+      // Si en 4 s no empezó a hablar (o colgó), lo dice el navegador.
+      setTimeout(() => { if (!hablando.current) { bocaRota.current = true; clearTimeout(tope); ok(); } }, 4000);
+      try { s.sendUserMessage(pedirLectura(frase)); } catch { bocaRota.current = true; clearTimeout(tope); ok(); }
     });
+    if (bocaRota.current && !hablando.current) {
+      if (sesion.current) { const x = sesion.current; sesion.current = null; void x.endSession().catch(() => {}); }
+      await decirNavegador(frase);
+      return;
+    }
     opRef.current.alGastarVoz?.(Math.ceil((performance.now() - t0) / 1000));
   }, [abrirBoca]);
 
@@ -154,6 +199,8 @@ export function useVozPlatica(op: Opciones) {
     if (activaRef.current) { await cerrar(); return; }
     if (opRef.current.bloqueado) { setAviso('La voz de la demo llegó a su tope. Sigamos por escrito.'); return; }
     setAviso(null);
+    despertarNavegador(); // dentro del toque: Safari deja hablar al respaldo
+    bocaRota.current = false;
     setEstado('conectando');
     activaRef.current = true;
     setActiva(true);
@@ -162,7 +209,7 @@ export function useVozPlatica(op: Opciones) {
         const permiso = await navigator.mediaDevices.getUserMedia({ audio: true });
         permiso.getTracks().forEach((x) => x.stop());
       }
-      if (opRef.current.boca !== false) await abrirBoca();
+      if (opRef.current.boca !== false) await abrirBoca().catch(() => { bocaRota.current = true; });
       else if (!hayOido()) throw new Error('sin oído');
       void ciclo();
     } catch {

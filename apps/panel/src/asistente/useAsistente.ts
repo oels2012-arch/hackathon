@@ -82,6 +82,8 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
   const [oido, setOido] = useState(''); // lo último que entendió del dueño
   const [modoVoz, setModoVoz] = useState(false);
   const [sinRed, setSinRed] = useState(false);
+  /** ElevenLabs colgó solo (sin créditos, sin red): el panel sigue con su propia voz (cerebro), como /gratis. */
+  const [vozCaida, setVozCaida] = useState(false);
   const voz = useRef<Sesion | null>(null);
   const texto = useRef<Sesion | null>(null);
   const ultimaPregunta = useRef('');
@@ -149,7 +151,8 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       alCallar.current?.();
       alCallar.current = null;
     },
-    onDisconnect: () => {
+    onDisconnect: (d?: { reason?: string }) => {
+      if (cual === 'voz' && d?.reason && d.reason !== 'user') setVozCaida(true);
       if (cual === 'voz') { voz.current = null; microAbierto.current = false; platica.current = false; ponerMicro('apagado'); setModoVoz(false); setEstado('reposo'); alCallar.current?.(); alCallar.current = null; }
       else texto.current = null;
     },
@@ -340,5 +343,5 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     if (texto.current) { void texto.current.endSession(); texto.current = null; }
   }, [opciones.bloqueado]);
 
-  return { estado, dicho, oido, modoVoz, sinRed, preguntarTexto, alternarVoz, volumen, decir };
+  return { estado, dicho, oido, modoVoz, sinRed, vozCaida, preguntarTexto, alternarVoz, volumen, decir };
 }

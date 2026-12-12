@@ -225,7 +225,11 @@ export function App() {
     demoGasto.sumar({ respuestas: 1 });
     void demoGasto.refrescar();
   }, [asistente.dicho]); // eslint-disable-line react-hooks/exhaustive-deps
-  const usaAgente = DEMO === 'pro' && (asistente.modoVoz || asistente.estado !== 'reposo');
+  const usaAgente = DEMO === 'pro' && !asistente.vozCaida && (asistente.modoVoz || asistente.estado !== 'reposo');
+  // Si la voz IQUORA se cae (sin créditos o sin red), el orbe sigue escuchando con la voz propia del panel.
+  useEffect(() => {
+    if (DEMO === 'pro' && asistente.vozCaida && !cerebro.escuchando) cerebro.alternarVoz();
+  }, [asistente.vozCaida]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Pro: lo del catálogo lo hace el panel al instante; lo libre lo contesta la IA. */
   const preguntar = useCallback((t: string) => {
     interactuo.current = true;
@@ -233,7 +237,7 @@ export function App() {
     const e = entender(t, contextoDemo(idSeccion));
     // T-044: precios y "este mes" los contesta la IA (con datos_negocio/ventas del mes): la escena local no los explica bien.
     const libre = /cu[aá]nto (?:cuesta|vale|cobr)|precio|este mes|mes pasado/i.test(t);
-    if (((e.ok && !esDePaga(e.normal)) && !libre) || topado) cerebro.escribir(t);
+    if (((e.ok && !esDePaga(e.normal)) && !libre) || topado || asistente.vozCaida) cerebro.escribir(t);
     else void asistente.preguntarTexto(t);
   }, [cerebro, asistente, idSeccion, topado]);
 
@@ -310,7 +314,7 @@ export function App() {
     oido: usaAgente ? asistente.oido : cerebro.oido,
     volumen: usaAgente ? asistente.volumen : cerebro.volumen,
     onVoz: DEMO === 'pro'
-      ? () => { interactuo.current = true; if (!asistente.modoVoz) cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
+      ? () => { interactuo.current = true; if (asistente.vozCaida) { cerebro.alternarVoz(); return; } if (!asistente.modoVoz) cerebro.callar(); if (topado && !asistente.modoVoz) setAbrirGasto((n) => n + 1); else void asistente.alternarVoz(); }
       : () => { interactuo.current = true; cerebro.alternarVoz(); },
     onPreguntar: preguntar,
     preguntas: seccion.preguntas,

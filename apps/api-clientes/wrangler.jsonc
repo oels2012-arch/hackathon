@@ -19,6 +19,6 @@
     "VOZ_USD_MINUTO": "0.10",
     "ELEVENLABS_AGENTE": "agent_2801m9kr7mgheqrvwst1360z4yk8",
     "PANEL_URL": "https://deskathon-panel.deskathon-clientes.workers.dev",
-    "ORIGENES": "https://deskathon-web.deskathon-clientes.workers.dev,https://deskathon-reservas.deskathon-clientes.workers.dev,https://deskathon-panel.deskathon-clientes.workers.dev"
+    "ORIGENES": "https://deskathon-web.deskathon-clientes.workers.dev,https://deskathon-reservas.deskathon-clientes.workers.dev,https://deskathon-panel.deskathon-clientes.workers.dev,https://deskathon-panel-demo.deskathon-clientes.workers.dev"
   }
 }
