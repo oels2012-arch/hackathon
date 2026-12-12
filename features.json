@@ -119,6 +119,24 @@
       "spec": "specs/T-010/"
     },
     {
+      "id": "T-014",
+      "owner": "claude",
+      "module": "cimientos",
+      "title": "Cerrar hueco en negocio: app_clientes sin INSERT ni UPDATE de slug/publicado_en; crear y publicar solo por funciones SECURITY DEFINER + test",
+      "status": "in_progress",
+      "risk_level": "HIGH",
+      "priority": "P0",
+      "lane": [
+        "db/clientes/migraciones/",
+        "db/pruebas.mjs",
+        "db/clientes/MAPEO.md"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "spec": "db/clientes/MAPEO.md"
+    },
+    {
       "id": "T-020",
       "owner": "diego",
       "module": "reservas",
