@@ -8,7 +8,7 @@ import { abrirSesion } from '../../src/base';
 import { FRASES_SIN_IA, revisarTope } from '../../src/base/ia-gasto';
 import { IAOpenRouter } from '../../src/base/openrouter';
 import { crearBaseLocal, crearPuertosSimulados, RelojFijo, SegundoPlanoSimulado, type BaseLocal, type PuertosSimulados } from '../../src/base/simulados';
-import { MENSAJE_FALLO } from '../../src/lector';
+import { MENSAJE_SIN_IA } from '../../src/lector';
 import { entorno, GUERO } from '../apoyo';
 import { Dueno, fotoJpg, type Mundo } from '../alta/mundo';
 import { bitacora, OpenRouterSimulado, respuestaOk } from './apoyo-ia';
@@ -96,7 +96,7 @@ describe('IA apagada por tope ($0 al mes)', () => {
     await d.empezar('Barbería sin IA', 'barberia');
     const foto = await d.subir('lista.jpg', fotoJpg());
     expect(foto.status).toBe(200);
-    expect(ArchivoSubidoEsquema.parse(await foto.json()).archivo).toMatchObject({ estado: 'fallo', mensaje: MENSAJE_FALLO });
+    expect(ArchivoSubidoEsquema.parse(await foto.json()).archivo).toMatchObject({ estado: 'fallo', mensaje: MENSAJE_SIN_IA });
     expect((await d.get('/alta/siguiente')).status).toBe(200);
     const csv = await d.subir('clientes.csv', 'Nombre,Teléfono\nAna Pérez,3312345678\n');
     expect(csv.status).toBe(201);
