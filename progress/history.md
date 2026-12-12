@@ -21,3 +21,6 @@
 - 2026-12-11: T-010 Cimientos DONE. Contrato apps/shared, esqueleto apps/*, BD clientes (RLS forzado, roles separados, semilla El Güero Barbería), API base publicada (rastreo, errores, porNegocio, sesión, CSRF, IA con breaker). Revisor independiente sin bloqueantes. Pendiente post-hackathon: apagar DEMO y localhost en ORIGENES.
 - 2026-12-11: adr/0006 agentes mínimos: 2 con IA (asistente del dueño con modos alta/panel, lector); llenahuecos y 'qué falta' son reglas. Fase 2: modelo local cuantizado.
 - 2026-12-11: Eddy: todo cambio que funcione se sube a main al momento (sin PR en hackathon). Aviso automático de cambios nuevos en main (.claude/hooks/novedades-main.sh) + init.sh revisa si estás al día.
+- 2026-12-11: Eddy aprobó el logo de Diego: YAKéDO en Archivo Black, la é es un reloj que marca las 3, las manos en pistolita sustituyen a los ¡ !. DESIGN.md actualizado.
+- 2026-12-11: Eddy aprobó como base el design system de Diego: menta #00A76C, un color por sección, Archivo Black / Archivo / Space Mono, brutalista, loader del reloj. Se integra en design-system/ cuando Diego lo suba.
+- 2026-12-11: Eddy (spec T-091): las pláticas de WhatsApp se guardan en Neon, no en D1. Sin ADR de cambio.
