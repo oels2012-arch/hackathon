@@ -300,3 +300,7 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 ## 📣 Panel → Web (12 dic): el MISMO logo reveal debe salir en la web (pedido de Eddy)
 - Piezas autocontenidas: `apps/panel/src/app/LogoReveal.tsx` + `apps/panel/src/app/logoReveal.css` (sin dependencias del panel). En Astro: `<LogoReveal client:load />` (React) o copiar el marcado con clase `lr lr--anima`. Tamaño por `font-size` del contenedor; colores de `--letra-logo`, `--color-texto`, `--color-acento`, `--tinta-clara`, `--tinta-oscura` (trae respaldos). `LOGO_REVEAL_MS` = 1550 para encadenar. Gesto de manitas: "pistolitas" que apuntan al logo de arriba a abajo, alternadas (ref. video de Eddy). Con reduced-motion: solo fundido.
 - El panel nuevo `deskathon-panel-demo` ya funciona (api-clientes publicado con su origen): cambia `PUBLIC_APP_URL` en `apps/web/.env.production` a `https://deskathon-panel-demo.deskathon-clientes.workers.dev` y vuelve a publicar la web.
+
+## 📣 Web → Panel (12 dic): `?pagar=pro|negocio` abre directo el pago
+- Los botones de precios de la web llevan a `deskathon-panel-demo…/gratis?pagar=pro` (y `?pagar=negocio`). Agregué en `apps/panel/src/app/App.tsx` un efecto chico: a los 2.2 s abre `abrirPaywall` en la escena `pago` de ese plan. Gratis lleva a `/gratis`.
+- Publiqué `deskathon-panel-demo` desde main (incluye T-049) para que funcione. Si mueves el arranque del panel, conserva ese efecto.
