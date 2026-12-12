@@ -5,15 +5,21 @@
  */
 
 /* Cada sección pinta con su color; cualquier elemento con data-seccion hereda su tono. */
-[data-seccion='hoy'] { --sec: var(--seccion-hoy); --sec-suave: var(--seccion-hoy-suave); --sec-luz: var(--seccion-hoy-luz); --sec-tinta: var(--seccion-hoy-tinta); }
-[data-seccion='citas'] { --sec: var(--seccion-citas); --sec-suave: var(--seccion-citas-suave); --sec-luz: var(--seccion-citas-luz); --sec-tinta: var(--seccion-citas-tinta); }
-[data-seccion='clientes'] { --sec: var(--seccion-clientes); --sec-suave: var(--seccion-clientes-suave); --sec-luz: var(--seccion-clientes-luz); --sec-tinta: var(--seccion-clientes-tinta); }
-[data-seccion='ventas'] { --sec: var(--seccion-ventas); --sec-suave: var(--seccion-ventas-suave); --sec-luz: var(--seccion-ventas-luz); --sec-tinta: var(--seccion-ventas-tinta); }
-[data-seccion='equipo'] { --sec: var(--seccion-equipo); --sec-suave: var(--seccion-equipo-suave); --sec-luz: var(--seccion-equipo-luz); --sec-tinta: var(--seccion-equipo-tinta); }
-[data-seccion='config'] { --sec: var(--seccion-config); --sec-suave: var(--seccion-config-suave); --sec-luz: var(--seccion-config-luz); --sec-tinta: var(--seccion-config-tinta); }
+[data-seccion='hoy'] { --sec: var(--seccion-hoy); --sec-suave: var(--seccion-hoy-suave); --sec-luz: var(--seccion-hoy-luz); --sec-luz-2: var(--seccion-hoy-luz-2); --sec-tinta: var(--seccion-hoy-tinta); }
+[data-seccion='citas'] { --sec: var(--seccion-citas); --sec-suave: var(--seccion-citas-suave); --sec-luz: var(--seccion-citas-luz); --sec-luz-2: var(--seccion-citas-luz-2); --sec-tinta: var(--seccion-citas-tinta); }
+[data-seccion='clientes'] { --sec: var(--seccion-clientes); --sec-suave: var(--seccion-clientes-suave); --sec-luz: var(--seccion-clientes-luz); --sec-luz-2: var(--seccion-clientes-luz-2); --sec-tinta: var(--seccion-clientes-tinta); }
+[data-seccion='ventas'] { --sec: var(--seccion-ventas); --sec-suave: var(--seccion-ventas-suave); --sec-luz: var(--seccion-ventas-luz); --sec-luz-2: var(--seccion-ventas-luz-2); --sec-tinta: var(--seccion-ventas-tinta); }
+[data-seccion='equipo'] { --sec: var(--seccion-equipo); --sec-suave: var(--seccion-equipo-suave); --sec-luz: var(--seccion-equipo-luz); --sec-luz-2: var(--seccion-equipo-luz-2); --sec-tinta: var(--seccion-equipo-tinta); }
+[data-seccion='historico'], .historico { --sec: var(--seccion-historico); --sec-suave: var(--seccion-historico-suave); --sec-luz: var(--seccion-historico-luz); --sec-luz-2: var(--seccion-historico-luz-2); --sec-tinta: var(--seccion-historico-tinta); }
+[data-seccion='config'] { --sec: var(--seccion-config); --sec-suave: var(--seccion-config-suave); --sec-luz: var(--seccion-config-luz); --sec-luz-2: var(--seccion-config-luz-2); --sec-tinta: var(--seccion-config-tinta); }
 
-/* Para que el color del fondo cambie suave (no de golpe) */
+/* T-040 · Trazo de gráfica de la sección (líneas, puntos): mismo tono, con contraste ≥ 3:1 sobre el fondo */
+[data-seccion], .historico { --sec-trazo: color-mix(in oklch, var(--sec), var(--color-texto) var(--trazo-mezcla)); }
+
+/* T-040 · Para que el color del fondo cambie suave (no de golpe): colores registrados que el navegador interpola */
 @property --fondo-tono { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --fondo-tono-2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --fondo-base { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
 /* ── Estructura ─────────────────────────────────────────────── */
 /*
@@ -33,8 +39,17 @@
 /* ── Fondo (T-038): solo polvo de partículas diminutas en 3 capas (Fondo.tsx), del color de la sección ── */
 .fondo {
   position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  /* T-040 · Dos luces de la familia de la sección que se mezclan sobre una base apenas teñida */
   --fondo-tono: var(--sec-luz);
-  transition: --fondo-tono var(--dur-lenta) var(--curva-entra);
+  --fondo-tono-2: var(--sec-luz-2);
+  --fondo-base: color-mix(in oklch, var(--color-fondo), var(--sec) var(--fondo-tinte));
+  background:
+    radial-gradient(ellipse 80% 65% at 12% 0%, var(--fondo-tono), transparent 70%),
+    radial-gradient(ellipse 75% 60% at 92% 100%, var(--fondo-tono-2), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 70% 35%, color-mix(in oklch, var(--fondo-tono-2) 50%, transparent), transparent 75%),
+    var(--fondo-base);
+  transition: --fondo-tono var(--dur-fondo) var(--curva-fondo), --fondo-tono-2 var(--dur-fondo) var(--curva-fondo) 120ms,
+    --fondo-base var(--dur-fondo) var(--curva-fondo);
 }
 .fondo__polvo { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--sec); }
 
@@ -329,7 +344,8 @@
 /* ── Reducir movimiento: la misma historia, solo fundidos ───── */
 @media (prefers-reduced-motion: reduce) {
   .barrido { display: none; }
-  .fondo { transition: none; }
+  /* Sin animación larga: el color cambia con un fundido corto */
+  .fondo { transition-duration: var(--dur-rapida); transition-delay: 0s; }
   .fondo__luces, .fondo__reja, .fondo__anillos::before, .fondo__anillos::after, [data-trabajando], .senal { animation: none !important; }
   .orbe--dock, .pie .aviso, .subsecciones, .preguntas__op--entra, .menu-circular__item, .menu-circular::before, .menu-circular__hablar,
   .carril__tarea, .historico__cambio, .historico__hoja, .anillo__marca { animation: aparece var(--dur-media) linear both !important; }
