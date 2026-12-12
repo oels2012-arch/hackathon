@@ -31,7 +31,10 @@ describe('la tabla no tiene dónde guardar texto', () => {
   it('columnas exactas: las que escribe la app + `aceptado`; ninguna de prompt, respuesta ni archivo', async () => {
     const cols = (await b.pg.query<{ c: string }>(`select column_name c from information_schema.columns where table_name = 'ia_ejecucion' order by ordinal_position`)).rows.map((r) => r.c);
     expect(cols.sort()).toEqual([...COLUMNAS_BITACORA, 'aceptado', 'creado'].sort()); // creado lo pone la base
-    expect(cols.filter((c) => /prompt|respuesta|texto|mensaje|contenido|archivo|nombre|telefono|conversacion/.test(c))).toEqual([]);
+    // `archivo_id` (0806, R11) es solo el uuid del archivo leído: ni nombre ni contenido.
+    expect(cols.filter((c) => c !== 'archivo_id' && /prompt|respuesta|texto|mensaje|contenido|archivo|nombre|telefono|conversacion/.test(c))).toEqual([]);
+    const tipo = (await b.pg.query<{ t: string }>(`select data_type t from information_schema.columns where table_name = 'ia_ejecucion' and column_name = 'archivo_id'`)).rows[0]?.t;
+    expect(tipo).toBe('uuid');
   });
 
   it('cada columna de texto tiene un CHECK de formato (lista cerrada o identificador sin espacios)', async () => {

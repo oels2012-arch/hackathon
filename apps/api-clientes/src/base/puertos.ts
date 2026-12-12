@@ -29,6 +29,8 @@ export interface PeticionExtraer {
   tipo: string;
   contenido: string;
   vocabulario?: unknown;
+  /** Id del archivo que se lee (T-012 R11): liga la fila de `ia_ejecucion` con su archivo. Nunca su contenido. */
+  archivoId?: string;
 }
 export interface IA {
   redactar(p: PeticionRedactar, senal: AbortSignal): Promise<string>;

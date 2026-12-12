@@ -26,7 +26,7 @@ import { accionDe, datoDeGuardar, pedirArchivo, resolverPersonas, responderCon }
 import { ErrorTransicionAlta, mover, type EventoAlta } from './pasos';
 import { PLANTILLAS, aplicarPlantilla } from './plantillas';
 import { siguientePregunta } from './pregunta';
-import { normalizarTelefono } from './propuestas';
+import { aceptacionLector, normalizarTelefono } from './propuestas';
 import { slugDe } from './slug';
 import type { PasoAlta } from './tipos';
 import { vocabularioPorGiro } from './vocabulario';
@@ -200,8 +200,15 @@ alta.post('/alta/propuestas', requiereSesion, async (c) => {
     if (d.tipo === 'cliente' && typeof junto.telefono === 'string') junto.telefono = normalizarTelefono(junto.telefono) ?? junto.telefono;
     corregir[x.id] = validar(ESQUEMA_DATO_ALTA[d.tipo], junto);
   }
+  // T-012 R11: en la misma transacción, la bitácora del Lector de esos archivos queda aceptado = sí / no.
+  const lector = aceptacionLector(a.datos, e);
+  const tocados = [...lector.si, ...lector.no];
   const { avance } = await escribir(c, e.version ?? a.version, (sql) => [
     sql`select alta_decidir(${e.confirmar}::uuid[], ${json(corregir)}::jsonb, ${e.descartar}::uuid[]) as n`,
+    ...(tocados.length
+      ? [sql`update ia_ejecucion set aceptado = case when archivo_id = any(${lector.no}::uuid[]) then false else coalesce(aceptado, true) end
+              where producto = 'lector' and resultado = 'ok' and archivo_id = any(${tocados}::uuid[])`]
+      : []),
   ]);
   return c.json(avance);
 });

@@ -207,12 +207,14 @@ export interface Ejecucion {
   costoUsd?: number | string | null;
   latenciaMs?: number;
   resultado: ResultadoIA;
+  /** Solo Lector: id del archivo leído (R11, migración 0806). Solo el id, nunca el contenido. */
+  archivoId?: string | null;
 }
 
 /** Columnas de ia_ejecucion que la app escribe (el test de R10 compara contra la tabla real). */
 export const COLUMNAS_BITACORA = [
   'id', 'negocio_id', 'producto', 'tarea', 'escalon', 'modelo_pedido', 'modelo_respondio', 'generacion_id',
-  'tokens_entrada', 'tokens_salida', 'costo_usd', 'latencia_ms', 'resultado',
+  'tokens_entrada', 'tokens_salida', 'costo_usd', 'latencia_ms', 'resultado', 'archivo_id',
 ] as const;
 // `creado` lo pone la base (now()): el mismo reloj con el que ia_gasto suma el tope.
 export type FilaBitacora = Record<(typeof COLUMNAS_BITACORA)[number], string | number | null>;
@@ -255,6 +257,8 @@ export function filaBitacora(e: Ejecucion): FilaBitacora {
     costo_usd: costo(e.costoUsd),
     latencia_ms: entero(e.latenciaMs),
     resultado: e.resultado,
+    // Solo el Lector liga archivo (CHECK ia_ejecucion_archivo_ck); un id con otra forma se guarda vacío.
+    archivo_id: e.producto === 'lector' && typeof e.archivoId === 'string' && UUID.test(e.archivoId) ? e.archivoId : null,
   };
 }
 
@@ -266,10 +270,10 @@ export async function registrarEjecucion(sql: SqlNeon, e: Ejecucion): Promise<Fi
   const f = filaBitacora(e);
   const insertar = (q: SqlNeon | Parameters<Parameters<typeof consultarComoNegocio>[2]>[0]) => q`
     insert into ia_ejecucion (id, negocio_id, producto, tarea, escalon, modelo_pedido, modelo_respondio, generacion_id,
-                              tokens_entrada, tokens_salida, costo_usd, latencia_ms, resultado)
+                              tokens_entrada, tokens_salida, costo_usd, latencia_ms, resultado, archivo_id)
     values (${f.id}::uuid, ${f.negocio_id}::uuid, ${f.producto}, ${f.tarea}, ${f.escalon}, ${f.modelo_pedido},
             ${f.modelo_respondio}, ${f.generacion_id}, ${f.tokens_entrada}, ${f.tokens_salida}, ${f.costo_usd}::numeric,
-            ${f.latencia_ms}, ${f.resultado})`;
+            ${f.latencia_ms}, ${f.resultado}, ${f.archivo_id}::uuid)`;
   if (f.negocio_id) await consultarComoNegocio(sql, String(f.negocio_id), (tx) => [insertar(tx)]);
   else await insertar(sql);
   return f;
