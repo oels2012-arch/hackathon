@@ -7,8 +7,26 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 
 marca="$(git rev-parse --git-common-dir)/.ultima-revision-main"
 ahora=$(date +%s); antes=$(cat "$marca" 2>/dev/null || echo 0)
+# La búsqueda en GitHub corre en segundo plano: el mensaje nunca espera a la red
+# (antes, con varias sesiones y red lenta, el hook se pasaba de 15 s y trababa el prompt).
 if [ "$evento" = "SessionStart" ] || [ $((ahora - antes)) -ge 60 ]; then
-  GIT_TERMINAL_PROMPT=0 git fetch -q origin main 2>/dev/null && echo "$ahora" > "$marca"
+  echo "$ahora" > "$marca"
+  ( GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=10 \
+      git fetch -q origin main >/dev/null 2>&1 & ) >/dev/null 2>&1
+fi
+
+# Al abrir: avisar si ya hay otra sesión de Claude en esta misma carpeta (AGENTS.md: una sesión por carpeta).
+if [ "$evento" = "SessionStart" ]; then
+  aqui=$(pwd -P); otras=0
+  for p in $( (pgrep -x claude; pgrep -f '^claude( |$)') 2>/dev/null | sort -u); do
+    [ "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$aqui" ] && otras=$((otras+1))
+  done
+  otras=$(( otras > 0 ? otras - 1 : 0 ))
+  if [ "$otras" -gt 0 ]; then
+    jq -n --arg m "⚠ Hay $otras sesión(es) más de Claude en esta carpeta" --arg c "Hay $otras sesión(es) más de Claude abiertas en $aqui. AGENTS.md: una sola sesión por carpeta. Antes de editar, dile al usuario en una línea que trabaje desde su carpeta propia (~/deskathon-wt/<carril>) o cierre la otra; si es la sesión de un carril (web, panel, video), haz cd a su worktree." \
+      '{systemMessage: $m, hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $c}}'
+    exit 0
+  fi
 fi
 
 nuevos=$(git log --format='%h %an: %s' HEAD..origin/main 2>/dev/null | head -10)

@@ -8,6 +8,9 @@
  *   3. Tope (`ia_gasto`): si se llegó, NO llama, anota `tope` (o `sin_base` si la base no respondió) y
  *      responde IA_NO_DISPONIBLE.
  *   4. POST a OpenRouter con `model` = principal y `models` = escalera completa (respaldo).
+ *      Texto (sin streaming) NO tiene el corte de 2.5 s de la voz: cortar un pedido sin streaming no detiene el
+ *      cobro (se pagaría el principal completo y además el respaldo). Aquí el respaldo (asistente: GLM → Haiku)
+ *      solo entra si OpenRouter da error, por `models`, dentro del MISMO pedido.
  *   5. Anota en la bitácora en segundo plano: modelos, tokens, `usage.cost`, latencia, resultado. Sin texto.
  *   402 / 403 "Key limit exceeded": anota `sin_saldo`/`tope`, no reintenta y apaga la IA de este puerto.
  *   Tiempo agotado o corte a medias: anota `tiempo`/`error` con costo NULL (desconocido: OpenRouter pudo
@@ -39,6 +42,13 @@ export const TAREA_LECTOR = 'lector_foto';
 export const TAREA_ASISTENTE = 'asistente';
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/** Programa una alarma y devuelve cómo cancelarla (la pasarela de voz la usa; en pruebas, un reloj falso). */
+export type Programar = (fn: () => void, ms: number) => () => void;
+export const programarConTimeout: Programar = (fn, ms) => {
+  const t = setTimeout(fn, ms);
+  return () => clearTimeout(t);
+};
 
 export interface LlavesOpenRouter {
   /** `deskathon-lector` (secreto OPENROUTER_LLAVE_LECTOR). */

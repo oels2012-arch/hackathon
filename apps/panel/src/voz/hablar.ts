@@ -7,6 +7,7 @@
  * Encendido por defecto; VITE_VOZ_GRABADA=0 lo apaga.
  */
 import { clavesPieza, type Respuesta } from './respuestas';
+import { contextoAudio } from './desbloquear';
 
 export const VOZ_IQUORA = '5Fn67DOUB7bmJYb8tMaH';
 const BASE = '/voz';
@@ -27,7 +28,9 @@ const buffers = new Map<string, Promise<AudioBuffer>>();
 function buffer(clave: string): Promise<AudioBuffer> {
   let b = buffers.get(clave);
   if (!b) {
-    ctx ??= new AudioContext();
+    // El mismo contexto que se desbloquea en el toque (Safari no deja sonar uno creado fuera del toque).
+    ctx ??= contextoAudio();
+    if (!ctx) return Promise.reject(new Error('sin audio'));
     const c = ctx;
     b = fetch(`${BASE}/${clave}.mp3`).then((r) => r.arrayBuffer()).then((a) => c.decodeAudioData(a));
     buffers.set(clave, b);
@@ -44,6 +47,27 @@ export async function precargar(claves: string[]) {
   await Promise.allSettled(claves.filter((c) => hay.has(c)).map(buffer));
 }
 
+// Medidor de lo que suena (para que las partículas del orbe se muevan con la voz que contesta).
+let medidor: { c: AudioContext; an: AnalyserNode; datos: Float32Array<ArrayBuffer> } | null = null;
+function medidorSalida(c: AudioContext): AudioNode {
+  if (medidor?.c !== c) {
+    const an = c.createAnalyser();
+    an.fftSize = 512;
+    an.connect(c.destination);
+    medidor = { c, an, datos: new Float32Array(an.fftSize) };
+  }
+  return medidor.an;
+}
+
+/** Nivel 0..1 de la voz grabada que está sonando (0 si no suena nada). */
+export function nivelSalida(): number {
+  if (!medidor || medidor.c.state !== 'running') return 0;
+  medidor.an.getFloatTimeDomainData(medidor.datos);
+  let suma = 0;
+  for (let i = 0; i < medidor.datos.length; i++) suma += medidor.datos[i]! * medidor.datos[i]!;
+  return Math.min(1, Math.sqrt(suma / medidor.datos.length) * 5);
+}
+
 async function conGrabadas(r: Respuesta): Promise<Hablando | null> {
   const claves = r.piezas.flatMap(clavesPieza);
   const hay = await cargarManifiesto();
@@ -52,11 +76,12 @@ async function conGrabadas(r: Respuesta): Promise<Hablando | null> {
   if (!bufs || !ctx) return null;
   if (ctx.state === 'suspended') await ctx.resume();
   const c = ctx;
+  const salida = medidorSalida(c);
   let t = c.currentTime + 0.05;
   const fuentes = bufs.map((b) => {
     const s = c.createBufferSource();
     s.buffer = b;
-    s.connect(c.destination);
+    s.connect(salida);
     s.start(t);
     t += b.duration;
     return s;

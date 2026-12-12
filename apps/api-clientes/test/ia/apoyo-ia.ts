@@ -61,3 +61,40 @@ export function segundoPlanoEsperable() {
     },
   };
 }
+
+/**
+ * Reloj falso para el límite del principal: `cronometro` y `programar` se pasan a la pasarela / al puerto, y
+ * `avanzar(ms)` mueve el tiempo y dispara en ese momento las alarmas vencidas (sin esperar de verdad).
+ */
+export class RelojFalso {
+  t = 0;
+  private alarmas: { en: number; fn: () => void; viva: boolean; ms: number }[] = [];
+  readonly cronometro = () => this.t;
+  readonly programar = (fn: () => void, ms: number) => {
+    const a = { en: this.t + ms, fn, viva: true, ms };
+    this.alarmas.push(a);
+    return () => {
+      a.viva = false;
+    };
+  };
+  /**
+   * Mueve el tiempo hasta `ms` más, disparando cada alarma en SU momento (en orden). Si `parar()` se vuelve
+   * verdadero tras una alarma (p. ej. el pedido se cortó), el tiempo se queda ahí: el servidor ya no "tarda" más.
+   */
+  avanzar(ms: number, parar: () => boolean = () => false): void {
+    const fin = this.t + ms;
+    for (;;) {
+      const a = this.alarmas.filter((x) => x.viva && x.en <= fin).sort((x, y) => x.en - y.en)[0];
+      if (!a) break;
+      this.t = Math.max(this.t, a.en);
+      a.viva = false;
+      a.fn();
+      if (parar()) return;
+    }
+    this.t = fin;
+  }
+  /** Duraciones de las alarmas que se programaron (para ver qué límite se usó). */
+  get programadas(): number[] {
+    return this.alarmas.map((a) => a.ms);
+  }
+}

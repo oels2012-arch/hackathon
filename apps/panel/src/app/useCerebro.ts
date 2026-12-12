@@ -8,13 +8,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useVozGratis } from '../voz/useVozGratis';
 import { entender, type Entendido } from '../voz/entender';
 import { responder, FIJAS, type Respuesta } from '../voz/respuestas';
-import { hablar, type Hablando } from '../voz/hablar';
+import { hablar, nivelSalida, type Hablando } from '../voz/hablar';
 import { senalarDe } from '../escenas';
 import { senalar } from '../orbe/vuelo';
 import { iniciarTarea } from '../tareas/tareas';
 import { anotarCambio } from '../historico/registro';
 import { abrirPaywall, type Plan } from '../plan';
 import { contextoDemo, esDePaga, planearTodo, type Liberado } from './acciones';
+import { entrarDemo } from '../asistente/gastoDemo';
 import type { IdEscena, IdSeccion } from './secciones';
 
 export type EstadoCerebro = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
@@ -80,7 +81,7 @@ export function useCerebro(manos: Manos) {
     setTimeout(() => { if (mio === turno.current) setDicho(''); }, 6000);
   }, []);
 
-  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'pro_recepcionista') => {
+  const pagar = useCallback(async (motivo: string, recomendado?: 'pro' | 'negocio') => {
     const p = await abrirPaywall(motivo, recomendado ? { recomendado } : {});
     if (p) m.current.alCambiarPlan(p);
     return p;
@@ -157,7 +158,11 @@ export function useCerebro(manos: Manos) {
     conVoz: false,
     preferirNavegador: manos.preferirNavegador,
     alEntender: (e) => { void procesar(e, 'voz'); },
+    alSinSesion: () => entrarDemo(),
   });
+
+  // Tope de voz del día: el aviso amable queda en la línea del asistente.
+  useEffect(() => { if (voz.aviso) { turno.current++; setDicho(voz.aviso); setEstado('reposo'); } }, [voz.aviso]);
 
   /** Lo que el dueño dijo por voz a otro oído (el asistente de /pro): solo cambia la escena, sin contestar (contesta el asistente). */
   const mostrarSolo = useCallback((texto: string) => {
@@ -191,9 +196,8 @@ export function useCerebro(manos: Manos) {
   }, [voz, callar]);
 
   // Volumen del micrófono para el orbe (0..1), sin re-render por cuadro.
-  const nivel = useRef(0);
-  nivel.current = voz.nivel;
-  const volumen = useCallback(() => nivel.current, []);
+  const leerMicro = voz.leerNivel;
+  const volumen = useCallback(() => Math.max(leerMicro(), nivelSalida()), [leerMicro]);
 
   useEffect(() => () => { boca.current?.callar(); }, []);
 

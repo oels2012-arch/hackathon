@@ -10,6 +10,8 @@
 //        no regresa un alta publicada y publicar_alta nunca copia dos veces ni republica un negocio en pausa
 //   T-033 plan, conexiones e historial (0801): la app no escribe el plan ni llama stripe_* (solo app_stripe); créditos y
 //        paquete amarrados a la sesión; activar idempotente; A no ve lo de B; historial sin borrar ni editar; deshacer lo propio
+//   T-037 planes finales y voz (0803): prueba de Pro una por negocio y solo por app_stripe, cancelar → Gratis, Negocio con
+//        tope 350, sin "pro_recepcionista"; voz Gratis 3 min/día sin carrera (8 conexiones a la vez), aislada y con tope global
 // Uso: node pruebas.mjs   (sale con código 1 si algo FALLA). Nunca imprime secretos.
 import { leerUrl, conectar } from './lib.mjs';
 
@@ -310,8 +312,98 @@ try {
     await limpiarT033();
   }
 
+  // T-037 · planes finales, prueba de Pro y voz gratis (0803) ---------------------------------------------------
+  // Escribe filas reales (la prueba y los segundos de voz tienen que COMMITEAR para probar candados entre conexiones):
+  // antes se guarda lo que hubiera de El Güero y Lupita (plan y voz de hoy) y al final SE RESTAURA tal cual (finally).
+  {
+    const dueno = await conectar(leerUrl('clientes-owner-dev'));
+    const stripe37 = await conectar(leerUrl('clientes-stripe-dev'));
+    const NEG = [GUERO, LUPITA];
+    const hoy = "(now() AT TIME ZONE 'America/Mexico_City')::date";
+    const antesPlan = (await dueno.query('SELECT * FROM plan_negocio WHERE negocio_id = ANY($1::uuid[])', [NEG])).rows;
+    const antesVoz = (await dueno.query(`SELECT negocio_id, dia::text AS dia, segundos FROM voz_consumo WHERE negocio_id = ANY($1::uuid[]) AND dia = ${hoy}`, [NEG])).rows;
+    const antesGlobal = (await dueno.query(`SELECT segundos FROM voz_consumo_global WHERE dia = ${hoy}`)).rows[0]?.segundos ?? null;
+    const limpiar = async () => {
+      await dueno.query('DELETE FROM plan_negocio WHERE negocio_id = ANY($1::uuid[])', [NEG]);
+      await dueno.query(`DELETE FROM stripe_procesado WHERE clave LIKE '%PruebaT037%'`);
+      await dueno.query(`DELETE FROM voz_consumo WHERE negocio_id = ANY($1::uuid[]) AND dia = ${hoy}`, [NEG]);
+      await dueno.query(`DELETE FROM voz_consumo_global WHERE dia = ${hoy}`);
+    };
+    // Una conexión nueva de app_clientes por llamada (para que de verdad corran a la vez).
+    const vozComo = async (negocio, segundos) => {
+      const db = await conectar(leerUrl('clientes-dev'));
+      try {
+        await db.query('BEGIN');
+        await db.query("SELECT set_config('app.negocio_id', $1, true)", [negocio]);
+        const r = (await db.query('SELECT * FROM voz_reservar($1::uuid, $2::int)', [negocio, segundos])).rows[0];
+        await db.query('COMMIT');
+        return r;
+      } finally { await db.end(); }
+    };
+    try {
+      await limpiar();
+      // Planes y prueba (app_stripe)
+      const activarP = (sesion, sub, negocio = GUERO) => stripe37.query(
+        `SELECT stripe_activar_prueba($1, $2, $3::uuid, 'cus_PruebaT037', $4, now() + interval '14 days') r`,
+        [`evt_${sesion}`, sesion, negocio, sub]).then((r) => r.rows[0].r);
+      const p1 = await activarP('cs_PruebaT037a', 'sub_PruebaT037a');
+      const p1b = await activarP('cs_PruebaT037a', 'sub_PruebaT037a');
+      const enPrueba = (await dueno.query('SELECT plan, estado FROM plan_negocio WHERE negocio_id = $1', [GUERO])).rows[0];
+      const baja = (await stripe37.query(`SELECT stripe_bajar_plan('evt_PruebaT037baja', 'sub_PruebaT037a') r`)).rows[0].r;
+      const p2 = await activarP('cs_PruebaT037b', 'sub_PruebaT037b');
+      const trasBaja = (await dueno.query('SELECT plan FROM plan_negocio WHERE negocio_id = $1', [GUERO])).rows[0];
+      revisar('T037 (a) prueba de Pro: activa en "prueba", repetido no duplica, cancelar → Gratis, una sola por negocio',
+        p1 === 'activado' && p1b === 'repetido' && enPrueba?.plan === 'pro' && enPrueba?.estado === 'prueba'
+          && baja === 'bajado' && p2 === 'prueba_usada' && trasBaja?.plan === 'gratis',
+        `${p1} · ${p1b} · ${enPrueba?.plan}/${enPrueba?.estado} · ${baja} · segunda: ${p2} · queda ${trasBaja?.plan}`);
+      const eAppPrueba = await comoNegocio(app, GUERO, () => intento(app,
+        `SELECT stripe_activar_prueba('evt_PruebaT037x', 'cs_PruebaT037x', $1::uuid, 'cus_x', 'sub_PruebaT037x', now() + interval '14 days')`, [GUERO]));
+      const eViejo = await stripe37.query(`SELECT stripe_activar_plan('evt_PruebaT037v', 'cs_PruebaT037v', $1::uuid, 'pro_recepcionista', NULL, NULL)`, [LUPITA])
+        .then(() => '', (e) => `${e.code} ${e.message}`);
+      const neg = (await stripe37.query(`SELECT stripe_activar_plan('evt_PruebaT037n', 'cs_PruebaT037n', $1::uuid, 'negocio', 'cus_PruebaT037', 'sub_PruebaT037n') r`, [LUPITA])).rows[0].r;
+      const topes = await comoNegocio(app, LUPITA, async () => ({
+        no351: (await app.query('SELECT plan_gastar_creditos($1::uuid, 351) r', [LUPITA])).rows[0].r,
+        si350: (await app.query('SELECT plan_gastar_creditos($1::uuid, 350) r', [LUPITA])).rows[0].r,
+      }));
+      revisar('T037 (b) app_clientes no activa pruebas; "pro_recepcionista" ya no existe (PL422); Negocio activa con tope 350',
+        negado(eAppPrueba) && /^PL422 /.test(eViejo) && neg === 'activado' && topes.no351 === false && topes.si350 === true,
+        `${eAppPrueba || 'activó (mal)'} · ${eViejo || 'aceptó recepcionista (mal)'} · ${neg} · 351=${topes.no351} 350=${topes.si350}`);
+
+      // Voz gratis: El Güero vuelve a Gratis (tras la baja); 8 pedidos de 30 s A LA VEZ, cada uno en su conexión.
+      const carrera = await Promise.all(Array.from({ length: 8 }, () => vozComo(GUERO, 30)));
+      const pasaron = carrera.filter((r) => r.permitido).length;
+      const mio = (await dueno.query(`SELECT segundos FROM voz_consumo WHERE negocio_id = $1 AND dia = ${hoy}`, [GUERO])).rows[0]?.segundos;
+      revisar('T037 (c) voz Gratis: 8 audios de 30 s a la vez → solo 6 pasan (3 min), sin carrera',
+        pasaron === 6 && mio === 180 && carrera.filter((r) => !r.permitido).every((r) => r.motivo === 'tope_negocio'),
+        `pasaron=${pasaron} · contados=${mio}s`);
+      const lupita = await vozComo(LUPITA, 120);
+      const lupita2 = await vozComo(LUPITA, 120);
+      const veGuero = await comoNegocio(app, LUPITA, async () => (await app.query('SELECT count(*)::int c FROM voz_consumo WHERE negocio_id = $1', [GUERO])).rows[0].c);
+      const eGlobal = await comoNegocio(app, LUPITA, () => intento(app, 'SELECT * FROM voz_consumo_global'));
+      const eAjena = await comoNegocio(app, LUPITA, () => intento(app, 'SELECT * FROM voz_reservar($1::uuid, 10)', [GUERO]));
+      revisar('T037 (d) voz: Lupita (Negocio) no tiene tope por negocio ni la frena El Güero; no ve lo ajeno ni lo global; ajeno → PL403',
+        lupita.permitido && lupita2.permitido && lupita2.tope_hoy === null && veGuero === 0 && negado(eGlobal) && /^PL403 /.test(eAjena),
+        `${lupita.permitido}/${lupita2.permitido} tope=${lupita2.tope_hoy} · ve de El Güero=${veGuero} · ${eGlobal || 'vio global (mal)'} · ${eAjena || 'reservó ajeno (mal)'}`);
+      await dueno.query(`UPDATE voz_consumo_global SET segundos = 12800 WHERE dia = ${hoy}`);
+      const g1 = await vozComo(LUPITA, 40);
+      const g2 = await vozComo(LUPITA, 1);
+      revisar('T037 (e) voz: tope global del día (12,840 s) frena también a los de paga',
+        g1.permitido === true && g2.permitido === false && g2.motivo === 'tope_global', `${g1.motivo} · ${g2.motivo}`);
+    } finally {
+      await limpiar();
+      for (const f of antesPlan) {
+        const cols = Object.keys(f);
+        await dueno.query(`INSERT INTO plan_negocio (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, cols.map((k) => f[k]));
+      }
+      for (const f of antesVoz) await dueno.query('INSERT INTO voz_consumo (negocio_id, dia, segundos) VALUES ($1, $2, $3)', [f.negocio_id, f.dia, f.segundos]);
+      if (antesGlobal !== null) await dueno.query(`INSERT INTO voz_consumo_global (dia, segundos) VALUES (${hoy}, $1)`, [antesGlobal]);
+      await stripe37.end();
+      await dueno.end();
+    }
+  }
+
   // (d) negocio_publico sin sesión
-  const pub = (await app.query('SELECT negocio_publico($1) j', ['el-guero-barberia'])).rows[0].j;
+  const pub =(await app.query('SELECT negocio_publico($1) j', ['el-guero-barberia'])).rows[0].j;
   const texto = JSON.stringify(pub ?? {});
   const privado = /Don Beto|5501|example\.com|dueno|telefono|notas/.test(texto);
   revisar('(d)  negocio_publico("el-guero-barberia") sin sesión',

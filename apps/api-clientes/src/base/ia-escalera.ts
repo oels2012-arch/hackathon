@@ -1,6 +1,7 @@
 /**
  * Escalera de modelos (T-012, R5, R7, R8). Cada tarea de IA tiene un escalón y una lista de modelos en orden:
  * el primero es el principal y el resto, el respaldo que OpenRouter prueba si el primero falla (`models`).
+ * En la VOZ del asistente (streaming) el respaldo además entra si el principal TARDA: ver ESPERA_PRINCIPAL_MS.
  *
  *   - Se lee de la tabla `ia_escalera` (0701_ia.sql) con caché de 60 s por isolate: cambiar una fila cambia el
  *     modelo en menos de 1 minuto, sin desplegar (R8).
@@ -29,9 +30,28 @@ export const ESCALERA_POR_DEFECTO: Readonly<Record<string, Omit<PeldanoEscalera,
   asistente: {
     tarea: 'asistente',
     escalon: 'medio',
-    modelos: ['anthropic/claude-haiku-5.5', 'openai/gpt-6-luna', 'anthropic/claude-sonnet-5.5'],
+    // 0702_ia_glm.sql (Eddy, 11 dic): GLM 5.3 principal; Haiku 5.5 si GLM falla (y en la voz, si tarda más de
+    // ESPERA_PRINCIPAL_MS). Si cambias el principal, revisa los precios del estimado en ia-gasto.ts.
+    modelos: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'],
   },
 });
+
+/**
+ * Cuánto espera la VOZ (streaming) al primer contenido real del modelo principal del asistente antes de cortarlo y
+ * pasar al respaldo (Eddy, 11 dic). Solo en streaming: cortar un pedido sin streaming no detiene el cobro.
+ * Se cambia sin tocar código con la variable opcional `IA_ESPERA_MS` (ver esperaPrincipalDe).
+ */
+export const ESPERA_PRINCIPAL_MS = 2_500;
+/** Si el principal se cortó, lo máximo que la voz espera el primer contenido del respaldo (que ElevenLabs no cuelgue). */
+export const ESPERA_RESPALDO_MS = 8_000;
+const ESPERA_MIN_MS = 500;
+const ESPERA_MAX_MS = 30_000;
+
+/** `IA_ESPERA_MS` → ms. Vacía, rara o fuera de 500–30000 → ESPERA_PRINCIPAL_MS. */
+export function esperaPrincipalDe(v: unknown): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) : NaN;
+  return Number.isInteger(n) && n >= ESPERA_MIN_MS && n <= ESPERA_MAX_MS ? n : ESPERA_PRINCIPAL_MS;
+}
 
 export const CACHE_ESCALERA_MS = 60_000;
 const ESCALONES: readonly Escalon[] = ['economico', 'medio', 'potente'];

@@ -104,6 +104,16 @@ export async function pedirPase(f: typeof fetch = fetch, ahoraMs = Date.now()): 
   }
 }
 
+/** Entra como el dueño del negocio de ejemplo (solo con DEMO=1 en la API). true si quedó la sesión. */
+export async function entrarDemo(f: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const r = await f(`${API}/sesion/demo`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Solo pruebas. */
 export const olvidarPase = () => { paseGuardado = null; };
 

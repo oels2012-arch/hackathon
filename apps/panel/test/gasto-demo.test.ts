@@ -1,6 +1,6 @@
 // T-037 · Tope de gasto de la demo Pro (DINERO) del lado del panel: junta servidor + navegador y pide el pase.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { combinar, dolares, leerServidor, olvidarPase, pedirPase, type GastoServidor } from '../src/asistente/gastoDemo';
+import { combinar, dolares, entrarDemo, leerServidor, olvidarPase, pedirPase, type GastoServidor } from '../src/asistente/gastoDemo';
 
 const srv = (x: Partial<GastoServidor> = {}): GastoServidor => ({ tope_usd: 20, ia_usd: 1, voz_usd: 2, total_usd: 3, agotado: false, voz_medida: true, ...x });
 
@@ -67,4 +67,17 @@ describe('pedirPase', () => {
 it('dólares legibles', () => {
   expect(dolares(0.4231)).toBe('$0.42');
   expect(dolares(20)).toBe('$20');
+});
+
+describe('entrarDemo', () => {
+  it('abre la sesión del negocio de ejemplo y dice si quedó', async () => {
+    const rutas: string[] = [];
+    const f = (async (u: string, i?: RequestInit) => { rutas.push(`${i?.method} ${u}`); return new Response('{}', { status: 200 }); }) as typeof fetch;
+    expect(await entrarDemo(f)).toBe(true);
+    expect(rutas[0]).toMatch(/^POST .*\/sesion\/demo$/);
+  });
+  it('sin modo demo o sin red: false (la voz sigue con lo que oyó el navegador)', async () => {
+    expect(await entrarDemo((async () => new Response('', { status: 404 })) as typeof fetch)).toBe(false);
+    expect(await entrarDemo((async () => { throw new Error('red'); }) as typeof fetch)).toBe(false);
+  });
 });

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 
 export type Icono =
   | 'voz' | 'agenda' | 'ia' | 'rayo' | 'campana' | 'alma' | 'whatsapp' | 'instagram' | 'cerrar' | 'volver' | 'candado'
-  | 'pagina' | 'lista' | 'cobro' | 'extranamos' | 'resena' | 'sincroniza' | 'grafica' | 'chat' | 'pausa';
+  | 'pagina' | 'lista' | 'cobro' | 'extranamos' | 'resena' | 'sincroniza' | 'grafica' | 'chat' | 'pausa'
+  | 'personas' | 'sucursal';
 
 const TRAZOS: Record<Icono, ReactNode> = {
   voz: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
@@ -22,6 +23,8 @@ const TRAZOS: Record<Icono, ReactNode> = {
   sincroniza: <><path d="M19.5 9A7.5 7.5 0 0 0 5.6 7.2M4.5 15a7.5 7.5 0 0 0 13.9 1.8" /><path d="M19.8 4.5V9h-4.5M4.2 19.5V15h4.5" /></>,
   grafica: <><path d="M4 20V4M4 20h16" /><path d="M8 16v-4M12 16V8M16 16v-6" /></>,
   chat: <><path d="M4 5.5h16v10H10l-4.5 3.5V15.5H4z" /><path d="M8 10.5h8" /></>,
+  personas: <><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19.5a6 6 0 0 1 12 0" /><circle cx="17" cy="9.5" r="2.5" /><path d="M16.5 14.6a5 5 0 0 1 4.5 4.9" /></>,
+  sucursal: <><path d="M3.5 10l2-5.5h13l2 5.5" /><path d="M3.5 10a2.8 2.8 0 0 0 5.7 0 2.8 2.8 0 0 0 5.6 0 2.8 2.8 0 0 0 5.7 0" /><path d="M5 12.5V20h14v-7.5M10 20v-4.5h4V20" /></>,
   pausa: <><circle cx="12" cy="12" r="8.5" /><path d="M10 9v6M14 9v6" /></>,
   cerrar: <><path d="M6 6l12 12M18 6L6 18" /></>,
   volver: <><path d="M14.5 5.5L8 12l6.5 6.5" /></>,

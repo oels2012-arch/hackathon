@@ -33,4 +33,15 @@ interface Env {
   /** T-012: llave que ElevenLabs manda a la pasarela (≥ 32 caracteres) y secreto para firmar el pase del negocio (≥ 32). */
   PASARELA_IA_SECRETO?: string;
   PASE_IA_SECRETO?: string;
+  /** T-037 demo: tope en dólares de toda la demo pública (def. 20), desde cuándo cuenta (ISO o epoch) y costo de voz por minuto (def. 0.10). */
+  DEMO_TOPE_USD?: string;
+  DEMO_DESDE?: string;
+  VOZ_USD_MINUTO?: string;
+  /** Agente de voz de ElevenLabs del asistente Pro (no secreto) y llave para leer sus conversaciones (secreto). */
+  ELEVENLABS_AGENTE?: string;
+  ELEVENLABS_API_KEY?: string;
+  /** Aviso firmado api-clientes → api-interna (≥ 32; el mismo valor en las dos cuentas). */
+  AVISO_SECRETO?: string;
+  /** T-012: ms que se espera al modelo principal del asistente antes de pasar al respaldo (opcional; por defecto 2500). */
+  IA_ESPERA_MS?: string;
 }

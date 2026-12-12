@@ -1,7 +1,7 @@
 /**
  * ESTRELLA · Configuración: opciones grandes con ícono propio de línea (se traza y luego se llena).
  * Fondo gris morado. Las de paga llevan candado mientras el plan sea gratis.
- * `datos`: { plan?: 'gratis' | 'pro' | 'recepcionista'; onElegir?: (id) => void }.
+ * `datos`: { plan?: 'gratis' | 'pro' | 'negocio'; onElegir?: (id) => void }.
  */
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
@@ -9,7 +9,7 @@ import { APARECE, PASO, TIEMPO, TRAZO } from './coreografia';
 import { Escena } from './piezas';
 
 export type IdOpcion = 'negocio' | 'servicios' | 'equipo' | 'reservas' | 'alma' | 'conexiones' | 'plan';
-export interface DatosConfig { plan?: 'gratis' | 'pro' | 'recepcionista'; onElegir?: (id: IdOpcion) => void }
+export interface DatosConfig { plan?: 'gratis' | 'pro' | 'negocio'; onElegir?: (id: IdOpcion) => void }
 
 export const SENALAR = 'escena-config-opciones';
 

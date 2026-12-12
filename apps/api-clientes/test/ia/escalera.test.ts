@@ -2,7 +2,7 @@
 // R5 tabla · R7 escalera por defecto = semilla · R8 cambio de fila visible en < 1 min sin desplegar.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
-import { CACHE_ESCALERA_MS, ESCALERA_POR_DEFECTO, leerEscalera, limpiarCacheEscalera } from '../../src/base/ia-escalera';
+import { CACHE_ESCALERA_MS, ESCALERA_POR_DEFECTO, ESPERA_PRINCIPAL_MS, esperaPrincipalDe, leerEscalera, limpiarCacheEscalera } from '../../src/base/ia-escalera';
 import type { SqlNeon } from '../../src/base/puertos';
 
 let b: BaseLocal;
@@ -69,7 +69,7 @@ describe('migración 0701_ia', () => {
 describe('leerEscalera (R5, R7, R8)', () => {
   it('lee de la tabla: escalón y modelos en orden', async () => {
     expect(await leerEscalera(b.sql, 'lector_foto')).toEqual({ ...ESCALERA_POR_DEFECTO.lector_foto, origen: 'tabla' });
-    expect(await leerEscalera(b.sql, 'asistente')).toMatchObject({ escalon: 'medio', modelos: ['anthropic/claude-haiku-5.5', 'openai/gpt-6-luna', 'anthropic/claude-sonnet-5.5'] });
+    expect(await leerEscalera(b.sql, 'asistente')).toMatchObject({ escalon: 'medio', modelos: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'] });
   });
 
   it('R8: Eddy cambia una fila → se usa en menos de 1 minuto, sin desplegar', async () => {
@@ -100,6 +100,41 @@ describe('leerEscalera (R5, R7, R8)', () => {
   it('quien la usa no puede ensuciar la caché (copias)', async () => {
     const a = await leerEscalera(b.sql, 'asistente');
     a.modelos.push('x/y');
-    expect((await leerEscalera(b.sql, 'asistente')).modelos).toHaveLength(3);
+    expect((await leerEscalera(b.sql, 'asistente')).modelos).toHaveLength(2);
+  });
+});
+
+describe('migración 0702_ia_glm (Eddy, 11 dic): asistente = GLM 5.3 principal + Haiku 5.5 respaldo', () => {
+  const leer = () => (import('node:fs')).then((fs) => fs.readFileSync(new URL('../../../../db/clientes/migraciones/0702_ia_glm.sql', import.meta.url), 'utf8'));
+  const fila = async (tarea: string) =>
+    (await b.pg.query<{ escalon: string; modelos: string[]; actualizado: string }>('select escalon, modelos, actualizado::text from ia_escalera where tarea = $1', [tarea])).rows[0];
+
+  it('se aplica después de 0701 y deja asistente = código; lector_foto no cambia', async () => {
+    expect(b.aplicadas.indexOf('migraciones/0702_ia_glm.sql')).toBeGreaterThan(b.aplicadas.indexOf('migraciones/0701_ia.sql'));
+    expect(await fila('asistente')).toMatchObject({ escalon: 'medio', modelos: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'] });
+    expect(ESCALERA_POR_DEFECTO.asistente!.modelos).toEqual(['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5']);
+    expect((await fila('lector_foto'))!.modelos).toEqual(['qwen/qwen3.7-flash', 'anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5']);
+  });
+
+  it('idempotente: correrla otra vez no cambia nada (ni la fecha); sobre la escalera vieja de 0701, la cambia', async () => {
+    const sql = await leer();
+    const antes = await fila('asistente');
+    await b.pg.exec(sql);
+    expect(await fila('asistente')).toEqual(antes);
+    await b.pg.query(`update ia_escalera set modelos = array['anthropic/claude-haiku-5.5','openai/gpt-6-luna','anthropic/claude-sonnet-5.5'] where tarea = 'asistente'`);
+    await b.pg.exec(sql);
+    expect((await fila('asistente'))!.modelos).toEqual(['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5']);
+    expect((await b.pg.query('select count(*)::int n from ia_escalera')).rows[0]).toEqual({ n: 2 });
+  });
+});
+
+describe('IA_ESPERA_MS', () => {
+  it('por defecto 2500 ms; acepta 500–30000; lo raro cae al defecto', () => {
+    expect(ESPERA_PRINCIPAL_MS).toBe(2_500);
+    expect(esperaPrincipalDe(undefined)).toBe(2_500);
+    expect(esperaPrincipalDe('')).toBe(2_500);
+    expect(esperaPrincipalDe('1800')).toBe(1_800);
+    expect(esperaPrincipalDe(' 4000 ')).toBe(4_000);
+    for (const raro of ['abc', '2.5', '-100', '100', '999999', '1e3']) expect(esperaPrincipalDe(raro), raro).toBe(2_500);
   });
 });

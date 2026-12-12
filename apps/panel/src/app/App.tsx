@@ -67,7 +67,7 @@ function saludoDelDia(nombre: string) {
 function planInicial(): Plan {
   if (DEMO) return DEMO;
   const q = new URLSearchParams(location.search).get('plan');
-  return q === 'pro' || q === 'pro_recepcionista' ? q : 'gratis';
+  return q === 'pro' || q === 'negocio' ? q : 'gratis';
 }
 
 export function App() {
@@ -218,7 +218,7 @@ export function App() {
     if (id === 'alma') { if (gratis) await cerebro.pagar('El alma de tu asistente'); else void asistente.preguntarTexto('¿Qué sabes de mi negocio?'); return; }
     if (id === 'conexiones') {
       if (!gratis) { setConexiones(true); return; }
-      const p = await cerebro.pagar('Conectar tu WhatsApp e Instagram', 'pro_recepcionista');
+      const p = await cerebro.pagar('Conectar tu WhatsApp e Instagram', 'negocio');
       if (p) setConexiones(true);
       return;
     }

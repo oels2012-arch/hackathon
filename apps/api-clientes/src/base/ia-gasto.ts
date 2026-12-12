@@ -66,16 +66,21 @@ export function aCentesimos8(v: unknown): bigint | null {
   return m[1] === '-' ? -n : n;
 }
 
-/** Decide con los totales. Llegar al límite (≥) ya corta. Sin fila de tope = sin IA. */
-export function decidirTope(g: GastoIA | undefined, negocioId: string | null): DecisionTope {
+/**
+ * Decide con los totales. Llegar al límite (≥) ya corta. Sin fila de tope = sin IA.
+ * `pendienteUsd`: gasto que ya ocurrió pero todavía no está en la bitácora (se anota en segundo plano), p. ej.
+ * el estimado del principal que se cortó por lento antes de reintentar con el respaldo. Se suma al mes y al día.
+ */
+export function decidirTope(g: GastoIA | undefined, negocioId: string | null, pendienteUsd = 0): DecisionTope {
   if (!g) return { permitido: false, motivo: 'sin_tope' };
+  const pendiente = pendienteUsd > 0 ? (aCentesimos8(pendienteUsd) ?? 0n) : 0n;
   const limMes = aCentesimos8(g.limite_usd_mes);
-  const gasMes = aCentesimos8(g.gasto_mes) ?? 0n;
+  const gasMes = (aCentesimos8(g.gasto_mes) ?? 0n) + pendiente;
   if (limMes === null) return { permitido: false, motivo: 'sin_tope' };
   if (gasMes >= limMes) return { permitido: false, motivo: 'tope_mes' };
   const limDia = aCentesimos8(g.limite_usd_dia_negocio);
   if (negocioId && limDia !== null) {
-    const gasDia = aCentesimos8(g.gasto_dia_negocio) ?? 0n;
+    const gasDia = (aCentesimos8(g.gasto_dia_negocio) ?? 0n) + pendiente;
     if (gasDia >= limDia) return { permitido: false, motivo: 'tope_dia_negocio' };
   }
   return { permitido: true };
@@ -84,6 +89,36 @@ export function decidirTope(g: GastoIA | undefined, negocioId: string | null): D
 export interface PedidoTope {
   producto: ProductoIA;
   negocioId: string | null;
+  /** Gasto ya hecho que aún no se escribe en la bitácora (ver decidirTope). */
+  pendienteUsd?: number;
+}
+
+// ── Estimado de un intento cortado en la VOZ (respaldo por lentitud o error del principal) ──────────
+//
+// Si la pasarela corta al principal (tardó más de ESPERA_PRINCIPAL_MS o se cayó la conexión), OpenRouter pudo cobrar
+// y no sabemos cuánto (no llegó `usage`). Para que ese dinero no se pierda del tope, se anota un ESTIMADO
+// CONSERVADOR (hacia arriba): todo lo que mandamos como entrada + el máximo de salida del turno.
+//
+// ⚠ PRECIOS ATADOS AL MODELO: valen para MODELO_PRECIOS_ESTIMADO (z-ai/glm-5.3; el 11 dic 2026 cobraba $0.0697/M de
+// entrada y $1.40/M de salida, según https://openrouter.ai/api/v1/models), redondeados hacia arriba. Si cambias el
+// principal del asistente (ESCALERA_POR_DEFECTO o la fila de ia_escalera), revisa su precio, sube estos dos números si
+// hace falta y actualiza MODELO_PRECIOS_ESTIMADO: test/ia/gasto.test.ts falla mientras no coincidan.
+export const MODELO_PRECIOS_ESTIMADO = 'z-ai/glm-5.3';
+export const PRECIO_ENTRADA_ESTIMADO_USD = 0.10 / 1_000_000;
+export const PRECIO_SALIDA_ESTIMADO_USD = 1.50 / 1_000_000;
+/** Salida supuesta cuando el pedido no trae max_tokens (= MAX_TOKENS_TURNO de la pasarela). */
+export const TOKENS_SALIDA_SUPUESTOS = 1024;
+
+/**
+ * Costo estimado (USD, hacia arriba) de un intento cortado. Tokens de entrada ≈ bytes del pedido / 2 (un token
+ * real son ~3–4 caracteres: dividir entre 2 cuenta de más a propósito). Mínimo una cien-millonésima.
+ * @example costoEstimadoCorte(JSON.stringify(cuerpo).length, 1024)
+ */
+export function costoEstimadoCorte(bytesPedido: number, maxTokens?: unknown): number {
+  const entrada = Math.ceil(Math.max(0, Number.isFinite(bytesPedido) ? bytesPedido : 0) / 2);
+  const salida = typeof maxTokens === 'number' && Number.isInteger(maxTokens) && maxTokens > 0 ? maxTokens : TOKENS_SALIDA_SUPUESTOS;
+  const usd = entrada * PRECIO_ENTRADA_ESTIMADO_USD + salida * PRECIO_SALIDA_ESTIMADO_USD;
+  return Math.max(1e-8, Math.ceil(usd * 1e8) / 1e8);
 }
 
 /**
@@ -96,7 +131,7 @@ export async function revisarTope(sql: SqlNeon, p: PedidoTope): Promise<Decision
     const filas = negocio
       ? ((await consultarComoNegocio(sql, negocio, (tx) => [tx`select * from ia_gasto(${p.producto})`]))[0] as unknown as GastoIA[])
       : ((await sql`select * from ia_gasto(${p.producto})`) as GastoIA[]);
-    return decidirTope(filas?.[0], negocio);
+    return decidirTope(filas?.[0], negocio, p.pendienteUsd ?? 0);
   } catch {
     return { permitido: false, motivo: 'sin_base' };
   }

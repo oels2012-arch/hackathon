@@ -4,7 +4,7 @@
 //
 // Uso: node roles.mjs            -> crea lo que falte (no cambia contraseñas existentes)
 //      node roles.mjs --rotar    -> genera contraseñas nuevas para todos
-//      node roles.mjs --solo app_stripe   -> solo ese rol (T-033: app_stripe vive SOLO en la rama dev por ahora)
+//      node roles.mjs --solo app_stripe   -> solo ese rol (app_stripe: ramas dev y main, 12 dic)
 //
 // app_stripe (T-033): rol del webhook de Stripe. Sin permisos sobre tablas; la migración 0801 le da EXECUTE solo a
 // stripe_activar_plan / stripe_bajar_plan / stripe_reiniciar_mes. Su cadena va en DATABASE_URL_STRIPE.
@@ -26,6 +26,7 @@ const DESTINOS = [
   { dueno: 'clientes-owner-main', rol: 'app_clientes', salida: 'clientes-main' },
   { dueno: 'interno-owner',       rol: 'app_interno',  salida: 'interno' },
   { dueno: 'clientes-owner-dev',  rol: 'app_stripe',   salida: 'clientes-stripe-dev' },
+  { dueno: 'clientes-owner-main', rol: 'app_stripe',   salida: 'clientes-stripe-main' },
 ];
 
 // Cadena del rol de app: mismo endpoint que el dueño pero por el pooler de Neon.
