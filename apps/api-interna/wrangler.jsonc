@@ -7,5 +7,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // No secretas. DEMO="1" solo hackathon (entrada sin contraseña, solo lectura de métricas). Apagar después.
+  "vars": {
+    "DEMO": "1",
+    "ORIGENES": "https://deskathon-interno.deskathon-interno-528.workers.dev"
+  }
 }
