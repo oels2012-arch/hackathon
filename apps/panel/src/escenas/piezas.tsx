@@ -1,11 +1,12 @@
 /** Piezas comunes de las escenas: marco, insight en escalera (línea por línea), contador, marcas. */
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import type { Vocabulario } from '@deskathon/shared';
 import { palabras } from '../palabras';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { Estrella } from '../graficas/Estrella';
-import { APARECE, ESCENA, ETAPAS, GUIA, LINEA, REMATE, TIEMPO, TRAZO } from './coreografia';
+import { APARECE, ESCENA, ETAPAS, GUIA, REMATE, TIEMPO, TRAZO } from './coreografia';
+import { Sube, TextoArmado } from './textoArmado';
 import { vocabularioEjemplo } from './datos';
 
 /** Vocabulario del negocio (persona, lugar…). Por defecto, el del negocio de ejemplo. */
@@ -33,43 +34,11 @@ export function Escena({ id, tono, frase, clase, children, pie }: MarcoProps) {
 }
 
 /**
- * Texto corto centrado que se arma en ESCALERA: línea por línea, cada una sube desde abajo detrás de su máscara
- * (Eddy no quiere palabra por palabra). Primero se mide dónde corta cada línea y luego se anima por líneas.
- * El lector de pantalla lee la frase completa.
+ * Insight: texto corto centrado que se ARMA palabra por palabra (el dato, por letra y en el color de la sección)
+ * y se desarma al salir. Ver textoArmado.tsx (T-040). El lector de pantalla lee la frase completa.
  */
 export function Insight({ texto }: { texto: string }) {
-  const piezas = texto.split(/\s+/).filter(Boolean);
-  const caja = useRef<HTMLHeadingElement>(null);
-  const [lineas, setLineas] = useState<string[] | null>(null);
-  useLayoutEffect(() => { setLineas(null); }, [texto]);
-  useLayoutEffect(() => {
-    if (lineas || !caja.current) return;
-    const spans = [...caja.current.querySelectorAll<HTMLElement>('[data-palabra]')];
-    const out: string[] = [];
-    let arriba = -1;
-    for (const sp of spans) {
-      if (sp.offsetTop !== arriba) { out.push(sp.textContent ?? ''); arriba = sp.offsetTop; }
-      else out[out.length - 1] += ' ' + (sp.textContent ?? '');
-    }
-    setLineas(out);
-  }, [lineas]);
-  useEffect(() => {
-    let ancho = innerWidth;
-    const f = () => { if (innerWidth !== ancho) { ancho = innerWidth; setLineas(null); } };
-    addEventListener('resize', f);
-    return () => removeEventListener('resize', f);
-  }, []);
-  return (
-    <h2 ref={caja} className="insight" aria-label={texto}>
-      {lineas
-        ? lineas.map((l, i) => (
-          <span key={`${l}-${i}`} className="insight__mascara" aria-hidden="true">
-            <motion.span className="insight__linea" variants={LINEA} custom={i} initial="oculto" animate="visible">{l}</motion.span>
-          </span>
-        ))
-        : piezas.map((p, i) => <span key={`${p}-${i}`} data-palabra="" className="insight__medida" aria-hidden="true">{p}</span>)}
-    </h2>
-  );
+  return <TextoArmado como="h2" className="insight" texto={texto} retraso={TIEMPO.texto + 0.3} />;
 }
 
 /** Cuenta de `desde` a `hasta` empezando en `retraso` s. Sin movimiento: el valor final directo. */
@@ -99,7 +68,7 @@ export function Contador({ valor, desde = 0, retraso, formato, clase = '' }: { v
   const x = useCuenta(valor, desde, retraso);
   return (
     <span className={`contador ${clase}`} aria-label={formato(valor)}>
-      <span aria-hidden="true">{formato(x)}</span>
+      <Sube retraso={retraso}>{formato(x)}</Sube>
     </span>
   );
 }

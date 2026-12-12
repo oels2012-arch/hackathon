@@ -5,6 +5,7 @@ import { formatear } from '../graficas/Cifra';
 import { APARECE, CRECE_X, CRECE_Y, DUR, FILA, PASO, TIEMPO, TRAZO, entra } from './coreografia';
 import type { Fila, Punto } from './datos';
 import { Contador, Marca, colorPersona } from './piezas';
+import { TextoArmado } from './textoArmado';
 
 type Unidad = 'dinero' | 'numero';
 
@@ -30,7 +31,7 @@ export function ColumnasVivas({ puntos, unidad, moneda, idMax, foco }: { puntos:
             <span className="cols__pista" aria-hidden="true">
               <motion.span className="cols__barra" style={{ height: `${Math.max(1.5, (p.valor / max) * 100)}%` }} variants={CRECE_Y} custom={TIEMPO.grafico + i * PASO.columna} />
             </span>
-            <span className="cols__etiqueta">{p.etiqueta}</span>
+            <TextoArmado className="cols__etiqueta" texto={p.etiqueta} retraso={TIEMPO.grafico + i * PASO.columna + 0.1} acento={false} />
             <span className="visually-hidden">{`${p.etiqueta}: ${formatear(p.valor, unidad, moneda)}`}</span>
           </li>
         );
@@ -48,7 +49,7 @@ export function BarrasVivas({ puntos, unidad, moneda, idMax }: { puntos: Punto[]
         const t = TIEMPO.grafico + i * PASO.columna * 1.6;
         return (
           <motion.li key={p.etiqueta} className={`barrasv__fila${i === 0 ? ' es-max' : ''}`} id={i === 0 ? idMax : undefined} variants={APARECE} custom={t}>
-            <span className="barrasv__etiqueta">{p.etiqueta}</span>
+            <TextoArmado className="barrasv__etiqueta" texto={p.etiqueta} retraso={t} acento={false} />
             <span className="barrasv__valor"><Contador valor={p.valor} retraso={t} formato={(n) => formatear(n, unidad, moneda)} /></span>
             <span className="barrasv__pista" aria-hidden="true">
               <motion.span className="barrasv__barra" style={{ width: `${(p.valor / max) * 100}%` }} variants={CRECE_X} custom={t + 0.1} />
@@ -76,7 +77,7 @@ export function Anillo({ pct, nombre, color, retraso, top, id }: { pct: number; 
         <span className="anillo__cifra"><Contador valor={pct} retraso={retraso + 0.1} formato={(n) => `${Math.round(n)}%`} /></span>
         {top && <Marca retraso={TIEMPO.remate + 0.4} clase="anillo__marca" />}
       </span>
-      <span className="anillo__nombre">{nombre}</span>
+      <TextoArmado className="anillo__nombre" texto={nombre} retraso={retraso + 0.2} acento={false} />
     </motion.li>
   );
 }
