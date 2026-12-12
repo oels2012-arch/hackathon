@@ -28,6 +28,8 @@ export interface OpcionesVozGratis {
    * Si no lo entiende (o el navegador no oye), Whisper en /oir de respaldo.
    */
   preferirNavegador?: boolean;
+  /** Si /oir responde 401: abre una sesión (la demo usa la del negocio de ejemplo). true = reintentar. */
+  alSinSesion?: () => Promise<boolean>;
 }
 
 export interface Tiempos { oir?: number; whisper?: number; total?: number }
@@ -93,11 +95,14 @@ export function useVozGratis(op: OpcionesVozGratis) {
     else try {
       const wav = await aWav(grabado);
       const t0 = performance.now();
-      const resp = await fetch(opRef.current.url ?? '/oir', {
+      const oir = () => fetch(opRef.current.url ?? '/oir', {
         method: 'POST',
         headers: { 'content-type': 'audio/wav', 'x-pista': encodeURIComponent(pistaParaWhisper(ctx)) },
         body: wav,
       });
+      let resp = await oir();
+      // Sin sesión (401): la demo entra como el negocio de ejemplo y reintenta UNA vez.
+      if (resp.status === 401 && opRef.current.alSinSesion && (await opRef.current.alSinSesion())) resp = await oir();
       msWhisper = Math.round(performance.now() - t0);
       if (!resp.ok) throw new Error(`oir ${resp.status}`);
       texto = ((await resp.json()) as { texto?: string }).texto?.trim() ?? '';

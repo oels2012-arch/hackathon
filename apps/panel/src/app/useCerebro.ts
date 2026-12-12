@@ -15,6 +15,7 @@ import { iniciarTarea } from '../tareas/tareas';
 import { anotarCambio } from '../historico/registro';
 import { abrirPaywall, type Plan } from '../plan';
 import { contextoDemo, esDePaga, planearTodo, type Liberado } from './acciones';
+import { entrarDemo } from '../asistente/gastoDemo';
 import type { IdEscena, IdSeccion } from './secciones';
 
 export type EstadoCerebro = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
@@ -157,6 +158,7 @@ export function useCerebro(manos: Manos) {
     conVoz: false,
     preferirNavegador: manos.preferirNavegador,
     alEntender: (e) => { void procesar(e, 'voz'); },
+    alSinSesion: () => entrarDemo(),
   });
 
   /** Lo que el dueño dijo por voz a otro oído (el asistente de /pro): solo cambia la escena, sin contestar (contesta el asistente). */
