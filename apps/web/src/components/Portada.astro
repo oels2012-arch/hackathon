@@ -46,9 +46,11 @@ import { portada } from "../contenido";
     margin-bottom: var(--e-2);
   }
   .portada__titulo {
-    font-size: clamp(2.6rem, 9vw, 6.4rem);
-    color: var(--verde-texto);
-    max-width: 12ch;
+    font-size: var(--t-portada);
+    font-weight: var(--peso-portada);
+    color: var(--verde-titulo);
+    max-width: 11ch;
+    line-height: 0.95;
     letter-spacing: var(--tracking-gigante);
   }
   .portada__sub {
@@ -59,7 +61,7 @@ import { portada } from "../contenido";
   .portada__iconos { position: absolute; inset: 0; pointer-events: none; }
   .portada__ico { position: absolute; display: block; font-size: clamp(2.4rem, 5.4vw, 4.6rem); }
   .portada__flota { display: block; }
-  .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: 2px; }
+  .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: var(--trazo-grueso); }
   :global(html.mov) .portada__flota { animation: flota var(--d) ease-in-out infinite alternate; }
   @keyframes flota {
     from { transform: translate(0, -0.08em) rotate(calc(var(--r) * -4deg)); }

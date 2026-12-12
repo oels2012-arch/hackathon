@@ -1,13 +1,13 @@
 ---
-// Palabras gigantes (Create / Like / Magic de Genie): "Hablas." entra deslizándose por un lado, "Apartan." por el otro,
-// "¡Ya quedó!" otra vez del primero; las letras se arman una por una (suben y giran a su lugar). Todo ligado al scroll.
-// Sin movimiento: tres palabras quietas, una debajo de otra.
+// Palabras grandes: "Hablas." → "Apartan." → "¡Ya quedó!". Una a la vez: cada palabra SALE por completo
+// (sus letras suben y se esconden en su propia línea) antes de que la siguiente entre. Nunca se enciman.
+// Cada palabra con su color del logo. Todo ligado al scroll. Sin movimiento: tres palabras quietas, una debajo de otra.
 import Icono from "./Icono.astro";
 import { gigantes } from "../contenido";
 ---
 <section class="gigantes" data-pin-gigantes aria-label={gigantes.map((g) => g.palabra).join(" ")}>
-  {gigantes.map((g, i) => (
-    <div class:list={["gigante", i === 1 && "gigante--verde"]} data-gigante={i} aria-hidden="true">
+  {gigantes.map((g) => (
+    <div class:list={["gigante", `gigante--${g.color}`]} data-gigante aria-hidden="true">
       <span class="gigante__ico" data-gigante-ico><Icono nombre={g.icono} color={g.color} /></span>
       <p class="gigante__palabra">{[...g.palabra].map((c) => <span class="gigante__l" data-gigante-l>{c === " " ? " " : c}</span>)}</p>
     </div>
@@ -15,18 +15,25 @@ import { gigantes } from "../contenido";
 </section>
 
 <style>
-  .gigantes { position: relative; padding: var(--e-8) var(--orilla); display: grid; gap: var(--e-8); }
+  .gigantes { position: relative; padding: var(--e-8) var(--orilla); display: grid; gap: var(--e-7); }
   .gigante { display: grid; justify-items: center; gap: var(--e-4); }
   .gigante__palabra {
-    font-weight: var(--peso-titulo);
-    font-size: clamp(3.6rem, 17vw, 16rem);
-    line-height: 0.95;
+    font-weight: var(--peso-portada);
+    font-size: var(--t-gigante-medio);
+    line-height: 1;
     letter-spacing: var(--tracking-gigante);
     white-space: nowrap;
+    /* máscara: las letras entran y salen DENTRO de su línea, nunca se ven debajo de otra palabra */
+    overflow: clip;
+    padding-block: 0.08em 0.14em;
   }
-  .gigante--verde .gigante__palabra { color: var(--verde-texto); }
+  .gigante--verde .gigante__palabra { color: var(--verde-titulo); }
+  .gigante--azul .gigante__palabra { color: var(--azul); }
+  .gigante--miel .gigante__palabra { color: var(--miel); }
+  .gigante--uva .gigante__palabra { color: var(--uva); }
+  .gigante--rosa .gigante__palabra { color: var(--rosa); }
   .gigante__l { display: inline-block; white-space: pre; }
-  .gigante__ico :global(.ico) { width: clamp(2.6rem, 6vw, 5rem); height: clamp(2.6rem, 6vw, 5rem); --trazo: 2px; }
+  .gigante__ico :global(.ico) { width: clamp(2.4rem, 5vw, 4.2rem); height: clamp(2.4rem, 5vw, 4.2rem); --trazo: var(--trazo-grueso); }
   :global(html.mov) .gigantes { height: 100svh; padding: 0; display: block; overflow: clip; }
   :global(html.mov) .gigante { position: absolute; inset: 0; align-content: center; padding-inline: var(--orilla); }
 </style>

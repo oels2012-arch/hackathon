@@ -7,7 +7,12 @@
 import { generarPantallas } from "./pantallas";
 
 interface Pantalla { id: string; alt: string }
-export interface Carril { irA(slot: number): void; total: number }
+export interface Carril {
+  irA(slot: number): void;
+  /** el scroll lleva el carril de forma continua (posición en "pantallas", con decimales) */
+  seguir(pos: number): void;
+  total: number;
+}
 
 const COLS = 26;
 const FILAS = 20;
@@ -88,6 +93,14 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   const dialogo = seccion.querySelector<HTMLDialogElement>("[data-amplia]")!;
   const imgGrande = dialogo.querySelector<HTMLImageElement>("[data-amplia-img]")!;
   const vivo = raiz.querySelector<HTMLElement>("[data-carril-vivo]")!;
+  // leyenda de la acción que está al centro (una por pantalla)
+  const acciones = Array.from(seccion.querySelectorAll<HTMLElement>("[data-accion]"));
+  let accionActual = -1;
+  const marcarAccion = (k: number) => {
+    if (k === accionActual) return;
+    accionActual = k;
+    acciones.forEach((a, i) => (a.dataset.pos = i < k ? "antes" : i > k ? "despues" : "actual"));
+  };
   const urls: string[] = [];
   let lienzos: HTMLCanvasElement[] = [];
 
@@ -246,10 +259,12 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     const dt = tAnt ? Math.min(64, t - tAnt) : 16;
     tAnt = t;
     const antes = mostrado;
-    mostrado += (objetivo - mostrado) * (1 - Math.pow(0.88, dt / 16));
+    // inercia suave: se acerca al objetivo sin brincos (más bajo el factor = más lento y sedoso)
+    mostrado += (objetivo - mostrado) * (1 - Math.pow(0.92, dt / 16));
     const v = ((mostrado - antes) / dt) * 16;
-    vel += (v * 2.2 - vel) * 0.2;
-    const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.001;
+    vel += (v * 2.2 - vel) * 0.12;
+    marcarAccion(mod(Math.round(mostrado), datos.length));
+    const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.0005;
     if (!quieto || sucio) {
       if (quieto) {
         mostrado = objetivo;
@@ -274,8 +289,13 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   const anunciar = () => {
     vivo.textContent = `${datos[actual()]!.alt}. ${actual() + 1} de ${datos.length}.`;
   };
+  // lo que la persona movió a mano (arrastre, flechas, rueda) se respeta encima de lo que lleva el scroll
+  let posScroll = 0;
+  let desfase = 0;
+  const fijarDesfase = () => (desfase = objetivo - posScroll);
   const asentar = (impulso = 0) => {
     objetivo = Math.round(objetivo + impulso);
+    fijarDesfase();
     anunciar();
   };
 
@@ -358,12 +378,21 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     else if (e.key === "Enter" || e.key === " ") ampliar(actual());
     else return;
     e.preventDefault();
+    fijarDesfase();
     anunciar();
   });
 
   let ultimoScroll = 0;
+  marcarAccion(0);
   return {
     total: datos.length,
+    seguir(pos: number) {
+      // solo si el scroll de verdad se movió (un foco o un refresh no deben borrar lo que la persona eligió)
+      if (Math.abs(pos - posScroll) < 0.002) return;
+      posScroll = pos;
+      if (arrastrando) return;
+      objetivo = pos + desfase;
+    },
     // solo cuando el scroll cambia de pantalla: el arrastre y las flechas se respetan entre un cambio y otro
     irA(slot: number) {
       if (arrastrando || slot === ultimoScroll) return;

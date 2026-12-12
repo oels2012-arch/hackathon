@@ -7,7 +7,7 @@ import Icono from "./Icono.astro";
 import { panel } from "../contenido";
 ---
 <section class="momento panel" data-pin-panel aria-labelledby="t-panel">
-  <div class="contenedor panel__caja">
+  <div class="contenedor panel__caja" data-panel-cabeza>
     <Titulo id="t-panel" texto={panel.titulo} class="panel__titulo" />
     <p class="insight panel__sub" data-entra="sube">{panel.sub}</p>
   </div>
@@ -17,7 +17,8 @@ import { panel } from "../contenido";
         <li class="carril__item">
           <button class="carril__marco" type="button" data-carril-abrir={i}>
             <span class="carril__img" data-carril-img={i}></span>
-            <span class="carril__alt">{c.alt}</span>
+            <span class="sr-only">{c.alt}.</span>
+            <span class:list={["carril__alt", `acc-${c.color}`]}>{c.accion}</span>
           </button>
         </li>
       ))}
@@ -32,6 +33,9 @@ import { panel } from "../contenido";
       hidden
     ></div>
     <p class="sr-only" aria-live="polite" data-carril-vivo></p>
+    <ol class="panel__acciones" aria-hidden="true">
+      {panel.pantallas.map((c) => <li class:list={["panel__accion", `acc-${c.color}`]} data-accion>{c.accion}</li>)}
+    </ol>
   </div>
   <dialog class="amplia" data-amplia aria-label="Pantalla de ejemplo ampliada">
     <button class="amplia__cerrar" type="button" data-amplia-cerrar><Icono nombre="x" /><span class="sr-only">Cerrar</span></button>
@@ -68,12 +72,43 @@ import { panel } from "../contenido";
   }
   .carril__img { display: block; aspect-ratio: 16 / 9; border-radius: var(--r-medio); border: var(--grosor) solid var(--linea); background: var(--superficie); overflow: hidden; }
   .carril__img :global(img) { width: 100%; height: 100%; object-fit: cover; }
-  .carril__alt { font-size: var(--t-chico); color: var(--tinta-suave); }
+  .carril__alt { font-size: var(--t-insight); font-weight: var(--peso-titulo); letter-spacing: -0.02em; }
+  .acc-verde { color: var(--verde-texto); }
+  .acc-azul { color: var(--azul-texto); }
+  .acc-uva { color: var(--uva-texto); }
+  .acc-rosa { color: var(--rosa-texto); }
+  .acc-miel { color: var(--miel-texto); }
+  /* Leyenda de la acción al centro: una a la vez, entra desde abajo y sale hacia arriba */
+  .panel__acciones { display: none; }
+  :global(.carril--gl) .panel__acciones {
+    display: grid;
+    margin-top: var(--e-4);
+    padding-inline: var(--orilla);
+    text-align: center;
+  }
+  .panel__accion {
+    grid-area: 1 / 1;
+    font-size: var(--t-subtitulo);
+    font-weight: var(--peso-titulo);
+    letter-spacing: var(--tracking-titulo);
+    line-height: 1.1;
+    text-wrap: balance;
+    opacity: 0;
+    translate: 0 0.7em;
+    /* la que sale se va rápido; la que entra espera a que salga (nunca se enciman) */
+    transition: opacity var(--dur-rapida) ease-in, translate var(--dur-media) var(--curva);
+  }
+  .panel__accion[data-pos="antes"] { translate: 0 -0.7em; }
+  .panel__accion[data-pos="actual"] {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity var(--dur-media) var(--curva) var(--dur-rapida), translate var(--dur-lenta) var(--curva) var(--dur-rapida);
+  }
   .carril__gl {
     position: relative;
     width: 100%;
-    height: clamp(14rem, 58vw, 44rem);
-    max-height: 66svh;
+    height: clamp(14rem, 52vw, 40rem);
+    max-height: 56svh;
     cursor: grab;
     touch-action: pan-y;
     outline-offset: -4px;
@@ -84,7 +119,7 @@ import { panel } from "../contenido";
   :global(.carril--gl) .carril__gl { display: block; }
   :global(html.mov) .panel { min-height: 100svh; display: grid; align-content: center; padding-block: var(--e-7) var(--e-5); }
   @media (max-width: 47.99rem) {
-    .carril__gl { height: 38svh; }
+    .carril__gl { height: 36svh; }
   }
 
   .amplia {

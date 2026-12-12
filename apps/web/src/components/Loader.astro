@@ -1,5 +1,5 @@
 ---
-// Loader (~2.1 s): partículas de colores llegan de todos lados y se arman en YAK + é-reloj + DO,
+// Loader (~3.2 s): partículas de colores llegan de todos lados y se arman en YAK + é-reloj + DO,
 // las manos entran señalando, la manecilla da su vuelta y el logo remata con un rebote "¡listo!".
 // Luego el logo se deshace en partículas que forman el orbe de la portada.
 // Solo existe con movimiento (html.mov). Saltable con cualquier tecla o toque. Si el JS falla, se quita solo por CSS.
@@ -20,7 +20,7 @@ import Logo from "./Logo.astro";
     display: grid;
     place-items: center;
     background: var(--fondo);
-    animation: loader-sale 0.3s 2.6s var(--curva) forwards;
+    animation: loader-sale 0.3s 3.6s var(--curva) forwards;
   }
   :global(html.mov.cargado) .loader { display: none; }
   .loader__lienzo {

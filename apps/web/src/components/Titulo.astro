@@ -1,19 +1,22 @@
 ---
 // Título que se arma palabra por palabra (regla 3). Sin JS se ve completo.
+// `resaltes`: índice de palabra → color del logo (o "arcoiris"), para pintar palabras clave.
 interface Props {
   texto: string;
   nivel?: 1 | 2 | 3;
   class?: string;
   id?: string;
+  resaltes?: Record<number, string>;
+  [k: string]: unknown;
 }
-const { texto, nivel = 2, class: clase = "", id } = Astro.props;
+const { texto, nivel = 2, class: clase = "", id, resaltes = {}, ...resto } = Astro.props;
 const Tag = `h${nivel}` as "h2";
 const palabras = texto.split(" ");
 ---
-<Tag class:list={["titulo", clase]} id={id} data-titulo>
+<Tag class:list={["titulo", clase]} id={id} data-titulo {...resto}>
   {palabras.map((p, i) => (
     <>
-      <span class="palabra-caja"><span class="palabra">{p}</span></span>{i < palabras.length - 1 ? " " : ""}
+      <span class="palabra-caja"><span class:list={["palabra", resaltes[i] && `t-${resaltes[i]}`]}>{p}</span></span>{i < palabras.length - 1 ? " " : ""}
     </>
   ))}
 </Tag>

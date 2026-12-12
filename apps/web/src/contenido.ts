@@ -39,6 +39,8 @@ export const giros: { nombre: string; icono: string; color: ColorIcono }[] = [
 
 export const cintaGiros = {
   titulo: "Manejar tus citas nunca había sido tan fácil.",
+  // palabras que se pintan con un color del logo (índice de palabra → color)
+  resaltes: { 2: "azul", 7: "arcoiris" } as Record<number, ColorIcono | "arcoiris">,
 };
 
 export const portada = {
@@ -53,18 +55,6 @@ export const portada = {
     { icono: "chart-column", color: "uva" as ColorIcono },
     { icono: "star", color: "miel" as ColorIcono },
   ],
-};
-
-export const problema = {
-  titulo: "¿Otra vez agendando por WhatsApp?",
-  burbujas: [
-    { texto: "¿Tienes lugar mañana?", de: "cliente" },
-    { texto: "Ya no voy a poder ir", de: "cliente" },
-    { texto: "¿A qué hora era?", de: "cliente" },
-    { texto: "¿Sigue en pie lo del jueves?", de: "cliente" },
-  ],
-  libreta: ["Mar 11 · Pepe", "Mar 12 · Ana", "Mié 4:00 · Carlos", "Jue ¿?"],
-  insight: "Cada cita que se cae es dinero que no regresa.",
 };
 
 // Video de ejemplo: la historia de punta a punta de El Güero Barbería, animada en código y llevada por el scroll.
@@ -103,72 +93,36 @@ export const video = {
   ],
   libre: "Libre",
   grafica: "Ventas por barbero · esta semana",
+  total: "$19,200",
   barras: [
-    { quien: "Toño", valor: 8400 },
-    { quien: "Memo", valor: 6100 },
-    { quien: "Beto", valor: 4700 },
+    { quien: "Toño", valor: 8400, color: "verde" as ColorIcono },
+    { quien: "Memo", valor: 6100, color: "azul" as ColorIcono },
+    { quien: "Beto", valor: 4700, color: "uva" as ColorIcono },
   ],
 };
-
-// Frase que se arma paso a paso con el scroll (Genie "learns your brand, tone of voice…"): cada tramo agrega una pieza.
-export const frase: { texto: string; icono?: { nombre: string; color: ColorIcono } }[] = [
-  { texto: "¡YAKéDO! aprende tu" },
-  { texto: "negocio,", icono: { nombre: "store", color: "verde" } },
-  { texto: "tus" },
-  { texto: "precios,", icono: { nombre: "clipboard-list", color: "miel" } },
-  { texto: "tu" },
-  { texto: "horario", icono: { nombre: "clock", color: "uva" } },
-  { texto: "y te arma tu" },
-  { texto: "agenda.", icono: { nombre: "calendar", color: "azul" } },
-];
 
 // Palabras gigantes (Create / Like / Magic de Genie): una entra por cada lado y sus letras se arman.
 export const gigantes: { palabra: string; icono: string; color: ColorIcono }[] = [
   { palabra: "Hablas.", icono: "mic", color: "verde" },
   { palabra: "Apartan.", icono: "calendar-check", color: "azul" },
-  { palabra: "¡Ya quedó!", icono: "star", color: "miel" },
+  { palabra: "¡Ya quedó!", icono: "star", color: "rosa" },
 ];
-
-// Clientes reservan: UNA interfaz limpia que se transforma con el scroll; al lado, una frase corta por paso.
-export const reservan = {
-  titulo: "Tus clientes apartan en 3 toques.",
-  pasos: [
-    "Elige su servicio.",
-    "Escoge su hora.",
-    "Y listo: apartó solo.",
-    "Su cita cae en su calendario.",
-    "Le recordamos un día antes.",
-  ],
-  horas: ["12:00", "1:30", "4:00", "5:30"],
-  dia: "Jueves 12",
-  listo: "¡Listo!",
-  calendarios: ["Agregar a Google Calendar", "Agregar a Apple Calendar"],
-  aviso: "Mañana 4:00 p.\u00a0m. · Corte con Toño",
-  hora: "9:41",
-};
-
-export const reagenda = {
-  titulo: "Nadie se queda sin su cita.",
-  sub: "Si alguien cancela, la lista de espera toma su lugar.",
-  sale: "Carlos",
-  entra: "Luis",
-};
 
 export const panel = {
   titulo: "Pregúntale. La pantalla responde.",
   sub: "El panel se adapta a ti.",
-  // pantallas de EJEMPLO dibujadas en código (no son capturas reales: el panel va a cambiar)
+  // Cada pantalla que pasa = UNA acción del producto. Dibujadas en código (no son capturas reales: el panel va a cambiar).
+  // `accion` se muestra debajo del carril mientras esa pantalla está al centro (PROPUESTA de copy, falta el sí de Eddy).
   pantallas: [
-    { id: "agenda", alt: "Agenda de hoy por barbero, con un hueco libre marcado" },
-    { id: "clientes", alt: "Clientes: los que más vienen y los que no han vuelto" },
-    { id: "reagenda", alt: "Reagendamiento: se liberó un lugar y la lista de espera puede tomarlo" },
-    { id: "ventas", alt: "Ventas de la semana con gráfica por día" },
-    { id: "respuesta", alt: "Respuesta del orbe: ventas por barbero esta semana" },
-    { id: "inicio", alt: "Inicio del panel: el orbe saluda y espera tu pregunta" },
+    { id: "alta", accion: "Sube la foto de tus precios.", color: "rosa" as ColorIcono, alt: "Alta: la foto de la lista de precios se convierte en servicios con precio" },
+    { id: "reserva", accion: "Tus clientes apartan en 3 toques.", color: "azul" as ColorIcono, alt: "Reserva en 3 toques: servicio, hora y listo" },
+    { id: "recordatorio", accion: "Les recuerda un día antes.", color: "miel" as ColorIcono, alt: "Recordatorio en el teléfono del cliente un día antes de su cita" },
+    { id: "reagenda", accion: "Si alguien cancela, se reagenda solo.", color: "uva" as ColorIcono, alt: "Carlos canceló y Luis, de la lista de espera, toma su lugar" },
+    { id: "pregunta", accion: "¿Cómo nos fue? Te contesta al instante.", color: "verde" as ColorIcono, alt: "Respuesta del orbe: anillos de colores con las ventas de cada barbero" },
   ],
 };
 
-export const todos = { titulo: "Si das citas, es para ti." };
+export const todos = { titulo: "Si das citas, es para ti.", resaltes: { 2: "uva" } as Record<number, ColorIcono> };
 
 // PROPUESTA: precios en revisión con Eddy (base: investigacion/08-benchmark-precios-citas.md).
 export const plan = {
@@ -176,9 +130,9 @@ export const plan = {
   titulo: "Empieza gratis.",
   moneda: "MXN al mes",
   planes: [
-    { nombre: "Gratis", precio: "$0", destacado: false, incluye: ["Página de reservas", "Agenda y recordatorios", "Reagendamiento automático"] },
-    { nombre: "Con voz", precio: "$349", destacado: true, incluye: ["Le hablas al panel", "Lee tu lista de precios", "300 créditos · 3 personas"] },
-    { nombre: "Negocio", precio: "$899", destacado: false, incluye: ["Todo lo de Con voz", "1,200 créditos", "Hasta 10 personas"] },
+    { nombre: "Gratis", precio: "$0", color: "gratis", destacado: false, incluye: ["Página de reservas", "Agenda y recordatorios", "Reagendamiento automático"] },
+    { nombre: "Con voz", precio: "$349", color: "voz", destacado: true, incluye: ["Le hablas al panel", "Lee tu lista de precios", "300 créditos · 3 personas"] },
+    { nombre: "Negocio", precio: "$899", color: "negocio", destacado: false, incluye: ["Todo lo de Con voz", "1,200 créditos", "Hasta 10 personas"] },
   ],
   linea: "Recargas de créditos cuando las necesites.",
 };

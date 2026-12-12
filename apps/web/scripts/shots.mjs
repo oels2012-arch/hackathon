@@ -38,7 +38,7 @@ for (const a of anchos) {
   p.on("pageerror", (e) => errores.push(`[${a.n} mov] ${e.message}`));
   p.on("console", (m) => ["error", "warning"].includes(m.type()) && errores.push(`[${a.n} mov] ${m.type()}: ${m.text()}`));
   await p.goto(url, { waitUntil: "networkidle" });
-  for (const t of [450, 1000, 1600, 2150]) {
+  for (const t of [600, 1400, 2200, 2700, 3200]) {
     await p.waitForTimeout(t - (p.__t || 0)); p.__t = t;
     await p.screenshot({ path: `${dir}/${a.n}-mov-loader-${t}ms.png` });
   }
@@ -66,17 +66,19 @@ for (const a of anchos) {
     await p.waitForTimeout(1200);
   };
   const paradas = [
-    ["cinta", "[data-cinta]", 0.0], ["problema", ".problema", 0.25],
-    ["frase-a", "[data-frase]", 0.2], ["frase-b", "[data-frase]", 0.6],
-    ["video-0", "[data-pin-video]", 0.07], ["video-1", "[data-pin-video]", 0.22], ["video-2", "[data-pin-video]", 0.36],
-    ["video-3", "[data-pin-video]", 0.5], ["video-4", "[data-pin-video]", 0.64], ["video-5", "[data-pin-video]", 0.8], ["video-6", "[data-pin-video]", 0.96],
-    ["gigantes-a", "[data-pin-gigantes]", 0.12], ["gigantes-b", "[data-pin-gigantes]", 0.42], ["gigantes-c", "[data-pin-gigantes]", 0.85],
-    ["reservan-a", "[data-pin-reservan]", 0.1], ["reservan-b", "[data-pin-reservan]", 0.45], ["reservan-c", "[data-pin-reservan]", 0.85],
-    ["reagenda-a", "[data-pin-reagenda]", 0.25], ["reagenda-b", "[data-pin-reagenda]", 0.6],
-    ["carril-a", "[data-pin-panel]", 0.1], ["carril-b", "[data-pin-panel]", 0.55], ["carril-c", "[data-pin-panel]", 0.95],
+    ["cinta", "[data-cinta]", 0.0],
+    ["video-0", "[data-pin-video]", 0.07], ["video-1", "[data-pin-video]", 0.2], ["video-2", "[data-pin-video]", 0.33],
+    ["video-3", "[data-pin-video]", 0.46], ["video-4", "[data-pin-video]", 0.59], ["video-5", "[data-pin-video]", 0.74], ["video-6", "[data-pin-video]", 0.9],
+    ["video-salida", "[data-pin-video]", 0.995],
+    // palabras grandes: varios cuadros, incluidos los de cambio, para comprobar que nunca se enciman
+    ...[0.08, 0.2, 0.3, 0.36, 0.42, 0.52, 0.64, 0.7, 0.76, 0.86].map((f) => [`gigantes-${Math.round(f * 100)}`, "[data-pin-gigantes]", f]),
+    ["carril-a", "[data-pin-panel]", 0.05], ["carril-b", "[data-pin-panel]", 0.25], ["carril-c", "[data-pin-panel]", 0.45],
+    ["carril-d", "[data-pin-panel]", 0.65], ["carril-e", "[data-pin-panel]", 0.85], ["carril-salida", "[data-pin-panel]", 0.97],
     ["coleccion-0", "[data-coleccion]", 0.0], ["coleccion-50", "[data-coleccion]", 0.45], ["coleccion-100", "[data-coleccion]", 1],
-    ["plan-a", "[data-pin-plan]", 0.2], ["plan-b", "[data-pin-plan]", 0.8], ["cierre", ".cierre__marca", 0.5], ["fin", "footer", 1],
+    ["plan-a", "[data-pin-plan]", 0.15], ["plan-b", "[data-pin-plan]", 0.45], ["plan-c", "[data-pin-plan]", 0.75],
+    ["cierre", ".cierre__marca", 0.5], ["fin", "footer", 1],
   ];
+
 
   for (const [n, sel, f] of paradas) {
     await ir(sel, f);

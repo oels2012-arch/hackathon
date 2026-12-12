@@ -1,4 +1,5 @@
-// Loader: partículas → logo ¡YAKéDO! → partículas → orbe de la portada. ~2.1 s, saltable.
+// Loader: partículas → logo ¡YAKéDO! → partículas → orbe de la portada. ~3 s, saltable.
+// v4 (Eddy): el paso partículas → orbe va al doble de lento y con curva suave de entrada y salida.
 // Las posiciones del logo se sacan dibujando cada letra (misma fuente y tamaño) en un lienzo aparte
 // y tomando sus pixeles; la é-reloj se arma sobre su anillo. Nada se lee del DOM dentro del cuadro a cuadro.
 import gsap from "gsap";
@@ -106,6 +107,11 @@ export function correrLoader(onFin: () => void, alEntrarPortada: () => gsap.core
 
   const est = { armado: 0, alfa: 1, orbe: 0 };
   const facil = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+  // entrada y salida suaves (para que el orbe se arme sin prisa)
+  const suave = (t: number) => {
+    const x = Math.min(1, Math.max(0, t));
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
   const dibujar = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -114,7 +120,7 @@ export function correrLoader(onFin: () => void, alEntrarPortada: () => gsap.core
       const p = ps[i]!;
       let x: number, y: number;
       if (est.orbe > 0) {
-        const a = facil((est.orbe - p.d * 0.3) / 0.7);
+        const a = suave((est.orbe - p.d * 0.35) / 0.65);
         x = p.lx + (p.ox - p.lx) * a;
         y = p.ly + (p.oy - p.ly) * a;
         ctx.fillStyle = a > 0.5 ? p.c : colorLogo[i]!;
@@ -165,11 +171,11 @@ export function correrLoader(onFin: () => void, alEntrarPortada: () => gsap.core
     // 6) el logo se deshace en partículas que forman el orbe de la portada
     .set(est, { alfa: 1, orbe: 0.001 }, 1.85)
     .to([logo, listo], { opacity: 0, duration: 0.18 }, 1.85)
-    .to(est, { orbe: 1, duration: 0.5, ease: "power2.inOut" }, 1.85)
-    .to(l, { backgroundColor: "rgba(0,0,0,0)", duration: 0.35 }, 2.0)
-    .to(est, { alfa: 0, duration: 0.2 }, 2.25)
-    .to(orbePortada ?? {}, { opacity: 1, duration: 0.25 }, 2.2)
-    .add(alEntrarPortada(), 2.05);
+    .to(est, { orbe: 1, duration: 1.15, ease: "sine.inOut" }, 1.85)
+    .to(l, { backgroundColor: "rgba(0,0,0,0)", duration: 0.6 }, 2.4)
+    .to(orbePortada ?? {}, { opacity: 1, duration: 0.45 }, 2.75)
+    .to(est, { alfa: 0, duration: 0.4 }, 2.85)
+    .add(alEntrarPortada(), 2.5);
 
   const saltar = () => tl.progress(1);
   addEventListener("keydown", saltar, { once: true });

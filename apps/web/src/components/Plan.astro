@@ -1,21 +1,29 @@
 ---
-// Plan: tres columnas con líneas finas y grano sutil, sin cajas de color. Se revela por pasos con el scroll:
-// primero Gratis, luego "Con voz" (destacado con una línea verde), luego Negocio. Máximo 3 cosas por plan.
+// Plan: tres columnas, cada una con SU color del logo (Gratis azul · Con voz verde · Negocio uva).
+// Sin cajas de color detrás del texto: el color vive en la raya de arriba, los anillos, el precio y las palomitas.
+// Anillos = cuánto incluye (1, 2, 3). Con el scroll las columnas llegan desde el fondo (profundidad),
+// los anillos se dibujan y el precio cuenta hasta su valor. Máximo 3 cosas por plan.
 import Titulo from "./Titulo.astro";
 import Icono from "./Icono.astro";
 import { plan } from "../contenido";
+const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negocio: "uva" };
 ---
 <section class="momento plan" data-pin-plan aria-labelledby="t-plan">
   <div class="contenedor plan__caja">
-    <Titulo id="t-plan" texto={plan.titulo} class="plan__titulo" />
+    <Titulo id="t-plan" texto={plan.titulo} class="plan__titulo" resaltes={{ 1: "azul" }} />
     <ul class="plan__columnas">
-      {plan.planes.map((p) => (
-        <li class:list={["plan__col", p.destacado && "plan__col--destacado"]} data-plan-col>
+      {plan.planes.map((p, i) => (
+        <li class:list={["plan__col", `plan__col--${p.color}`, p.destacado && "plan__col--destacado"]} data-plan-col>
           <span class="plan__raya" data-plan-raya aria-hidden="true" />
+          <svg class="plan__anillos" viewBox="0 0 100 100" aria-hidden="true">
+            {Array.from({ length: i + 1 }, (_, k) => (
+              <circle cx="50" cy="50" r={44 - k * 12} pathLength="1" class="plan__anillo" style={`--o:${(1 - k * 0.22).toFixed(2)}`} data-plan-anillo />
+            ))}
+          </svg>
           <h3 class="plan__nombre">{p.nombre}</h3>
-          <p class="plan__precio"><span class="plan__monto">{p.precio}</span> <span class="plan__moneda">{plan.moneda}</span></p>
+          <p class="plan__precio"><span class="plan__monto" data-plan-monto={p.precio.replace(/\D/g, "")}>{p.precio}</span> <span class="plan__moneda">{plan.moneda}</span></p>
           <ul class="plan__incluye">
-            {p.incluye.map((x) => <li data-plan-item><Icono nombre="check" color={p.destacado ? "verde" : "tinta"} /> {x}</li>)}
+            {p.incluye.map((x) => <li data-plan-item><Icono nombre="check" color={colorIcono[p.color]} /> {x}</li>)}
           </ul>
         </li>
       ))}
@@ -26,31 +34,52 @@ import { plan } from "../contenido";
 
 <style>
   .plan__caja { display: grid; gap: var(--e-7); }
-  .plan__titulo { text-align: center; justify-self: center; }
+  .plan__titulo { text-align: center; justify-self: center; font-weight: var(--peso-portada); letter-spacing: var(--tracking-gigante); }
   .plan__columnas {
     display: grid;
-    border-block: var(--grosor) solid var(--linea-fuerte);
     background-image: var(--grano);
     border-radius: var(--r-chico);
+    perspective: 1400px;
   }
   .plan__col {
+    --c: var(--tinta);
+    --c-texto: var(--tinta);
     position: relative;
     display: grid;
     align-content: start;
     gap: var(--e-4);
     padding: var(--e-7) var(--e-5);
+    transform-origin: 50% 100%;
   }
+  .plan__col--gratis { --c: var(--plan-gratis); --c-texto: var(--plan-gratis-texto); }
+  .plan__col--voz { --c: var(--plan-voz); --c-texto: var(--plan-voz-texto); }
+  .plan__col--negocio { --c: var(--plan-negocio); --c-texto: var(--plan-negocio-texto); }
   .plan__col + .plan__col { border-top: var(--grosor) solid var(--linea); }
-  .plan__raya { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--verde); transform-origin: left center; display: none; }
-  .plan__col--destacado .plan__raya { display: block; }
-  .plan__nombre { font-size: var(--t-insight); font-weight: var(--peso-medio); letter-spacing: -0.02em; }
-  .plan__col--destacado .plan__nombre { color: var(--verde-texto); }
+  .plan__raya { position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 2px; background: var(--c); transform-origin: left center; }
+  .plan__anillos { width: clamp(3.5rem, 8vw, 5rem); height: auto; rotate: -90deg; overflow: visible; }
+  .plan__anillo {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 0.78 1;
+    opacity: var(--o);
+    filter: drop-shadow(0 2px 3px color-mix(in oklch, var(--c) 45%, transparent));
+  }
+  .plan__nombre { font-size: var(--t-subtitulo); font-weight: var(--peso-titulo); letter-spacing: -0.03em; color: var(--c-texto); }
   .plan__precio { display: flex; align-items: baseline; gap: var(--e-2); flex-wrap: wrap; }
-  .plan__monto { font-size: clamp(3rem, 7vw, 5.2rem); font-weight: var(--peso-titulo); letter-spacing: var(--tracking-gigante); line-height: 1; font-variant-numeric: tabular-nums; }
+  .plan__monto {
+    font-size: clamp(3.2rem, 8vw, 6rem);
+    font-weight: var(--peso-portada);
+    letter-spacing: var(--tracking-gigante);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-texto);
+  }
   .plan__moneda { font-size: var(--t-chico); color: var(--tinta-suave); }
   .plan__incluye { display: grid; gap: var(--e-3); margin-top: var(--e-2); }
   .plan__incluye li { display: flex; align-items: center; gap: var(--e-3); }
-  .plan__incluye :global(.ico) { width: 1.1rem; height: 1.1rem; }
+  .plan__incluye :global(.ico) { width: 1.25rem; height: 1.25rem; --trazo: var(--trazo-grueso); }
   .plan__linea { text-align: center; color: var(--tinta-suave); }
   @media (min-width: 60rem) {
     .plan__columnas { grid-template-columns: repeat(3, 1fr); }
@@ -61,7 +90,7 @@ import { plan } from "../contenido";
   @media (max-width: 59.99rem) {
     :global(html.mov) .plan__col { padding-block: var(--e-5); gap: var(--e-2); }
     :global(html.mov) .plan__caja { gap: var(--e-5); }
-    :global(html.mov) .plan__monto { font-size: 2.6rem; }
-    :global(html.mov) .plan__incluye { gap: var(--e-1); font-size: var(--t-chico); }
+    :global(html.mov) .plan__monto { font-size: 2.8rem; }
+    :global(html.mov) .plan__incluye { gap: var(--e-1); }
   }
 </style>

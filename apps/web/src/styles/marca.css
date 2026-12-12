@@ -19,8 +19,30 @@
   /* Superficie de las mini pantallas de la app (blanco del logo, sin marco pesado) */
   --superficie: var(--blanco);
 
-  /* Verde para texto sobre el fondo claro: 4.37:1 (pasa AA de texto grande). El verde del logo (2.93:1) solo como gráfico o sobre tinta. */
-  --verde-texto: #008556;
+  /* v4 (Eddy, 11 dic): más color. Cada color del logo tiene su versión para TEXTO sobre el fondo claro (AA ≥ 4.5:1)
+     y su versión para TÍTULO grande (AA texto grande ≥ 3:1). Los colores puros del logo: gráficos, íconos y títulos gigantes. */
+  --verde-texto: #00774c; /* 5.24:1 */
+  --verde-titulo: #008556; /* 4.37:1, solo títulos grandes */
+  --azul-texto: #0a6b96; /* 5.51:1 */
+  --uva-texto: var(--uva); /* 5.46:1 */
+  --rosa-texto: #b03f73; /* 5.15:1 */
+  --miel-texto: #8c5c14; /* 5.36:1 */
+  /* azul 4.02 · rosa 3.44 · miel 3.77 · uva 5.46 → los puros sirven para títulos grandes; el verde puro (2.93) no */
+
+  /* Velos de color para gráficos (nunca detrás de palabras) */
+  --verde-velo: color-mix(in oklch, var(--verde) 16%, transparent);
+  --azul-velo: color-mix(in oklch, var(--azul) 16%, transparent);
+  --uva-velo: color-mix(in oklch, var(--uva) 16%, transparent);
+  --rosa-velo: color-mix(in oklch, var(--rosa) 16%, transparent);
+  --miel-velo: color-mix(in oklch, var(--miel) 16%, transparent);
+
+  /* Cada plan, su color */
+  --plan-gratis: var(--azul);
+  --plan-gratis-texto: var(--azul-texto);
+  --plan-voz: var(--verde);
+  --plan-voz-texto: var(--verde-texto);
+  --plan-negocio: var(--uva);
+  --plan-negocio-texto: var(--uva-texto);
   --blanco-10: rgb(252 254 253 / 0.1); /* línea sobre tinta */
   --tinta-suave: color-mix(in oklch, var(--tinta) 68%, var(--fondo));
   --tinta-tenue: color-mix(in oklch, var(--tinta) 40%, var(--fondo));
@@ -30,6 +52,7 @@
   --linea-fuerte: color-mix(in oklch, var(--tinta) 28%, var(--fondo));
   --grosor: 1px;
   --trazo: 1.75px; /* trazo de los íconos de línea, a cualquier tamaño */
+  --trazo-grueso: 2.4px; /* íconos que flotan en la portada y los grandes */
 
   /* Orbe (el personaje): mismos tonos que el orbe del panel */
   --orbe-1: var(--verde);
@@ -41,6 +64,7 @@
   --letra: "Geist Variable", "Geist", sans-serif;
   --letra-logo: "Archivo Black", sans-serif;
   --peso-titulo: 560;
+  --peso-portada: 720; /* titular de la portada: más pesado */
   --peso-medio: 500;
   --tracking-titulo: -0.042em;
   --tracking-gigante: -0.05em;
@@ -51,8 +75,11 @@
   --t-subtitulo: clamp(1.45rem, 4.2vw, 2.6rem);
   --t-insight: clamp(1.125rem, 2.6vw, 1.5rem);
   --t-texto: 1rem;
-  --t-chico: 0.875rem;
-  --t-mini: 0.75rem;
+  --t-portada: clamp(3rem, 11.5vw, 8.4rem);
+  --t-gigante-medio: clamp(2.6rem, 10vw, 8.5rem); /* Hablas. / Apartan. / ¡Ya quedó! */
+  /* Regla "sin texto chico": nada por debajo de 16 px */
+  --t-chico: 1rem;
+  --t-mini: 1rem;
 
   /* Espacios: mucho aire */
   --e-1: 0.25rem;
@@ -79,6 +106,7 @@
   --dur-media: 0.6s;
   --dur-lenta: 1.1s;
   --curva: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
+  --suavizado: 0.075; /* lerp del scroll (Lenis): más bajo = más suave */
 
   /* Foco */
   --foco: 2px solid var(--uva);

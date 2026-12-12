@@ -8,6 +8,10 @@ import Orbe from "./Orbe.astro";
 import Icono from "./Icono.astro";
 import { video } from "../contenido";
 const max = Math.max(...video.barras.map((b) => b.valor));
+// anillos: cada barbero un anillo; el arco más largo (el que más vendió) llega a 82% de la vuelta
+const anillos = video.barras.map((b, j) => ({ ...b, r: 42 - j * 11, f: ((b.valor / max) * 0.82).toFixed(3) }));
+// color de acento de cada escena (versión para texto, AA)
+const acentos = ["verde", "rosa", "azul", "azul", "rosa", "uva", "verde"];
 const fmt = (n: number) => "$" + n.toLocaleString("es-MX");
 const quien = (h: string) => (h === "orbe" ? video.orbe : video.dueno);
 const e = video.escenas;
@@ -24,7 +28,7 @@ const e = video.escenas;
     <canvas class="video__voz" data-voz aria-hidden="true"></canvas>
     <ol class="video__escenas">
       {e.map((esc, i) => (
-        <li class="escena video__grid" data-escena={i}>
+        <li class="escena video__grid" data-escena={i} style={`--acento: var(--${acentos[i]}-texto); --acento-puro: var(--${acentos[i]})`}>
           <p class="escena__sub" data-v-sub>{esc.sub}</p>
           <p class:list={["escena__habla", `escena__habla--${esc.habla}`]}>
             <span class="escena__quien">{quien(esc.habla)}</span>
@@ -85,14 +89,29 @@ const e = video.escenas;
             )}
             {i === 6 && (
               <figure class="v v-grafica">
-                <figcaption class="etiqueta-ejemplo" data-v>{video.grafica}</figcaption>
-                <ul>
-                  {video.barras.map((b, j) => (
-                    <li class="v-grafica__fila">
-                      <span>{b.quien}</span>
-                      <span class="v-grafica__pista"><span class:list={["v-grafica__barra", j === 0 && "es-top"]} data-v-barra style={`--v:${(b.valor / max).toFixed(3)}`} /></span>
-                      <b>{fmt(b.valor)}</b>
-                    </li>
+                <figcaption class="v-grafica__cap" data-v>{video.grafica}</figcaption>
+                <div class="v-anillos">
+                  <svg class="v-anillos__svg" viewBox="0 0 100 100" aria-hidden="true">
+                    <defs>
+                      {anillos.map((a) => (
+                        <linearGradient id={`grad-${a.color}`} x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0" class={`para-${a.color}`} />
+                          <stop offset="1" class={`para-${a.color} para--hondo`} />
+                        </linearGradient>
+                      ))}
+                    </defs>
+                    {anillos.map((a) => (
+                      <g class={`v-anillo v-anillo--${a.color}`}>
+                        <circle class="v-anillo__pista" cx="50" cy="50" r={a.r} />
+                        <circle class="v-anillo__arco" cx="50" cy="50" r={a.r} pathLength="1" stroke={`url(#grad-${a.color})`} style={`--f:${a.f}`} data-v-arco />
+                      </g>
+                    ))}
+                  </svg>
+                  <p class="v-anillos__total" data-v><b>{video.total}</b></p>
+                </div>
+                <ul class="v-leyenda">
+                  {anillos.map((a) => (
+                    <li data-v><span class={`v-leyenda__punto c-${a.color}`} /><span>{a.quien}</span><b class={`v-leyenda__valor t-${a.color}`}>{fmt(a.valor)}</b></li>
                   ))}
                 </ul>
               </figure>
@@ -118,7 +137,7 @@ const e = video.escenas;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   }
   .escena { display: grid; align-content: start; gap: var(--e-4); }
-  .escena__sub { font-weight: var(--peso-titulo); font-size: var(--t-insight); letter-spacing: -0.025em; line-height: 1.2; }
+  .escena__sub { font-weight: var(--peso-titulo); font-size: var(--t-insight); letter-spacing: -0.025em; line-height: 1.2; color: var(--acento, var(--tinta)); }
   .escena__habla { display: grid; gap: var(--e-1); font-size: 1.05rem; line-height: 1.35; letter-spacing: -0.015em; }
   .escena__quien { display: block; font-size: var(--t-mini); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-suave); }
   .escena__habla--orbe > .escena__quien { color: var(--verde-texto); }
@@ -155,7 +174,7 @@ const e = video.escenas;
     overflow: hidden;
   }
   .v-foto :global(.v-foto__cam) { margin-bottom: 0.3em; }
-  .v-foto__escaneo { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--verde); opacity: 0; }
+  .v-foto__escaneo { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--acento-puro, var(--verde)); opacity: 0; }
   .v-servicios { display: grid; }
   .v-servicios li { display: flex; justify-content: space-between; gap: 1em; padding: 0.6em 0; border-bottom: var(--grosor) solid var(--linea); font-weight: var(--peso-medio); }
   .v-servicios b { font-weight: var(--peso-titulo); color: var(--verde-texto); }
@@ -163,7 +182,7 @@ const e = video.escenas;
   .v-url { display: flex; align-items: center; gap: 0.4em; font-size: 0.8em; color: var(--tinta-suave); }
   .v-cta { justify-self: stretch; text-align: center; padding: 0.75em; border-radius: var(--r-pastilla); background: var(--tinta); color: var(--blanco); font-weight: var(--peso-medio); font-size: 0.9em; }
   .v-aparta { justify-items: center; text-align: center; }
-  .v-aparta__ico :global(.ico) { width: 2.6em; height: 2.6em; --trazo: 2px; }
+  .v-aparta__ico :global(.ico) { width: 2.6em; height: 2.6em; --trazo: var(--trazo-grueso); }
   .v-aparta__cals { display: grid; gap: 0.5em; margin-top: 0.4em; justify-items: center; }
   .v-boton { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.55em 1em; border: var(--grosor) solid var(--linea-fuerte); border-radius: var(--r-pastilla); font-size: 0.85em; font-weight: var(--peso-medio); }
   .v-agenda { gap: 0; }
@@ -176,12 +195,33 @@ const e = video.escenas;
   .es-hueco { background: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in oklch, var(--rosa) 9%, transparent) 6px 7px); }
   .v-agenda__entra { display: inline-flex; align-items: center; gap: 0.35em; font-weight: var(--peso-titulo); color: var(--verde-texto); }
   .v-agenda__marca { position: absolute; left: -0.9em; top: 22%; bottom: 22%; width: 3px; border-radius: 2px; background: var(--verde); }
-  .v-grafica ul { display: grid; gap: 0.9em; margin-top: 0.4em; }
-  .v-grafica__fila { display: grid; grid-template-columns: 3.4em 1fr 4.6em; align-items: center; gap: 0.7em; font-weight: var(--peso-medio); }
-  .v-grafica__fila b { text-align: right; font-weight: var(--peso-titulo); font-variant-numeric: tabular-nums; }
-  .v-grafica__pista { height: 0.7em; }
-  .v-grafica__barra { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: 0.35em; background: var(--tinta); transform-origin: left center; }
-  .v-grafica__barra.es-top { background: var(--verde); }
+  /* Anillos de colores con profundidad (degradado + sombra de su propio color) */
+  .v-grafica { width: min(100%, 30em); grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); align-items: center; gap: 0.6em 1.4em; }
+  .v-grafica__cap { grid-column: 1 / -1; font-weight: var(--peso-medio); color: var(--tinta-suave); }
+  .v-anillos { position: relative; display: grid; place-items: center; }
+  .v-anillos__svg { width: 100%; height: auto; rotate: -90deg; overflow: visible; }
+  .v-anillo__pista { fill: none; stroke-width: 8; }
+  .v-anillo__arco { fill: none; stroke-width: 8; stroke-linecap: round; stroke-dasharray: var(--f) 1; }
+  .v-anillo--verde .v-anillo__pista { stroke: var(--verde-velo); }
+  .v-anillo--azul .v-anillo__pista { stroke: var(--azul-velo); }
+  .v-anillo--uva .v-anillo__pista { stroke: var(--uva-velo); }
+  .v-anillo--verde .v-anillo__arco { filter: drop-shadow(0 1.2px 1.6px color-mix(in oklch, var(--verde) 55%, transparent)); }
+  .v-anillo--azul .v-anillo__arco { filter: drop-shadow(0 1.2px 1.6px color-mix(in oklch, var(--azul) 55%, transparent)); }
+  .v-anillo--uva .v-anillo__arco { filter: drop-shadow(0 1.2px 1.6px color-mix(in oklch, var(--uva) 55%, transparent)); }
+  .para-verde { stop-color: color-mix(in oklch, var(--verde) 70%, var(--blanco)); }
+  .para-azul { stop-color: color-mix(in oklch, var(--azul) 70%, var(--blanco)); }
+  .para-uva { stop-color: color-mix(in oklch, var(--uva) 65%, var(--blanco)); }
+  .para-verde.para--hondo { stop-color: var(--verde); }
+  .para-azul.para--hondo { stop-color: var(--azul); }
+  .para-uva.para--hondo { stop-color: var(--uva); }
+  .v-anillos__total { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.8em; }
+  .v-anillos__total b { font-weight: var(--peso-titulo); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .v-leyenda { display: grid; gap: 0.7em; }
+  .v-leyenda li { display: grid; grid-template-columns: 0.8em 1fr auto; align-items: center; gap: 0.5em; font-weight: var(--peso-medio); }
+  .v-leyenda__punto { width: 0.8em; height: 0.8em; border-radius: 50%; background: currentColor; }
+  .v-leyenda__valor { font-weight: var(--peso-titulo); font-variant-numeric: tabular-nums; }
+  .v-leyenda .t-verde { color: var(--verde-texto); }
+  .v-leyenda .t-azul { color: var(--azul-texto); }
 
   /* ---------- Una sola composición fija (con movimiento) ---------- */
   :global(html.mov) .video { padding: 0; }

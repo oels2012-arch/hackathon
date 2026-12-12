@@ -145,6 +145,29 @@ button {
 .c-tinta {
   color: var(--tinta);
 }
+/* Palabras de color en títulos grandes (AA de texto grande; el verde usa su versión de título) */
+.t-verde {
+  color: var(--verde-titulo);
+}
+.t-azul {
+  color: var(--azul);
+}
+.t-uva {
+  color: var(--uva);
+}
+.t-rosa {
+  color: var(--rosa);
+}
+.t-miel {
+  color: var(--miel);
+}
+/* Degradado del logo dentro de la letra (no es una caja detrás: el color vive en el trazo) */
+.t-arcoiris {
+  background: linear-gradient(100deg, var(--verde-titulo) 5%, var(--azul) 40%, var(--uva) 70%, var(--rosa) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 
 .etiqueta-ejemplo {
   font-size: var(--t-mini);

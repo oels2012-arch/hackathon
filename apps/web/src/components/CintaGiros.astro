@@ -5,7 +5,7 @@ import Titulo from "./Titulo.astro";
 import { cintaGiros } from "../contenido";
 ---
 <section class="momento cinta-giros" aria-labelledby="t-cinta-giros">
-  <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" />
+  <Titulo texto={cintaGiros.titulo} class="cinta-giros__titulo" id="t-cinta-giros" resaltes={cintaGiros.resaltes} data-salida />
   <Cinta />
 </section>
 
@@ -15,8 +15,10 @@ import { cintaGiros } from "../contenido";
   .cinta-giros :global(.cinta-giros__titulo) {
     text-align: center;
     justify-self: center;
-    max-width: 17ch;
+    max-width: 15ch;
     padding-inline: var(--orilla);
-    font-size: clamp(1.75rem, 4.6vw, 3.4rem);
+    font-size: clamp(2.4rem, 7.2vw, 6rem);
+    font-weight: var(--peso-portada);
+    letter-spacing: var(--tracking-gigante);
   }
 </style>
