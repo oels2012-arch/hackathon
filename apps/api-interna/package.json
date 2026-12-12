@@ -3,13 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "API de la operación interna (Diego, T-060). Base deskathon-interno. Hoy corre local con PGlite; el Worker real llega con Neon.",
+  "description": "API de la operación interna (Diego, T-060). Base deskathon-interno. Worker con Neon (DATABASE_URL_INTERNA); en pruebas, PGlite.",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
   "dependencies": {
     "@deskathon/shared": "*",
+    "@neondatabase/serverless": "1.2.2",
     "hono": "4.13.24",
     "zod": "4.6.7"
   },

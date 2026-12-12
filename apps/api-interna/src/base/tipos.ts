@@ -3,6 +3,8 @@ import type { Context } from 'hono';
 import type { Puertos } from './puertos';
 
 export interface Bindings {
+  /** Conexión a Neon deskathon-interno (usuario app_interno). Solo en el Worker; en pruebas se inyecta PGlite. */
+  DATABASE_URL_INTERNA?: string;
   /** Secreto compartido con api-clientes para firmar avisos (mínimo 32). */
   AVISO_SECRETO: string;
   /** Distinto al SESSION_SECRET de clientes (mínimo 32). */
