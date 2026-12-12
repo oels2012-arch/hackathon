@@ -567,6 +567,24 @@
         "T-037"
       ],
       "note": "Eddy (12 dic): lo hace infraestructura, no Diego."
+    },
+    {
+      "id": "T-022",
+      "title": "Reserva estilo calendario (Calendly): día → hora → máx. 4 preguntas una por pantalla; la cita aparece en el panel demo",
+      "status": "in_progress",
+      "owner": "claude",
+      "risk_level": "MEDIUM",
+      "priority": "P0",
+      "spec": "specs/T-022-reserva-calendario/",
+      "approved_by": "eddy (12 dic, madrugada)",
+      "lane": [
+        "apps/reservas/src/",
+        "apps/reservas/test/",
+        "apps/panel/src/datos/",
+        "apps/panel/src/app/App.tsx",
+        "apps/panel/test/",
+        "progress/capturas/"
+      ]
     }
   ]
 }
