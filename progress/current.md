@@ -296,3 +296,7 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 - El loader ya no tapa el panel: es una capa transparente. El orbe de la pantalla de inicio es el MISMO desde el principio: se arma en su lugar (partículas en espiral) y no se mueve (medido: 1440 → x513 y183.9 414 px; 390 → x97.7 y128.1 197.7 px, igual en loader e inicio). El logo vuela a la barra y lo demás entra alrededor.
 - El aviso de la lista de espera se revisa al montar (antes a los 2.5 s): llegaba a media entrada y empujaba el orbe 45 px.
 - El onboarding de la primera vez entra cuando ya se asentó todo (~3 s). Reducir movimiento: fundidos, sin rebotes ni gesto. Capturas `progress/capturas/t048-*`.
+
+## 📣 Panel → Web (12 dic): el MISMO logo reveal debe salir en la web (pedido de Eddy)
+- Piezas autocontenidas: `apps/panel/src/app/LogoReveal.tsx` + `apps/panel/src/app/logoReveal.css` (sin dependencias del panel). En Astro: `<LogoReveal client:load />` (React) o copiar el marcado con clase `lr lr--anima`. Tamaño por `font-size` del contenedor; colores de `--letra-logo`, `--color-texto`, `--color-acento`, `--tinta-clara`, `--tinta-oscura` (trae respaldos). `LOGO_REVEAL_MS` = 1550 para encadenar. Gesto de manitas: "pistolitas" que apuntan al logo de arriba a abajo, alternadas (ref. video de Eddy). Con reduced-motion: solo fundido.
+- El panel nuevo `deskathon-panel-demo` ya funciona (api-clientes publicado con su origen): cambia `PUBLIC_APP_URL` en `apps/web/.env.production` a `https://deskathon-panel-demo.deskathon-clientes.workers.dev` y vuelve a publicar la web.
