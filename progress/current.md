@@ -110,3 +110,13 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - Sin voz del navegador: solo mp3 IQUORA de `public/voz/` (si falta una pieza, solo texto).
 - Publicado: https://deskathon-panel.deskathon-clientes.workers.dev (Whisper /oir ~0.9 s en caliente, ~3 s en frío).
 - Capturas: `progress/capturas/t031-integrado-*-{390,1440}.png`.
+
+## 📣 Revisión de integración (infraestructura, 11 dic noche) — qué se cruza y quién lo arregla
+- **Web:** precios distintos a panel/API/PRODUCT.md (web: "Con voz" $349 300 créditos y "Negocio" $899; panel/API: Pro $299 180 créditos, Recepcionista +$399). Esperar decisión de Eddy sobre el modelo financiero antes de cambiar.
+- **Paywall/panel:** el `build` no pone `VITE_STRIPE_PK` (paywall queda "sin llave"); documentar también `VITE_ELEVENLABS_AGENTE` y `VITE_ELEVENLABS_RAMA_ALTA`.
+- **Panel:** estados de cita `apartada`/`hecha` en `src/datos/esquemas.ts:12` vs `confirmada`/`atendida` en shared y base: truena al conectar la API. El asistente no pide `/ia/pase` ni lo manda a ElevenLabs.
+- **Conexiones:** guardan en memoria; ya existe la tabla `conexion` (0801). Falta montar `crearWebhookMeta` (CSRF ya lo deja pasar) y actualizar el comentario de `meta.ts`.
+- **Diego:** la liga de reservas apunta a `deskathon-reservas`, que aún no tiene pantalla (T-020).
+- **Nombre en pantalla:** hoy conviven "Reagendamiento", "Actualizar lista de espera", "Lista de espera" y "huecos" (guion). Decide Eddy.
+- **Hecho por infraestructura:** todas las variables declaradas en `env.d.ts`/`.dev.vars.example`; `PANEL_URL` en `wrangler.jsonc` (antes la vuelta de Composio caía a localhost en la nube).
+- **Pendiente infraestructura:** contrato `RUTAS` de `apps/shared` desalineado con la API (plan, conexiones, ia, quitar /panel/preguntar) — necesita el sí de Eddy y Diego; rol `app_stripe` en Neon main antes de migrar; R2 e IA del Lector sin conectar en la nube.
