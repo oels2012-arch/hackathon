@@ -1,8 +1,10 @@
 /**
- * Puertos de T-034. `AlmacenConexiones` hoy es memoria (la tabla `conexion` es carril de infraestructura:
- * specs/T-034/migracion-propuesta.sql). `ClienteComposio` habla con la API REST v3.1 de Composio.
+ * Puertos de T-034. `AlmacenConexiones`: la tabla `conexion` de la base (migración 0801, `almacenNeon`) cuando hay base;
+ * memoria solo en pruebas o sin DATABASE_URL. `ClienteComposio` habla con la API REST v3.1 de Composio.
  * Nunca guardamos tokens de Meta: viven en Composio. Aquí solo el id de la cuenta conectada.
  */
+import type { Context } from 'hono';
+import { FalloApi, porNegocio, type Entorno } from '../base';
 import type { App } from './esquemas';
 
 export interface RegistroConexion {
@@ -29,6 +31,37 @@ export function almacenEnMemoria(): AlmacenConexiones {
       const caja = cajas.get(negocioId) ?? new Map<App, RegistroConexion>();
       caja.set(registro.app, { ...registro });
       cajas.set(negocioId, caja);
+    },
+  };
+}
+
+/**
+ * La tabla `conexion` (0801). Siempre con la sesión del dueño (porNegocio fija app.negocio_id; RLS falla cerrado).
+ * El negocio pedido debe ser el de la sesión: si no, 403 antes de tocar la base.
+ * Upsert por (negocio_id, app); sin DELETE (app_clientes no lo tiene).
+ */
+export function almacenNeon(c: Context<Entorno>): AlmacenConexiones {
+  const mio = (negocioId: string) => {
+    if (!negocioId || c.get('negocioId') !== negocioId) throw new FalloApi('PROHIBIDO');
+  };
+  return {
+    async leer(negocioId) {
+      mio(negocioId);
+      const [filas] = await porNegocio(c, (sql) => [sql`select app, estado, cuenta_id, desde from conexion`]);
+      return (filas ?? []).map((f) => ({
+        app: f.app as App,
+        estado: f.estado as RegistroConexion['estado'],
+        cuentaId: (f.cuenta_id as string | null) ?? null,
+        desde: new Date(f.desde as string).toISOString(),
+      }));
+    },
+    async guardar(negocioId, r) {
+      mio(negocioId);
+      await porNegocio(c, (sql) => [sql`
+        insert into conexion (negocio_id, app, estado, cuenta_id, desde, actualizado)
+        values (${negocioId}::uuid, ${r.app}, ${r.estado}, ${r.cuentaId}, ${r.desde}::timestamptz, now())
+        on conflict (negocio_id, app) do update
+          set estado = excluded.estado, cuenta_id = excluded.cuenta_id, desde = excluded.desde, actualizado = now()`]);
     },
   };
 }
