@@ -14,6 +14,7 @@
 ## 🌙 CIERRE DEL DÍA (11 dic, 10 pm) — empezar mañana por aquí
 - **Entrega: sábado 12 dic, 12:00 p.m.** Lo que sigue ya está ordenado en "HANDOFF INFRAESTRUCTURA" (abajo, "Siguiente tanda").
 - **Actualizado 12 dic, madrugada:** T-038 (panel minimalista) y la web v5 YA están en main. Fuera de main solo queda **T-037 planes finales** (`.claude/worktrees/agent-a83f7998158204ca0`): los 2 arreglos de dinero que pidió el revisor ya están hechos ahí, falta segunda revisión e integrar.
+- **DECISIÓN Eddy (12 dic, madrugada): la demo se presenta como PRO** (IA + voz IQUORA), para lucir lo mejor. /gratis queda solo de comparación.
 - Diego dice que subió Lector con OpenRouter, borrador de T-080 y 📣 de T-105, pero **aún no están en main** (último de Diego en main: T-108).
 - Plan vivo: `specs/00-plan.md` (secciones 1 y 1b: quién hace y quién publica).
 - Fecha: 2026-12-10, día 1. **Entrega: sábado 12 dic, 12:00 p.m.** (repo público + video máx. 2 min + descripción).
