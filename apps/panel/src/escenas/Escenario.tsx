@@ -11,6 +11,10 @@ import type { IdEscena } from './ids';
 import { VocabularioEscenas } from './piezas';
 import { ESCENAS } from './index';
 import { EMPALME_MS } from './coreografia';
+import { Capa3D } from '../tres/Capa3D';
+
+/** T-055 · La escena que está entrando (la que sale sigue en el árbol mientras se desarma). */
+const escenaQueEntra = (base: HTMLElement) => [...base.querySelectorAll<HTMLElement>('.escena[data-fase="entra"]')].at(-1) ?? null;
 
 interface Montada { id: IdEscena; datos?: unknown; llave: string }
 
@@ -48,6 +52,8 @@ export function Escenario({ id, datos, vocabulario, clave, alEntrar }: {
     <MotionConfig reducedMotion="user">
       <VocabularioEscenas.Provider value={vocabulario ?? null}>
         <div className="escenario">
+          {/* T-055 · Capa 3D detrás de la escena: cada cambio de sección entra con una coreografía distinta. */}
+          <Capa3D llave={montada?.llave ?? ''} plan={montada ? undefined : null} pista={{ tema: (montada?.id ?? id).split('.')[0] }} buscar={escenaQueEntra} salida={260} />
           <AnimatePresence>
             {Componente && montada && <Componente key={montada.llave} datos={montada.datos} />}
           </AnimatePresence>
