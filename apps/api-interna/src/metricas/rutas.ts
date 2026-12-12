@@ -1,6 +1,6 @@
-// R16–R19: /metricas/* y /negocios, solo equipo interno. Rango por defecto: últimos 30 días hasta hoy en America/Mexico_City (reloj del puerto).
+// R16–R19: /metricas/*, /negocios y /eventos, solo equipo interno. Rango por defecto: últimos 30 días hasta hoy en America/Mexico_City (reloj del puerto).
 import { Hono } from 'hono';
-import { RANGO_MAX_DIAS, RangoMetricas, type VistaNegocio } from '@deskathon/shared';
+import { EVENTOS_MAX, EVENTOS_POR_DEFECTO, LimiteEventos, RANGO_MAX_DIAS, RangoMetricas, type VistaEvento, type VistaNegocio } from '@deskathon/shared';
 import { FalloApi, camposDe } from '../base/errores';
 import { requiereInterno } from '../base/sesion';
 import type { Ctx, Entorno } from '../base/tipos';
@@ -31,6 +31,7 @@ export function rangoDe(c: Ctx): { desde: string; hasta: string } {
 export const rutasMetricas = new Hono<Entorno>();
 rutasMetricas.use('/metricas/*', requiereInterno);
 rutasMetricas.use('/negocios', requiereInterno);
+rutasMetricas.use('/eventos', requiereInterno);
 
 rutasMetricas.get('/metricas/resumen', async (c) => {
   const { desde, hasta } = rangoDe(c);
@@ -45,3 +46,9 @@ rutasMetricas.get('/metricas/por-negocio', async (c) => {
   return c.json(await q.porNegocio(c.var.bd, desde, hasta));
 });
 rutasMetricas.get('/negocios', async (c) => c.json<VistaNegocio[]>(await q.negocios(c.var.bd)));
+
+rutasMetricas.get('/eventos', async (c) => {
+  const r = LimiteEventos.safeParse(c.req.query('limite'));
+  if (!r.success) throw new FalloApi('DATOS_INVALIDOS', { mensaje: `"limite" debe ser un entero de 1 a ${EVENTOS_MAX}.`, campos: camposDe(r.error) });
+  return c.json<VistaEvento[]>(await q.eventosRecientes(c.var.bd, r.data ?? EVENTOS_POR_DEFECTO));
+});

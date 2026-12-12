@@ -2,7 +2,7 @@
 // Sin datos personales: solo negocios y números.
 import { z } from 'zod';
 import { IdEsquema as Uuid, SlugEsquema as Slug } from './entidades';
-import { Centavos, Fecha } from './avisos';
+import { Centavos, Fecha, Moneda, TIPOS_AVISO } from './avisos';
 
 /** Rango máximo en días (R19). */
 export const RANGO_MAX_DIAS = 366;
@@ -47,6 +47,32 @@ export const VistaNegocio = z.object({
 });
 export type VistaNegocio = z.infer<typeof VistaNegocio>;
 
+/** Máximo de eventos sueltos por petición a GET /eventos. */
+export const EVENTOS_MAX = 50;
+export const EVENTOS_POR_DEFECTO = 20;
+/** `?limite=` de GET /eventos: entero 1–50; sin él, 20. */
+export const LimiteEventos = z.coerce.number().int().min(1).max(EVENTOS_MAX).optional();
+
+/**
+ * Un evento suelto, de lo más nuevo a lo más viejo (GET /eventos). Solo lo que ya guarda la base interna y sirve
+ * para pintar: tipo, negocio (la EMPRESA cliente, R15), cuándo y el monto. Nada del cliente final, ni ids de cita,
+ * hueco o servicio. `.strict()`: si la API mandara un campo de más, la pantalla lo rechaza.
+ */
+export const VistaEvento = z.strictObject({
+  evento_id: Uuid,
+  tipo: z.enum(TIPOS_AVISO),
+  negocio_id: Uuid,
+  negocio_slug: z.string(),
+  negocio_nombre: z.string(),
+  /** ISO 8601 en UTC. */
+  ocurrio_en: z.string(),
+  /** Día en la zona del negocio (viene en el aviso). */
+  dia: Fecha,
+  monto_centavos: Centavos.nullable(),
+  moneda: Moneda.nullable(),
+});
+export type VistaEvento = z.infer<typeof VistaEvento>;
+
 export const YoInterno = z.object({ rol: z.literal('interno') });
 export type YoInterno = z.infer<typeof YoInterno>;
 
@@ -60,4 +86,5 @@ export const RUTAS_INTERNAS = [
   { metodo: 'GET', ruta: '/metricas/por-dia', sesion: true, que: 'Serie diaria del rango', salida: z.array(VistaPorDia) },
   { metodo: 'GET', ruta: '/metricas/por-negocio', sesion: true, que: 'Tabla por negocio del rango', salida: z.array(VistaPorNegocio) },
   { metodo: 'GET', ruta: '/negocios', sesion: true, que: 'Negocios registrados', salida: z.array(VistaNegocio) },
+  { metodo: 'GET', ruta: '/eventos', sesion: true, que: 'Eventos sueltos más recientes (?limite=1–50, 20 por defecto)', salida: z.array(VistaEvento) },
 ] as const;

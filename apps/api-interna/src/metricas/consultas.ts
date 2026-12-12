@@ -1,5 +1,5 @@
 // SQL agregadas (R16–R17): las métricas leen de metrica_dia y negocio_registrado, nunca recorren evento.
-import type { VistaNegocio, VistaPorDia, VistaPorNegocio, VistaResumen } from '@deskathon/shared';
+import type { VistaEvento, VistaNegocio, VistaPorDia, VistaPorNegocio, VistaResumen } from '@deskathon/shared';
 import type { Consultor } from '../base/puertos';
 
 type Cuentas = { citas_creadas: number; citas_canceladas: number; huecos_llenados: number; dinero_recuperado_centavos: number };
@@ -54,6 +54,22 @@ export function negocios(bd: Consultor): Promise<VistaNegocio[]> {
   return bd.consulta<VistaNegocio>(
     `SELECT negocio_id, slug, nombre, giro, plan, to_char(registrado_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS registrado_en, pendiente_datos
      FROM negocio_registrado ORDER BY registrado_en, negocio_id`,
+  );
+}
+
+/**
+ * Eventos sueltos más recientes. Lista CERRADA de columnas (nunca `SELECT *`): sin cita/hueco/servicio, rastreo
+ * ni recibido_en. El nombre es el del negocio (empresa cliente), no de una persona.
+ */
+export function eventosRecientes(bd: Consultor, limite: number): Promise<VistaEvento[]> {
+  return bd.consulta<VistaEvento>(
+    `SELECT e.evento_id, e.tipo, e.negocio_id, n.slug AS negocio_slug, n.nombre AS negocio_nombre,
+       to_char(e.ocurrio_en AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ocurrio_en,
+       e.dia::text AS dia, e.monto_centavos, e.moneda
+     FROM evento e JOIN negocio_registrado n ON n.negocio_id = e.negocio_id
+     ORDER BY e.ocurrio_en DESC, e.evento_id DESC
+     LIMIT $1`,
+    [limite],
   );
 }
 
