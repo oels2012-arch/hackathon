@@ -11,10 +11,10 @@ export function Aviso({ oferta, confirmacion, onContestar }: Props) {
         <div className="aviso" role="region" aria-label="Actualizar lista de espera">
           <span className="aviso__icono" aria-hidden="true" />
           <p className="aviso__texto">
-            Se liberó {cuando(oferta.inicio)} a las {hora(oferta.inicio)} con {oferta.persona}. ¿Le aviso a <strong>{oferta.cliente.split(" ")[0]}</strong>?
+            Se liberó un lugar {cuando(oferta.inicio)} a las {hora(oferta.inicio)} con {oferta.persona}. <strong>{oferta.cliente.split(" ")[0]}</strong> lo estaba esperando. ¿Actualizo la lista de espera?
           </p>
           <div className="aviso__botones">
-            <button type="button" className="boton boton--principal" onClick={() => onContestar(oferta, true)}>Sí</button>
+            <button type="button" className="boton boton--principal" onClick={() => onContestar(oferta, true)}>Sí, actualizar</button>
             <button type="button" className="boton boton--claro" onClick={() => onContestar(oferta, false)}>No</button>
           </div>
         </div>

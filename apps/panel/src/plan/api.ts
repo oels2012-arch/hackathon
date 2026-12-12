@@ -5,7 +5,9 @@
 export type Plan = 'gratis' | 'pro' | 'pro_recepcionista';
 export type Compra = Exclude<Plan, 'gratis'>;
 
-export const API = ((import.meta.env.VITE_API as string | undefined) ?? 'http://localhost:8787').replace(/\/$/, '');
+/** En la nube: /api del mismo dominio (el Worker del panel lo pasa a api-clientes, T-016). En la Mac: la API local. */
+const API_LOCAL = typeof location !== 'undefined' && location.hostname === 'localhost' ? 'http://localhost:8787' : '/api';
+export const API = ((import.meta.env.VITE_API as string | undefined) ?? API_LOCAL).replace(/\/$/, '');
 /** Llave PUBLICABLE de prueba (pk_test_…). No es secreta, pero vive en .env, no en el código. */
 export const LLAVE_PUBLICA = import.meta.env.VITE_STRIPE_PK as string | undefined;
 

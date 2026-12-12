@@ -1,4 +1,4 @@
-/** Agenda: el día por persona del equipo, de arriba (abre) a abajo (cierra). Huecos visibles. */
+/** Agenda: el día por persona del equipo, de arriba (abre) a abajo (cierra). Lugares libres visibles. */
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { Fuente } from '../datos/fuente';
 import { useCarga } from '../app/useCarga';
@@ -20,7 +20,7 @@ export function Agenda({ fuente, version }: { fuente: Fuente; version: number })
     const huecos = x.personas.flatMap((p) => p.huecos.filter((h) => i > 0 || new Date(h.fin) > ahora));
     if (!citas.length && !huecos.length) return 'Cerrado este día.';
     const sig = i === 0 ? citas.find((c) => new Date(c.inicio) > ahora) : citas[0];
-    return `${citas.length} citas y ${huecos.length} huecos.${sig ? ` La siguiente: ${sig.cliente.split(' ')[0]} a las ${hora(sig.inicio)}.` : ''}`;
+    return `${citas.length} citas y ${huecos.length} lugares libres.${sig ? ` La siguiente: ${sig.cliente.split(' ')[0]} a las ${hora(sig.inicio)}.` : ''}`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x, i]);
 
@@ -56,7 +56,7 @@ export function Agenda({ fuente, version }: { fuente: Fuente; version: number })
               <ol className="agenda__pista" aria-label={`Citas con ${p.nombre}`}>
                 {p.huecos.map((h) => (
                   <li key={`h${h.inicio}`} className="agenda__hueco" style={{ '--y': pos(h.inicio), '--h': pos(h.fin) - pos(h.inicio) } as CSSProperties}>
-                    <span className="visually-hidden">Hueco de {hora(h.inicio)} a {hora(h.fin)}</span>
+                    <span className="visually-hidden">Libre de {hora(h.inicio)} a {hora(h.fin)}</span>
                   </li>
                 ))}
                 {p.citas.map((c) => (

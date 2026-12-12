@@ -23,6 +23,11 @@ export interface OpcionesVozGratis {
   conVoz?: boolean;
   /** Ruta de Whisper. */
   url?: string;
+  /**
+   * Primero lo que oyó el navegador (Web Speech, es-MX, gratis): si entender() lo entiende, no se llama a Whisper.
+   * Si no lo entiende (o el navegador no oye), Whisper en /oir de respaldo.
+   */
+  preferirNavegador?: boolean;
 }
 
 export interface Tiempos { oir?: number; whisper?: number; total?: number }
@@ -82,7 +87,10 @@ export function useVozGratis(op: OpcionesVozGratis) {
     setEstado('pensando');
     let texto = '';
     let msWhisper: number | undefined;
-    try {
+    const delNavegador = s.textoVivo.trim();
+    const yaEntendido = opRef.current.preferirNavegador && delNavegador ? entender(delNavegador, ctx) : null;
+    if (yaEntendido?.ok) texto = delNavegador;
+    else try {
       const wav = await aWav(grabado);
       const t0 = performance.now();
       const resp = await fetch(opRef.current.url ?? '/oir', {
@@ -100,7 +108,7 @@ export function useVozGratis(op: OpcionesVozGratis) {
     }
     if (s.cancelado) return;
     setTextoOido(texto);
-    const entendido = entender(texto, ctx);
+    const entendido = yaEntendido?.ok ? yaEntendido : entender(texto, ctx);
     setTiempos({ oir: Math.round(fin - s.inicio), whisper: msWhisper, total: Math.round(performance.now() - fin) });
     setIntenciones(entendido.intenciones);
     setSugerencias(entendido.sugerencias);

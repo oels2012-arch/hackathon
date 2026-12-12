@@ -101,3 +101,23 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - Tablas `conexion` (upsert por negocio+app, sin DELETE) e `historial` (`historial_deshacer` una vez; la ruta que restaura debe validar con lista permitida).
 - Deuda conocida: dos suscripciones abiertas a la vez; `past_due` no baja el plan hasta que Stripe borra la suscripción; paquete con la misma clave después de 24 h.
 - Para producción: crear rol `app_stripe` en Neon main + secreto `DATABASE_URL_STRIPE` antes de migrar.
+
+## T-031 · Panel integrado (agente de integración, 11 dic noche)
+- Hablar o escribir → `entender()` → `app/acciones.ts` (pasos) → `app/useCerebro.ts`: cambia la escena, el orbe vuela a lo que importa y se muestra la frase. Varias órdenes = tareas en paralelo en el carril → histórico (con deshacer).
+- Órdenes que cambian datos de EJEMPLO en memoria: agendar, reagendar, cancelar (silla a verde + aviso "¿Le aviso a…?"), registrar venta, anotar en lista de espera. Tests: `apps/panel/test/acciones.test.ts`.
+- Configuración abre de verdad: Conexiones (Pro) / paywall con candados y Mi plan; "¿por qué…?" (análisis libre) abre el paywall.
+- Jerarquía limpia: "/" = reposo (orbe grande); con escena el orbe baja al dock; subsecciones como chips; pie fijo (aviso + tareas + dock) con su alto reservado.
+- Sin voz del navegador: solo mp3 IQUORA de `public/voz/` (si falta una pieza, solo texto).
+- Publicado: https://deskathon-panel.deskathon-clientes.workers.dev (Whisper /oir ~0.9 s en caliente, ~3 s en frío).
+- Capturas: `progress/capturas/t031-integrado-*-{390,1440}.png`.
+- Dos demos, un solo código (interruptor por la liga, `app/demo.ts`): /gratis (oye con el navegador, Whisper de respaldo, respuestas solo escritas, lo de paga → paywall) y /pro (asistente ElevenLabs con voz IQUORA, preguntas libres, sin candados, créditos usados). Capturas: `progress/capturas/t031-demo-*`.
+
+## 📣 Revisión de integración (infraestructura, 11 dic noche) — qué se cruza y quién lo arregla
+- **Web:** precios distintos a panel/API/PRODUCT.md (web: "Con voz" $349 300 créditos y "Negocio" $899; panel/API: Pro $299 180 créditos, Recepcionista +$399). Esperar decisión de Eddy sobre el modelo financiero antes de cambiar.
+- **Paywall/panel:** el `build` no pone `VITE_STRIPE_PK` (paywall queda "sin llave"); documentar también `VITE_ELEVENLABS_AGENTE` y `VITE_ELEVENLABS_RAMA_ALTA`.
+- **Panel:** estados de cita `apartada`/`hecha` en `src/datos/esquemas.ts:12` vs `confirmada`/`atendida` en shared y base: truena al conectar la API. El asistente no pide `/ia/pase` ni lo manda a ElevenLabs.
+- **Conexiones:** guardan en memoria; ya existe la tabla `conexion` (0801). Falta montar `crearWebhookMeta` (CSRF ya lo deja pasar) y actualizar el comentario de `meta.ts`.
+- **Diego:** la liga de reservas apunta a `deskathon-reservas`, que aún no tiene pantalla (T-020).
+- **Nombre en pantalla:** hoy conviven "Reagendamiento", "Actualizar lista de espera", "Lista de espera" y "huecos" (guion). Decide Eddy.
+- **Hecho por infraestructura:** todas las variables declaradas en `env.d.ts`/`.dev.vars.example`; `PANEL_URL` en `wrangler.jsonc` (antes la vuelta de Composio caía a localhost en la nube).
+- **Pendiente infraestructura:** contrato `RUTAS` de `apps/shared` desalineado con la API (plan, conexiones, ia, quitar /panel/preguntar) — necesita el sí de Eddy y Diego; rol `app_stripe` en Neon main antes de migrar; R2 e IA del Lector sin conectar en la nube.

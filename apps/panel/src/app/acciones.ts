@@ -355,7 +355,11 @@ function reagendar(i: Intencion, d: Datos, ahora: Date): Paso {
   const pedida = personaDe(d, x.persona);
   const k0 = pedida ? d.personas.indexOf(pedida) : mover.persona;
   const quiere = minutos(x.hora) ?? mover.ini + 60;
-  const destino = buscarLibre(resto, k0, quiere, dur, d.cierra * 60)
+  // A la hora pedida: primero con su misma persona, luego con quien esté libre a esa hora; si no, lo más cerca después.
+  const exacta = (k: number) => { const b = buscarLibre(resto, k, quiere, dur, d.cierra * 60); return b && b.ini === Math.ceil(quiere / 10) * 10 ? b : null; };
+  const destino = exacta(k0)
+    ?? (pedida ? null : d.personas.map((_, k) => exacta(k)).find(Boolean))
+    ?? buscarLibre(resto, k0, quiere, dur, d.cierra * 60)
     ?? d.personas.map((_, k) => buscarLibre(resto, k, quiere, dur, d.cierra * 60)).find(Boolean)
     ?? { persona: k0, ini: Math.min(quiere, d.cierra * 60 - dur) };
   const diaDestino = x.dia ? fechaDe(x.dia.fecha, ahora) : diaOrigen;

@@ -17,4 +17,20 @@ interface Env {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Cadena de Neon deskathon-clientes con el rol app_stripe: SOLO puede activar/bajar/reiniciar planes (webhook). */
   DATABASE_URL_STRIPE?: string;
+  /** T-034: dirección pública del panel (vuelta de Composio al conectar). Variable no secreta en wrangler.jsonc. */
+  PANEL_URL?: string;
+  /** T-034: llave de Composio (proyecto nuestro; cada negocio = un usuario). */
+  COMPOSIO_API_KEY?: string;
+  /** T-034: id de la configuración de autenticación de Composio para WhatsApp e Instagram. */
+  COMPOSIO_AUTH_WHATSAPP?: string;
+  COMPOSIO_AUTH_INSTAGRAM?: string;
+  /** T-034: webhook de Meta (firma X-Hub-Signature-256 y token de verificación). */
+  META_APP_SECRET?: string;
+  META_VERIFY_TOKEN?: string;
+  /** T-012: llaves de OpenRouter por producto (tope mensual en la propia llave). */
+  OPENROUTER_LLAVE_ASISTENTE?: string;
+  OPENROUTER_LLAVE_LECTOR?: string;
+  /** T-012: llave que ElevenLabs manda a la pasarela (≥ 32 caracteres) y secreto para firmar el pase del negocio (≥ 32). */
+  PASARELA_IA_SECRETO?: string;
+  PASE_IA_SECRETO?: string;
 }

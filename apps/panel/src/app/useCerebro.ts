@@ -29,7 +29,19 @@ interface Manos {
   abrirConexiones: () => void;
   alLiberar: (l: Liberado) => void;
   alCambiarPlan: (p: Plan) => void;
+  /** false = respuestas solo escritas y animadas (demo gratis). */
+  conVoz?: boolean;
+  /** Oír primero con el navegador (Web Speech) y Whisper solo de respaldo. */
+  preferirNavegador?: boolean;
 }
+
+/** Sin voz: la frase se queda en pantalla el tiempo de leerla. */
+const leer = (texto: string): Hablando => {
+  let fin!: () => void;
+  const termino = new Promise<void>((ok) => { fin = ok; });
+  const t = setTimeout(() => fin(), Math.min(4000, 600 + texto.length * 35));
+  return { termino, callar: () => { clearTimeout(t); fin(); } };
+};
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Lo que tarda la escena en armar su gráfico antes de que el orbe vuele a señalarlo. */
@@ -54,7 +66,7 @@ export function useCerebro(manos: Manos) {
     setDicho(r.texto);
     setEstado('hablando');
     boca.current?.callar();
-    const b = await hablar(r);
+    const b = m.current.conVoz === false ? leer(r.texto) : await hablar(r);
     boca.current = b;
     await b.termino;
   }, []);
@@ -141,6 +153,7 @@ export function useCerebro(manos: Manos) {
   const voz = useVozGratis({
     contexto: () => contextoDemo(m.current.seccion),
     conVoz: false,
+    preferirNavegador: manos.preferirNavegador,
     alEntender: (e) => { void procesar(e, 'voz'); },
   });
 
