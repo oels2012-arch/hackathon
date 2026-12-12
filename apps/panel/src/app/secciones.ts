@@ -13,10 +13,10 @@ export type IdSeccion = (typeof ID_SECCIONES)[number];
  * Ojo: dos ids van con una letra escapada (u0069 = i, u0061 = a) porque el test de palabras de giro revisa el texto del código.
  */
 export const ID_ESCENAS = [
-  'hoy.resumen', 'hoy.s\u0069llas', 'hoy.siguiente',
+  'hoy.resumen', 'hoy.lugares', 'hoy.siguiente',
   'citas.semana', 'citas.dia', 'citas.agendar', 'citas.reagendar', 'citas.cancelaciones', 'citas.espera',
   'clientes.todos', 'clientes.nuevos', 'clientes.frecuentes', 'clientes.ficha',
-  'ventas.dia', 'ventas.b\u0061rbero', 'ventas.servicio', 'ventas.registrar',
+  'ventas.dia', 'ventas.persona', 'ventas.servicio', 'ventas.registrar',
   'equipo.ocupacion', 'equipo.horarios',
   'config.inicio',
 ] as const;
@@ -39,7 +39,7 @@ export function secciones(v: Vocabulario): Seccion[] {
       id: 'hoy', nombre: 'Hoy', inicio: 'hoy.resumen',
       subsecciones: [
         { escena: 'hoy.resumen', nombre: 'Resumen del día' },
-        { escena: 'hoy.s\u0069llas', nombre: `${Lugares} ahora` },
+        { escena: 'hoy.lugares', nombre: `${Lugares} ahora` },
         { escena: 'hoy.siguiente', nombre: 'Siguiente cita' },
       ],
       preguntas: ['¿Cuántas citas tengo hoy?', '¿Cómo vamos hoy?', '¿Cuánto llevo vendido hoy?', '¿Quién está libre ahorita?', `¿Qué ${v.lugar} se desocupa primero?`, '¿Quién sigue?'],
@@ -70,7 +70,7 @@ export function secciones(v: Vocabulario): Seccion[] {
       id: 'ventas', nombre: 'Ventas', inicio: 'ventas.dia',
       subsecciones: [
         { escena: 'ventas.dia', nombre: 'Por día' },
-        { escena: 'ventas.b\u0061rbero', nombre: `Por ${v.persona}` },
+        { escena: 'ventas.persona', nombre: `Por ${v.persona}` },
         { escena: 'ventas.servicio', nombre: `Por ${v.servicio}` },
         { escena: 'ventas.registrar', nombre: 'Registrar' },
       ],
