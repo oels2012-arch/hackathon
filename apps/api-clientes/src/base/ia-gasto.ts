@@ -93,13 +93,17 @@ export interface PedidoTope {
   pendienteUsd?: number;
 }
 
-// ── Estimado de un intento cortado (respaldo por lentitud o error del principal) ────────────────────
+// ── Estimado de un intento cortado en la VOZ (respaldo por lentitud o error del principal) ──────────
 //
-// Si cortamos al principal (tardó más de ESPERA_PRINCIPAL_MS o se cayó la conexión), OpenRouter pudo cobrar y no
-// sabemos cuánto (no llegó `usage`). Para que ese dinero no se pierda del tope, se anota un ESTIMADO CONSERVADOR
-// (hacia arriba): todo lo que mandamos como entrada + el máximo de salida, con precios redondeados por encima de los
-// del principal del asistente (z-ai/glm-5.3 el 11 dic 2026: $0.0697/M entrada, $1.40/M salida). Si cambias el
-// principal a uno más caro, sube estos precios.
+// Si la pasarela corta al principal (tardó más de ESPERA_PRINCIPAL_MS o se cayó la conexión), OpenRouter pudo cobrar
+// y no sabemos cuánto (no llegó `usage`). Para que ese dinero no se pierda del tope, se anota un ESTIMADO
+// CONSERVADOR (hacia arriba): todo lo que mandamos como entrada + el máximo de salida del turno.
+//
+// ⚠ PRECIOS ATADOS AL MODELO: valen para MODELO_PRECIOS_ESTIMADO (z-ai/glm-5.3; el 11 dic 2026 cobraba $0.0697/M de
+// entrada y $1.40/M de salida, según https://openrouter.ai/api/v1/models), redondeados hacia arriba. Si cambias el
+// principal del asistente (ESCALERA_POR_DEFECTO o la fila de ia_escalera), revisa su precio, sube estos dos números si
+// hace falta y actualiza MODELO_PRECIOS_ESTIMADO: test/ia/gasto.test.ts falla mientras no coincidan.
+export const MODELO_PRECIOS_ESTIMADO = 'z-ai/glm-5.3';
 export const PRECIO_ENTRADA_ESTIMADO_USD = 0.10 / 1_000_000;
 export const PRECIO_SALIDA_ESTIMADO_USD = 1.50 / 1_000_000;
 /** Salida supuesta cuando el pedido no trae max_tokens (= MAX_TOKENS_TURNO de la pasarela). */

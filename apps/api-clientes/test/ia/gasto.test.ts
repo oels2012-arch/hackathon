@@ -4,11 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { FalloApi, llamarIA, Interruptor } from '../../src/base';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
 import {
-  aCentesimos8, clasificarFallo, costoEstimadoCorte, decidirTope, FalloOpenRouter, filaBitacora, registrarEjecucion, reintentableIA, revisarTope,
+  aCentesimos8, clasificarFallo, costoEstimadoCorte, decidirTope, MODELO_PRECIOS_ESTIMADO, PRECIO_ENTRADA_ESTIMADO_USD, PRECIO_SALIDA_ESTIMADO_USD, FalloOpenRouter, filaBitacora, registrarEjecucion, reintentableIA, revisarTope,
   type Ejecucion,
 } from '../../src/base/ia-gasto';
 import { consultarComoNegocio } from '../../src/base/db';
-import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
+import { ESCALERA_POR_DEFECTO, limpiarCacheEscalera } from '../../src/base/ia-escalera';
 import { IAOpenRouter } from '../../src/base/openrouter';
 import type { SqlNeon } from '../../src/base/puertos';
 import { GUERO, LUPITA } from '../apoyo';
@@ -230,5 +230,20 @@ describe('respaldo: gasto pendiente y estimado de un intento cortado (dinero)', 
     // Más caro que lo que de verdad cobraría GLM 5.3 ($0.0697/M entrada, $1.40/M salida) con ~4 caracteres por token.
     const real = (2000 / 4) * 0.0697e-6 + 300 * 1.4e-6;
     expect(costoEstimadoCorte(2000, 300)).toBeGreaterThan(real);
+  });
+});
+
+describe('precios del estimado atados al principal del asistente', () => {
+  it('si el principal de `asistente` deja de ser el de los precios, esta prueba falla hasta revisar PRECIO_*_ESTIMADO_USD', () => {
+    // Al cambiar de principal: busca su precio en https://openrouter.ai/api/v1/models, sube los precios del
+    // estimado si hace falta (ia-gasto.ts) y actualiza MODELO_PRECIOS_ESTIMADO y la tabla de abajo.
+    expect(ESCALERA_POR_DEFECTO.asistente!.modelos[0]).toBe(MODELO_PRECIOS_ESTIMADO);
+    const precioReal: Record<string, { entrada: number; salida: number }> = {
+      'z-ai/glm-5.3': { entrada: 0.0697e-6, salida: 1.4e-6 }, // 11 dic 2026
+    };
+    const real = precioReal[MODELO_PRECIOS_ESTIMADO];
+    expect(real, 'falta el precio real del principal en esta prueba').toBeDefined();
+    expect(PRECIO_ENTRADA_ESTIMADO_USD).toBeGreaterThanOrEqual(real!.entrada);
+    expect(PRECIO_SALIDA_ESTIMADO_USD).toBeGreaterThanOrEqual(real!.salida);
   });
 });

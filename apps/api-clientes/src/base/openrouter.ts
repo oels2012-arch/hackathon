@@ -8,11 +8,9 @@
  *   3. Tope (`ia_gasto`): si se llegó, NO llama, anota `tope` (o `sin_base` si la base no respondió) y
  *      responde IA_NO_DISPONIBLE.
  *   4. POST a OpenRouter con `model` = principal y `models` = escalera completa (respaldo).
- *      ASISTENTE con 2+ modelos (Eddy, 11 dic): primero el principal SOLO, con límite ESPERA_PRINCIPAL_MS a la respuesta
- *      completa. Si tarda más (se corta) o falla (error HTTP que no es de dinero, o conexión caída), se anota ese
- *      intento y se pide UNA vez al respaldo (`modelos.slice(1)`) sin ese límite (solo la señal de quien llama).
- *      Dinero: el intento cortado se anota con un ESTIMADO conservador (costoEstimadoCorte) para que cuente en el
- *      tope; el tope se revisa otra vez ANTES del respaldo sumando ese estimado. Si ya no alcanza, no se reintenta.
+ *      Texto (sin streaming) NO tiene el corte de 2.5 s de la voz: cortar un pedido sin streaming no detiene el
+ *      cobro (se pagaría el principal completo y además el respaldo). Aquí el respaldo (asistente: GLM → Haiku)
+ *      solo entra si OpenRouter da error, por `models`, dentro del MISMO pedido.
  *   5. Anota en la bitácora en segundo plano: modelos, tokens, `usage.cost`, latencia, resultado. Sin texto.
  *   402 / 403 "Key limit exceeded": anota `sin_saldo`/`tope`, no reintenta y apaga la IA de este puerto.
  *   Tiempo agotado o corte a medias: anota `tiempo`/`error` con costo NULL (desconocido: OpenRouter pudo
@@ -29,9 +27,9 @@
 import type { Context } from 'hono';
 import { clienteSql, fuenteDe } from './db';
 import { FalloApi } from './errores';
-import { ESPERA_PRINCIPAL_MS, esperaPrincipalDe, leerEscalera, type PeldanoEscalera } from './ia-escalera';
+import { leerEscalera, type PeldanoEscalera } from './ia-escalera';
 import {
-  clasificarFallo, costoEstimadoCorte, falloPorTope, FalloOpenRouter, registrarEjecucion, reintentableIA, resultadoDeTope, revisarTope,
+  clasificarFallo, falloPorTope, FalloOpenRouter, registrarEjecucion, reintentableIA, resultadoDeTope, revisarTope,
   type Ejecucion, type FilaBitacora, type MotivoTope, type ProductoIA, type ResultadoIA,
 } from './ia-gasto';
 import { registrar, registrarEn } from './rastreo';
@@ -45,7 +43,7 @@ export const TAREA_ASISTENTE = 'asistente';
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
-/** Programa una alarma y devuelve cómo cancelarla. En pruebas, un reloj falso. */
+/** Programa una alarma y devuelve cómo cancelarla (la pasarela de voz la usa; en pruebas, un reloj falso). */
 export type Programar = (fn: () => void, ms: number) => () => void;
 export const programarConTimeout: Programar = (fn, ms) => {
   const t = setTimeout(fn, ms);
@@ -72,16 +70,7 @@ export interface OpcionesOpenRouter {
   log?: (nivel: 'info' | 'aviso' | 'error', evento: string, datos: Record<string, unknown>) => void;
   /** Mide la latencia (ms). */
   cronometro?: () => number;
-  /** Espera al principal del asistente antes de pasar al respaldo. Por defecto ESPERA_PRINCIPAL_MS (o IA_ESPERA_MS). */
-  esperaPrincipalMs?: number;
-  /** Alarmas (el límite del principal). Por defecto setTimeout. */
-  programar?: Programar;
 }
-
-/** Cómo terminó un intento: respuesta, o "pasa al respaldo" con lo que pudo haber costado (ya anotado). */
-type Intento =
-  | { tipo: 'ok'; respuesta: RespuestaOpenRouter }
-  | { tipo: 'caer'; motivo: 'lento' | 'error'; costoUsd: number };
 
 /** Uso que devuelve OpenRouter (siempre viene; en streaming, en el último trozo). */
 export interface UsoOpenRouter {
@@ -171,12 +160,8 @@ export class IAOpenRouter implements IA {
   private readonly segundoPlano: (nombre: string, tarea: () => Promise<void>) => void;
   private readonly cronometro: () => number;
   private readonly negocioId: string | null;
-  private readonly esperaPrincipalMs: number;
-  private readonly programar: Programar;
 
   constructor(private readonly op: OpcionesOpenRouter) {
-    this.esperaPrincipalMs = op.esperaPrincipalMs ?? ESPERA_PRINCIPAL_MS;
-    this.programar = op.programar ?? programarConTimeout;
     this.fetch = op.fetch ?? ((u, i) => fetch(u, i));
     this.url = op.url ?? URL_OPENROUTER;
     this.segundoPlano = op.segundoPlano ?? porDefectoSegundoPlano;
@@ -222,106 +207,34 @@ export class IAOpenRouter implements IA {
       throw falloPorTope(tope.motivo);
     }
 
-    const modelos = peldano.modelos;
-    if (producto !== 'asistente' || modelos.length < 2) return this.sinLimite(producto, peldano, modelos, mensajes, extra, senal);
-
-    // Asistente: el principal solo y con límite; si tarda o falla, el respaldo una vez (revisando el tope antes).
-    const r1 = await this.intento(producto, peldano, [modelos[0]!], mensajes, extra, senal, this.esperaPrincipalMs);
-    if (r1.tipo === 'ok') return r1.respuesta;
-    const respaldo = modelos.slice(1);
-    const tope2 = await revisarTope(this.op.sql, { producto, negocioId: this.negocioId, pendienteUsd: r1.costoUsd });
-    if (!tope2.permitido) {
-      this.apagada.set(producto, tope2.motivo);
-      this.anotar(producto, peldano, { resultado: resultadoDeTope(tope2.motivo), costoUsd: 0 }, respaldo[0]);
-      this.log('aviso', 'ia_respaldo_sin_tope', { producto, tarea: peldano.tarea, motivo: tope2.motivo, negocio_id: this.negocioId });
-      throw falloPorTope(tope2.motivo);
-    }
-    return this.sinLimite(producto, peldano, respaldo, mensajes, extra, senal);
-  }
-
-  /** Intento sin límite propio (lector, o el respaldo): si falla, lanza como siempre. */
-  private async sinLimite(
-    producto: ProductoIA, peldano: PeldanoEscalera, modelos: string[], mensajes: unknown[], extra: Record<string, unknown>,
-    senal: AbortSignal,
-  ): Promise<RespuestaOpenRouter> {
-    const r = await this.intento(producto, peldano, modelos, mensajes, extra, senal, null);
-    if (r.tipo !== 'ok') throw new FalloOpenRouter('error', false); // no pasa: sin límite nunca devuelve `caer`
-    return r.respuesta;
-  }
-
-  /**
-   * Un pedido a OpenRouter con `modelos` (el primero = `model`; si hay más, `models`). Anota su fila.
-   * `limiteMs` = null: como siempre (lanza al fallar). Con `limiteMs`: es el principal con respaldo; si tarda más
-   * o falla sin ser por dinero ni por la señal de fuera, devuelve `caer` (ya anotado) en vez de lanzar.
-   */
-  private async intento(
-    producto: ProductoIA, peldano: PeldanoEscalera, modelos: string[], mensajes: unknown[], extra: Record<string, unknown>,
-    senal: AbortSignal, limiteMs: number | null,
-  ): Promise<Intento> {
-    const llave = this.op.llaves[producto]!;
-    const modeloPedido = modelos[0]!;
-    const cuerpo = JSON.stringify({ ...extra, model: modeloPedido, ...(modelos.length > 1 ? { models: modelos } : {}), messages: mensajes });
     const t0 = this.cronometro();
     // Desde que sale el pedido hasta tener una respuesta clara, un corte puede haber cobrado.
     const marcar = () => this.pudoCobrar.add(producto);
     senal.addEventListener('abort', marcar);
     const soltar = () => senal.removeEventListener('abort', marcar);
-    // Señal propia: se corta si se corta la de fuera o si el principal pasa su límite.
-    const control = new AbortController();
-    const cortarFuera = () => control.abort();
-    if (senal.aborted) control.abort();
-    else senal.addEventListener('abort', cortarFuera);
-    let lento = false;
-    const cancelarReloj = limiteMs !== null ? this.programar(() => { lento = true; control.abort(); }, limiteMs) : () => {};
-    const limpiar = () => {
-      cancelarReloj();
-      senal.removeEventListener('abort', cortarFuera);
-    };
-    /** El principal no sirvió (y la señal de fuera sigue viva): se anota y se pasa al respaldo. */
-    const caer = (motivo: 'lento' | 'error', resultado: ResultadoIA, costoUsd: number): Intento => {
-      soltar();
-      limpiar();
-      const latenciaMs = this.cronometro() - t0;
-      this.anotar(producto, peldano, { resultado, latenciaMs, costoUsd }, modeloPedido);
-      this.log('aviso', 'ia_respaldo', {
-        producto, tarea: peldano.tarea, motivo, modelo_principal: modeloPedido, espera_ms: latenciaMs,
-        costo_usd: costoUsd, negocio_id: this.negocioId,
-      });
-      return { tipo: 'caer', motivo, costoUsd };
-    };
-    const conRespaldo = limiteMs !== null;
-    const estimado = () => costoEstimadoCorte(cuerpo.length);
-
     let res: Response;
     try {
       res = await this.fetch(this.url, {
         method: 'POST',
         headers: { authorization: `Bearer ${llave}`, 'content-type': 'application/json' },
-        body: cuerpo,
-        signal: control.signal,
+        body: JSON.stringify({ ...extra, model: peldano.modelos[0], models: peldano.modelos, messages: mensajes }),
+        signal: senal,
       });
     } catch {
-      // Lo cortamos por lento o se cayó la conexión: pudo cobrar → estimado conservador y al respaldo.
-      if (conRespaldo && !senal.aborted) return caer(lento ? 'lento' : 'error', lento ? 'tiempo' : 'error', estimado());
       // Se cortó sin respuesta: el pedido pudo llegar y cobrarse. Costo desconocido (NULL) y sin reintento.
       const resultado: ResultadoIA = senal.aborted ? 'tiempo' : 'error';
       marcar();
       soltar();
-      limpiar();
-      this.anotar(producto, peldano, { resultado, latenciaMs: this.cronometro() - t0, costoUsd: null }, modeloPedido);
+      this.anotar(producto, peldano, { resultado, latenciaMs: this.cronometro() - t0, costoUsd: null });
       throw new FalloOpenRouter(resultado, false);
     }
 
     if (!res.ok) {
-      const cuerpoError = (await res.text().catch(() => '')).slice(0, 2_000);
-      const c = clasificarFallo(res.status, cuerpoError);
-      const dinero = c.resultado === 'tope' || c.resultado === 'sin_saldo';
-      // Error claro de OpenRouter (no cobra). Si no es de dinero y hay respaldo, al respaldo con costo 0.
-      if (conRespaldo && !dinero && !senal.aborted) return caer('error', c.resultado, 0);
-      soltar();
-      limpiar();
-      this.anotar(producto, peldano, { resultado: c.resultado, latenciaMs: this.cronometro() - t0, costoUsd: 0 }, modeloPedido);
-      if (dinero) this.apagada.set(producto, c.resultado as 'tope' | 'sin_saldo');
+      soltar(); // respuesta clara de error: OpenRouter no cobra
+      const cuerpo = (await res.text().catch(() => '')).slice(0, 2_000);
+      const c = clasificarFallo(res.status, cuerpo);
+      this.anotar(producto, peldano, { resultado: c.resultado, latenciaMs: this.cronometro() - t0, costoUsd: 0 });
+      if (c.resultado === 'tope' || c.resultado === 'sin_saldo') this.apagada.set(producto, c.resultado);
       throw new FalloOpenRouter(c.resultado, c.reintentable, res.status);
     }
 
@@ -329,17 +242,13 @@ export class IAOpenRouter implements IA {
     try {
       r = leerRespuesta(await res.json());
     } catch {
-      // Lo cortamos por lento mientras llegaba el cuerpo: estimado y al respaldo.
-      if (conRespaldo && lento && !senal.aborted) return caer('lento', 'tiempo', estimado());
       // 200 que no se pudo leer (p. ej. se cortó el cuerpo): ya se cobró, costo desconocido, sin reintento.
       marcar();
       soltar();
-      limpiar();
-      this.anotar(producto, peldano, { resultado: 'error', latenciaMs: this.cronometro() - t0, costoUsd: null }, modeloPedido);
+      this.anotar(producto, peldano, { resultado: 'error', latenciaMs: this.cronometro() - t0, costoUsd: null });
       throw new FalloOpenRouter('error', false, res.status);
     }
     soltar();
-    limpiar();
     this.anotar(producto, peldano, {
       resultado: 'ok',
       latenciaMs: this.cronometro() - t0,
@@ -348,8 +257,8 @@ export class IAOpenRouter implements IA {
       tokensEntrada: r.uso.tokensEntrada,
       tokensSalida: r.uso.tokensSalida,
       costoUsd: r.uso.costoUsd,
-    }, modeloPedido);
-    return { tipo: 'ok', respuesta: r };
+    });
+    return r;
   }
 
   /**
@@ -359,7 +268,6 @@ export class IAOpenRouter implements IA {
   private anotar(
     producto: ProductoIA, peldano: PeldanoEscalera,
     datos: Partial<Omit<Ejecucion, 'producto' | 'tarea' | 'escalon' | 'modeloPedido' | 'negocioId'>> & { resultado: ResultadoIA },
-    modeloPedido = peldano.modelos[0]!,
   ): void {
     const e: Ejecucion = {
       id: crypto.randomUUID(),
@@ -367,7 +275,7 @@ export class IAOpenRouter implements IA {
       producto,
       tarea: peldano.tarea,
       escalon: peldano.escalon,
-      modeloPedido,
+      modeloPedido: peldano.modelos[0]!,
       ...datos,
     };
     this.segundoPlano('ia_bitacora', async () => {
@@ -398,7 +306,6 @@ export class IAOpenRouter implements IA {
  */
 export function iaOpenRouterDe(c: Context<Entorno>, llaves: LlavesOpenRouter, negocioId?: string | null): IAOpenRouter {
   return new IAOpenRouter({
-    esperaPrincipalMs: esperaPrincipalDe((c.env as Partial<Env> | undefined)?.IA_ESPERA_MS),
     llaves,
     sql: clienteSql(fuenteDe(c)),
     negocioId: negocioId ?? c.get('negocioId') ?? null,

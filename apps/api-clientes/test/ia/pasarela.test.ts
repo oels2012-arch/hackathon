@@ -9,7 +9,7 @@ import { crearBaseLocal, SegundoPlanoSimulado, type BaseLocal } from '../../src/
 import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
 import { costoEstimadoCorte, FRASES_SIN_IA } from '../../src/base/ia-gasto';
 import { URL_OPENROUTER } from '../../src/base/openrouter';
-import { bearerValido, crearPasarela, cuerpoParaOpenRouter, exentoDeCsrf, LectorSse, MAX_TOKENS_TURNO, type OpcionesPasarela } from '../../src/ia/pasarela';
+import { bearerValido, crearPasarela, cuerpoParaOpenRouter, exentoDeCsrf, FiltroRazonamiento, LectorSse, MAX_TOKENS_TURNO, tipoDeTrozo, type OpcionesPasarela } from '../../src/ia/pasarela';
 import { DURACION_PASE_S, firmarPase, verificarPase } from '../../src/ia/pase';
 import { GUERO, LUPITA, SECRETO_PRUEBA } from '../apoyo';
 import { bitacora, RelojFalso } from './apoyo-ia';
@@ -388,7 +388,7 @@ describe('cortes: costo desconocido (NULL, nunca 0) y sin reintento', () => {
 
   it('OpenRouter no contesta a tiempo (ni el principal ni el respaldo) → 503, `tiempo`, una llamada por modelo', async () => {
     const or = new OpenRouterSse({ colgar: true });
-    const { res, ec } = await pedir(appCon(or, { esperaPrincipalMs: 20, esperaMaxMs: 20 }));
+    const { res, ec } = await pedir(appCon(or, { esperaPrincipalMs: 20, esperaRespaldoMs: 20, esperaMaxMs: 20 }));
     expect(res.status).toBe(503);
     await ec.esperar();
     expect(or.pedidos).toHaveLength(2);
@@ -556,7 +556,7 @@ describe('revisión 4: regla exacta de excepción CSRF', () => {
 const GLM = 'z-ai/glm-5.3';
 const HAIKU = 'anthropic/claude-haiku-5.5';
 
-type PlanModelo = { tardaEncabezadosMs?: number; tardaPrimerTrozoMs?: number; estado?: number; texto?: string; lanzar?: Error; trozos?: string[]; costo?: number };
+type PlanModelo = { tardaEncabezadosMs?: number; tardaPrimerTrozoMs?: number; tardaAntesDe?: { indice: number; ms: number }; estado?: number; texto?: string; lanzar?: Error; trozos?: string[]; costo?: number };
 
 /** OpenRouter simulado que responde según `model` y "tarda" moviendo el reloj falso (sin esperar de verdad). */
 class OpenRouterPorModelo {
@@ -577,11 +577,13 @@ class OpenRouterPorModelo {
     const cod = new TextEncoder();
     const trozos = [...(p.trozos ?? trozosNormales({ modelo, costo: p.costo }))];
     let primero = true;
+    let indice = 0;
     const yo = this;
     const sse = new ReadableStream<Uint8Array>({
       pull(ctrl) {
         const t = trozos.shift();
         if (t === undefined) return ctrl.close();
+        if (p.tardaAntesDe?.indice === indice++) yo.reloj.avanzar(p.tardaAntesDe.ms, () => !!init.signal?.aborted);
         if (primero && t.startsWith('data:')) {
           primero = false;
           if (p.tardaPrimerTrozoMs) yo.reloj.avanzar(p.tardaPrimerTrozoMs, () => !!init.signal?.aborted);
@@ -749,14 +751,27 @@ describe('respaldo: GLM principal, Haiku si GLM tarda más de 2.5 s al primer tr
     expect(or.pedidos.map((p) => p.cuerpo.model)).toEqual([GLM, HAIKU]);
   });
 
-  it('el respaldo no tiene el límite de 2.5 s: Haiku tarda 10 s al primer trozo y aun así contesta', async () => {
+  it('el respaldo no tiene el límite de 2.5 s: Haiku tarda 7 s al primer contenido y aun así contesta', async () => {
     const reloj = new RelojFalso();
-    const or = new OpenRouterPorModelo(reloj, { [GLM]: { estado: 503 }, [HAIKU]: { tardaPrimerTrozoMs: 10_000 } });
+    const or = new OpenRouterPorModelo(reloj, { [GLM]: { estado: 503 }, [HAIKU]: { tardaPrimerTrozoMs: 7_000 } });
     const { res, ec } = await pedir(appConReloj(or, reloj));
     expect(await res.text()).toBe(trozosNormales({ modelo: HAIKU }).join(''));
     await ec.esperar();
     expect((await filasPorModelo())[HAIKU]).toMatchObject({ resultado: 'ok' });
-    expect(eventos('ia_pasarela')).toEqual([expect.objectContaining({ respaldo: true, primer_trozo_ms: 10_000 })]);
+    expect(eventos('ia_pasarela')).toEqual([expect.objectContaining({ respaldo: true, primer_trozo_ms: 7_000 })]);
+  });
+
+  it('pero el respaldo tiene a lo más 8 s: Haiku tarda 9 s → se corta, 503, `tiempo` con costo NULL (que ElevenLabs no cuelgue)', async () => {
+    const reloj = new RelojFalso();
+    const or = new OpenRouterPorModelo(reloj, { [GLM]: { tardaPrimerTrozoMs: 3_000 }, [HAIKU]: { tardaPrimerTrozoMs: 9_000 } });
+    const { res, ec } = await pedir(appConReloj(or, reloj));
+    expect(res.status).toBe(503);
+    await ec.esperar();
+    expect(reloj.programadas.slice(0, 2)).toEqual([2_500, 8_000]);
+    expect(or.cancelados.has(HAIKU)).toBe(true);
+    const f = await filasPorModelo();
+    expect(f[GLM]).toMatchObject({ resultado: 'tiempo' });
+    expect(f[HAIKU]).toMatchObject({ resultado: 'tiempo', costo_usd: null, latencia_ms: 8_000 });
   });
 
   it('una vez que GLM empezó a hablar, un corte a media respuesta NO pasa a Haiku (cobraría doble)', async () => {
@@ -767,5 +782,85 @@ describe('respaldo: GLM principal, Haiku si GLM tarda más de 2.5 s al primer tr
     await ec.esperar();
     expect(or.pedidos).toHaveLength(1);
     expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ modelo_pedido: GLM, resultado: 'error', costo_usd: null })]);
+  });
+});
+
+// ── Revisión: el reloj se detiene con CONTENIDO real; el razonamiento nunca va a la voz ──────────────
+
+const base = { id: ID, object: 'chat.completion.chunk', created: 1765400000 };
+const razonamiento = (modelo: string, txt: string) => trozo({ ...base, model: modelo, choices: [{ index: 0, delta: { reasoning: txt }, finish_reason: null }] });
+const soloRol = (modelo: string) => trozo({ ...base, model: modelo, choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] });
+const RAZON = 'PIENSO_EN_SECRETO';
+
+describe('revisión: primer contenido real y razonamiento', () => {
+  it('GLM manda razonamiento por 3 s y luego texto → gana Haiku y nada del razonamiento llega a ElevenLabs', async () => {
+    const reloj = new RelojFalso();
+    const trozosGlm = [': OPENROUTER PROCESSING\n\n', razonamiento(GLM, `${RAZON} 1`), razonamiento(GLM, `${RAZON} 2`), ...trozosNormales({ modelo: GLM }).slice(1)];
+    const or = new OpenRouterPorModelo(reloj, { [GLM]: { trozos: trozosGlm, tardaAntesDe: { indice: 3, ms: 3_000 } } });
+    const { res, ec } = await pedir(appConReloj(or, reloj));
+    const texto = await res.text();
+    expect(texto).toBe(trozosNormales({ modelo: HAIKU }).join(''));
+    expect(texto).not.toContain(RAZON);
+    await ec.esperar();
+    expect(or.pedidos.map((p) => p.cuerpo.model)).toEqual([GLM, HAIKU]);
+    expect((await filasPorModelo())[GLM]).toMatchObject({ resultado: 'tiempo' });
+  });
+
+  it('un trozo solo de rol (vacío) no detiene el reloj: GLM manda el rol enseguida y el texto a los 3 s → gana Haiku', async () => {
+    const reloj = new RelojFalso();
+    const trozosGlm = [soloRol(GLM), ...trozosNormales({ modelo: GLM }).slice(1)];
+    const or = new OpenRouterPorModelo(reloj, { [GLM]: { trozos: trozosGlm, tardaAntesDe: { indice: 1, ms: 3_000 } } });
+    const { res } = await pedir(appConReloj(or, reloj));
+    expect(await res.text()).toBe(trozosNormales({ modelo: HAIKU }).join(''));
+    expect(or.pedidos.map((p) => p.cuerpo.model)).toEqual([GLM, HAIKU]);
+  });
+
+  it('tool_calls cuentan como contenido: GLM llama una herramienta a tiempo → gana GLM', async () => {
+    const reloj = new RelojFalso();
+    const herramienta = trozo({ ...base, model: GLM, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'ver_citas', arguments: '{}' } }] }, finish_reason: null }] });
+    const fin = trozo({ ...base, model: GLM, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }], usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.0001 } });
+    const trozosGlm = [soloRol(GLM), herramienta, fin, 'data: [DONE]\n\n'];
+    const or = new OpenRouterPorModelo(reloj, { [GLM]: { trozos: trozosGlm, tardaAntesDe: { indice: 1, ms: 1_000 } } });
+    const { res, ec } = await pedir(appConReloj(or, reloj));
+    expect(await res.text()).toBe(trozosGlm.join(''));
+    await ec.esperar();
+    expect(or.pedidos).toHaveLength(1);
+    expect(eventos('ia_pasarela')).toEqual([expect.objectContaining({ respaldo: false, primer_trozo_ms: 1_000, modelo: GLM })]);
+  });
+
+  it('GLM piensa rápido y contesta a tiempo → gana GLM, pero su razonamiento NO se manda a la voz (antes ni después del texto)', async () => {
+    const reloj = new RelojFalso();
+    const normales = trozosNormales({ modelo: GLM });
+    const trozosGlm = [normales[0]!, razonamiento(GLM, `${RAZON} a`), normales[1]!, razonamiento(GLM, `${RAZON} b`), ...normales.slice(2)];
+    const or = new OpenRouterPorModelo(reloj, { [GLM]: { trozos: trozosGlm, tardaAntesDe: { indice: 2, ms: 1_200 } } });
+    const { res, ec } = await pedir(appConReloj(or, reloj));
+    const texto = await res.text();
+    expect(texto).toBe(normales.join('')); // exactamente lo de siempre, sin las líneas de razonamiento
+    await ec.esperar();
+    expect(or.pedidos).toHaveLength(1);
+    expect((await filasPorModelo())[GLM]).toMatchObject({ resultado: 'ok', costo_usd: '0.00042000' });
+  });
+
+  it('FiltroRazonamiento: sin razonamiento la salida es idéntica aunque lleguen trozos partidos y CRLF', () => {
+    for (const fin of ['\n', '\r\n']) {
+      const todo = trozosNormales().join('').replace(/\n/g, fin);
+      const f = new FiltroRazonamiento();
+      let salida = '';
+      for (let i = 0; i < todo.length; i += 7) salida += f.procesar(todo.slice(i, i + 7));
+      salida += f.cerrar();
+      expect(salida).toBe(todo);
+    }
+  });
+
+  it('tipoDeTrozo: contenido, razonamiento u otro', () => {
+    const t = (delta: unknown) => tipoDeTrozo({ choices: [{ delta }] });
+    expect(t({ content: 'Hola' })).toBe('contenido');
+    expect(t({ tool_calls: [{ id: 'x' }] })).toBe('contenido');
+    expect(t({ content: '' })).toBe('otro');
+    expect(t({ content: '   ' })).toBe('otro');
+    expect(t({ role: 'assistant' })).toBe('otro');
+    expect(t({ reasoning: 'mmm' })).toBe('razonamiento');
+    expect(t({ content: '', reasoning_details: [{ type: 'reasoning.text' }] })).toBe('razonamiento');
+    expect(tipoDeTrozo({ usage: { cost: 1 } })).toBe('otro');
   });
 });

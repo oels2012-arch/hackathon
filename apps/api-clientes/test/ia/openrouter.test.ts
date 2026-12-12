@@ -7,12 +7,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { FalloApi, Interruptor, llamarIA } from '../../src/base';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
 import { limpiarCacheEscalera } from '../../src/base/ia-escalera';
-import { costoEstimadoCorte, FalloOpenRouter, reintentableIA } from '../../src/base/ia-gasto';
+import { FalloOpenRouter, reintentableIA } from '../../src/base/ia-gasto';
 import type { SqlNeon } from '../../src/base/puertos';
 import { IAOpenRouter, jsonDeTexto, leerRespuesta, reintentableOpenRouter, URL_OPENROUTER } from '../../src/base/openrouter';
 import { PUERTOS_POR_DEFECTO, iaSinConectar } from '../../src/base/puertos';
 import { GUERO } from '../apoyo';
-import { bitacora, OpenRouterSimulado, RelojFalso, respuestaOk, segundoPlanoEsperable } from './apoyo-ia';
+import { bitacora, OpenRouterSimulado, respuestaOk, segundoPlanoEsperable } from './apoyo-ia';
 
 const LLAVES = { lector: 'sk-or-prueba-lector', asistente: 'sk-or-prueba-asistente' };
 const EXTRACCION = { servicios: [{ nombre: 'Corte', precio_centavos: 15000, confianza: 0.97 }] };
@@ -102,9 +102,7 @@ describe('redactar (asistente)', () => {
     const { ia, sp } = puerto(or);
     expect(await ia.redactar({ tarea: 'alta_pregunta', prompt: 'hola' }, senal())).toBe('¡Listo!');
     expect(or.pedidos[0]!.llave).toBe('Bearer sk-or-prueba-asistente');
-    // El principal va solo (sin `models`): si tarda o falla, el puerto pide al respaldo (ver "respaldo del asistente").
-    expect(or.pedidos[0]!.cuerpo).toMatchObject({ model: 'z-ai/glm-5.3' });
-    expect(or.pedidos[0]!.cuerpo).not.toHaveProperty('models');
+    expect(or.pedidos[0]!.cuerpo).toMatchObject({ model: 'z-ai/glm-5.3', models: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'] });
     await sp.esperar();
     expect((await bitacora(b.pg))[0]).toMatchObject({ producto: 'asistente', tarea: 'alta_pregunta', escalon: 'medio' });
   });
@@ -333,128 +331,62 @@ describe('llaves (R3, R4)', () => {
   });
 });
 
-// ── Respaldo del asistente sin streaming: GLM principal (límite a la respuesta completa), Haiku respaldo ──────
+// ── Texto del asistente (sin streaming): GLM → Haiku solo por error, dentro del MISMO pedido (revisión 11 dic) ──
+// Cortar un pedido sin streaming no detiene el cobro de OpenRouter: aquí NO hay corte de 2.5 s (eso es solo de la voz).
 
-describe('respaldo del asistente (redactar): GLM y, si tarda más de 2.5 s o falla, Haiku una vez', () => {
-  const GLM = 'z-ai/glm-5.3';
-  const HAIKU = 'anthropic/claude-haiku-5.5';
-  type Plan = { tardaMs?: number; estado?: number; lanzar?: Error; costo?: number };
-
-  function porModelo(reloj: RelojFalso, planes: Record<string, Plan>) {
-    const pedidos: Record<string, unknown>[] = [];
-    const fetch = async (_u: string, init: RequestInit): Promise<Response> => {
-      const cuerpo = JSON.parse(String(init.body)) as Record<string, unknown>;
-      pedidos.push(cuerpo);
-      const p = planes[String(cuerpo.model)] ?? {};
-      if (p.tardaMs) {
-        reloj.avanzar(p.tardaMs, () => !!init.signal?.aborted);
-        if (init.signal?.aborted) throw new DOMException('abortado', 'AbortError');
-      }
-      if (p.lanzar) throw p.lanzar;
-      if (p.estado) return new Response('{"error":{}}', { status: p.estado });
-      return new Response(JSON.stringify(respuestaOk(`hola de ${String(cuerpo.model)}`, { modelo: String(cuerpo.model), costo: p.costo })), { status: 200 });
-    };
-    return { pedidos, fetch };
-  }
-  function puertoReloj(planes: Record<string, Plan>, extra: Partial<ConstructorParameters<typeof IAOpenRouter>[0]> = {}) {
-    const reloj = new RelojFalso();
-    const or = porModelo(reloj, planes);
-    const lineas: Record<string, unknown>[] = [];
-    const sp = segundoPlanoEsperable();
-    const ia = new IAOpenRouter({
-      llaves: LLAVES, sql: b.sql, negocioId: GUERO, fetch: or.fetch, segundoPlano: sp.correr,
-      cronometro: reloj.cronometro, programar: reloj.programar, log: (_n, evento, datos) => void lineas.push({ evento, ...datos }), ...extra,
-    });
-    return { ia, sp, or, reloj, lineas };
-  }
-  const filas = async () => Object.fromEntries((await bitacora(b.pg)).map((f) => [String(f.modelo_pedido), f]));
-  const estimado = (cuerpo: Record<string, unknown>) => costoEstimadoCorte(JSON.stringify(cuerpo).length).toFixed(8);
-
-  it('principal rápido → solo GLM, una fila con su costo; límite de 2500 ms', async () => {
-    const { ia, sp, or, reloj } = puertoReloj({ [GLM]: { tardaMs: 900 } });
-    expect(await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal())).toBe(`hola de ${GLM}`);
-    await sp.esperar();
-    expect(or.pedidos.map((p) => p.model)).toEqual([GLM]);
-    expect(reloj.programadas).toEqual([2_500]);
-    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ modelo_pedido: GLM, resultado: 'ok', costo_usd: '0.00016000' })]);
-  });
-
-  it('principal tarda 3 s → se corta a los 2.5 s y contesta Haiku; GLM con estimado, Haiku con su costo', async () => {
-    const { ia, sp, or, lineas } = puertoReloj({ [GLM]: { tardaMs: 3_000 }, [HAIKU]: { costo: 0.0002 } });
-    expect(await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal())).toBe(`hola de ${HAIKU}`);
-    await sp.esperar();
-    expect(or.pedidos.map((p) => p.model)).toEqual([GLM, HAIKU]);
-    const f = await filas();
-    expect(f[GLM]).toMatchObject({ resultado: 'tiempo', costo_usd: estimado(or.pedidos[0]!), latencia_ms: 2_500 });
-    expect(Number(f[GLM]!.costo_usd)).toBeGreaterThan(0);
-    expect(f[HAIKU]).toMatchObject({ resultado: 'ok', costo_usd: '0.00020000', modelo_respondio: HAIKU });
-    expect(lineas).toEqual([expect.objectContaining({ evento: 'ia_respaldo', motivo: 'lento', modelo_principal: GLM, espera_ms: 2_500 })]);
-  });
-
-  it.each([
-    ['503', { estado: 503 }],
-    ['400', { estado: 400 }],
-  ] as [string, Plan][])('principal da %s → Haiku; el error no cobra (costo 0)', async (_n, plan) => {
-    const { ia, sp, or } = puertoReloj({ [GLM]: plan });
-    expect(await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal())).toBe(`hola de ${HAIKU}`);
-    await sp.esperar();
-    expect(or.pedidos.map((p) => p.model)).toEqual([GLM, HAIKU]);
-    expect((await filas())[GLM]).toMatchObject({ resultado: 'error', costo_usd: '0.00000000' });
-  });
-
-  it('principal: conexión caída → Haiku; GLM con costo estimado', async () => {
-    const { ia, sp, or } = puertoReloj({ [GLM]: { lanzar: new TypeError('network') } });
-    expect(await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal())).toBe(`hola de ${HAIKU}`);
-    await sp.esperar();
-    expect((await filas())[GLM]).toMatchObject({ resultado: 'error', costo_usd: estimado(or.pedidos[0]!) });
-  });
-
-  it('principal 402 → sin respaldo (es dinero)', async () => {
-    const { ia, sp, or } = puertoReloj({ [GLM]: { estado: 402 } });
-    const e = await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal()).catch((x) => x);
-    expect(e).toBeInstanceOf(FalloOpenRouter);
-    await sp.esperar();
+describe('texto del asistente: sin corte por tiempo; el respaldo lo hace OpenRouter con `models` si hay error', () => {
+  it('un solo pedido con model = GLM y models = [GLM, Haiku]; si OpenRouter contestó con Haiku, se anota Haiku', async () => {
+    const or = new OpenRouterSimulado().programar({ json: respuestaOk('hola', { modelo: 'anthropic/claude-haiku-5.5', costo: 0.0002 }) });
+    const { ia, sp } = puerto(or);
+    expect(await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal())).toBe('hola');
     expect(or.pedidos).toHaveLength(1);
-    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ resultado: 'sin_saldo', costo_usd: '0.00000000' })]);
-  });
-
-  it('tope del día casi lleno: GLM tarda y su estimado ya no cabe → NO se pide a Haiku; filas `tiempo` + `tope`', async () => {
-    // $0.0001 al día: alcanza para empezar (gasto 0) pero no para el estimado del corte (1024 tokens de salida ≈ $0.0015).
-    await b.pg.exec(`update ia_tope set limite_usd_dia_negocio = 0.0001 where producto = 'asistente'`);
-    const { ia, sp, or } = puertoReloj({ [GLM]: { tardaMs: 3_000 } });
-    const e = await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal()).catch((x) => x);
-    expect((e as FalloApi).codigo).toBe('IA_NO_DISPONIBLE');
-    expect(String((e as FalloApi).cause)).toMatch(/tope_dia_negocio/);
+    expect(or.pedidos[0]!.cuerpo).toMatchObject({ model: 'z-ai/glm-5.3', models: ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5'] });
     await sp.esperar();
-    expect(or.pedidos.map((p) => p.model)).toEqual([GLM]);
-    const f = await filas();
-    expect(f[GLM]).toMatchObject({ resultado: 'tiempo', costo_usd: estimado(or.pedidos[0]!) });
-    expect(f[HAIKU]).toMatchObject({ resultado: 'tope', costo_usd: '0.00000000' });
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({
+      modelo_pedido: 'z-ai/glm-5.3', modelo_respondio: 'anthropic/claude-haiku-5.5', resultado: 'ok', costo_usd: '0.00020000',
+    })]);
   });
 
-  it('si se corta la señal de quien llama (su tiempo límite), NO hay respaldo: como siempre, `tiempo` con costo NULL', async () => {
-    const control = new AbortController();
+  it('una respuesta lenta (3 s) NO se corta ni se repite: un pedido, una fila', async () => {
+    const or = new OpenRouterSimulado();
     let pedidos = 0;
-    const { ia, sp } = puertoReloj({}, {
-      fetch: async () => {
-        pedidos++;
-        control.abort();
-        throw new DOMException('abortado', 'AbortError');
-      },
-    });
-    const e = await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, control.signal).catch((x) => x);
-    expect(e).toBeInstanceOf(FalloOpenRouter);
+    const lento = async (u: string, i: RequestInit) => {
+      pedidos++;
+      await new Promise((r) => setTimeout(r, 30)); // "lento" respecto a un corte de prueba; aquí no hay corte
+      expect(i.signal?.aborted).toBe(false);
+      return or.fetch(u, i);
+    };
+    const { ia, sp } = puerto(or, { fetch: lento });
+    await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal());
     await sp.esperar();
     expect(pedidos).toBe(1);
-    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ modelo_pedido: GLM, resultado: 'tiempo', costo_usd: null })]);
+    expect((await bitacora(b.pg)).map((f) => f.resultado)).toEqual(['ok']);
   });
 
-  it('el Lector no usa este límite (una foto tarda más de 2.5 s): un solo pedido con su escalera completa', async () => {
-    const { ia, sp, or, reloj } = puertoReloj({ 'qwen/qwen3.7-flash': { tardaMs: 9_000 } });
-    await ia.extraer({ tipo: 'imagen', contenido: '/9j/' }, senal()).catch(() => {});
+  it('se corta la señal de quien llama: `tiempo`, costo NULL, y el reintento de llamarIA NO vuelve a pedir (pudo cobrar)', async () => {
+    let pedidos = 0;
+    const colgado = (_u: string, init: RequestInit) => {
+      pedidos++;
+      return new Promise<Response>((_, mal) => init.signal?.addEventListener('abort', () => mal(new Error('abortado'))));
+    };
+    const { ia, sp } = puerto(new OpenRouterSimulado(), { fetch: colgado });
+    const e = await llamarIA((s) => ia.redactar({ tarea: 'asistente', prompt: 'hola' }, s), {
+      timeoutMs: 20, reintentos: 2, corte: new Interruptor(), dormir: async () => {},
+    }).catch((x) => x);
+    expect((e as FalloApi).codigo).toBe('IA_NO_DISPONIBLE');
+    expect(pedidos).toBe(1);
+    await sp.esperar();
+    const filas = (await bitacora(b.pg)).map((f) => [f.resultado, f.costo_usd]);
+    expect(filas.filter(([r]) => r === 'tiempo')).toEqual([['tiempo', null]]);
+    expect(filas.filter(([r]) => r !== 'tiempo').every(([r, c]) => r === 'sin_reintento' && c === '0.00000000')).toBe(true);
+  });
+
+  it('si GLM y Haiku fallan (5xx de OpenRouter, no cobra), cada intento es UN pedido (no GLM→Haiku→GLM→Haiku por nuestra cuenta)', async () => {
+    const or = new OpenRouterSimulado().programar({ estado: 502, texto: 'bad gateway' });
+    const { ia, sp } = puerto(or);
+    await ia.redactar({ tarea: 'asistente', prompt: 'hola' }, senal()).catch(() => {});
     await sp.esperar();
     expect(or.pedidos).toHaveLength(1);
-    expect(or.pedidos[0]!.models).toEqual(['qwen/qwen3.7-flash', 'anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5']);
-    expect(reloj.programadas).toEqual([]);
+    expect(await bitacora(b.pg)).toEqual([expect.objectContaining({ resultado: 'error', costo_usd: '0.00000000' })]);
   });
 });
