@@ -8,6 +8,7 @@
 import gsap from "gsap";
 import type { CarrilGL } from "./carril-gl";
 import type { Pantalla as Datos } from "./videos-escenas";
+import { DURACION } from "./videos-tiempo";
 
 interface Pantalla extends Datos { alt: string }
 export interface Carril {
@@ -18,7 +19,6 @@ export interface Carril {
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const QUIETO_2D = 0.8;
-const DURACION = 5.4;
 
 /** dibujos 2D (solo sin WebGL) */
 const dibujos2D = async (datos: Pantalla[]) => (await import("./pantallas")).crearDibujos(datos);

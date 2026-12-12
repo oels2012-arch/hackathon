@@ -13,6 +13,8 @@ export const ALTO = 900;
 /** densidad de los mapas de texto (px por unidad): 1600 u → 2560 px, de sobra para la pantalla 2x del diálogo */
 const DENS = 1.6;
 const LETRA = "'Geist Variable', 'Geist', sans-serif";
+/** letra de títulos de la marca (--letra-titulo): la pregunta grande y los números protagonistas */
+export const TITULO = "'Bricolage Grotesque Variable', 'Geist Variable', sans-serif";
 
 export type Rgb = [number, number, number];
 export const rgb = (hex: string): Rgb => {
@@ -177,10 +179,10 @@ export class Figura extends Pieza {
   }
 }
 
-function lienzoTexto(lineas: string[], tam: number, peso: number, anchoCelda?: number) {
+function lienzoTexto(lineas: string[], tam: number, peso: number, anchoCelda?: number, letra = LETRA) {
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d")!;
-  const fuente = `${peso} ${tam * DENS}px ${LETRA}`;
+  const fuente = `${peso} ${tam * DENS}px ${letra}`;
   ctx.font = fuente;
   const w = anchoCelda ? anchoCelda * DENS : Math.max(...lineas.map((l) => ctx.measureText(l).width));
   const alto = tam * 1.3 * DENS;
@@ -227,16 +229,16 @@ export class Etiqueta extends Pieza {
   alto: number;
   private cortes: number[];
   private texto: string;
-  constructor(padre: THREE.Object3D, texto: string, o: { x: number; y: number; tam: number; peso?: number; color: Rgb; alinea?: "izq" | "centro" | "der" }) {
+  constructor(padre: THREE.Object3D, texto: string, o: { x: number; y: number; tam: number; peso?: number; color: Rgb; alinea?: "izq" | "centro" | "der"; letra?: string }) {
     const peso = o.peso ?? 680;
-    const { tex, w, h } = lienzoTexto([texto], o.tam, peso);
+    const { tex, w, h } = lienzoTexto([texto], o.tam, peso, undefined, o.letra);
     super(materialTexto(tex, o.color));
     this.texto = texto;
     this.ancho = w;
     this.alto = h;
     // dónde termina cada letra (para "escribirse sola" letra por letra)
     const ctx = document.createElement("canvas").getContext("2d")!;
-    ctx.font = `${peso} ${o.tam * DENS}px ${LETRA}`;
+    ctx.font = `${peso} ${o.tam * DENS}px ${o.letra ?? LETRA}`;
     this.cortes = [...texto].map((_, i) => (4 + ctx.measureText([...texto].slice(0, i + 1).join("")).width) / (w * DENS));
     this.mesh.scale.set(w, h, 1);
     // el plano va anclado a su orilla izquierda dentro de un grupo, así el corte y la escala salen del lugar correcto
@@ -259,11 +261,11 @@ export class Rodillo {
   grupo = new THREE.Group();
   private cols: { pieza: Pieza; final: number; vueltas: number }[] = [];
   ancho = 0;
-  constructor(padre: THREE.Object3D, texto: string, o: { x: number; y: number; tam: number; peso: number; color: Rgb }) {
+  constructor(padre: THREE.Object3D, texto: string, o: { x: number; y: number; tam: number; peso: number; color: Rgb; letra?: string }) {
     const ctx = document.createElement("canvas").getContext("2d")!;
-    ctx.font = `${o.peso} ${o.tam * DENS}px ${LETRA}`;
+    ctx.font = `${o.peso} ${o.tam * DENS}px ${o.letra ?? LETRA}`;
     const celda = Math.max(...[..."0123456789"].map((d) => ctx.measureText(d).width)) / DENS + 2;
-    const tira = lienzoTexto([..."0123456789"], o.tam, o.peso, celda);
+    const tira = lienzoTexto([..."0123456789"], o.tam, o.peso, celda, o.letra);
     tira.tex.wrapT = THREE.RepeatWrapping;
     const altoCelda = tira.h / 10;
     let x = o.x;
@@ -280,7 +282,7 @@ export class Rodillo {
         x += tira.w * 0.92;
         i++;
       } else {
-        const e = new Etiqueta(this.grupo, ch, { x, y: o.y, tam: o.tam, peso: o.peso, color: o.color });
+        const e = new Etiqueta(this.grupo, ch, { x, y: o.y, tam: o.tam, peso: o.peso, color: o.color, letra: o.letra });
         x += e.ancho - 6;
       }
     }
@@ -315,16 +317,23 @@ export function aplicarCapas(raiz: THREE.Object3D, o = 1) {
 
 export interface Video {
   escena: THREE.Scene;
-  camara: THREE.OrthographicCamera;
+  camara: THREE.Camera;
   /** pone la escena en el momento t ∈ [0,1) de su bucle */
   poner(t: number): void;
 }
 
+/** distancia de la cámara al plano z = 0 (más corta = más perspectiva en las tarjetas que giran) */
+const DIST = 2000;
 export function nuevaEscena() {
   const escena = new THREE.Scene();
   escena.matrixWorldAutoUpdate = true;
+  // v10 (motion graphics): cámara con perspectiva encuadrada para que el plano z = 0 mida exactamente 1600×900
+  // (lo plano se ve igual que antes, 1:1), pero las tarjetas que giran o vuelan hacia la cámara tienen profundidad real.
   // y hacia abajo en el diseño → las piezas viven en y negativa
-  const camara = new THREE.OrthographicCamera(0, ANCHO, 0, -ALTO, -10, 10);
+  const camara = new THREE.PerspectiveCamera((2 * Math.atan(ALTO / 2 / DIST) * 180) / Math.PI, ANCHO / ALTO, 10, 10000);
+  camara.position.set(ANCHO / 2, -ALTO / 2, DIST);
+  camara.lookAt(ANCHO / 2, -ALTO / 2, 0);
+  camara.updateMatrixWorld();
   return { escena, camara };
 }
 
