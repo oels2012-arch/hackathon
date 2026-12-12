@@ -2,7 +2,8 @@
 // Justo después de la portada: la frase y el carrusel de negocios que corre solo.
 // v6 (Eddy, ref. Genie Studio): íconos de línea METIDOS entre las palabras ("Manejar tus [agenda] citas nunca había [voz]
 // sido tan [palomita] fácil."). Con el scroll, cada letra se "crea" (sube desde abajo de su línea, crece y se endereza) y
-// cada ícono se dibuja trazo por trazo; al seguir bajando, todo sale hacia arriba palabra por palabra, en un tramo largo y suave (v7; lib/movimiento.ts → frase()).
+// cada ícono se dibuja trazo por trazo. v8 (Eddy: "sale muy rápido"): la frase se queda fija al centro un tramo para leerse
+// completa y luego sale hacia arriba palabra por palabra, repartida en más de una pantalla de scroll (lib/movimiento.ts → frase()).
 // Lectores de pantalla: leen la frase completa (sr-only); lo visual va aria-hidden. Sin JS / reduced motion: la frase quieta.
 import Cinta from "./Cinta.astro";
 import Icono from "./Icono.astro";
@@ -32,6 +33,7 @@ import { cintaGiros } from "../contenido";
   .frase {
     text-align: center;
     justify-self: center;
+    margin-inline: auto; /* v8: también centrada dentro del espaciador del pin */
     max-width: 17ch;
     padding-inline: var(--orilla);
     font-size: clamp(2.3rem, 6.8vw, 5.8rem);
@@ -40,7 +42,7 @@ import { cintaGiros } from "../contenido";
     word-spacing: var(--espacio-palabra);
     line-height: 1.08;
   }
-  .frase__vista { display: inline; }
+  .frase__vista { display: inline-block; transform-origin: 50% 50%; } /* v8: inline-block para poder crecer al leerse */
   /* cada palabra no se parte; sus letras se arman dentro de una máscara (nunca se ven debajo de su línea) */
   .frase__palabra {
     display: inline-block;

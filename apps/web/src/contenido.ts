@@ -119,10 +119,11 @@ export const plan = {
   linea: "Recargas de créditos cuando las necesites.",
 };
 
-export const preguntas = [
-  { p: "¿Mis clientes tienen que descargar algo?", r: "No, entran con una liga." },
-  { p: "¿Necesito tarjeta para empezar?", r: "No, el plan gratis es gratis." },
-  { p: "¿Qué pasa si se me acaban los créditos?", r: "Lo básico sigue funcionando; la voz espera tu recarga." },
-  { p: "¿Mis datos están seguros?", r: "Cada negocio ve solo lo suyo." },
-  { p: "¿Puedo cancelar?", r: "Cuando quieras." },
+// v8: cada pregunta lleva su ícono de línea (de iconos.ts) y su color del logo; los textos no cambian.
+export const preguntas: { p: string; r: string; ico: string; color: ColorIcono }[] = [
+  { p: "¿Mis clientes tienen que descargar algo?", r: "No, entran con una liga.", ico: "phone", color: "azul" },
+  { p: "¿Necesito tarjeta para empezar?", r: "No, el plan gratis es gratis.", ico: "credit-card", color: "verde" },
+  { p: "¿Qué pasa si se me acaban los créditos?", r: "Lo básico sigue funcionando; la voz espera tu recarga.", ico: "audio-lines", color: "rosa" },
+  { p: "¿Mis datos están seguros?", r: "Cada negocio ve solo lo suyo.", ico: "user-check", color: "uva" },
+  { p: "¿Puedo cancelar?", r: "Cuando quieras.", ico: "heart", color: "miel" },
 ];
