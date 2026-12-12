@@ -2,7 +2,8 @@
  * Cajón `plan/` — T-032, paywall con Stripe (MODO PRUEBA).
  * - `plan` (con sesión del dueño; pasa por CORS + candado CSRF de index.ts):
  *     GET  /plan              → ¿qué plan tengo?
- *     POST /plan/pago         → { compra } → client_secret de Embedded Checkout (el precio lo pone el servidor)
+ *     POST /plan/pago         → { compra: prueba_pro | pro | negocio } → client_secret de Embedded Checkout (precio del servidor;
+ *                               prueba_pro = 14 días con tarjeta, una por negocio → 409 si ya la usó)
  *     GET  /plan/pago/:sesion → confirma con Stripe y activa (por si el webhook tarda)
  *     POST /plan/creditos-extra → { clave } → +100 créditos; $119 se SUMA a la siguiente factura (no cobro aparte)
  * - GET /demo/gasto (sin sesión, solo DEMO="1"): tope de gasto de la demo Pro (demo-gasto.ts, T-037).
@@ -29,7 +30,7 @@ export interface DepsPlan {
 }
 
 // Con base (DATABASE_URL en el Worker, o inyectada en local): la tabla de 0801 (T-033). Sin base: memoria.
-const memoriaCompartida = almacenMemoria();
+export const memoriaCompartida = almacenMemoria();
 const almacenPorDefecto = (c: Context<Entorno>): AlmacenPlan => (c.get('sql') || c.env.DATABASE_URL ? almacenNeon(c) : memoriaCompartida);
 
 /** Error permanente de datos de la base (PL422): reintentar no lo arregla. */
@@ -54,6 +55,10 @@ export function crearPlan(deps: DepsPlan = {}) {
     const { compra } = await validarCuerpo(c, PagoEntradaEsquema);
     // Ya paga: una segunda suscripción cobraría Pro dos veces. Cambiar de plan (actualizar la suscripción) aún no existe.
     if (await almacen(c).datosCobro(c.get('negocioId'))) throw new FalloApi('CONFLICTO', { mensaje: 'Ya tienes un plan de paga.' });
+    // Una prueba por negocio: aquí para no abrir un Checkout inútil; la base lo vuelve a revisar al activar (0803).
+    if (compra === 'prueba_pro' && !(await almacen(c).leer(c.get('negocioId'))).pruebaDisponible) {
+      throw new FalloApi('CONFLICTO', { mensaje: 'Ya usaste tu prueba de 14 días.' });
+    }
     const s = await pasarela(c).crearSesion({ negocioId: c.get('negocioId'), compra });
     registrarEn(c, 'info', 'plan.pago_creado', { sesion: s.id, compra });
     return c.json({ sesion_id: s.id, client_secret: s.client_secret }, 201);
@@ -64,7 +69,7 @@ export function crearPlan(deps: DepsPlan = {}) {
     const s = await pasarela(c).leerSesion(c.req.param('sesion'));
     // Solo el negocio que pagó puede confirmar su pago.
     if (s.client_reference_id !== negocioId) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
-    const r = await activarSiPagado(almacen(c), s, null);
+    const r = await activarSiPagado(almacen(c), pasarela(c), s, null);
     if (!r.activado) registrarEn(c, 'aviso', 'plan.no_activado', { sesion: s.id, motivo: r.motivo });
     return c.json({ confirmado: r.activado, ...(await almacen(c).leer(negocioId)) });
   });
@@ -73,7 +78,11 @@ export function crearPlan(deps: DepsPlan = {}) {
     const negocioId = c.get('negocioId');
     const { clave } = await validarCuerpo(c, ExtraEntradaEsquema);
     const cobro = await almacen(c).datosCobro(negocioId);
-    if (!cobro) throw new FalloApi('PROHIBIDO', { mensaje: 'Los créditos extra son para Pro.' });
+    if (!cobro) throw new FalloApi('PROHIBIDO', { mensaje: 'Los créditos extra son para Pro y Negocio.' });
+    // En la prueba no: el tope de gasto de la prueba ($40) no se puede brincar comprando paquetes.
+    if ((await almacen(c).leer(negocioId)).estado === 'prueba') {
+      throw new FalloApi('PROHIBIDO', { mensaje: 'Los créditos extra se pueden comprar cuando termine tu prueba.' });
+    }
     const llave = `extra:${negocioId}:${clave}`;
     // Primero Stripe (con llave de idempotencia: un reintento no cobra doble), luego el tope.
     await pasarela(c).sumarASiguienteFactura({ ...cobro, centavos: PAQUETE_EXTRA.centavos, descripcion: PAQUETE_EXTRA.nombre, clave: llave });
@@ -107,8 +116,8 @@ export function crearPlan(deps: DepsPlan = {}) {
       switch (evento.type) {
         case 'checkout.session.completed':
         case 'checkout.session.async_payment_succeeded': {
-          const r = await activarSiPagado(almacen(c), evento.data.object as unknown as SesionStripe, evento.id);
-          registrarEn(c, 'info', 'stripe.checkout', { evento: evento.id, ...(r.activado ? { repetido: r.repetido } : { motivo: r.motivo }) });
+          const r = await activarSiPagado(almacen(c), pasarela(c), evento.data.object as unknown as SesionStripe, evento.id);
+          registrarEn(c, 'info', 'stripe.checkout', { evento: evento.id, ...(r.activado ? { repetido: r.repetido, prueba: r.prueba } : { motivo: r.motivo }) });
           break;
         }
         case 'customer.subscription.deleted': {
@@ -120,10 +129,12 @@ export function crearPlan(deps: DepsPlan = {}) {
           break;
         }
         case 'invoice.paid': {
-          // Nuevo mes de la suscripción: créditos y mensajes vuelven a cero. (La primera factura no reinicia nada.)
-          const f = evento.data.object as { billing_reason?: string; subscription?: string; parent?: { subscription_details?: { subscription?: string } } };
+          // Nuevo mes PAGADO de la suscripción: créditos y mensajes vuelven a cero, y si venía de la prueba pasa a
+          // 'activa' (al terminar la prueba Stripe abre un ciclo nuevo y cobra: billing_reason = subscription_cycle).
+          // La primera factura (subscription_create, $0 en la prueba) no reinicia nada; un ciclo de $0 tampoco.
+          const f = evento.data.object as { billing_reason?: string; amount_paid?: number; subscription?: string; parent?: { subscription_details?: { subscription?: string } } };
           const suscripcion = f.subscription ?? f.parent?.subscription_details?.subscription;
-          if (f.billing_reason === 'subscription_cycle' && suscripcion) {
+          if (f.billing_reason === 'subscription_cycle' && (f.amount_paid ?? 0) > 0 && suscripcion) {
             const r = await almacen(c).reiniciarMes({ eventoId: evento.id, suscripcion });
             registrarEn(c, 'info', 'stripe.mes_nuevo', { evento: evento.id, resultado: r });
           }

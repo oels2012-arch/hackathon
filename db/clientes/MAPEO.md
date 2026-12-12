@@ -50,12 +50,12 @@ La migración se detiene con un mensaje claro si falta.
 
 | Tabla / función | Quién puede | Notas |
 |---|---|---|
-| `plan_negocio` | `app_clientes`: solo `SELECT` de su negocio (RLS) | `plan` ∈ gratis/pro/pro_recepcionista, ids de Stripe, créditos del mes. Nadie de la app lo escribe directo. |
+| `plan_negocio` | `app_clientes`: solo `SELECT` de su negocio (RLS) | `plan` ∈ gratis/pro/negocio (desde 0803; antes pro_recepcionista), ids de Stripe, créditos del mes. Nadie de la app lo escribe directo. |
 | `stripe_procesado` | nadie (solo el dueño) | Claves `evento:`, `sesion:`, `paquete:`, `baja:` ya usadas (idempotencia y orden). |
 | `stripe_activar_plan(evento, sesion, negocio, plan, cliente, suscripcion)` | **solo `app_stripe`** | `activado` / `repetido` (misma sesión de pago) / `cancelada` (esa suscripción ya se dio de baja: un aviso tardío no la revive). Datos raros `PL422`, negocio inexistente `PL404`. |
 | `stripe_bajar_plan(evento, suscripcion)` | **solo `app_stripe`** | Solo la suscripción VIGENTE del negocio; una vieja = `sin_cambio`. Anota `baja:`. |
 | `stripe_reiniciar_mes(evento, suscripcion)` | **solo `app_stripe`** | Mes nuevo de la suscripción vigente: créditos y mensajes a cero. |
-| `plan_gastar_creditos(negocio, n)` | `app_clientes` | El uuid debe ser el de `app.negocio_id`; si no, o sin sesión, `PL403`. Tope 180 + extra. |
+| `plan_gastar_creditos(negocio, n)` | `app_clientes` | El uuid debe ser el de `app.negocio_id`; si no, o sin sesión, `PL403`. Tope por plan (0803): Pro 180 / Negocio 350 + extra; prueba 180 sin extra. |
 | `plan_agregar_paquete(negocio, clave, creditos)` | `app_clientes` | Igual amarrada a la sesión (`PL403`); sin plan de paga `PL403`; 1–100 créditos; idempotente por clave. |
 | `conexion` | `app_clientes`: `SELECT`, `INSERT`, `UPDATE (estado, cuenta_id, desde, actualizado)` | Sin `DELETE` (el código de `src/conexiones/` no borra). Política `solo_su_negocio` (en la propuesta se llamaba `conexion_del_negocio`). Sin tokens. |
 | `historial` | `app_clientes`: `SELECT`, `INSERT (negocio_id, quien, canal, entidad, entidad_id, accion, antes, despues)` | `negocio_id` por defecto = sesión; `creado` lo pone la base. Sin `UPDATE` ni `DELETE`. `antes`/`despues` ≤ 8 KB. |
@@ -68,3 +68,18 @@ con `porNegocio`; nunca aplicar el JSON a ciegas.
 **Webhook de Stripe (`src/plan/`):** usa la cadena `DATABASE_URL_STRIPE` (rol `app_stripe`, guardada en
 `~/.deskathon-secretos/clientes-stripe-dev.env`). Sin ella responde 500 y Stripe reintenta. El plan sale del cobro
 (moneda + total de una lista cerrada), el negocio de `client_reference_id`; `PL422` → 200 con registro, lo demás → error.
+
+## 0803 · Planes finales (T-037) y voz gratis
+
+Fuente: `PRODUCT.md` "Cómo gana dinero". Los topes viven en la base y se reflejan en `src/plan/precios.ts` y `src/voz/`.
+
+| Tabla / función | Quién puede | Notas |
+|---|---|---|
+| `plan_negocio.plan` | — | gratis / pro / negocio. Las filas `pro_recepcionista` (o `recepcionista`) pasan a `negocio`. |
+| `plan_negocio.estado` · `prueba_hasta` · `prueba_usada_en` | `app_clientes`: solo `SELECT` | `activa` o `prueba` (solo Pro). `prueba_usada_en` no se borra al cancelar: **una prueba por negocio**. |
+| `stripe_activar_prueba(evento, sesion, negocio, cliente, suscripcion, hasta)` | **solo `app_stripe`** | La API la llama tras leer la suscripción **desde Stripe** (`trialing`, precio de Pro, ≤ 14 días). `activado` / `repetido` / `cancelada` / `prueba_usada` / `ya_paga`. Candado de fila del negocio. |
+| `stripe_activar_plan` / `stripe_bajar_plan` / `stripe_reiniciar_mes` | **solo `app_stripe`** | Mismas firmas. Activar: pro/negocio → `activa`. Bajar (también en la prueba) → Gratis. Reiniciar (ciclo pagado) → `activa`. |
+| `plan_gastar_creditos` / `plan_agregar_paquete` | `app_clientes` | Tope Pro 180, Negocio 350 (+ extra). Prueba: `LEAST(400, 180)` sin extra; paquete en la prueba → `PL403`. |
+| `voz_consumo (negocio_id, dia, segundos)` | `app_clientes`: `SELECT` de su negocio (RLS) | Segundos de Whisper por día de México. Nadie de la app escribe. |
+| `voz_consumo_global (dia, segundos)` | nadie (solo el dueño) | Total del día entre todos. |
+| `voz_reservar(negocio, segundos)` | `app_clientes` | Amarrada a la sesión (`PL403`), 1–120 s (`PL422`). Gratis 180 s/día por negocio; de paga sin tope por negocio; global 12,840 s/día. Candado: fila global y luego la del negocio (`FOR UPDATE`), sin carrera. Devuelve `permitido, motivo (ok/tope_negocio/tope_global), segundos_hoy, tope_hoy`. |

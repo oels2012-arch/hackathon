@@ -2,7 +2,10 @@
  * Worker deskathon-panel: sirve la pantalla (assets) y una sola ruta propia:
  *   POST /oir  — audio (WAV 16 kHz) → Whisper en Workers AI → { texto, ms }.
  * Es lo único de la voz gratis que cuesta (centavos por minuto). Sin secretos: usa el binding AI.
- * Candados: solo POST, solo desde el panel (o localhost), máximo ~1 MB (≈ 30 s de voz).
+ * Candados: solo POST, solo desde el panel (o localhost), solo WAV, máximo ~1 MB (≈ 30 s de voz), y
+ * T-037: ANTES de Whisper pide permiso a la API (POST /voz/consumo por el binding API, con la cookie del dueño y los
+ * segundos del audio). La API cuenta por negocio y por día (Gratis: 3 min) y un total global del día. Si dice que no
+ * → 429 "Llegaste al límite de voz de hoy"; sin sesión → 401; si la API no responde → 503. Nunca llama a Whisper sin sí.
  */
 
 interface Ai { run(modelo: string, entrada: Record<string, unknown>): Promise<{ text?: string } & Record<string, unknown>> }
@@ -23,6 +26,45 @@ export function rutaApi(pathname: string): string | null {
 const MODELO = '@cf/openai/whisper-large-v3-turbo';
 const MAX_BYTES = 1_100_000;
 const CONTEXTO = 'Dueño de un negocio en México hablando con su asistente sobre citas, clientes, ventas y su equipo.';
+
+/** Bytes por segundo del WAV que manda el panel (16 kHz, mono, 16 bits). */
+const BYTES_POR_SEGUNDO = 32_000;
+
+/**
+ * Segundos de un WAV (RIFF/WAVE). null si no es WAV. Se usa el MENOR entre el byteRate del encabezado y 32,000:
+ * un encabezado que diga "más rápido" no logra que el audio cuente menos segundos (cuenta de más, nunca de menos).
+ */
+export function segundosWav(audio: Uint8Array): number | null {
+  if (audio.length < 44) return null;
+  const txt = (i: number) => String.fromCharCode(audio[i]!, audio[i + 1]!, audio[i + 2]!, audio[i + 3]!);
+  if (txt(0) !== 'RIFF' || txt(8) !== 'WAVE') return null;
+  const byteRate = new DataView(audio.buffer, audio.byteOffset, audio.byteLength).getUint32(28, true);
+  const porSegundo = Math.min(byteRate > 0 ? byteRate : BYTES_POR_SEGUNDO, BYTES_POR_SEGUNDO);
+  return Math.max(1, Math.ceil((audio.length - 44) / porSegundo));
+}
+
+export type Permiso = { ok: true } | { ok: false; status: 401 | 429 | 503; error: string; motivo?: string };
+
+/** Pide permiso a la API para gastar los segundos de Whisper. Falla CERRADO: cualquier cosa rara = no. */
+export async function pedirPermisoVoz(req: Request, env: Env, segundos: number): Promise<Permiso> {
+  const caida: Permiso = { ok: false, status: 503, error: 'No se pudo revisar tu límite de voz. Intenta en un momento.' };
+  const headers = new Headers({ 'content-type': 'application/json', origin: req.headers.get('origin') ?? new URL(req.url).origin });
+  const cookie = req.headers.get('cookie');
+  if (cookie) headers.set('cookie', cookie);
+  try {
+    const r = await env.API.fetch(new Request(new URL('/voz/consumo', req.url).toString(), {
+      method: 'POST', headers, body: JSON.stringify({ segundos }), redirect: 'manual',
+    }));
+    if (r.status === 401) return { ok: false, status: 401, error: 'Inicia sesión para usar la voz.' };
+    if (!r.ok) return caida;
+    const d = (await r.json()) as { permitido?: unknown; motivo?: unknown };
+    if (d.permitido === true) return { ok: true };
+    if (d.permitido === false) return { ok: false, status: 429, error: 'Llegaste al límite de voz de hoy', motivo: typeof d.motivo === 'string' ? d.motivo : undefined };
+    return caida;
+  } catch {
+    return caida;
+  }
+}
 
 function origenPermitido(req: Request): boolean {
   const origen = req.headers.get('origin');
@@ -53,7 +95,7 @@ function base64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-async function oir(req: Request, env: Env): Promise<Response> {
+export async function oir(req: Request, env: Env): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== 'POST') return json(req, { error: 'Solo POST' }, 405);
   if (!origenPermitido(req)) return json(req, { error: 'Origen no permitido' }, 403);
@@ -62,6 +104,11 @@ async function oir(req: Request, env: Env): Promise<Response> {
   const audio = new Uint8Array(await req.arrayBuffer());
   if (!audio.length) return json(req, { error: 'Sin audio' }, 400);
   if (audio.length > MAX_BYTES) return json(req, { error: 'Audio muy largo' }, 413);
+  const segundos = segundosWav(audio);
+  if (segundos === null) return json(req, { error: 'El audio debe ser WAV' }, 415);
+
+  const permiso = await pedirPermisoVoz(req, env, segundos);
+  if (!permiso.ok) return json(req, { error: permiso.error, ...(permiso.motivo ? { motivo: permiso.motivo } : {}) }, permiso.status);
 
   let pista = '';
   try { pista = decodeURIComponent(req.headers.get('x-pista') ?? '').slice(0, 400); } catch { /* pista rota: se ignora */ }

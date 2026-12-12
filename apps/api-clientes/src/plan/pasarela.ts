@@ -3,7 +3,7 @@
  * Embedded Checkout (`ui_mode=embedded_page`) con `redirect_on_completion=never`: el pago termina dentro de nuestra pantalla.
  */
 import { FalloApi } from '../base';
-import { LINEAS, MONEDA, type Compra } from './precios';
+import { DIAS_PRUEBA, LINEAS, MONEDA, PLAN_DE_COMPRA, type Compra } from './precios';
 // Precios con IVA INCLUIDO (`tax_behavior=inclusive`): el monto que ve el dueño es el que paga.
 
 /** Lo que usamos de una Checkout Session de Stripe. */
@@ -23,9 +23,23 @@ export interface SesionStripe {
   client_secret?: string | null;
 }
 
+/** Lo que usamos de una Subscription de Stripe (para reconocer una prueba legítima). */
+export interface SuscripcionStripe {
+  id: string;
+  status: string;
+  livemode: boolean;
+  customer: string | null;
+  metadata: Record<string, string> | null;
+  trial_start: number | null;
+  trial_end: number | null;
+  items: { data: { quantity?: number | null; price: { unit_amount: number | null; currency: string; recurring: { interval: string; interval_count?: number } | null } }[] };
+}
+
 export interface Pasarela {
   crearSesion(p: { negocioId: string; compra: Compra }): Promise<{ id: string; client_secret: string }>;
   leerSesion(id: string): Promise<SesionStripe>;
+  /** Lee la suscripción DESDE Stripe (con nuestra llave): es la fuente para reconocer una prueba de 14 días. */
+  leerSuscripcion(id: string): Promise<SuscripcionStripe>;
   /** Suma un cargo a la SIGUIENTE factura de la suscripción (no cobra aparte). `clave` evita cargos dobles. */
   sumarASiguienteFactura(p: { cliente: string; suscripcion: string; centavos: number; descripcion: string; clave: string }): Promise<{ id: string }>;
 }
@@ -57,8 +71,15 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
         'metadata[compra]': compra,
         'subscription_data[metadata][negocio_id]': negocioId,
         'subscription_data[metadata][compra]': compra,
+        // Tarjeta SIEMPRE, también en la prueba ($0 hoy): al día 15 se cobra solo. Es el valor por defecto, se fija igual.
+        payment_method_collection: 'always',
       });
-      LINEAS[compra].forEach((l, i) => {
+      if (compra === 'prueba_pro') {
+        p.set('subscription_data[trial_period_days]', String(DIAS_PRUEBA));
+        // Respaldo: si por algo no hubiera tarjeta al terminar la prueba, la suscripción se cancela (no sigue gratis).
+        p.set('subscription_data[trial_settings][end_behavior][missing_payment_method]', 'cancel');
+      }
+      LINEAS[PLAN_DE_COMPRA[compra]].forEach((l, i) => {
         p.set(`line_items[${i}][quantity]`, '1');
         p.set(`line_items[${i}][price_data][currency]`, MONEDA);
         p.set(`line_items[${i}][price_data][unit_amount]`, String(l.centavos));
@@ -72,6 +93,10 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
     async leerSesion(id) {
       if (!/^cs_[A-Za-z0-9_]+$/.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Ese pago no existe.' });
       return (await pedir(`/checkout/sessions/${id}`)) as unknown as SesionStripe;
+    },
+    async leerSuscripcion(id) {
+      if (!/^sub_[A-Za-z0-9_]+$/.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Esa suscripción no existe.' });
+      return (await pedir(`/subscriptions/${id}`)) as unknown as SuscripcionStripe;
     },
     async sumarASiguienteFactura({ cliente, suscripcion, centavos, descripcion, clave }) {
       const p = new URLSearchParams({

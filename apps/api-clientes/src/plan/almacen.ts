@@ -1,65 +1,95 @@
 /**
  * Dónde vive el plan de cada negocio (y sus créditos de IA). Puerto + dos implementaciones:
- * - `almacenMemoria`: HOY (y en pruebas). Ojo: en el Worker se borra cuando Cloudflare recicla la instancia.
- * - `almacenNeon`: la base (migración 0801, T-033). plan/index.ts lo usa solo cuando hay base (DATABASE_URL o inyectada).
+ * - `almacenMemoria`: sin base (local y pruebas). Ojo: en el Worker se borra cuando Cloudflare recicla la instancia.
+ * - `almacenNeon`: la base (0801 + 0803 planes finales). plan/index.ts lo usa solo cuando hay base.
  *   Leer, gastar y paquete: como app_clientes con la sesión del dueño (porNegocio; las funciones se amarran a ella).
- *   Activar, bajar y reiniciar: SOLO con el rol app_stripe (DATABASE_URL_STRIPE). Sin esa cadena → 500 (Stripe reintenta).
- * Idempotencia: una sesión de pago, un aviso de Stripe o un paquete extra solo cuentan UNA vez.
- * Tope de gasto: los créditos de IA no pasan del tope (incluidos + extra). Al llegar, lo de IA se pausa; lo gratis sigue.
+ *   Activar, activar prueba, bajar y reiniciar: SOLO con el rol app_stripe (DATABASE_URL_STRIPE). Sin esa cadena → 500.
+ * Idempotencia: una sesión de pago, un aviso de Stripe o un paquete extra solo cuentan UNA vez. Una prueba por negocio.
+ * Tope de gasto: los créditos de IA no pasan del tope (del plan + extra; en la prueba, creditosEnPrueba y sin extra).
  */
 import type { Context } from 'hono';
 import { FalloApi, porNegocio, type ConstruirConsultas, type Entorno, type SqlTx } from '../base';
 import { clienteSql } from '../base/db';
-import { CREDITOS_INCLUIDOS, MENSAJES_INCLUIDOS, type Plan } from './precios';
+import { CREDITOS_POR_PLAN, MENSAJES_POR_PLAN, creditosEnPrueba, type Plan, type PlanPaga } from './precios';
 
+export type EstadoCobro = 'activa' | 'prueba';
 export interface Creditos { incluidos: number; extra: number; usados: number; restantes: number; pausado: boolean }
 export interface EstadoPlan {
   plan: Plan;
+  /** 'prueba' = 14 días de Pro sin cobrar aún; 'activa' = ya paga. null en Gratis. */
+  estado: EstadoCobro | null;
   desde: string | null;
+  /** Fin de la prueba (ISO). null si no está en prueba. */
+  pruebaHasta: string | null;
+  /** ¿Puede empezar su prueba de 14 días? (una por negocio, y solo desde Gratis). */
+  pruebaDisponible: boolean;
   /** Créditos de IA del mes (null en Gratis). */
   creditos: Creditos | null;
-  /** Mensajes de la Recepcionista del mes (null si no la tiene). */
+  /** Mensajes del chatbot WhatsApp/Instagram del mes (solo Negocio; null si no lo tiene). */
   mensajes: { incluidos: number; usados: number } | null;
 }
 
 export interface Activacion {
   negocioId: string;
-  plan: Exclude<Plan, 'gratis'>;
+  plan: PlanPaga;
   sesionPago: string;
   eventoId: string | null;
   cliente: string | null;
   suscripcion: string | null;
 }
 
+export interface ActivacionPrueba {
+  negocioId: string;
+  sesionPago: string;
+  eventoId: string | null;
+  cliente: string;
+  suscripcion: string;
+  hasta: Date;
+}
+
 export interface AlmacenPlan {
   leer(negocioId: string): Promise<EstadoPlan>;
   /** 'cancelada' = esa suscripción ya se dio de baja (un aviso tardío no revive el plan). */
   activar(a: Activacion): Promise<'activado' | 'repetido' | 'cancelada'>;
+  /** Prueba de Pro (estado 'prueba'). 'prueba_usada' = ese negocio ya tuvo su prueba (una por negocio). */
+  activarPrueba(a: ActivacionPrueba): Promise<'activado' | 'repetido' | 'cancelada' | 'prueba_usada' | 'ya_paga'>;
   bajarAGratis(p: { eventoId: string; suscripcion: string }): Promise<'bajado' | 'repetido' | 'sin_cambio'>;
   /** Cliente y suscripción de Stripe (para sumar a la factura). null si no paga. */
   datosCobro(negocioId: string): Promise<{ cliente: string; suscripcion: string } | null>;
   /** Gasta créditos de IA. false = no alcanza (tope) o es Gratis: lo de IA queda en pausa. */
   gastarCreditos(negocioId: string, n: number): Promise<boolean>;
-  /** Suma un paquete extra al tope. `clave` única por compra (no se suma dos veces). */
+  /** Suma un paquete extra al tope. `clave` única por compra (no se suma dos veces). No en Gratis ni en prueba. */
   agregarPaquete(negocioId: string, p: { clave: string; creditos: number }): Promise<'agregado' | 'repetido'>;
-  /** Nuevo mes de la suscripción (factura pagada): créditos y mensajes vuelven a cero. */
+  /** Factura del ciclo pagada: créditos y mensajes a cero; si venía de la prueba, pasa a 'activa'. */
   reiniciarMes(p: { eventoId: string; suscripcion: string }): Promise<'reiniciado' | 'repetido' | 'sin_cambio'>;
 }
 
 interface Fila {
-  plan: Plan; desde: string | null; cliente: string | null; suscripcion: string | null;
+  plan: Plan; estado: EstadoCobro; desde: string | null; cliente: string | null; suscripcion: string | null;
+  pruebaHasta: string | null; pruebaUsada: boolean;
   creditosUsados: number; creditosExtra: number; mensajesUsados: number;
 }
 
+/** Tope de créditos del mes. En la prueba: creditosEnPrueba (min($40/$0.10, plan)) y sin paquetes extra. */
+export function topeCreditos(plan: PlanPaga, estado: EstadoCobro, extra: number): { incluidos: number; extra: number } {
+  return estado === 'prueba' ? { incluidos: creditosEnPrueba(plan), extra: 0 } : { incluidos: CREDITOS_POR_PLAN[plan], extra };
+}
+
 export function estadoDe(f: Fila | undefined): EstadoPlan {
-  if (!f || f.plan === 'gratis') return { plan: 'gratis', desde: f?.desde ?? null, creditos: null, mensajes: null };
-  const tope = CREDITOS_INCLUIDOS + f.creditosExtra;
-  const restantes = Math.max(0, tope - f.creditosUsados);
+  if (!f || f.plan === 'gratis') {
+    return { plan: 'gratis', estado: null, desde: f?.desde ?? null, pruebaHasta: null, pruebaDisponible: !f?.pruebaUsada, creditos: null, mensajes: null };
+  }
+  const t = topeCreditos(f.plan, f.estado, f.creditosExtra);
+  const restantes = Math.max(0, t.incluidos + t.extra - f.creditosUsados);
+  const mensajes = MENSAJES_POR_PLAN[f.plan];
   return {
     plan: f.plan,
+    estado: f.estado,
     desde: f.desde,
-    creditos: { incluidos: CREDITOS_INCLUIDOS, extra: f.creditosExtra, usados: f.creditosUsados, restantes, pausado: restantes === 0 },
-    mensajes: f.plan === 'pro_recepcionista' ? { incluidos: MENSAJES_INCLUIDOS, usados: f.mensajesUsados } : null,
+    pruebaHasta: f.estado === 'prueba' ? f.pruebaHasta : null,
+    pruebaDisponible: false,
+    creditos: { incluidos: t.incluidos, extra: t.extra, usados: f.creditosUsados, restantes, pausado: restantes === 0 },
+    mensajes: mensajes === null ? null : { incluidos: mensajes, usados: f.mensajesUsados },
   };
 }
 
@@ -81,8 +111,27 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
       if (a.suscripcion && bajas.has(a.suscripcion)) return 'cancelada';
       const antes = filas.get(a.negocioId);
       filas.set(a.negocioId, {
-        plan: a.plan, desde: ahora().toISOString(), cliente: a.cliente, suscripcion: a.suscripcion,
+        plan: a.plan, estado: 'activa', desde: ahora().toISOString(), cliente: a.cliente, suscripcion: a.suscripcion,
+        pruebaHasta: null, pruebaUsada: antes?.pruebaUsada ?? false,
         creditosUsados: antes?.creditosUsados ?? 0, creditosExtra: antes?.creditosExtra ?? 0, mensajesUsados: antes?.mensajesUsados ?? 0,
+      });
+      memoria.activaciones++;
+      return 'activado';
+    },
+    async activarPrueba(a: ActivacionPrueba): Promise<'activado' | 'repetido' | 'cancelada' | 'prueba_usada' | 'ya_paga'> {
+      // Mismo orden que stripe_activar_prueba (0803): una sesión rechazada NO queda marcada como procesada.
+      const claveSesion = `sesion:${a.sesionPago}`;
+      if (procesado.has(claveSesion)) { if (a.eventoId) procesado.add(`evento:${a.eventoId}`); return 'repetido'; }
+      if (bajas.has(a.suscripcion)) return 'cancelada';
+      const antes = filas.get(a.negocioId);
+      if (antes?.pruebaUsada) return 'prueba_usada';
+      if (antes && antes.plan !== 'gratis') return 'ya_paga';
+      procesado.add(claveSesion);
+      if (a.eventoId) procesado.add(`evento:${a.eventoId}`);
+      filas.set(a.negocioId, {
+        plan: 'pro', estado: 'prueba', desde: ahora().toISOString(), cliente: a.cliente, suscripcion: a.suscripcion,
+        pruebaHasta: a.hasta.toISOString(), pruebaUsada: true,
+        creditosUsados: 0, creditosExtra: 0, mensajesUsados: 0,
       });
       memoria.activaciones++;
       return 'activado';
@@ -94,7 +143,7 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
       bajas.add(suscripcion);
       const e = porSuscripcion(suscripcion);
       if (!e || e[1].plan === 'gratis') return 'sin_cambio' as const;
-      filas.set(e[0], { ...e[1], plan: 'gratis', desde: ahora().toISOString() });
+      filas.set(e[0], { ...e[1], plan: 'gratis', estado: 'activa', pruebaHasta: null, desde: ahora().toISOString() });
       return 'bajado' as const;
     },
     async datosCobro(negocioId: string) {
@@ -104,7 +153,8 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
     async gastarCreditos(negocioId: string, n: number) {
       const f = filas.get(negocioId);
       if (!f || f.plan === 'gratis' || n <= 0) return false;
-      if (f.creditosUsados + n > CREDITOS_INCLUIDOS + f.creditosExtra) return false;
+      const t = topeCreditos(f.plan, f.estado, f.creditosExtra);
+      if (f.creditosUsados + n > t.incluidos + t.extra) return false;
       f.creditosUsados += n;
       return true;
     },
@@ -112,7 +162,7 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
       const k = `paquete:${clave}`;
       if (procesado.has(k)) return 'repetido' as const;
       const f = filas.get(negocioId);
-      if (!f) throw new Error('sin plan');
+      if (!f || f.plan === 'gratis' || f.estado === 'prueba') throw new FalloApi('PROHIBIDO', { mensaje: 'Los créditos extra son para planes de paga.' });
       procesado.add(k);
       f.creditosExtra += creditos;
       return 'agregado' as const;
@@ -123,7 +173,8 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
       procesado.add(clave);
       const e = porSuscripcion(suscripcion);
       if (!e) return 'sin_cambio' as const;
-      Object.assign(e[1], { creditosUsados: 0, creditosExtra: 0, mensajesUsados: 0 });
+      if (e[1].plan === 'gratis') return 'sin_cambio' as const;
+      Object.assign(e[1], { estado: 'activa', pruebaHasta: null, creditosUsados: 0, creditosExtra: 0, mensajesUsados: 0 });
       return 'reiniciado' as const;
     },
   };
@@ -131,7 +182,7 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
 }
 
 /**
- * Con la base (0801). `leer`, `datosCobro`, `gastarCreditos` y `agregarPaquete` van con la sesión del dueño (RLS +
+ * Con la base (0801 + 0803). `leer`, `datosCobro`, `gastarCreditos` y `agregarPaquete` van con la sesión del dueño (RLS +
  * funciones amarradas a app.negocio_id: pedir por otro negocio falla). Lo que viene de Stripe va por app_stripe.
  */
 export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
@@ -150,12 +201,13 @@ export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
   };
   return {
     async leer() {
-      const [filas] = await porNegocio(c, (sql) => [sql`select plan, desde, stripe_cliente, stripe_suscripcion, creditos_usados, creditos_extra, mensajes_usados from plan_negocio`]);
+      const [filas] = await porNegocio(c, (sql) => [sql`select plan, estado, desde, prueba_hasta, prueba_usada_en, stripe_cliente, stripe_suscripcion, creditos_usados, creditos_extra, mensajes_usados from plan_negocio`]);
       const f = filas?.[0];
       return estadoDe(f ? {
-        plan: f.plan as Plan, desde: new Date(f.desde as string).toISOString(), cliente: f.stripe_cliente as string | null,
-        suscripcion: f.stripe_suscripcion as string | null, creditosUsados: Number(f.creditos_usados), creditosExtra: Number(f.creditos_extra),
-        mensajesUsados: Number(f.mensajes_usados),
+        plan: f.plan as Plan, estado: f.estado as EstadoCobro, desde: new Date(f.desde as string).toISOString(),
+        pruebaHasta: f.prueba_hasta ? new Date(f.prueba_hasta as string).toISOString() : null, pruebaUsada: f.prueba_usada_en != null,
+        cliente: f.stripe_cliente as string | null, suscripcion: f.stripe_suscripcion as string | null,
+        creditosUsados: Number(f.creditos_usados), creditosExtra: Number(f.creditos_extra), mensajesUsados: Number(f.mensajes_usados),
       } : undefined);
     },
     async datosCobro() {
@@ -164,6 +216,7 @@ export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
       return f?.stripe_cliente && f.stripe_suscripcion ? { cliente: String(f.stripe_cliente), suscripcion: String(f.stripe_suscripcion) } : null;
     },
     activar: (a) => comoStripe((sql) => sql`select stripe_activar_plan(${a.eventoId}, ${a.sesionPago}, ${a.negocioId}::uuid, ${a.plan}, ${a.cliente}, ${a.suscripcion}) as r`),
+    activarPrueba: (a) => comoStripe((sql) => sql`select stripe_activar_prueba(${a.eventoId}, ${a.sesionPago}, ${a.negocioId}::uuid, ${a.cliente}, ${a.suscripcion}, ${a.hasta.toISOString()}::timestamptz) as r`),
     bajarAGratis: ({ eventoId, suscripcion }) => comoStripe((sql) => sql`select stripe_bajar_plan(${eventoId}, ${suscripcion}) as r`),
     reiniciarMes: ({ eventoId, suscripcion }) => comoStripe((sql) => sql`select stripe_reiniciar_mes(${eventoId}, ${suscripcion}) as r`),
     gastarCreditos: (negocioId, n) => comoDueno(negocioId, (sql) => sql`select plan_gastar_creditos(${negocioId}::uuid, ${n}::int) as r`),

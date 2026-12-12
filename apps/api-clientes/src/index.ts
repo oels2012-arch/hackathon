@@ -13,6 +13,7 @@ import { llenahuecos } from './llenahuecos';
 import { panel } from './panel';
 import { conexiones } from './conexiones';
 import { plan, stripeWebhook } from './plan';
+import { voz } from './voz';
 import { pasarela, exentoDeCsrf } from './ia';
 
 /**
@@ -40,6 +41,7 @@ export function crearApp(puertos: PuertosInyectables = {}): Hono<Entorno> {
   app.route('/', panel); //       Eddy
   app.route('/', conexiones); //  Eddy (T-034)
   app.route('/', plan); //        Eddy (T-032, paywall)
+  app.route('/', voz); //         infra (T-037, permiso de voz gratis para /oir del panel)
   app.route('/', pasarela); //    infra (T-012, pasarela de voz → OpenRouter)
   return app;
 }

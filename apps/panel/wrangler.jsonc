@@ -7,6 +7,7 @@
   // Worker propio solo para /oir (voz gratis: Whisper en Workers AI). Todo lo demás es la pantalla (Vite → ./dist).
   "main": "worker/index.ts",
   // T-016: /api/* se reenvía a la API por service binding (mismo origen → Safari no bloquea la cookie).
+  // T-037: /oir usa el mismo binding para pedir permiso (POST /voz/consumo) ANTES de Whisper; sin sí, no oye.
   "services": [{ "binding": "API", "service": "deskathon-api-clientes" }],
   "assets": {
     "directory": "./dist",
