@@ -78,7 +78,9 @@ export function herramientasAlta(flujo: FlujoAlta, manos: ManosAlta) {
     /** Solo con un sí claro del dueño, después de leerle el resumen. */
     publicar: seguro(async ({ confirmado }: { confirmado: boolean }) => {
       const ok = await flujo.publicar(confirmado === true);
-      return ok ? 'Publicado. Dile que su liga ya está en pantalla.' : (flujo.estado.aviso ?? 'No se publicó.');
+      if (ok) return 'Publicado. Dile que su liga ya está en pantalla.';
+      if (flujo.estado.limitePlan) return `${flujo.estado.limitePlan} Dile que puede ver planes o quitar personas en pantalla.`;
+      return flujo.estado.aviso ?? 'No se publicó.';
     }),
   };
 }

@@ -24,10 +24,12 @@ export interface EstadoAlta {
   /** Una frase para el dueño (error simple o aviso). Nunca técnica. */
   aviso: string | null;
   ocupado: false | 'guardando' | 'leyendo' | 'publicando';
+  /** El equipo pasa del límite del plan (403 con campos[0].campo = 'plan'): el mensaje de la API. */
+  limitePlan: string | null;
 }
 
 export const ESTADO_INICIAL: EstadoAlta = {
-  fase: 'cargando', avance: null, siguiente: null, revision: null, publicado: null, leido: null, aviso: null, ocupado: false,
+  fase: 'cargando', avance: null, siguiente: null, revision: null, publicado: null, leido: null, aviso: null, ocupado: false, limitePlan: null,
 };
 
 export const AVISO_CHOQUE = 'Se actualizó desde la otra plática. Seguimos desde aquí.';
@@ -151,7 +153,7 @@ export class FlujoAlta {
   async publicar(confirmado: boolean): Promise<boolean> {
     if (confirmado !== true) { this.poner({ aviso: 'Para publicar necesito tu sí.' }); return false; }
     if (this.estado.fase !== 'revision') return false;
-    this.poner({ ocupado: 'publicando', aviso: null });
+    this.poner({ ocupado: 'publicando', aviso: null, limitePlan: null });
     try {
       const p = await this.api.publicar(this.version);
       this.poner({ publicado: p, avance: p.avance, fase: 'publicado' });
@@ -159,6 +161,8 @@ export class FlujoAlta {
     } catch (e) {
       this.poner({ publicado: null });
       if (e instanceof ErrorAlta && e.sinSesion) { this.fallo(e); return false; }
+      // T-039: más personas de las que permite el plan. No es "falta algo": se queda en revisión con dos salidas.
+      if (esLimitePlan(e)) { this.poner({ limitePlan: e.message || 'Tu plan no permite más personas.' }); return false; }
       this.poner({ aviso: e instanceof ErrorAlta && e.choque ? AVISO_CHOQUE : 'Todavía falta algo antes de publicar. Vamos por eso.' });
       await this.releer();
       return false;
@@ -166,6 +170,21 @@ export class FlujoAlta {
       this.poner({ ocupado: false });
     }
   }
+
+  /** Límite del plan → "Quitar personas": regresa al paso del equipo. */
+  async quitarPersonas() {
+    const ok = await this.intentar('guardando', async () => this.conAvance(await this.api.volver('equipo', this.version)));
+    if (ok) this.poner({ limitePlan: null });
+    return ok;
+  }
+
+  /** Límite del plan → ya cambió de plan (o cerró los planes): se quita el aviso y puede volver a publicar. */
+  cerrarLimite() { this.poner({ limitePlan: null }); }
+}
+
+/** 403 de /alta/publicar por el límite de personas del plan (api-clientes, errorDeAlta AL402). */
+export function esLimitePlan(e: unknown): e is ErrorAlta {
+  return e instanceof ErrorAlta && e.estado === 403 && e.campos[0]?.campo === 'plan';
 }
 
 /** La frase para el dueño: si la API dijo qué campo falló, esa; si no, su mensaje (ya en español simple). */
