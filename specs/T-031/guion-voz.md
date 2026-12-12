@@ -113,6 +113,8 @@ Las piezas que arman cada respuesta. Tono optimista, sonrisa en la voz, ritmo á
 | `f-y_sale.mp3` | y sale |
 | `f-aqui_configuracion.mp3` | Aquí está tu configuración. |
 | `f-cuesta.mp3` | cuesta |
+| `f-proximamente_conexiones.mp3` | Próximamente podrás conectar WhatsApp e Instagram. |
+| `f-presentacion.mp3` | Hola, soy tu asistente. Pregúntame por tu agenda, tus ventas o tu equipo, o pídeme que cambie algo. |
 | `f-aqui_lo_tienes.mp3` | Aquí lo tienes. |
 | `f-no_entendi.mp3` | Eso todavía no lo sé hacer. Aquí abajo te dejo ideas. |
 | `f-no_te_escuche.mp3` | Uy, no te escuché bien. ¿Me lo repites? |

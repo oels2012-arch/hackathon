@@ -148,9 +148,10 @@ describe('lo de paga', () => {
     expect(esDePaga(entender('¿Cuánto vendí esta semana?', contextoDemo()).normal)).toBe(false);
   });
 
-  it('Conexiones: en gratis abre el paywall; en Pro abre las conexiones', () => {
-    expect(oir('Conecta mi WhatsApp')[0]!.paga?.recomendado).toBe('negocio');
-    expect(oir('Conecta mi WhatsApp', 'pro')[0]!.abrir).toBe('conexiones');
+  it('Conexiones (Pendiente 8): en cualquier plan, "Próximamente" con las dos ventanas (sin paywall)', () => {
+    expect(oir('Conecta mi WhatsApp')[0]!.paga).toBeUndefined();
+    expect(oir('Conecta mi WhatsApp')[0]!.abrir).toBe('proximamente');
+    expect(oir('Conecta mi WhatsApp', 'pro')[0]!.abrir).toBe('proximamente');
   });
 
   it('el alma del asistente es de paga', () => {

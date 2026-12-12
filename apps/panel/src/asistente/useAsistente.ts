@@ -21,6 +21,16 @@ import { conDetalle, ponerMicro } from '../voz/micro';
 import { Fichero } from './ficha';
 import { anotarHecho, ejecutarConfig, HERRAMIENTAS_CONFIG, type ParamsConfig } from './herramientasConfig';
 import type { IdEscena } from '../app/secciones';
+import { FIJAS } from '../voz/respuestas';
+import { esConexiones, respuestaLocal } from './enrutar';
+
+/**
+ * Pendiente 10 (Eddy, 12 dic) · Saludo al abrir la voz con el orbe: la primera vez se PRESENTA (qué es y qué pedirle),
+ * no pregunta "¿cómo estás?". Se manda como override del first_message (la config del agente no se toca:
+ * el texto para ponerlo allá está en specs/T-050/saludo-v2.md). Las siguientes veces, sin saludo: escucha de una vez.
+ */
+export const SALUDO_VOZ = FIJAS.presentacion;
+let presentado = false;
 
 /** T-043 · Con el micrófono en mute y el asistente callado tanto tiempo, la plática se cierra sola (no gasta de más). */
 export const CIERRE_EN_MUTE_MS = 25_000;
@@ -199,18 +209,24 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       connectionType: cual === 'voz' ? 'webrtc' : 'websocket',
       textOnly: cual === 'texto',
       dynamicVariables: variables(datos),
-      // T-050 · El agente saluda UNA vez ("Hola, {{dueno}}, ¿cómo estás hoy?", su first_message) solo cuando el dueño
-      // abre la voz tocando el orbe (micrófono abierto). Si la sesión se abre para leer una frase del panel o contestar
-      // algo escrito, va sin saludo (first_message vacío).
-      ...(cual === 'voz' && microAbierto.current ? {} : { overrides: { agent: { firstMessage: '' } } }),
+      // T-050 · El agente saluda solo cuando el dueño abre la voz tocando el orbe (micrófono abierto). Si la sesión se
+      // abre para leer una frase del panel o contestar algo escrito, va sin saludo (first_message vacío).
+      // Pendiente 10 · Ese saludo ya no es "¿cómo estás?": la primera vez se presenta; después, nada.
+      overrides: { agent: { firstMessage: cual === 'voz' && microAbierto.current && !presentado ? (presentado = true, SALUDO_VOZ) : '' } },
       clientTools: herramientas(),
       ...eventos(cual),
     } as Parameters<typeof Conversation.startSession>[0]);
   }, [datos, herramientas, eventos]);
 
-  /** Respaldo sin red: el catálogo local arma la misma pantalla. */
+  /** Respaldo sin red: el catálogo local arma la misma pantalla (con el tema de lo que se preguntó: Pendiente 9). */
   const local = useCallback((pregunta: string) => {
-    const r = preguntarLocal(pregunta, datos);
+    if (esConexiones(pregunta)) {
+      void import('../conexiones/Proximamente').then((x) => x.abrirProximamente());
+      setDicho(FIJAS.proximamente_conexiones);
+      setEstado('reposo');
+      return;
+    }
+    const r = respuestaLocal(pregunta, datos) ?? preguntarLocal(pregunta, datos);
     manosRef.current.mostrarRespuesta(r, pregunta);
     setDicho(r.frase);
     setEstado('reposo');

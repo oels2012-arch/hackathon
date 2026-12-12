@@ -39,7 +39,15 @@ interface Manos {
   preferirNavegador?: boolean;
   /** Boca propia (demo /pro): el asistente de ElevenLabs dice la frase con la voz IQUORA. */
   decir?: (texto: string) => Promise<Hablando>;
+  /**
+   * Pendiente 9 · Lo que la voz no entendió pero el catálogo de respuestas sí ("¿cuál fue mi mejor día?"):
+   * la pantalla se arma con lo que se preguntó y regresa la frase para decirla. null = tampoco lo sabe.
+   */
+  consultar?: (texto: string) => string | null;
 }
+
+/** Pendiente 8 · WhatsApp e Instagram: las dos ventanas de "Próximamente" (se descargan al pedirlas). */
+const abrirProximamente = () => { void import('../conexiones/Proximamente').then((x) => x.abrirProximamente()); };
 
 /** Sin voz: la frase se queda en pantalla el tiempo de leerla. */
 const leer = (texto: string): Hablando => {
@@ -104,6 +112,8 @@ export function useCerebro(manos: Manos) {
     }
     if (!e.ok) {
       const frase = e.intenciones[0]?.frase ?? '';
+      const otra = frase ? m.current.consultar?.(frase) : null;
+      if (otra) { await decir({ piezas: [], texto: otra }, mio); terminar(mio); return; }
       setSugerencias(e.sugerencias);
       const texto = frase ? FIJAS.no_entendi : FIJAS.no_te_escuche;
       await decir({ piezas: [{ t: 'f', id: frase ? 'no_entendi' : 'no_te_escuche' }], texto }, mio);
@@ -139,6 +149,7 @@ export function useCerebro(manos: Manos) {
       if (mio !== turno.current) return;
       m.current.mostrar(p.escena, p.datos);
       if (p.abrir === 'pagina-citas') m.current.abrirPaginaCitas();
+      if (p.abrir === 'proximamente') abrirProximamente();
       if (k === 0) setDemora(Math.round(performance.now() - t0));
       const r = responder(p.intencion, p.hechos, vocab);
       const hablando = decir(r, mio);
@@ -176,6 +187,7 @@ export function useCerebro(manos: Manos) {
     if (!p) return false;
     m.current.mostrar(p.escena, p.datos);
     if (p.abrir === 'pagina-citas') m.current.abrirPaginaCitas();
+    if (p.abrir === 'proximamente') abrirProximamente();
     setTimeout(() => senalar(senalarDe(p.escena), 1400), ANTES_DE_SENALAR_MS);
     if (p.liberado) setTimeout(() => m.current.alLiberar(p.liberado!), MIN_CAMBIO_MS);
     if (p.cambio) anotarCambio({ ...p.cambio, via: 'voz', deshacer: p.deshacer ? () => { p.deshacer!(); m.current.refrescar(); } : undefined });
@@ -186,6 +198,20 @@ export function useCerebro(manos: Manos) {
   const escribir = useCallback((texto: string) => {
     void procesar(entender(texto, contextoDemo(m.current.seccion)), 'clic');
   }, [procesar]);
+
+  /**
+   * Pendiente 10 · Presentación al abrir el panel: la frase se arma en la línea del orbe (escrita, sin voz: el
+   * navegador no deja sonar nada antes del primer toque). Si el dueño ya hizo algo, no se encima.
+   */
+  const presentar = useCallback((texto: string) => {
+    if (turno.current !== 0 || estado !== 'reposo') return;
+    const mio = ++turno.current;
+    setDicho(texto);
+    setEstado('hablando');
+    const b = leer(texto);
+    boca.current = b;
+    void b.termino.then(() => terminar(mio));
+  }, [estado, terminar]);
 
   const callar = useCallback(() => {
     turno.current++;
@@ -242,6 +268,7 @@ export function useCerebro(manos: Manos) {
     mostrarSolo,
     alternarVoz,
     callar,
+    presentar,
     pagar,
   };
 }

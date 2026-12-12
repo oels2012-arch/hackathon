@@ -48,6 +48,9 @@ export const FIJAS = {
   no_viene: 'no viene', reviso_sus_citas: 'Reviso sus citas para moverlas.', entra: 'entra', y_sale: 'y sale',
   // Configuración
   aqui_configuracion: 'Aquí está tu configuración.', cuesta: 'cuesta',
+  proximamente_conexiones: 'Próximamente podrás conectar WhatsApp e Instagram.',
+  // Saludo al abrir el panel (Pendiente 10): quien nunca lo ha usado sabe qué es y qué pedirle.
+  presentacion: 'Hola, soy tu asistente. Pregúntame por tu agenda, tus ventas o tu equipo, o pídeme que cambie algo.',
   // Generales
   aqui_lo_tienes: 'Aquí lo tienes.', no_entendi: 'Eso todavía no lo sé hacer. Aquí abajo te dejo ideas.',
   no_te_escuche: 'Uy, no te escuché bien. ¿Me lo repites?',
@@ -215,6 +218,7 @@ function piezasDe(i: Intencion, x: Hechos, v: Vocabulario): Pieza[] {
       if (d.persona && x.entra) return [f('va'), ...nom(d.persona), f('entra'), ...hora(x.entra), ...(x.sale ? [f('y_sale'), ...hora(x.sale)] : [])];
       return [f('va'), f('aqui_lo_tienes')];
     case 'config.inicio':
+      if (d.opcion === 'conexiones') return [f('proximamente_conexiones')];
       // "¿Cuánto cuesta…?" con un servicio → su precio, de los datos (T-044).
       if (d.servicio && x.precio !== undefined) return [f('va'), { t: 'v', palabra: d.servicio }, f('cuesta'), dinero(x.precio)];
       return [f('va'), f('aqui_configuracion')];
