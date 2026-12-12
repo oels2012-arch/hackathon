@@ -142,3 +142,17 @@ Safari ya mantiene la sesión (el proxy /api funciona). Lo que Eddy pide cambiar
 - **Listo lo que pidió el panel** (migración `0502_panel_acciones.sql`, formas en `apps/shared/src/panel.ts`, 7 rutas en `rutas.ts`, 42 tests):
   `POST /panel/citas/:id/mover` · `POST /panel/ventas` · `POST /panel/clientes` · `GET/POST /panel/lugares` · `PATCH /panel/lugares/:id` · `POST /panel/citas/:id/lugar`.
   Para el panel: reagendar crea una cita NUEVA (id viejo en `antes`; la vieja queda cancelada→avisa al llenahuecos). Ventas ahora salen de la tabla `venta` (centavos enteros; una cita `atendida` crea su venta sola). El estado es `atendida`, no `hecha`. Teléfono guardado como 10 dígitos (igual que reservas), no E.164. Si el negocio no tiene sillas, `GET /panel/lugares` da `[]`.
+
+## 📣 PLANES FINALES (Eddy, 11 dic noche) — para TODAS las sesiones y Diego
+Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido.
+- **Gratis $0:** agenda, reservas, panel programado (sin IA ni voz), recordatorios por correo. Whisper 3 min/día por negocio + tope global diario = cuota gratis de Cloudflare (~214 min). 1 sucursal, 3 personas.
+- **Prueba Pro 14 días con tarjeta** (trial de Stripe); tope de gasto IA + voz $40 MXN durante la prueba.
+- **Pro $349/mes:** voz IQUORA, IA (180 créditos), cobrar en línea, recordatorios WhatsApp, lista de espera automática, reseñas, Google Calendar, alma y memoria. Hasta 3 personas.
+- **Negocio $899/mes:** todo Pro + chatbot WhatsApp/Instagram (1,500 mensajes) + hasta 3 sucursales + hasta 10 personas + 350 créditos.
+- **Créditos:** 1 crédito = costo máximo $0.10 MXN; paquete extra 100 créditos $119 a la siguiente factura; no se acumulan.
+**Quién cambia qué:**
+- **Infraestructura:** precios del plan y del webhook (299/698 → 349/899), quitar "Recepcionista" como extra, trial de Stripe con tope $40, contador de Whisper por negocio y global.
+- **Panel (paywall):** pantallas de planes con Gratis / Pro $349 / Negocio $899, prueba de 14 días.
+- **Web:** "Con voz $349" → "Pro $349"; "Negocio $899" con lo de arriba.
+- **Diego:** límites de personas y sucursales por plan donde aplique (alta, equipo); el chatbot es del plan Negocio.
+- **Video:** el guion menciona $299; cambiar a Pro $349.

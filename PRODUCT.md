@@ -35,10 +35,16 @@ Barberías, uñas, tatuajes, estéticas, dentistas y consultorios. Dueños con l
 | Panel interno | Nosotros: monitorear todo |
 | Video explicativo | Jurado y ventas |
 
-## Cómo gana dinero (hipótesis)
-- **Gratis:** página, agenda, alta platicada, panel básico.
-- **Pro:** $299 MXN/mes hasta 3 personas, $79 c/u extra. Recordatorios, Reagendamiento, panel por voz libre.
-- **Recepcionista:** +$399 MXN/mes. Bot de WhatsApp (requiere aprobación de Meta).
+## Cómo gana dinero (planes finales, Eddy, 11 dic)
+Precios con IVA incluido (el precio absorbe IVA y Stripe). Detalle: `investigacion/09-modelo-de-negocio.md`.
+| Plan | Precio | Qué trae | Límites |
+|---|---|---|---|
+| **Gratis** | $0 | Agenda, reservas, panel programado (sin IA ni voz IQUORA), recordatorios por correo, Whisper | Whisper 3 min/día por negocio + tope global diario = cuota gratis de Cloudflare (~214 min). 1 sucursal, 3 personas |
+| **Prueba Pro** | 14 días con tarjeta (trial de Stripe) | Todo Pro | Tope de gasto IA + voz $40 MXN en la prueba |
+| **Pro** | $349/mes | Voz IQUORA, IA (180 créditos), cobrar en línea, recordatorios WhatsApp, lista de espera automática, reseñas, Google Calendar, alma y memoria | Hasta 3 personas |
+| **Negocio** | $899/mes | Todo Pro + chatbot WhatsApp/Instagram (1,500 mensajes) + 350 créditos | Hasta 3 sucursales y 10 personas |
+- **Créditos:** 1 crédito = costo máximo $0.10 MXN. Paquete extra: 100 créditos por $119, a la siguiente factura. No se acumulan.
+- "Recepcionista" ya no es un extra: es parte de Negocio.
 - Comparativa: `investigacion/08-benchmark-precios-citas.md`.
 
 ## Fase 2 del negocio
