@@ -1,5 +1,12 @@
 # Estado actual (handoff)
 
+## 📣 Preguntas v2 · pendientes 8, 9 y 10 del panel (12 dic, tarde) — rama del subagente, sin publicar
+- **9 · Cada pregunta en su tema:** "me quedan" ya no es utilidad (lugares/citas) y "¿cuántos…?" ya no es venta. Arreglos en `voz/catalogo.ts` + `voz/entender.ts` y un enrutador nuevo `asistente/enrutar.ts` (corrige al catálogo del orbe sin tocar `orbe/*`). En /pro: órdenes y escenas claras → panel; lo que el catálogo sabe (precios, horario, mejor día, "¿cuántos clientes tengo?") → pantalla local y la IA solo lo lee; lo demás → IA. /gratis: lo que la voz no entiende pero el catálogo sí sale en texto. Prueba `test/preguntas-v2.test.ts` (27 preguntas + finanzas + conexiones).
+- 📣 **Orbe (otro carril):** `orbe/catalogo.ts` sigue con las dos trampas ("me queda" = utilidad, "cuánto" = ventas). Lo ideal: pasar las reglas de `asistente/enrutar.ts` adentro.
+- **8 · WhatsApp/Instagram:** "Próximamente podrás conectar WhatsApp e Instagram" + dos ventanas de vidrio con los logos (`conexiones/Proximamente.tsx`), en Gratis y Pro, sin paywall. El mosaico "Conexiones" de Configuración NO se cambió.
+- **10 · Saludo:** ya asentado el panel (y cerrado el onboarding), ~1.5 s después se arma escrita la presentación. Al abrir la voz con el orbe, la 1.ª vez el agente la dice (override de `first_message`). 📣 Texto para la config del agente en `specs/T-050/saludo-v2.md` (no se tocó ElevenLabs). 2 frases fijas nuevas en el guion (`proximamente_conexiones`, `presentacion`) SIN grabar: salen solo en texto.
+- Capturas `progress/capturas/preguntas-v2-*`.
+
 ## ✅ T-054 Configurar y registrar desde el panel (12 dic) — rama del subagente, sin publicar
 - **Configuración editable en línea:** Mi negocio (nombre, dirección, teléfono + horario por día, cerrar/abrir un día), Servicios y precios (precio, duración, agregar, quitar) y Equipo (turno, agregar, quitar). Tocar un dato lo vuelve campo → barra "¿Cambio X de $150 a $180?" → Sí/No → queda en el Histórico con deshacer; la fila cambiada se marca con la línea del color de la sección y la cifra entra contando.
 - **Registrar venta de verdad:** servicio(s), quién atendió, monto (sugerido por precios), cómo pagó y cliente opcional → se suma a "¿cuánto llevo hoy?", ventas por persona/servicio y lo que ve el asistente.

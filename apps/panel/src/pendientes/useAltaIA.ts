@@ -19,8 +19,9 @@ import { desbloquearAudio } from '../voz/desbloquear';
 import { conDetalle, ponerMicro, type Volumen } from '../voz/micro';
 import type { TiendaPendientes } from './estado';
 import type { ModoAlta } from './estado';
-import { abrirConRespaldo, faltan, herramientasAlta, promptAlta, saludoAlta, SILENCIO_MS, TOPE_MENSAJES_TEXTO, TOPE_PLATICA_MS, type ManosAlta } from './altaIA';
+import { abrirConRespaldo, faltan, herramientasAlta, Oido, promptAlta, saludoAlta, SILENCIO_MS, TOPE_MENSAJES_TEXTO, TOPE_PLATICA_MS, type ManosAlta } from './altaIA';
 import type { PreguntaAlta } from './preguntas';
+import { saltar } from './estado';
 
 type Sesion = Awaited<ReturnType<typeof Conversation.startSession>>;
 
@@ -64,6 +65,10 @@ export function useAltaIA(op: Opciones) {
   const alCallar = useRef<(() => void) | null>(null);
   const dejadas = useRef(new Set<string>());
   const primerMensaje = useRef(false);
+  /** v2 · Lo que el dueño dijo de verdad: sin esto, las herramientas no guardan (la IA no avanza sola ni inventa). */
+  const loDicho = useRef(new Oido());
+  /** v2 · Ya se saludó en esta pantalla: al volver a abrir la plática no se repite el "¡Hola!". */
+  const yaSaludo = useRef(false);
 
   const caer = useCallback(() => {
     if (despidiendo.current) return;
@@ -103,7 +108,7 @@ export function useAltaIA(op: Opciones) {
     alGuardar: (p, texto) => { setGuardado((g) => ({ p, texto, n: (g?.n ?? 0) + 1 })); opRef.current.manos.alGuardar?.(p, texto); },
     pedirArchivo: (p) => opRef.current.manos.pedirArchivo(p),
     terminar: () => { despedir(); opRef.current.manos.terminar(); },
-  }, dejadas.current), [op.tienda, op.preguntas, despedir]);
+  }, dejadas.current, loDicho.current), [op.tienda, op.preguntas, despedir]);
 
   const responder = () => { if (esperando.current) { clearTimeout(esperando.current); esperando.current = null; } };
 
@@ -119,6 +124,7 @@ export function useAltaIA(op: Opciones) {
     despidiendo.current = false;
     mensajes.current = 0;
     primerMensaje.current = false;
+    loDicho.current.limpiar();
     try {
       const abrir = async (pase: string) => {
         const [ficha, { Conversation }] = await Promise.all([
@@ -136,11 +142,11 @@ export function useAltaIA(op: Opciones) {
             modo: 'alta', negocio: 'tu negocio', dueno: '', hoy: new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }),
             clientes: v.clientes, personas: v.personas, persona: v.persona, servicios: v.servicios, equipo: '', catalogo: '',
           },
-          overrides: { agent: { prompt: { prompt: promptAlta(v, pend) }, firstMessage: saludoAlta(pend) } },
+          overrides: { agent: { prompt: { prompt: promptAlta(v, pend) }, firstMessage: saludoAlta(pend, yaSaludo.current) } },
           clientTools: herramientas,
           onMessage: ({ message, source, role }: { message: string; source?: string; role?: string }) => {
             const quien = role ?? source;
-            if (quien === 'user') { setOido(message); setEstado('pensando'); calladoDesde.current = performance.now(); return; }
+            if (quien === 'user') { loDicho.current.oir(message); setOido(message); setEstado('pensando'); calladoDesde.current = performance.now(); return; }
             responder();
             primerMensaje.current = true;
             setDicho(message);
@@ -170,6 +176,7 @@ export function useAltaIA(op: Opciones) {
       if (!s) throw new Error('sin plática');
       if (modoRef.current !== m) { void s.endSession().catch(() => {}); return false; }
       sesion.current = s;
+      yaSaludo.current = true;
       inicioMs.current = performance.now();
       calladoDesde.current = performance.now();
       if (m === 'voz') { ponerMicro('abierto'); setEstado((e) => (e === 'hablando' ? e : 'escuchando')); }
@@ -195,6 +202,7 @@ export function useAltaIA(op: Opciones) {
     const t = texto.trim();
     if (!s || !t) return false;
     if (++mensajes.current > TOPE_MENSAJES_TEXTO) { despedir(); opRef.current.manos.terminar(); return true; }
+    loDicho.current.oir(t);
     setOido(t);
     setEstado('pensando');
     calladoDesde.current = performance.now();
@@ -206,9 +214,14 @@ export function useAltaIA(op: Opciones) {
 
   /** El dueño tocó "Para después" en la pantalla: se salta aquí mismo (no depende de la IA) y se le avisa. */
   const dejar = useCallback((p: PreguntaAlta) => {
-    void herramientas.para_despues({ id: p.id });
+    if (!dejadas.current.has(p.id)) {
+      opRef.current.tienda.cambiar((e) => saltar(e, p.id));
+      dejadas.current.add(p.id);
+      setGuardado((g) => ({ p, texto: null, n: (g?.n ?? 0) + 1 }));
+      opRef.current.manos.alGuardar?.(p, null);
+    }
     enviar(`(${p.texto}: eso lo dejo para después)`);
-  }, [herramientas, enviar]);
+  }, [enviar]);
 
   /** Algo que pasó en la pantalla (subió un archivo, tocó "para después"): le llega a la IA como lo que dijo el dueño. */
   const avisar = useCallback((que: string) => enviar(`(${que})`), [enviar]);

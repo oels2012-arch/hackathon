@@ -1,0 +1,88 @@
+/*
+ * Pendiente 8 · "Próximamente": dos ventanas emergentes de vidrio del color de la sección, cada una con su logo
+ * oficial GRANDE. Sin cajas detrás de las palabras. Solo tokens (tokens.css). Nada menor a 16 px.
+ */
+:where(.proximamente-raiz) { --sec: var(--seccion-hoy); }
+
+.proximamente {
+  position: fixed; inset: 0; z-index: 70;
+  display: grid; place-items: center; padding: var(--esp-4);
+  /* Velo casi opaco: el panel de atrás no se asoma ni se encima con los textos. */
+  background: color-mix(in oklch, color-mix(in oklch, var(--sec) 22%, var(--color-fondo)) 97%, transparent);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)); backdrop-filter: blur(var(--vidrio-desenfoque-ventana));
+  animation: aparece var(--dur-media) var(--curva-entra) both;
+}
+.proximamente[data-saliendo] { animation: proximamente-sale var(--dur-media) var(--curva-sale) both; }
+
+.proximamente__caja {
+  width: min(100%, 46rem);
+  display: flex; flex-direction: column; align-items: center; gap: var(--esp-4);
+  text-align: center; color: var(--color-texto);
+  font-family: var(--letra-texto);
+}
+.proximamente__titulo {
+  margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-xl); letter-spacing: var(--tracking-titulo);
+  color: var(--color-texto);
+  animation: proximamente-sube var(--dur-lenta) var(--curva-resorte) both;
+}
+.proximamente__sub { margin: 0; font-size: var(--texto-l); font-weight: var(--peso-medio); color: var(--color-texto-suave); animation: proximamente-sube var(--dur-lenta) var(--curva-resorte) 80ms both; }
+
+.proximamente__ventanas {
+  list-style: none; margin: var(--esp-2) 0 0; padding: 0; width: 100%;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-4);
+}
+
+/* Cada ventana: vidrio con el tinte de la sección y la luz de su marca; el logo manda. */
+.proximamente__ventana {
+  --app: var(--sec);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--esp-3);
+  aspect-ratio: 4 / 5; padding: var(--esp-5) var(--esp-3);
+  border-radius: var(--radio-l);
+  background:
+    radial-gradient(75% 60% at 50% 38%, color-mix(in oklch, var(--app) 26%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--vidrio-luz), transparent 55%),
+    color-mix(in oklch, var(--sec) 24%, var(--vidrio-ventana));
+  border: 1px solid color-mix(in oklch, var(--sec) 35%, var(--vidrio-borde));
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), var(--sombra-flota);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  animation: proximamente-emerge var(--dur-crece) var(--curva-rebote) both;
+  animation-delay: calc(var(--i, 0) * 140ms + 120ms);
+}
+.proximamente__ventana[data-app='whatsapp'] { --app: var(--marca-whatsapp); }
+.proximamente__ventana[data-app='instagram'] { --app: var(--marca-instagram-2); }
+
+.proximamente__logo { display: grid; place-items: center; animation: proximamente-flota var(--dur-respira) ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -1.4s); }
+.proximamente__logo .logo-app { width: clamp(5.5rem, 26vw, 9.5rem); height: clamp(5.5rem, 26vw, 9.5rem); }
+.proximamente__nombre { font-family: var(--letra-titulo); font-size: var(--texto-l); }
+
+.proximamente__cerrar {
+  min-height: 2.75rem; padding: var(--esp-2) var(--esp-6); margin-top: var(--esp-2);
+  border: 1px solid var(--vidrio-borde); border-radius: var(--radio-total);
+  background: var(--vidrio); color: var(--color-texto);
+  font: inherit; font-size: var(--texto-m); font-weight: var(--peso-medio);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)); backdrop-filter: blur(var(--vidrio-desenfoque));
+  transition: border-color var(--dur-rapida), transform var(--dur-media) var(--curva-entra);
+}
+.proximamente__cerrar:hover { border-color: var(--sec); transform: translateY(-2px); }
+.proximamente__cerrar:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 3px; }
+
+@media (min-width: 40rem) {
+  .proximamente__ventanas { gap: var(--esp-6); }
+  .proximamente__ventana { aspect-ratio: 1; }
+  .proximamente__ventana[data-app='whatsapp'] { rotate: -3deg; }
+  .proximamente__ventana[data-app='instagram'] { rotate: 3deg; translate: 0 var(--esp-5); }
+}
+
+@keyframes proximamente-emerge { from { opacity: 0; transform: translateY(2.5rem) scale(0.6); } 40% { opacity: 1; } }
+@keyframes proximamente-sube { from { opacity: 0; transform: translateY(1rem); } }
+@keyframes proximamente-flota { from { transform: translateY(-4px); } to { transform: translateY(6px); } }
+@keyframes proximamente-sale { to { opacity: 0; transform: scale(0.97); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .proximamente, .proximamente__titulo, .proximamente__sub, .proximamente__ventana { animation: aparece var(--dur-rapida) linear both; animation-delay: 0s; }
+  .proximamente[data-saliendo] { animation: none; opacity: 0; }
+  .proximamente__logo { animation: none; }
+  .proximamente__cerrar { transition: none; }
+  .proximamente__cerrar:hover { transform: none; }
+}
