@@ -12,6 +12,7 @@ import { lector } from './lector';
 import { llenahuecos } from './llenahuecos';
 import { panel } from './panel';
 import { conexiones } from './conexiones';
+import { plan, stripeWebhook } from './plan';
 
 /**
  * @param puertos Solo local y pruebas: base PGlite (`sql`) y puertos simulados. En el Worker no se pasa nada
@@ -21,6 +22,8 @@ export function crearApp(puertos: PuertosInyectables = {}): Hono<Entorno> {
   const app = new Hono<Entorno>();
   app.use('*', rastreo);
   app.use('*', inyectarPuertos(puertos));
+  // Aviso de Stripe (T-032): ANTES de CORS/CSRF porque Stripe no manda Origin. Su candado es la firma (plan/firma.ts).
+  app.route('/', stripeWebhook);
   app.use('*', cors);
   app.use('*', csrf); // POST/PUT/PATCH/DELETE: Origin de la lista + JSON, o 403
   app.onError(alFallar);
@@ -33,6 +36,7 @@ export function crearApp(puertos: PuertosInyectables = {}): Hono<Entorno> {
   app.route('/', llenahuecos); // Diego
   app.route('/', panel); //       Eddy
   app.route('/', conexiones); //  Eddy (T-034)
+  app.route('/', plan); //        Eddy (T-032, paywall)
   return app;
 }
 
