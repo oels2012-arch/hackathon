@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useVozGratis } from '../voz/useVozGratis';
 import { entender, type Entendido } from '../voz/entender';
 import { responder, FIJAS, type Respuesta } from '../voz/respuestas';
-import { hablar, type Hablando } from '../voz/hablar';
+import { hablar, nivelSalida, type Hablando } from '../voz/hablar';
 import { senalarDe } from '../escenas';
 import { senalar } from '../orbe/vuelo';
 import { iniciarTarea } from '../tareas/tareas';
@@ -196,9 +196,8 @@ export function useCerebro(manos: Manos) {
   }, [voz, callar]);
 
   // Volumen del micrófono para el orbe (0..1), sin re-render por cuadro.
-  const nivel = useRef(0);
-  nivel.current = voz.nivel;
-  const volumen = useCallback(() => nivel.current, []);
+  const leerMicro = voz.leerNivel;
+  const volumen = useCallback(() => Math.max(leerMicro(), nivelSalida()), [leerMicro]);
 
   useEffect(() => () => { boca.current?.callar(); }, []);
 

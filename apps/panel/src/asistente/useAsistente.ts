@@ -252,7 +252,9 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     setEstado('conectando');
     try {
       microAbierto.current = true;
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Solo para pedir permiso en el mismo toque; el micrófono de verdad lo abre ElevenLabs (no se dejan dos abiertos).
+      const permiso = await navigator.mediaDevices.getUserMedia({ audio: true });
+      permiso.getTracks().forEach((t) => t.stop());
       const s = voz.current ?? await abrirBoca();
       s.setMicMuted(false);
       setModoVoz(true);

@@ -3,6 +3,9 @@
  * Colores desde los tokens (--orbe-1…3); nada suelto. Con reduced motion: se dibuja quieto.
  * T-031 · Vivo: respira (crece y se encoge despacio), los ojos siguen al cursor y, cuando el cursor
  * se le acerca, brilla más y abre los ojos.
+ * T-039 · Mientras el dueño habla (o la voz contesta) las partículas siguen el VOLUMEN REAL, bajito: un temblor
+ * suave y proporcional al nivel (sube rápido, baja despacio). Con reduced motion no se mueve nada: solo sube un
+ * poco el brillo con el nivel.
  */
 import { useEffect, useRef } from 'react';
 import type { EstadoAsistente } from '../asistente/useAsistente';
@@ -43,6 +46,7 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     let raf = 0;
     let ang = 0;
     let energia = 0;
+    let nivel = 0; // volumen suavizado (0..1)
     let t0 = performance.now();
     let [c1, c2, c3] = colores(c);
     const tema = new MutationObserver(() => { [c1, c2, c3] = colores(c); });
@@ -61,12 +65,16 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, w);
       const e = estadoRef.current;
-      const vol = Math.min(1, volumen() * 2.2);
-      const meta = e === 'hablando' || e === 'escuchando' ? 0.15 + vol : e === 'pensando' ? 0.55 : 0.08;
+      const conVoz = e === 'hablando' || e === 'escuchando';
+      // Nivel real del micrófono/voz, suavizado: sube rápido (ataque) y baja despacio (para que no tiemble feo).
+      const crudo = conVoz ? Math.min(1, volumen() * 1.8) : 0;
+      nivel += (crudo - nivel) * (crudo > nivel ? 0.35 : 0.08);
+      const vol = nivel;
+      const meta = conVoz ? 0.12 + vol * 0.5 : e === 'pensando' ? 0.45 : 0.08;
       energia += (meta - energia) * 0.12;
       // Apertura: el cursor encima la abre un poco; la voz (nivel del micrófono) la abre según qué tan fuerte se oye.
       const cerca = !!boton?.matches(':hover');
-      const metaAbre = Math.max(cerca ? 0.35 : 0, e === 'escuchando' || e === 'hablando' ? vol : 0);
+      const metaAbre = Math.max(cerca ? 0.35 : 0, vol * 0.6);
       apertura += (metaAbre - apertura) * 0.14;
       const dt = (t - t0) / 1000;
       t0 = t;
@@ -91,9 +99,10 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
         let z = p.x * sa + p.z * ca;
         const y = p.y * ci - z * si;
         z = p.y * si + z * ci;
-        const ola = 1 + energia * 0.22 * Math.sin(tt * 6 + p.s * 12 + p.y * 4);
+        // Ola bajita: con voz, amplitud proporcional al nivel (máx. ≈ 6 % del radio).
+        const ola = 1 + (energia * 0.06 + vol * 0.05) * Math.sin(tt * (4 + vol * 4) + p.s * 12 + p.y * 4);
         // Al abrirse, cada partícula se separa del centro a su propio ritmo (no todas igual): se ve "esponjarse".
-        const abreK = 1 + apertura * (0.04 + p.s * 0.1);
+        const abreK = 1 + apertura * (0.02 + p.s * 0.06);
         const k = (R * ola * abreK) / (1.9 - z * 0.6);
         let px = cx + x * k;
         let py = cy + y * k;
@@ -108,7 +117,7 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
         const prof = (z + 1) / 2; // 0 atrás, 1 adelante
         ctx.globalAlpha = 0.18 + prof * 0.82;
         ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
-        const r = (chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 1.2 + abre * 0.5;
+        const r = (chico ? 0.5 : 0.9) + prof * (chico ? 0.9 : 1.7) + energia * 0.6 + vol * 0.5 + abre * 0.5;
         ctx.beginPath();
         ctx.arc(px, py, r, 0, Math.PI * 2);
         ctx.fill();
@@ -139,6 +148,23 @@ export function OrbeParticulas({ estado, volumen, chico }: Props) {
     raf = requestAnimationFrame(dibujar);
     return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); };
   }, [chico, quieto, volumen]);
+
+  // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel.
+  useEffect(() => {
+    const c = lienzo.current;
+    if (!c || !quieto) return;
+    if (estado !== 'escuchando' && estado !== 'hablando') { c.style.filter = ''; return; }
+    let raf = 0;
+    let nivel = 0;
+    const brillar = () => {
+      const crudo = Math.min(1, volumen() * 1.8);
+      nivel += (crudo - nivel) * (crudo > nivel ? 0.3 : 0.06);
+      c.style.filter = `brightness(${(1 + nivel * 0.3).toFixed(3)})`;
+      raf = requestAnimationFrame(brillar);
+    };
+    raf = requestAnimationFrame(brillar);
+    return () => { cancelAnimationFrame(raf); c.style.filter = ''; };
+  }, [quieto, estado, volumen]);
 
   return (
     <span className={`particulas${chico ? ' particulas--chico' : ''}`} data-estado={estado} aria-hidden="true">

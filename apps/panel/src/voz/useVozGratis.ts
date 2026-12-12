@@ -1,7 +1,7 @@
 /**
  * useVozGratis(): el oído y la boca de la versión gratis.
  *   micrófono → (nivel en vivo + texto en vivo del navegador) → Whisper en /oir → entender() → respuesta hablada.
- * Se ve que escucha: `nivel` (0..1) sale de un AnalyserNode propio, ~60 veces por segundo.
+ * Se ve que escucha: `leerNivel()` (0..1) sale de un AnalyserNode, ~60 veces por segundo (sin re-render por cuadro).
  * Se corta solo cuando el dueño deja de hablar (~1.2 s de silencio) o a los 12 s.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { entender, type Contexto, type Entendido, type Intencion } from './enten
 import { hablar, type Hablando } from './hablar';
 import { responder, type Hechos, FIJAS } from './respuestas';
 import { aWav } from './wav';
+import { contextoAudio, desbloquearAudio } from './desbloquear';
 
 export type EstadoVoz = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
 
@@ -66,7 +67,9 @@ function pistaParaWhisper(c: Contexto): string {
 
 export function useVozGratis(op: OpcionesVozGratis) {
   const [estado, setEstado] = useState<EstadoVoz>('reposo');
-  const [nivel, setNivel] = useState(0);
+  /** Nivel del micrófono 0..1. En un ref: el orbe lo lee en su propio cuadro (no re-dibuja todo el panel). */
+  const nivel = useRef(0);
+  const leerNivel = useCallback(() => nivel.current, []);
   const [textoOido, setTextoOido] = useState('');
   const [intenciones, setIntenciones] = useState<Intencion[]>([]);
   const [sugerencias, setSugerencias] = useState<string[]>([]);
@@ -79,7 +82,7 @@ export function useVozGratis(op: OpcionesVozGratis) {
   const opRef = useRef(op);
   opRef.current = op;
   const r = useRef<{
-    stream?: MediaStream; ac?: AudioContext; rec?: MediaRecorder; trozos: Blob[]; raf?: number; vivo?: Reconocedor | null;
+    stream?: MediaStream; fuente?: MediaStreamAudioSourceNode; rec?: MediaRecorder; trozos: Blob[]; raf?: number; vivo?: Reconocedor | null;
     textoVivo: string; inicio: number; ultimaVoz: number; huboVoz: boolean; boca?: Hablando; cancelado: boolean;
   }>({ trozos: [], textoVivo: '', inicio: 0, ultimaVoz: 0, huboVoz: false, cancelado: false });
 
@@ -89,11 +92,11 @@ export function useVozGratis(op: OpcionesVozGratis) {
     s.raf = undefined;
     s.stream?.getTracks().forEach((t) => t.stop());
     s.stream = undefined;
-    void s.ac?.close();
-    s.ac = undefined;
+    try { s.fuente?.disconnect(); } catch { /* ya se soltó */ }
+    s.fuente = undefined;
     try { s.vivo?.abort(); } catch { /* ya paró */ }
     s.vivo = null;
-    setNivel(0);
+    nivel.current = 0;
   }, []);
 
   const procesar = useCallback(async (grabado: Blob, fin: number) => {
@@ -193,6 +196,8 @@ export function useVozGratis(op: OpcionesVozGratis) {
     setTextoOido('');
     setDicho('');
     setIntenciones([]);
+    // Safari: el audio se desbloquea aquí, todavía dentro del toque (antes del primer await).
+    desbloquearAudio();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -207,24 +212,30 @@ export function useVozGratis(op: OpcionesVozGratis) {
     s.ultimaVoz = s.inicio;
     s.huboVoz = false;
 
-    // Nivel del micrófono (AnalyserNode propio).
-    const ac = new AudioContext();
-    s.ac = ac;
-    const an = ac.createAnalyser();
-    an.fftSize = 1024;
-    an.smoothingTimeConstant = 0.6;
-    ac.createMediaStreamSource(stream).connect(an);
-    const datos = new Float32Array(an.fftSize);
+    // Nivel del micrófono (AnalyserNode sobre el contexto compartido, ya desbloqueado en el toque).
+    const ac = contextoAudio();
+    let an: AnalyserNode | null = null;
+    if (ac) {
+      if (ac.state === 'suspended') void ac.resume().catch(() => {});
+      an = ac.createAnalyser();
+      an.fftSize = 1024;
+      an.smoothingTimeConstant = 0.6;
+      s.fuente = ac.createMediaStreamSource(stream);
+      s.fuente.connect(an);
+    }
+    const datos = new Float32Array(an?.fftSize ?? 1024);
     let suave = 0;
     const medir = () => {
-      an.getFloatTimeDomainData(datos);
+      an?.getFloatTimeDomainData(datos);
       let suma = 0;
       for (let i = 0; i < datos.length; i++) suma += datos[i]! * datos[i]!;
       const rms = Math.sqrt(suma / datos.length);
       const n = Math.min(1, rms * 6);
       suave = n > suave ? n * 0.6 + suave * 0.4 : n * 0.15 + suave * 0.85;
-      setNivel(suave);
+      nivel.current = suave;
       const ahora = performance.now();
+      // Sin audio web no hay nivel: se corta al tope de tiempo o cuando el dueño vuelve a tocar.
+      if (!an) { s.huboVoz = true; s.ultimaVoz = ahora; }
       if (suave > UMBRAL_VOZ) { s.huboVoz = true; s.ultimaVoz = ahora; }
       else if (suave > UMBRAL_SILENCIO) s.ultimaVoz = ahora;
       const largo = ahora - s.inicio;
@@ -266,5 +277,5 @@ export function useVozGratis(op: OpcionesVozGratis) {
 
   useEffect(() => () => { r.current.cancelado = true; r.current.boca?.callar(); soltarMicro(); }, [soltarMicro]);
 
-  return { empezar, parar, cancelar, estado, nivel, textoOido, intenciones, sugerencias, dicho, error, aviso, tiempos };
+  return { empezar, parar, cancelar, estado, leerNivel, textoOido, intenciones, sugerencias, dicho, error, aviso, tiempos };
 }
