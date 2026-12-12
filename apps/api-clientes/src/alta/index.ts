@@ -373,6 +373,6 @@ alta.post('/alta/platica', requiereSesion, async (c) => {
   const g2 = guionDe(avance);
   const { pregunta, dicho } = preguntaFinal(plan, g2);
   // Sin texto del dueño ni de la IA en el registro: solo cuántos.
-  registrarEn(c, 'info', 'alta_platica', { tema: g.tema, guardados, omitidos: plan.omitidos });
+  registrarEn(c, 'info', 'alta_platica', { tema: g.tema, guardados, omitidos: plan.omitidos, herramientas: llamadas.map((l) => l.nombre).slice(0, 12) });
   return c.json(validarSalida(PlaticaAltaEsquema, { modo: 'ia', dicho, guardados, avance, guion: { ...g2, pregunta } }));
 });

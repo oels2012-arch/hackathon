@@ -1,5 +1,13 @@
 # Estado actual (handoff)
 
+## 📣 T-041 ONBOARDING CON IA (12 dic, madrugada) → INFRAESTRUCTURA
+- **En main y panel publicado.** Falta **publicar api-clientes desde main** (`cd apps/api-clientes && npx wrangler deploy`). **No hay migraciones nuevas:** el perfil (cobro, sucursales, dolores, deseos, notas) vive en el dato `negocio` del borrador (`alta_dato.datos.perfil`).
+- Mientras api-clientes no se publique, `/alta` sigue con el alta de siempre (el panel detecta que no existe `/alta/guion` y no se rompe).
+- Rutas nuevas: `GET /alta/guion`, `POST /alta/platica` (IA: tarea `alta_platica` → escalera del asistente GLM 5.3/Haiku, tope del asistente, bitácora sin texto), `POST /alta/perfil`, `POST /alta/acomodar`. Usa `OPENROUTER_LLAVE_ASISTENTE`, que ya está en la nube.
+- Cambio chico en `base/openrouter.ts`: `leerRespuesta` también devuelve las tool calls (`llamadas`), y solo cuando hay. Es aditivo.
+- **Pendiente de decidir:** el alta con IA no distingue entre plan Gratis y Pro. El gasto lo frena el tope del asistente ($0.50 al día por negocio).
+- Spec `specs/T-041-onboarding-ia/`; capturas `progress/capturas/t041-alta-*-{390,1440}.png`.
+
 ## 🔁 RELEVO INFRAESTRUCTURA (12 dic, ~0:30) — la sesión nueva empieza AQUÍ
 **Ramas listas para integrar (cada una en `.claude/worktrees/agent-<id>`), en este ORDEN, desde `~/deskathon-wt/integracion` (rebase sobre origin/main → `bash init.sh` verde → `git push origin HEAD:main`):**
 1. `worktree-agent-a21cc85a42cf2feea` — backend: T-039 límites por plan (0805), Lector R11 (0806 `ia_ejecucion.archivo_id`), regla anti-injection, `mensajesDemo` ("Sí, avísale" ya no da 500), semilla 0402 fechas. **En revisor independiente** (esperar APROBADO). ⚠️ Al publicar: `cd db && node aplicar.mjs --rama main` ANTES de `wrangler deploy` de api-clientes (sin 0806 falla la bitácora de IA y de voz).

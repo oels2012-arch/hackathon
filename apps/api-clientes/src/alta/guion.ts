@@ -143,7 +143,9 @@ export function guionDe(a: AvanceAlta): GuionAlta {
   // Datos: si lo que falta es confirmar lo del Lector o un detalle (precio de "Corte"), la pregunta fina de siempre.
   if (s.faltante) {
     const f0 = s.faltante.lista[0]!;
-    const fina = f0.tipo === 'confirmar' || f0.ref !== undefined;
+    // Horarios sin ninguno puesto: primero la pregunta general ("¿qué días abren?"); persona por persona solo si hace falta.
+    const sinHorarios = s.tema === 'horarios' && !a.datos.some((d) => d.tipo === 'horario' && d.estado === 'confirmado');
+    const fina = f0.tipo === 'confirmar' || (f0.ref !== undefined && !sinHorarios);
     if (fina) {
       const q = siguientePregunta({ ...a, paso: s.faltante.paso }, s.faltante.lista);
       return {

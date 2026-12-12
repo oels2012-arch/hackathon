@@ -119,14 +119,14 @@ describe('plan de la IA: solo pasa lo que cumple las reglas (datos del cliente)'
       ll('guardar_horarios', { horarios: [{ persona: null, dias: [2], abre: '09:00', cierra: '10:00' }] }),
     ], { datos }, 'cobro');
     expect(plan.giro).toBeNull();
-    expect(plan.escrituras).toEqual([{ tipo: 'servicio', datos: { nombre: 'corte', duracion_min: 30 } }]); // solo lo que faltaba
+    expect(plan.escrituras).toEqual([{ tipo: 'servicio', datos: { nombre: 'corte', duracion_min: 30, personas: [] } }]); // solo lo que faltaba
     expect(plan.omitidos).toBe(3); // giro, barba del Lector, horario repetido
   });
 
-  it('la pregunta de la IA solo se usa si es del tema que dice el guion', () => {
+  it('la pregunta siempre es la del guion; de la IA solo la reacción', () => {
     const g = { accion: 'preguntar', tema: 'servicios', detalle: false, pregunta: '¿Qué servicios das y en cuánto?' } as never;
     const ok = planDeLlamadas([ll('preguntar', { tema: 'servicios', reaccion: '¡Tres barberos!', pregunta: '¿Y qué cortes hacen?' })], { datos: [] });
-    expect(preguntaFinal(ok, g)).toEqual({ pregunta: '¿Y qué cortes hacen?', dicho: '¡Tres barberos!' });
+    expect(preguntaFinal(ok, g)).toEqual({ pregunta: '¿Qué servicios das y en cuánto?', dicho: '¡Tres barberos!' });
     const otro = planDeLlamadas([ll('preguntar', { tema: 'cobro', pregunta: '¿Cómo cobras?' })], { datos: [] });
     expect(preguntaFinal(otro, g).pregunta).toBe('¿Qué servicios das y en cuánto?');
     expect(preguntaFinal(ok, { ...(g as object), detalle: true, pregunta: '¿Cuánto cuesta "Corte"?' } as never).pregunta).toBe('¿Cuánto cuesta "Corte"?');
@@ -149,7 +149,7 @@ describe('POST /alta/platica', () => {
     expect(r.guardados).toBe(4); // negocio (giro + perfil), vocabulario, Beto, Toño
     expect(r.avance.paso).toBe('servicios'); // negocio y equipo quedaron: se saltan
     expect(r.avance.vocabulario.personas).toBe('barberos');
-    expect(r.guion).toMatchObject({ accion: 'preguntar', tema: 'servicios', pregunta: '¿Qué cortes hacen y en cuánto?' });
+    expect(r.guion).toMatchObject({ accion: 'preguntar', tema: 'servicios', pregunta: '¿Qué servicios das y en cuánto?' });
     expect(r.dicho).toBe('¡Dos barberos!');
     expect(r.guion.perfil).toMatchObject({ sucursales: 1, dolores: ['faltas'], notas: ['Abre desde 2010'] });
     expect(r.guion.destacar[0]).toMatchObject({ funcion: 'recordatorios_whatsapp' });

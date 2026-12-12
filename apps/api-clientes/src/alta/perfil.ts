@@ -76,7 +76,8 @@ export function destacarPro(p: PerfilAlta): DestacadoPro[] {
   const desdeDolor = p.dolores.map((d) => POR_DOLOR[d]).filter((f): f is FuncionPro => f !== null);
   const cobraEnLinea = p.cobro.includes('en_linea') ? (['cobro_en_linea'] as FuncionPro[]) : [];
   let lista = unir(unir(desdeDolor, p.deseos), cobraEnLinea);
-  if (!lista.length) lista = ['recordatorios_whatsapp', 'lista_espera'];
+  // Siempre al menos dos (las que más ayudan a cualquier giro), sin repetir.
+  lista = unir(lista, ['recordatorios_whatsapp', 'lista_espera'] as FuncionPro[]).slice(0, Math.max(2, lista.length));
   return lista
     .filter((f) => (FUNCIONES_PRO as readonly string[]).includes(f))
     .slice(0, 3)
