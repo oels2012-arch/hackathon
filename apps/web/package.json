@@ -6,7 +6,7 @@
   "description": "Web de presentación de ¡YAKéDO! (Eddy)",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/cabeceras.mjs",
     "preview": "astro preview",
     "typecheck": "astro check",
     "shots": "node scripts/shots.mjs"
