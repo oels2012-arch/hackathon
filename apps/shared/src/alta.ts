@@ -1,7 +1,7 @@
 /**
- * Contrato del alta platicada (T-021) y del Lector. Las rutas /alta* son el back de las 4 herramientas del asistente
- * (`HERRAMIENTAS_ALTA` en herramientas.ts: aplicar_plantilla, guardar_dato, pedir_archivo, siguiente_pregunta) y de la
- * pantalla del alta. El back NO usa IA para preguntar ni para entender (adr/0006): solo el Lector usa IA para fotos y PDF.
+ * Contrato del alta platicada (T-021) y del Lector. Las rutas /alta* son el back de las herramientas del asistente
+ * (`HERRAMIENTAS_ALTA` en herramientas.ts: aplicar_plantilla, guardar_dato, pedir_archivo, siguiente_pregunta y, desde
+ * T-105, avanzar, publicar y confirmar_propuestas) y de la pantalla del alta. El back NO usa IA para preguntar ni para entender (adr/0006): solo el Lector usa IA para fotos y PDF.
  * Todo lo que el dueño cuenta o sube vive como borrador (alta_dato) hasta publicar.
  */
 import { z } from 'zod';
@@ -190,6 +190,11 @@ export const SiguienteAltaEsquema = z.object({
     campo: CampoGuardarDatoEsquema.optional(),
     base: z.record(z.string(), z.unknown()),
   }).nullable(),
+  /**
+   * Solo con accion = publicar (T-105): el resumen que el asistente le lee al dueño y su huella. Para publicar por voz
+   * hay que mandar esa huella con `confirmacion: "si"`; si los datos cambian, la huella ya no sirve y se vuelve a leer.
+   */
+  revision: z.object({ resumen: z.string(), huella: z.string() }).optional(),
 });
 export type SiguienteAlta = z.infer<typeof SiguienteAltaEsquema>;
 
@@ -275,11 +280,51 @@ export const RevisionAltaEsquema = z.object({
   clientes: z.number().int(),
   por_confirmar: z.number().int(),
   liga: z.string(),
+  /** Huella de este resumen (T-105). La herramienta `publicar` la exige: prueba que el dueño aceptó ESTE resumen. */
+  huella: z.string().optional(),
 });
 export type RevisionAlta = z.infer<typeof RevisionAltaEsquema>;
 
 export const PublicadoAltaEsquema = z.object({ slug: SlugEsquema, liga: z.string(), avance: AvanceAltaEsquema });
 export type PublicadoAlta = z.infer<typeof PublicadoAltaEsquema>;
+
+// ── T-105: herramientas avanzar, publicar y confirmar_propuestas ───────────────────────────────────────────────
+/**
+ * Entrada de la herramienta publicar. Es más laxa que sus parámetros A PROPÓSITO: si falta el sí o la huella no
+ * coincide, la API no responde 400 sino `pide_confirmacion` con el resumen vigente, para que el asistente lo lea y pregunte.
+ * La API solo publica con `confirmacion === "si"` exacto y la huella del resumen vigente; nunca interpreta texto libre.
+ */
+export const PublicarConfirmadoEntradaEsquema = z.object({
+  version: Version.optional(),
+  confirmacion: z.unknown().optional(),
+  huella: z.unknown().optional(),
+});
+export type PublicarConfirmadoEntrada = z.infer<typeof PublicarConfirmadoEntradaEsquema>;
+
+export const PublicarConfirmadoEsquema = z.discriminatedUnion('estado', [
+  PublicadoAltaEsquema.extend({
+    estado: z.literal('publicado'),
+    /** false = ya estaba publicado (publicar dos veces no duplica nada). */
+    nuevo: z.boolean(),
+  }),
+  z.object({
+    estado: z.literal('pide_confirmacion'),
+    /** Lo que el asistente le dice al dueño antes de volver a preguntar. */
+    mensaje: z.string(),
+    resumen: z.string(),
+    huella: z.string(),
+  }),
+]);
+export type PublicarConfirmado = z.infer<typeof PublicarConfirmadoEsquema>;
+
+/** confirmar_propuestas: todo o una lista de ids, con los mismos candados que confirmar uno por uno. */
+export const ConfirmarPropuestasEntradaEsquema = HERRAMIENTAS_ALTA.confirmar_propuestas.parametros
+  .extend({ version: Version.optional() })
+  .refine((e) => (e.todas === true) !== (e.ids !== undefined), {
+    message: 'Manda "todas": true o una lista de ids (una de las dos).',
+    path: ['ids'],
+  });
+export type ConfirmarPropuestasEntrada = z.infer<typeof ConfirmarPropuestasEntradaEsquema>;
 
 /** Liga pública de reservas de un negocio (ruta pública de la API). */
 export const ligaDe = (slug: string): string => `/negocios/${slug}`;
