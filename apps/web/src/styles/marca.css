@@ -16,6 +16,13 @@
 
   /* Un solo fondo para toda la página (menta casi blanco) */
   --fondo: #f4f8f6;
+  /* v9: profundidad del fondo. Manchas de color MUY difuminadas y fijas detrás de todo (nunca detrás de palabras
+     como caja: es el fondo de la página entera). Familia menta/agua del logo para que se sienta un solo ambiente. */
+  --fondo-mancha-1: color-mix(in oklch, var(--verde) 22%, transparent);
+  --fondo-mancha-2: color-mix(in oklch, var(--azul) 16%, transparent);
+  --fondo-mancha-3: color-mix(in oklch, var(--verde) 12%, transparent);
+  --fondo-orilla: color-mix(in oklch, var(--tinta) 7%, transparent);
+  --fondo-deriva: 38s;
   /* Superficie de las mini pantallas de la app (blanco del logo, sin marco pesado) */
   --superficie: var(--blanco);
 
