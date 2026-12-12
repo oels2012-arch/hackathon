@@ -24,3 +24,4 @@
 - 2026-12-11: Eddy aprobó el logo de Diego: YAKéDO en Archivo Black, la é es un reloj que marca las 3, las manos en pistolita sustituyen a los ¡ !. DESIGN.md actualizado.
 - 2026-12-11: Eddy aprobó como base el design system de Diego: menta #00A76C, un color por sección, Archivo Black / Archivo / Space Mono, brutalista, loader del reloj. Se integra en design-system/ cuando Diego lo suba.
 - 2026-12-11: Eddy (spec T-091): las pláticas de WhatsApp se guardan en Neon, no en D1. Sin ADR de cambio.
+- 2026-12-11 noche: tanda 1 de subagentes: T-070 guion borrador, T-012 spec, T-013 prueba de sesión (falta Safari real), T-014 candado en negocio (revisor: aprobar; mejora pendiente: candado en tabla alta). Todo en main.

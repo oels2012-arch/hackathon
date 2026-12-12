@@ -105,7 +105,7 @@
       "owner": "claude",
       "module": "infra",
       "title": "Prueba de sesión en navegador real (Chromium + WebKit, móvil y escritorio) contra api-clientes + ejemplo de variables para Diego",
-      "status": "in_progress",
+      "status": "review",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -116,14 +116,15 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-010/"
+      "spec": "specs/T-010/",
+      "evidencia": "chromium+webkit 390/1440 pasan; falta Safari real (iPhone)"
     },
     {
       "id": "T-014",
       "owner": "claude",
       "module": "cimientos",
       "title": "Cerrar hueco en negocio: app_clientes sin INSERT ni UPDATE de slug/publicado_en; crear y publicar solo por funciones SECURITY DEFINER + test",
-      "status": "in_progress",
+      "status": "review",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -134,7 +135,8 @@
       "depends_on": [
         "T-010"
       ],
-      "spec": "db/clientes/MAPEO.md"
+      "spec": "db/clientes/MAPEO.md",
+      "evidencia": "db 25/25 en dev; revisor independiente APROBAR; falta aplicar 0601 en main (sí de Eddy) y que Diego vea publicar_alta"
     },
     {
       "id": "T-020",
