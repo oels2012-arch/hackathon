@@ -151,7 +151,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       if (amplio !== ('amplio' in caja.dataset)) { if (amplio) caja.dataset.amplio = ''; else delete caja.dataset.amplio; }
       const w = caja.clientWidth || c.clientWidth;
       // Mientras se arma, el lienzo es más grande que el orbe (las partículas llegan de afuera); W = lado del lienzo.
-      const W = armando || amplio ? c.clientWidth : w;
+      const W = Math.max(w, c.clientWidth); // el lienzo siempre es más grande que el orbe: nada se recorta
       const o = (W - w) / 2;
       // Se revisan los dos lados: un lienzo nuevo mide 300×150 y, si el orbe mide justo 300 px, se quedaba aplastado.
       const lado = Math.round(W * dpr);
