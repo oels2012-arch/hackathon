@@ -379,3 +379,17 @@
 .orbe--chico .orbe__escena { width: auto; aspect-ratio: auto; flex: none; }
 .orbe--chico .orbe__bola { height: auto; aspect-ratio: 1; }
 @media (min-width: 768px) { .orbe--chico { max-width: 36rem; } }
+
+/* ── Distintivo de la demo (arriba, discreto) ───────────────── */
+.barra__plan { display: flex; align-items: center; gap: var(--esp-3); min-width: 0; white-space: nowrap; }
+.barra__distintivo {
+  display: inline-flex; align-items: center; gap: var(--esp-2); font-weight: var(--peso-fuerte);
+  padding: var(--esp-1) var(--esp-3); border-radius: var(--radio-total); border: 1px solid var(--color-linea);
+}
+.barra__distintivo::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--seccion-hoy); }
+.barra__plan[data-plan='pro'] .barra__distintivo::before { background: var(--seccion-equipo); }
+.barra__creditos { display: none; color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
+.barra__saltar { color: var(--color-texto); font-weight: var(--peso-medio); text-underline-offset: 0.2em; }
+.barra__saltar:hover { color: var(--color-texto-suave); }
+@media (max-width: 767px) { .barra__plan { gap: var(--esp-2); } .barra__distintivo { border-color: transparent; padding-inline: 0; } }
+@media (min-width: 768px) { .barra__creditos { display: inline; } }

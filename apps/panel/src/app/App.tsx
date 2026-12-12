@@ -33,6 +33,21 @@ import { ESCENA_INICIO, rutaDe, useRuta } from './ruta';
 import { secciones as armarSecciones, seccionDe, type IdEscena, type Seccion } from './secciones';
 import { ocuparLugar, propuestaPara, type Liberado } from './acciones';
 import { useCerebro } from './useCerebro';
+import { DEMO } from './demo';
+import { useAsistente, type VistaPedida } from '../asistente/useAsistente';
+import type { RespuestaCompleta } from '../datos/esquemas';
+import { Respuesta } from '../vistas/Respuesta';
+import { entender } from '../voz/entender';
+import { contextoDemo, esDePaga } from './acciones';
+
+const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
+  agenda: 'citas.dia',
+  clientes: 'clientes.todos',
+  lista_espera: 'citas.espera',
+  ventas: 'ventas.dia',
+};
+/** Créditos de IA del plan Pro al mes (plan/planes.ts). */
+const CREDITOS_PRO = 180;
 
 const SONDEO_MS = 20_000;
 
@@ -43,6 +58,7 @@ function saludoDelDia(nombre: string) {
 }
 
 function planInicial(): Plan {
+  if (DEMO) return DEMO;
   const q = new URLSearchParams(location.search).get('plan');
   return q === 'pro' || q === 'pro_recepcionista' ? q : 'gratis';
 }
@@ -66,16 +82,20 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [plan, setPlan] = useState<Plan>(planInicial);
   const [conexiones, setConexiones] = useState(false);
+  /** Demo Pro: la pantalla que arma el asistente de ElevenLabs para una pregunta libre. */
+  const [respuesta, setRespuesta] = useState<{ r: RespuestaCompleta; pregunta: string } | null>(null);
+  const [creditos, setCreditos] = useState(0);
 
   useEffect(() => {
     // Sin api-clientes configurada (demo publicada) no se pregunta: el negocio de ejemplo arranca en Gratis.
-    if (new URLSearchParams(location.search).get('plan') || !import.meta.env.VITE_API) return;
+    if (DEMO || new URLSearchParams(location.search).get('plan') || !import.meta.env.VITE_API) return;
     miPlan().then((e) => setPlan(e.plan), () => {});
   }, []);
 
   /** Cambiar de escena con un clic: sin datos (la escena usa el negocio de ejemplo). */
   const irA = useCallback((e: IdEscena | null) => {
     setDatos(undefined);
+    setRespuesta(null);
     setConexiones(false);
     setClave((c) => c + 1);
     ir(e);
@@ -119,18 +139,44 @@ export function App() {
   const cerebro = useCerebro({
     seccion: idSeccion,
     plan,
-    mostrar: (e, d) => { setDatos(d); setConexiones(false); setClave((c) => c + 1); ir(e); },
+    conVoz: DEMO !== 'gratis',
+    preferirNavegador: DEMO === 'gratis',
+    mostrar: (e, d) => { setDatos(d); setRespuesta(null); setConexiones(false); setClave((c) => c + 1); ir(e); },
     refrescar: () => { setDatos(undefined); setClave((c) => c + 1); },
     abrirConexiones: () => { if (escena !== 'config.inicio') ir('config.inicio'); setConexiones(true); },
     alLiberar: (l: Liberado) => { const p = propuestaPara(l); if (p) setOferta(p); },
     alCambiarPlan: setPlan,
   });
 
+  // Demo Pro: el asistente de ElevenLabs (voz IQUORA) contesta hablando y mueve las escenas con sus herramientas.
+  const ofertaRef = useRef<Oferta | null>(null);
+  ofertaRef.current = oferta;
+  const asistente = useAsistente(fuente.datos(), {
+    mostrarRespuesta: (r, pregunta) => { setRespuesta({ r, pregunta }); setConexiones(false); if (escena === null) ir(ESCENA_INICIO); },
+    abrirVista: (vista) => { irA(ESCENA_DE_VISTA[vista]); return 'Listo, ya está en pantalla.'; },
+    contestarReagendamiento: async (avisar) => {
+      const o = ofertaRef.current;
+      if (!o) return 'No hay ningún aviso pendiente.';
+      await contestar(o, avisar, 'voz');
+      return avisar ? `Listo, se le avisó a ${o.cliente.split(' ')[0]}.` : 'Va, no se le avisa.';
+    },
+  });
+  // Cada respuesta del asistente con IA gasta un crédito (en la demo se cuenta aquí).
+  useEffect(() => { if (DEMO === 'pro' && asistente.dicho) setCreditos((c) => c + 1); }, [asistente.dicho]);
+  const usaAgente = DEMO === 'pro' && (asistente.modoVoz || asistente.estado !== 'reposo');
+  /** Pro: lo del catálogo lo hace el panel al instante; lo libre lo contesta la IA. */
+  const preguntar = useCallback((t: string) => {
+    if (DEMO !== 'pro') { cerebro.escribir(t); return; }
+    const e = entender(t, contextoDemo(idSeccion));
+    if (e.ok && !esDePaga(e.normal)) cerebro.escribir(t);
+    else void asistente.preguntarTexto(t);
+  }, [cerebro, asistente, idSeccion]);
+
   // Opciones grandes de Configuración.
   const elegirOpcion = useCallback(async (id: IdOpcion) => {
     const gratis = plan === 'gratis';
     if (id === 'plan') { const p = await cerebro.pagar('Tu plan'); if (p) setPlan(p); return; }
-    if (id === 'alma') { if (gratis) await cerebro.pagar('El alma de tu asistente'); return; }
+    if (id === 'alma') { if (gratis) await cerebro.pagar('El alma de tu asistente'); else void asistente.preguntarTexto('¿Qué sabes de mi negocio?'); return; }
     if (id === 'conexiones') {
       if (!gratis) { setConexiones(true); return; }
       const p = await cerebro.pagar('Conectar tu WhatsApp e Instagram', 'pro_recepcionista');
@@ -141,7 +187,7 @@ export function App() {
     else if (id === 'negocio') irA('hoy.lugares');
     else if (id === 'servicios') irA('ventas.servicio');
     else cerebro.escribir('¿Cuál es la liga de mis reservas?');
-  }, [plan, cerebro, irA]);
+  }, [plan, cerebro, irA, asistente]);
 
   const datosEscena = escena === 'config.inicio' ? { plan, onElegir: (id: IdOpcion) => void elegirOpcion(id) } : datos;
 
@@ -179,13 +225,13 @@ export function App() {
   const clicSub = (e: MouseEvent, id: IdEscena) => { e.preventDefault(); irA(id); };
 
   const propsOrbe = {
-    estado: cerebro.estado,
-    modoVoz: cerebro.escuchando,
-    dicho: cerebro.dicho,
-    oido: cerebro.oido,
-    volumen: cerebro.volumen,
-    onVoz: cerebro.alternarVoz,
-    onPreguntar: cerebro.escribir,
+    estado: usaAgente ? asistente.estado : cerebro.estado,
+    modoVoz: usaAgente ? asistente.modoVoz : cerebro.escuchando,
+    dicho: usaAgente ? asistente.dicho : cerebro.dicho || (respuesta ? asistente.dicho : ''),
+    oido: usaAgente ? asistente.oido : cerebro.oido,
+    volumen: usaAgente ? asistente.volumen : cerebro.volumen,
+    onVoz: DEMO === 'pro' ? () => { cerebro.callar(); void asistente.alternarVoz(); } : cerebro.alternarVoz,
+    onPreguntar: preguntar,
     preguntas: seccion.preguntas,
     sugeridas: cerebro.sugerencias,
     secciones,
@@ -202,7 +248,15 @@ export function App() {
           ¡YAK<span className="barra__e">é</span>DO!
         </a>
         <div className="barra__der">
-          <p className="barra__negocio">{negocio.nombre}<span className="barra__demo">ejemplo</span></p>
+          {DEMO ? (
+            <p className="barra__plan" data-plan={DEMO}>
+              <span className="barra__distintivo">{DEMO === 'pro' ? 'Demo Pro' : 'Demo gratis'}</span>
+              {DEMO === 'pro' && <span className="barra__creditos" aria-label={`${creditos} de ${CREDITOS_PRO} créditos de IA usados`}>{creditos}/{CREDITOS_PRO} créditos IA</span>}
+              <a className="barra__saltar" href={DEMO === 'pro' ? '/gratis' : '/pro'}>{DEMO === 'pro' ? 'Ver gratis' : 'Ver Pro'}</a>
+            </p>
+          ) : (
+            <p className="barra__negocio">{negocio.nombre}<span className="barra__demo">ejemplo</span></p>
+          )}
           <Tema />
         </div>
       </header>
@@ -212,7 +266,7 @@ export function App() {
           <ul className="subsecciones__lista">
             {seccion.subsecciones.map((s) => (
               <li key={s.escena}>
-                <a href={rutaDe(s.escena)} className="subsecciones__op" aria-current={s.escena === escena ? 'page' : undefined} onClick={(e) => clicSub(e, s.escena)}>
+                <a href={rutaDe(s.escena)} className="subsecciones__op" aria-current={s.escena === escena && !respuesta ? 'page' : undefined} onClick={(e) => clicSub(e, s.escena)}>
                   {s.nombre}
                 </a>
               </li>
@@ -226,7 +280,9 @@ export function App() {
           <Orbe {...propsOrbe} modo="grande" saludo={saludoDelDia(negocio.dueno)} />
         ) : (
           <>
-            <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} />
+            {respuesta
+              ? <section className="escenario-marco" aria-label="Respuesta"><Respuesta respuesta={respuesta.r} pregunta={respuesta.pregunta} onPreguntar={preguntar} /></section>
+              : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} />}
             {escena === 'config.inicio' && conexiones && (
               <div className="escenario-conexiones"><Conexiones abiertoAlInicio /></div>
             )}

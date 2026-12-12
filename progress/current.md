@@ -110,6 +110,7 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - Sin voz del navegador: solo mp3 IQUORA de `public/voz/` (si falta una pieza, solo texto).
 - Publicado: https://deskathon-panel.deskathon-clientes.workers.dev (Whisper /oir ~0.9 s en caliente, ~3 s en frío).
 - Capturas: `progress/capturas/t031-integrado-*-{390,1440}.png`.
+- Dos demos, un solo código (interruptor por la liga, `app/demo.ts`): /gratis (oye con el navegador, Whisper de respaldo, respuestas solo escritas, lo de paga → paywall) y /pro (asistente ElevenLabs con voz IQUORA, preguntas libres, sin candados, créditos usados). Capturas: `progress/capturas/t031-demo-*`.
 
 ## 📣 Revisión de integración (infraestructura, 11 dic noche) — qué se cruza y quién lo arregla
 - **Web:** precios distintos a panel/API/PRODUCT.md (web: "Con voz" $349 300 créditos y "Negocio" $899; panel/API: Pro $299 180 créditos, Recepcionista +$399). Esperar decisión de Eddy sobre el modelo financiero antes de cambiar.

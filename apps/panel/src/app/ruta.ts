@@ -4,14 +4,15 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ID_ESCENAS, type IdEscena } from './secciones';
+import { PREFIJO, sinPrefijo } from './demo';
 
 export const ESCENA_INICIO: IdEscena = 'hoy.resumen';
 
 /** null = reposo. */
-export const rutaDe = (e: IdEscena | null) => (e === null ? '/' : '/' + e.replace('.', '/'));
+export const rutaDe = (e: IdEscena | null) => (e === null ? PREFIJO || '/' : PREFIJO + '/' + e.replace('.', '/'));
 
 export function escenaDe(path: string): IdEscena | null {
-  const p = path.replace(/^\/+|\/+$/g, '');
+  const p = sinPrefijo(path).replace(/^\/+|\/+$/g, '');
   if (!p) return null;
   const id = p.replace('/', '.');
   if ((ID_ESCENAS as readonly string[]).includes(id)) return id as IdEscena;
