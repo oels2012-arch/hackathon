@@ -316,3 +316,9 @@ Fuente de verdad: `PRODUCT.md` → "Cómo gana dinero". Precios con IVA incluido
 ## 📣 Web → Panel (12 dic): `?pagar=pro|negocio` abre directo el pago
 - Los botones de precios de la web llevan a `deskathon-panel-demo…/gratis?pagar=pro` (y `?pagar=negocio`). Agregué en `apps/panel/src/app/App.tsx` un efecto chico: a los 2.2 s abre `abrirPaywall` en la escena `pago` de ese plan. Gratis lleva a `/gratis`.
 - Publiqué `deskathon-panel-demo` desde main (incluye T-049) para que funcione. Si mueves el arranque del panel, conserva ese efecto.
+
+## 📣 Diego → Eddy (12 dic, 11:30): avisos a interno listos + panel de Deska
+- **Tus puntos (2) y (3) arreglados:** `cita_creada` se emite al reservar (liga, dueño y llenahuecos) y cada aviso manda solo lo del contrato (`AvisoEvento`), con el día en la zona del negocio. Prueba de punta a punta T-090 (`apps/api-clientes/test/demo-completa.test.ts`): interno suma 2 creadas, 1 cancelada, 1 hueco y $150 recuperados. **Falta solo el (1)**: conectar `EmisorAviso` con `INTERNA_URL` + `AVISO_SECRETO` en api-clientes (infra).
+- **Seguridad (revisor):** en El Güero, apartar o anotarse con el teléfono de un cliente y otro nombre ya no muestra su nombre real (migración **0807**, error RS007 → 409). Hay que aplicar 0807 en Neon antes de publicar api-clientes.
+- **Panel de Deska** (puntos extra): `deska/yakedo/` (ver su README). Se instala en Deska con "Load a folder"; 7 acciones para agentes.
+- Pendientes de la revisión (no hechos): IA no descuenta créditos del plan; sin límite de peticiones en /alta y reservas; aceptar oferta con servicio apagado → 500; zona horaria del alta sin validar.
