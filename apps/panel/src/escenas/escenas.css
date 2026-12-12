@@ -334,3 +334,71 @@
 .semana__dia.es-lleno .semana__barra, .cols__col.es-max .cols__barra, .barrasv__fila.es-max .barrasv__barra { color: var(--tono); box-shadow: var(--brillo-grafica); }
 .semana__dia.es-lleno .semana__cifra, .cols__cifra, .cifra-icono__cifra, .listado__cifra, .jornada__fila.es-max .jornada__cifra, .renglon__dato { text-shadow: var(--brillo-dato); }
 .escena__guia { box-shadow: 0 0 0.75rem color-mix(in oklch, var(--tono) 60%, transparent); }
+
+/*
+ * T-052 · Citas que se leen de izquierda a derecha: HORA → CLIENTE → SERVICIO → PERSONA en columnas alineadas.
+ * Encabezado fijo; el cuerpo se desliza solo (con el dedo también) sin mover la página. Sin cajas: la siguiente cita
+ * se enciende con una línea fina a la izquierda y el día va como separador.
+ */
+.cec { width: 100%; display: flex; flex-direction: column; text-align: left; }
+.cec__renglon {
+  display: grid; grid-template-columns: 4.5rem minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.8fr); align-items: baseline;
+  column-gap: var(--esp-4); padding-inline: var(--esp-3) var(--esp-2);
+}
+.cec__cabeza { padding-block: var(--esp-2); border-bottom: 2px solid color-mix(in oklab, var(--tono) 55%, transparent); color: var(--tono); font-weight: var(--peso-fuerte); font-size: var(--texto-m); scrollbar-gutter: stable; overflow: hidden; }
+.cec__cuerpo {
+  max-height: min(42vh, 26rem); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--tono) 55%, transparent) transparent;
+  padding-bottom: var(--esp-6); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--esp-6)), transparent);
+}
+.cec__cuerpo:focus-visible { outline-offset: -3px; }
+.cec__fila {
+  position: relative; padding-block: var(--esp-3); border-bottom: 1px solid var(--color-linea); font-size: var(--texto-l); line-height: 1.25;
+  animation: fila-entra var(--dur-armado) var(--curva-resorte) both; animation-delay: calc(var(--t-cec, 0s) + var(--i, 0) * 60ms);
+}
+.cec__fila::before {
+  content: ''; position: absolute; left: 0; top: var(--esp-2); bottom: var(--esp-2); width: 3px; border-radius: var(--radio-total);
+  background: var(--tono); color: var(--tono); transform: scaleY(0); transition: transform var(--dur-media) var(--curva-rebote);
+}
+.cec__fila.es-foco::before { transform: scaleY(1); box-shadow: var(--brillo-grafica); }
+.cec__fila.es-foco .cec__cliente { color: var(--tono); text-shadow: var(--brillo-dato); }
+.cec__fila.es-pasada { filter: opacity(0.5); }
+.cec__hora { font-family: var(--letra-dato); font-variant-numeric: tabular-nums; color: var(--tono); }
+.cec__cliente { font-weight: var(--peso-fuerte); min-width: 0; overflow-wrap: anywhere; }
+.cec__servicio { min-width: 0; overflow-wrap: anywhere; }
+.cec__persona { color: var(--p, var(--color-texto-suave)); font-weight: var(--peso-medio); min-width: 0; overflow-wrap: anywhere; }
+.cec__dia { padding: var(--esp-4) var(--esp-3) var(--esp-1); font-family: var(--letra-titulo); font-size: var(--texto-m); color: var(--color-texto-suave); }
+.cec__dia:first-child { padding-top: var(--esp-2); }
+.escena--semana .proximas, .proximas--dia { max-width: 44rem; }
+.escena .proximas .cec { margin-top: var(--esp-1); }
+.proximas--dia { gap: var(--esp-2); }
+
+/* Los días de la semana y las personas del día se tocan (enseñan sus citas) */
+.semana__celda { min-width: 0; display: flex; }
+button.semana__dia {
+  appearance: none; border: 0; background: none; padding: var(--esp-1) 0; margin: 0; font: inherit; color: inherit; width: 100%;
+  cursor: pointer; border-radius: var(--radio-m); -webkit-tap-highlight-color: transparent;
+}
+button.semana__dia:hover .semana__barra { background: color-mix(in oklch, var(--tono) 55%, var(--tono-suave)); }
+.semana__dia.es-elegido .semana__barra { background: var(--tono); color: var(--tono); box-shadow: var(--brillo-grafica); }
+.semana__dia.es-elegido :is(.semana__cifra, .semana__etiqueta) { color: var(--tono); font-weight: var(--peso-fuerte); }
+button.jornada__nombre {
+  appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; font-family: var(--letra-titulo); font-size: var(--texto-l);
+  color: var(--p); text-align: left; cursor: pointer; min-height: 2.75rem; -webkit-tap-highlight-color: transparent;
+}
+button.jornada__nombre:hover, .jornada__fila.es-elegida .jornada__nombre { text-shadow: var(--brillo-dato); }
+.jornada__fila { transition: filter var(--dur-media) var(--curva-entra); }
+.jornada__fila.es-tenue { filter: opacity(0.4); }
+
+@media (max-width: 47.99rem) {
+  .cec__renglon { grid-template-columns: 3.75rem minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.75fr); column-gap: var(--esp-2); padding-inline: var(--esp-2) 0; }
+  .cec__fila { font-size: var(--texto-m); }
+  .cec__cabeza { font-size: var(--texto-s); }
+  .cec__cuerpo { max-height: min(46vh, 24rem); }
+}
+@media (min-width: 64rem) {
+  .escena--semana .proximas { flex: 0 1 30rem; max-width: 32rem; }
+  .escena--semana .semana { flex: 1 1 28rem; }
+  .escena--semana .cec__renglon { grid-template-columns: 4rem minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 0.75fr); column-gap: var(--esp-3); }
+  .escena--semana .cec__fila { font-size: var(--texto-m); }
+}

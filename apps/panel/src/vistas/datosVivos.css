@@ -1,0 +1,229 @@
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ * T-052 · Datos que se leen y se tocan (vistas/TablaViva, graficas/Partes, Area, Par; resaltado de lo explicado).
+ * Sin cajas detrás de las palabras: lo importante se enciende con color, peso y una línea fina a la izquierda.
+ * Todo valor sale de los tokens (estilo/tokens.css).
+ * ════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+.vista--respuesta .respuesta__grafica, .vista--respuesta .tabla-viva, .vista--respuesta .ficha-plana { max-width: 52rem; }
+.respuesta__par { width: 100%; max-width: 44rem; display: flex; flex-direction: column; align-items: center; gap: var(--esp-6); }
+.respuesta__par .respuesta__grafica { width: 100%; }
+.respuesta__par .cifra { align-items: center; }
+.respuesta__par .cifra__valor { font-size: calc(var(--texto-cifra) * 0.72); }
+
+/* ── Tabla viva: encabezado fijo arriba (fuera del área que se desliza) y el cuerpo con su propio scroll ── */
+.tabla-viva { width: 100%; display: flex; flex-direction: column; text-align: left; }
+.tabla-viva__renglon {
+  display: grid; grid-template-columns: var(--plantilla) 1.25rem; align-items: center; column-gap: var(--esp-4);
+  padding-inline: var(--esp-4) var(--esp-2);
+}
+.tabla-viva__cabeza { border-bottom: 2px solid color-mix(in oklab, var(--tono) 55%, transparent); overflow: hidden; scrollbar-gutter: stable; }
+.tabla-viva__th { min-width: 0; }
+.tabla-viva__th.es-num { justify-self: end; }
+.tabla-viva__orden {
+  display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 2.75rem; padding: var(--esp-2) 0; border: 0; background: none;
+  color: var(--tono); font: inherit; font-size: var(--texto-m); font-weight: var(--peso-fuerte); cursor: pointer; text-align: left;
+}
+.tabla-viva__orden:hover .tabla-viva__flecha { opacity: 0.8; }
+.tabla-viva__flecha {
+  flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0.3; transition: transform var(--dur-rapida) var(--curva-entra), opacity var(--dur-rapida);
+}
+.tabla-viva__th[aria-sort='descending'] .tabla-viva__flecha { opacity: 1; }
+.tabla-viva__th[aria-sort='ascending'] .tabla-viva__flecha { opacity: 1; transform: rotate(180deg); }
+.tabla-viva__cuerpo {
+  max-height: min(54vh, 34rem); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--tono) 55%, transparent) transparent;
+  padding-bottom: var(--esp-7); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--esp-7)), transparent);
+}
+.tabla-viva__cuerpo:focus-visible { outline-offset: -3px; }
+.tabla-viva__fila {
+  position: relative; padding-block: var(--esp-4); border-bottom: 1px solid var(--color-linea); font-size: var(--texto-l); line-height: 1.25;
+  transition: color var(--dur-rapida), filter var(--dur-media);
+  animation: fila-entra var(--dur-armado) var(--curva-resorte) both; animation-delay: calc(var(--t0, 0s) + 0.15s + var(--i, 0) * 70ms);
+}
+/* Indicador lateral fino (en vez de una caja de color): se traza cuando la fila es la protagonista o está abierta */
+.tabla-viva__fila::before {
+  content: ''; position: absolute; left: 0; top: var(--esp-3); bottom: var(--esp-3); width: 3px; border-radius: var(--radio-total);
+  background: var(--tono); color: var(--tono); transform: scaleY(0); transition: transform var(--dur-media) var(--curva-rebote);
+}
+.tabla-viva__fila:is(.es-foco, .es-abierta)::before { transform: scaleY(1); box-shadow: var(--brillo-grafica); }
+.tabla-viva__fila.es-tocable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tabla-viva__fila.es-tocable:hover .es-primera, .tabla-viva__fila:is(.es-foco, .es-abierta) .es-primera { color: var(--tono); }
+.tabla-viva__fila.es-foco .es-primera { text-shadow: var(--brillo-dato); }
+.tabla-viva__fila.es-tenue { filter: opacity(0.45); }
+.tabla-viva__fila:focus-visible { outline: 3px solid var(--color-foco); outline-offset: -3px; }
+.tabla-viva__td { min-width: 0; overflow-wrap: anywhere; }
+.tabla-viva__td.es-primera { font-weight: var(--peso-fuerte); }
+.tabla-viva__td.es-num { font-variant-numeric: tabular-nums; text-align: right; justify-self: end; }
+.tabla-viva__td:has(.tabla-viva__mini) {
+  justify-self: stretch; display: grid; grid-template-columns: auto minmax(2.5rem, 1fr); align-items: center; gap: var(--esp-3); text-align: right;
+}
+.tabla-viva__mini { display: block; height: 0.5rem; }
+.tabla-viva__mini > span {
+  display: block; height: 100%; width: calc(var(--k) * 100%); min-width: 4px; border-radius: var(--radio-total); background: var(--tono); opacity: 0.5;
+  transform-origin: left; animation: crece-x var(--dur-crece) var(--curva-rebote) both; animation-delay: calc(var(--t0, 0s) + 0.35s + var(--i, 0) * 70ms);
+}
+.tabla-viva__fila:is(.es-foco, .es-abierta) .tabla-viva__mini > span { opacity: 1; color: var(--tono); box-shadow: var(--brillo-grafica); }
+.tabla-viva__abre {
+  width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--color-texto-suave); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform var(--dur-media) var(--curva-rebote), stroke var(--dur-rapida);
+}
+.tabla-viva__fila.es-abierta .tabla-viva__abre { transform: rotate(180deg); stroke: var(--tono); }
+.tabla-viva__detalle { padding: var(--esp-4) var(--esp-4) var(--esp-6); border-bottom: 1px solid var(--color-linea); animation: entra var(--dur-media) var(--curva-entra) both; }
+
+/* ── Ficha que se abre (cliente, persona, servicio): cifras grandes con lo que son. Sin caja: línea fina a la izquierda ── */
+.ficha-viva { display: flex; flex-direction: column; gap: var(--esp-4); padding-left: var(--esp-5); border-left: 3px solid var(--tono); text-align: left; }
+.ficha-viva__nombre { font-family: var(--letra-titulo); font-size: var(--texto-l); color: var(--tono); }
+.ficha-viva__datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--esp-5); }
+.ficha-viva__dato { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--esp-1); min-width: 0; }
+.ficha-viva__dato dd { margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.15; overflow-wrap: break-word; }
+.ficha-viva__dato:is(:first-child, :nth-child(3)) dd { font-size: calc(var(--texto-xl) * 0.85); line-height: 1; color: var(--tono); white-space: nowrap; }
+.ficha-viva__dato dt { color: var(--color-texto-suave); font-size: var(--texto-m); }
+.ficha-viva__subtitulo { font-weight: var(--peso-fuerte); color: var(--color-texto-suave); margin-top: var(--esp-2); }
+.ficha-viva__lista { display: flex; flex-direction: column; }
+.ficha-viva__lista li {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr); gap: var(--esp-3);
+  padding: var(--esp-2) 0; border-bottom: 1px solid var(--color-linea); font-size: var(--texto-m);
+}
+.ficha-viva__lista li > :first-child { font-variant-numeric: tabular-nums; }
+.ficha-viva__preguntar {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: var(--esp-2); min-height: 2.75rem; padding: 0; border: 0; background: none;
+  color: var(--tono); font: inherit; font-size: var(--texto-m); font-weight: var(--peso-fuerte); cursor: pointer; text-align: left;
+}
+.ficha-viva__preguntar::before { content: '→'; transition: transform var(--dur-rapida) var(--curva-entra); }
+.ficha-viva__preguntar:hover::before { transform: translateX(4px); }
+
+/* ── "Dato / Valor": la ficha de un cliente o el resumen, en cifras grandes ── */
+.ficha-plana { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--esp-5) var(--esp-6); text-align: left; }
+.ficha-plana__dato {
+  display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--esp-1); padding-left: var(--esp-4);
+  border-left: 2px solid color-mix(in oklab, var(--tono) 35%, transparent);
+  animation: fila-entra var(--dur-armado) var(--curva-resorte) both; animation-delay: calc(var(--t-grafico, 0s) + 0.1s);
+  transition: filter var(--dur-media), border-color var(--dur-media);
+}
+.ficha-plana__dato dt { color: var(--color-texto-suave); font-size: var(--texto-m); }
+.ficha-plana__dato dd { margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.15; overflow-wrap: anywhere; }
+.ficha-plana__dato.es-foco { border-left-color: var(--tono); }
+.ficha-plana__dato.es-foco dd { color: var(--tono); text-shadow: var(--brillo-dato); }
+
+/* ── Barras y columnas que se tocan ── */
+.barras__fila:has(> .barras__boton) { display: block; }
+.barras__boton {
+  all: unset; box-sizing: border-box; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  display: grid; grid-template-columns: minmax(5rem, 8rem) 1fr auto; align-items: center; gap: var(--esp-3); border-radius: var(--radio-s);
+}
+.barras--grande .barras__boton { grid-template-columns: 1fr auto; grid-template-areas: 'e v' 'p p'; row-gap: var(--esp-2); }
+.barras__boton:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 4px; }
+.barras__boton:hover .barras__etiqueta, .barras__fila.es-elegido .barras__etiqueta { color: var(--tono); }
+.barras__fila.es-elegido .barras__barra { opacity: 1; color: var(--tono); box-shadow: var(--brillo-grafica); }
+.barras__fila, .columnas__col, .partes__fila, .partes__segmento { transition: filter var(--dur-media) var(--curva-entra); }
+.columnas__boton {
+  all: unset; box-sizing: border-box; width: 100%; height: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: var(--esp-1); border-radius: var(--radio-s);
+}
+.columnas__boton:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+.columnas__boton:hover .columnas__barra { background: color-mix(in oklch, var(--tono) 55%, var(--tono-suave)); }
+.columnas__col.es-elegido .columnas__barra { background: var(--tono); color: var(--tono); box-shadow: var(--brillo-grafica); }
+.columnas__col.es-elegido .columnas__etiqueta { color: var(--tono); font-weight: var(--peso-fuerte); }
+/* Flecha que baja de la columna elegida hacia su detalle */
+.columnas__col.es-elegido .columnas__etiqueta::after {
+  content: ''; display: block; width: 0.6rem; height: 0.6rem; margin: var(--esp-1) auto 0; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+/* ── Partes de un todo: barra al 100 % (2 px de aire entre partes) y cada parte con su porcentaje ── */
+.partes { margin: 0; width: 100%; display: flex; flex-direction: column; gap: var(--esp-5); }
+.partes__barra { display: flex; gap: 2px; height: 3.25rem; border-radius: var(--radio-m); overflow: hidden; }
+.partes__segmento {
+  flex: var(--peso) 1 0; min-width: 4px; background: color-mix(in oklab, var(--tono) var(--mezcla), var(--color-fondo));
+  transform-origin: left; animation: crece-x var(--dur-crece) var(--curva-entra) both; animation-delay: calc(var(--t0, 0s) + var(--i) * 90ms);
+}
+.partes__lista { display: flex; flex-direction: column; }
+.partes__fila { border-bottom: 1px solid var(--color-linea); animation: fila-entra var(--dur-armado) var(--curva-resorte) both; animation-delay: calc(var(--t0, 0s) + 0.3s + var(--i) * 90ms); }
+.partes__boton { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: var(--radio-s); }
+.partes__fila:not(:has(> .partes__boton)), .partes__boton {
+  display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto minmax(5.5rem, auto); align-items: baseline; gap: var(--esp-3);
+  padding: var(--esp-3) 0; font-size: var(--texto-l);
+}
+.partes__boton:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
+.partes__muestra { width: 4px; height: 1.25rem; justify-self: center; border-radius: var(--radio-total); background: color-mix(in oklab, var(--tono) var(--mezcla), var(--color-fondo)); align-self: center; }
+.partes__etiqueta { font-weight: var(--peso-medio); }
+.partes__pct { font-family: var(--letra-titulo); font-variant-numeric: tabular-nums; }
+.partes__valor { color: var(--color-texto-suave); text-align: right; font-variant-numeric: tabular-nums; }
+.partes__boton:hover .partes__etiqueta, .partes__fila.es-elegido .partes__etiqueta { color: var(--tono); }
+
+/* ── Área (serie larga): la línea se dibuja de izquierda a derecha; guía y cifra al pasar por un día ── */
+.area { margin: 0; width: 100%; display: flex; flex-direction: column; gap: var(--esp-2); }
+.area__lienzo { position: relative; height: 15rem; margin-top: var(--esp-7); }
+.area__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: area-revela 1.2s var(--curva-entra) both; animation-delay: var(--t0, 0s); }
+@keyframes area-revela { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+.area__relleno { fill: var(--tono-suave); }
+.area__linea { fill: none; stroke: var(--tono); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.area__dato {
+  position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); translate: calc(var(--x) * -100%) calc(-100% - var(--esp-3));
+  font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.1; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
+}
+.area__dato.es-max { color: var(--tono); text-shadow: var(--brillo-dato); animation: pieza-sube var(--dur-armado) var(--curva-resorte) both; animation-delay: calc(var(--t0, 0s) + 1s); }
+.area__cuando { display: block; font-family: var(--letra-texto); font-size: var(--texto-m); color: var(--color-texto-suave); }
+.area__guia {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--x) * 100%); width: 2px; margin-left: -1px; border-radius: var(--radio-total);
+  background: color-mix(in oklab, var(--tono) 55%, transparent); pointer-events: none;
+}
+.area__punto {
+  position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: 0.875rem; height: 0.875rem; translate: -50% -50%;
+  border-radius: var(--radio-total); background: var(--tono); color: var(--tono); box-shadow: 0 0 0 2px var(--color-fondo), var(--brillo-grafica); pointer-events: none;
+}
+.area__zonas { position: absolute; inset: 0 calc(-50% / max(1, var(--n) - 1)); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.area__zonas > li { display: block; height: 100%; }
+.area__zona { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.area__zona:focus-visible { outline: 3px solid var(--color-foco); outline-offset: -3px; }
+.area__eje { position: relative; height: 1.75rem; }
+.area__eje li { position: absolute; left: calc(var(--x) * 100%); translate: calc(var(--x) * -100%) 0; color: var(--color-texto-suave); font-variant-numeric: tabular-nums; }
+
+/* ── Comparación contra el periodo anterior ── */
+.par { width: 100%; display: flex; flex-direction: column; gap: var(--esp-4); }
+.par__cambio { display: inline-flex; align-items: center; gap: var(--esp-2); font-family: var(--letra-titulo); font-size: var(--texto-l); }
+.par__cambio svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.par__cambio svg[data-dir='baja'] { transform: rotate(180deg); }
+
+/* ── Detalle de lo tocado en la gráfica (el día con sus citas, la ficha de la barra) ── */
+.respuesta__detalle { width: 100%; display: flex; flex-direction: column; gap: var(--esp-4); margin-top: var(--esp-6); text-align: left; animation: entra var(--dur-media) var(--curva-entra) both; }
+.respuesta__detalle-titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); font-weight: var(--peso-normal); }
+
+/* ── Lo que el asistente está explicando: la parte se enciende y lo demás baja (filter: no pelea con el armado) ── */
+.vista--respuesta :is(.respuesta__frase, .respuesta__dato, .respuesta__grafica, .tabla-viva, .ficha-plana) { transition: filter var(--dur-media) var(--curva-entra), color var(--dur-media); }
+.cifra__valor { transition: color var(--dur-media), text-shadow var(--dur-media); }
+.vista--respuesta[data-explicando='frase'] .respuesta__frase { color: var(--tono); text-shadow: var(--brillo-dato); }
+.vista--respuesta[data-explicando='frase'] :is(.respuesta__dato, .respuesta__grafica, .tabla-viva, .ficha-plana) { filter: opacity(0.5); }
+.vista--respuesta[data-explicando='dato'] .respuesta__dato .cifra__valor { color: var(--tono); text-shadow: var(--brillo-dato); }
+.vista--respuesta[data-explicando='dato'] :is(.respuesta__frase, .respuesta__par .respuesta__grafica, .respuesta__grafica > :not(.respuesta__destacado)) { filter: opacity(0.5); }
+.vista--respuesta[data-explicando='grafico'] :is(.respuesta__frase, .respuesta__dato) { filter: opacity(0.55); }
+.barras--explica .barras__fila:not(.es-explica), .columnas--explica .columnas__col:not(.es-explica),
+.partes--explica .partes__fila:not(.es-explica), .partes--explica .partes__segmento:not(.es-explica) { filter: opacity(0.4); }
+.barras__fila.es-explica .barras__barra { opacity: 1; color: var(--tono); box-shadow: var(--brillo-grafica); }
+.barras__fila.es-explica :is(.barras__etiqueta, .barras__valor) { color: var(--tono); font-weight: var(--peso-fuerte); }
+.columnas__col.es-explica .columnas__barra { background: var(--tono); color: var(--tono); box-shadow: var(--brillo-grafica); }
+.columnas__col.es-explica :is(.columnas__valor, .columnas__etiqueta) { color: var(--tono); font-weight: var(--peso-fuerte); }
+.partes__fila.es-explica :is(.partes__etiqueta, .partes__pct) { color: var(--tono); }
+.area--explica .area__dato { color: var(--tono); text-shadow: var(--brillo-dato); }
+
+.tabla-viva__resto { display: none; }
+@media (max-width: 47.99rem) {
+  /* Tabla ancha en el celular: hora y cliente arriba (grandes), el resto abajo en el mismo orden; los encabezados
+   * se vuelven una fila de botones para ordenar que se acomoda sola. */
+  .tabla-viva--ancha .tabla-viva__fila { grid-template-columns: minmax(5.25rem, auto) minmax(0, 1fr) 1.25rem; row-gap: var(--esp-1); }
+  .tabla-viva--ancha .tabla-viva__fila > .tabla-viva__td:nth-child(n + 3) { display: none; }
+  .tabla-viva--ancha .tabla-viva__resto { display: block; grid-column: 2; grid-row: 2; color: var(--color-texto-suave); font-size: var(--texto-m); }
+  .tabla-viva--ancha .tabla-viva__abre { grid-column: 3; grid-row: 1 / span 2; }
+  .tabla-viva--ancha .tabla-viva__cabeza .tabla-viva__renglon { display: flex; flex-wrap: wrap; column-gap: var(--esp-4); }
+  .tabla-viva__renglon { column-gap: var(--esp-3); padding-inline: var(--esp-3) 0; }
+  .tabla-viva__fila { font-size: var(--texto-m); padding-block: var(--esp-3); }
+  .tabla-viva__orden { font-size: var(--texto-s); }
+  .tabla-viva__cuerpo { max-height: min(52vh, 30rem); }
+  .ficha-viva { padding-left: var(--esp-4); }
+  .ficha-viva__datos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-4); }
+  .ficha-viva__lista li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .ficha-viva__lista li > :nth-child(3) { grid-column: 2; color: var(--color-texto-suave); }
+  .partes__fila:not(:has(> .partes__boton)), .partes__boton { grid-template-columns: 1rem minmax(0, 1fr) auto; font-size: var(--texto-m); }
+  .partes__valor { grid-column: 2 / -1; text-align: left; }
+  .area__lienzo { height: 12rem; }
+}

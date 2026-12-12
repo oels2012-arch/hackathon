@@ -44,6 +44,8 @@ import { pedirPase } from '../asistente/gastoDemo';
 import { ContadorGasto } from '../asistente/ContadorGasto';
 import type { RespuestaCompleta } from '../datos/esquemas';
 import { Respuesta } from '../vistas/Respuesta';
+import { escenaDeSeccion, seccionDeRespuesta } from '../vistas/tema';
+import { preguntar as preguntarAlCatalogo } from '../orbe/catalogo';
 import { entender } from '../voz/entender';
 import { contextoDemo, esDePaga } from './acciones';
 import { HAY_API } from '../config';
@@ -107,6 +109,11 @@ export function App() {
   const [paginaCitas, setPaginaCitas] = useState(false);
   /** Demo Pro: la pantalla que arma el asistente de ElevenLabs para una pregunta libre. */
   const [respuesta, setRespuesta] = useState<{ r: RespuestaCompleta; pregunta: string } | null>(null);
+  /** T-052 · La respuesta pinta con el color de SU tema (preguntar por ventas desde Citas → naranja y su fondo). */
+  const tema = respuesta ? seccionDeRespuesta(respuesta.r) : null;
+  const colorSeccion = tema ?? idSeccion;
+  /** Solo en desarrollo (capturas): simula que el asistente dice un texto, para ver qué se resalta. */
+  const [ensayo, setEnsayo] = useState<string | null>(null);
   const [creditos, setCreditos] = useState(0);
   const [cargando, setCargando] = useState(true);
   /**
@@ -326,8 +333,13 @@ export function App() {
   // Para probar desde la consola en desarrollo (y para las capturas): window.yakedo.escribir('…')
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { yakedo: unknown }).yakedo = { iniciarTarea, anotarCambio, volarOrbeA, regresarOrbe, senalar, ir: irA, escribir: cerebro.escribir, cerebro };
-  }, [irA, cerebro]);
+    (window as unknown as { yakedo: unknown }).yakedo = {
+      iniciarTarea, anotarCambio, volarOrbeA, regresarOrbe, senalar, ir: irA, escribir: cerebro.escribir, cerebro,
+      // T-052 · Arma la respuesta del catálogo como si la contestara el asistente, y simula que la dice.
+      responder: (p: string) => { setRespuesta({ r: preguntarAlCatalogo(p, fuente.datos()), pregunta: p }); if (escena === null) ir(ESCENA_INICIO); },
+      hablar: (t: string, ms = 8000) => { setEnsayo(t); setTimeout(() => setEnsayo(null), ms); },
+    };
+  }, [irA, cerebro, fuente, escena, ir]);
 
   const clicSub = (e: MouseEvent, id: IdEscena) => { e.preventDefault(); irA(id); };
 
@@ -363,8 +375,8 @@ export function App() {
   };
 
   return (
-    <div className="panel" data-seccion={idSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} data-entrada={entrando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
-      <Fondo seccion={idSeccion} escena={escena} />
+    <div className="panel" data-seccion={colorSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} data-entrada={entrando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
+      <Fondo seccion={colorSeccion} escena={tema && tema !== idSeccion ? escenaDeSeccion(tema) : escena} />
       <a className="saltar" href="#escenario">Saltar al contenido</a>
       <header className="barra">
         <div className="barra__izq">
@@ -413,7 +425,7 @@ export function App() {
         ) : (
           <>
             {respuesta
-              ? <section className="escenario-marco" aria-label="Respuesta"><Respuesta respuesta={respuesta.r} pregunta={respuesta.pregunta} onPreguntar={preguntar} /></section>
+              ? <section className="escenario-marco" aria-label="Respuesta"><Respuesta respuesta={respuesta.r} pregunta={respuesta.pregunta} onPreguntar={preguntar} datos={fuente.datos()} hablando={ensayo !== null || propsOrbe.estado === 'hablando'} dicho={ensayo ?? propsOrbe.dicho} /></section>
               : escena === 'config.inicio' && paginaCitas
                 ? <PaginaCitas slug={slug} onCerrar={() => setPaginaCitas(false)} />
                 : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} alEntrar={alEntrar} />}

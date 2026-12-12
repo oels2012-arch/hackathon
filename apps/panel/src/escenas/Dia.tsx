@@ -2,16 +2,19 @@
  * Un día de citas (T-045, minimalista). La usan tres escenas:
  * - citas.dia: un renglón por persona: su nombre, cuántas citas lleva (cuenta) y su día como una línea que se
  *   traza con sus citas marcadas encima. Una rayita del color de la sección marca "ahora".
+ *   T-052 · Debajo, las citas del día en columnas (hora → cliente → servicio → persona) con scroll propio; la
+ *   siguiente se enciende. Tocar a una persona deja solo sus citas (otra vez: todas).
  * - citas.agendar: el calendario se dibuja, la hora nueva se arma grande y la cita cae en la línea de su persona.
  * - ESTRELLA citas.reagendar: hora de antes → flecha que se traza → hora nueva; la marca viaja por la línea del día.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { Vocabulario } from '@deskathon/shared';
 import { CAE, CRECE_X, CRECE_Y, CURVA, DUR, PASO, QUIETO, RESORTE, TIEMPO, TRAZO } from './coreografia';
 import { ejemplo, horaTexto, usar, vocabularioEjemplo, type Bloque, type DatosAgendar, type DatosDia, type DatosReagendar } from './datos';
 import { Contador, Escena, IconoTrazo, Palomita, TRAZOS, colorPersona, useVocabulario } from './piezas';
 import { TextoArmado } from './textoArmado';
+import { CitasEnColumnas } from './CitasEnColumnas';
 import { numero, palabras } from '../palabras';
 
 export const SENALAR_DIA = 'escena-dia-mas-lleno';
@@ -86,6 +89,11 @@ export function EscenaDia({ datos }: { datos?: unknown }) {
   const v = useVocabulario();
   const k = masLlena(d);
   const ahora = ahoraEn(d);
+  const [solo, setSolo] = useState<number | null>(null);
+  const citas = d.citas.filter((b) => solo === null || b.persona === solo).sort((a, b) => a.ini - b.ini || a.persona - b.persona);
+  const siguiente = ahora === null ? -1 : citas.findIndex((b) => b.fin > ahora);
+  const tLista = solo !== null ? 0 : TIEMPO.grafico + d.personas.length * PASO.columna * 2 + 0.3;
+  const titulo = solo !== null ? `Citas de ${d.personas[solo]?.nombre ?? ''}` : 'Citas del día';
   return (
     <Escena id="citas.dia" tono="agenda" clase="jornada" frase={fraseDia(d, v)}>
       <ol className="jornada">
@@ -93,13 +101,15 @@ export function EscenaDia({ datos }: { datos?: unknown }) {
           const t = TIEMPO.grafico + i * PASO.columna * 2;
           const suyas = d.citas.filter((b) => b.persona === i);
           return (
-            <li key={p.nombre} className={`jornada__fila${i === k ? ' es-max' : ''}`} style={colorPersona(p.color)} id={i === k ? SENALAR_DIA : undefined}>
-              <TextoArmado className="jornada__nombre" texto={p.nombre} retraso={t} acento={false} />
+            <li key={p.nombre} className={`jornada__fila${i === k ? ' es-max' : ''}${solo === i ? ' es-elegida' : ''}${solo !== null && solo !== i ? ' es-tenue' : ''}`} style={colorPersona(p.color)} id={i === k ? SENALAR_DIA : undefined}>
+              <button type="button" className="jornada__nombre" aria-pressed={solo === i} onClick={() => setSolo((s) => (s === i ? null : i))}>
+                <TextoArmado texto={p.nombre} retraso={t} acento={false} />
+                <span className="visually-hidden">{`: ${suyas.length} citas. Toca para ver solo las suyas.`}</span>
+              </button>
               <span className="jornada__cuenta">
                 <Contador valor={suyas.length} retraso={t + 0.1} formato={numero} clase="jornada__cifra" />
               </span>
               <Pista d={d} citas={suyas} retraso={t + 0.1} ahora={ahora} />
-              <span className="visually-hidden">{`${p.nombre}: ${suyas.length} citas`}</span>
             </li>
           );
         })}
@@ -107,6 +117,12 @@ export function EscenaDia({ datos }: { datos?: unknown }) {
           <Eje d={d} retraso={TIEMPO.grafico + 0.5} />
         </li>
       </ol>
+      {citas.length > 0 && (
+        <div className="proximas proximas--dia" key={solo ?? 'todas'}>
+          <TextoArmado como="h3" className="proximas__titulo" texto={titulo} retraso={tLista} acento={false} />
+          <CitasEnColumnas grupos={[{ citas }]} personas={d.personas} titulo={titulo} retraso={tLista + 0.1} foco={siguiente >= 0 ? [0, siguiente] : null} ahora={ahora} />
+        </div>
+      )}
     </Escena>
   );
 }

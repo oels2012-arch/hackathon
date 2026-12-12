@@ -158,16 +158,15 @@ th.armado__pieza { animation-name: pieza-sube; }
   animation: pieza-sale var(--dur-armado-sale) var(--curva-sale) both; animation-delay: 0s;
 }
 .vista--respuesta[data-fase='sale'] .columnas__barra { animation: encoge-y var(--dur-armado-sale) var(--curva-sale) both; animation-delay: calc(var(--i) * 20ms); }
-.vista--respuesta[data-fase='sale'] :is(.barras__barra, .barras__pista), .vista--respuesta[data-fase='sale'] .columnas::after { animation: encoge-x var(--dur-armado-sale) var(--curva-sale) both; animation-delay: calc(var(--i, 0) * 20ms); }
-.vista--respuesta[data-fase='sale'] :is(.tabla tbody tr, .lista__fila) { animation: fila-sale var(--dur-armado-sale) var(--curva-sale) both; animation-delay: calc(var(--i, 0) * 18ms); }
+.vista--respuesta[data-fase='sale'] :is(.barras__barra, .barras__pista, .partes__segmento, .area__svg), .vista--respuesta[data-fase='sale'] .columnas::after { animation: encoge-x var(--dur-armado-sale) var(--curva-sale) both; animation-delay: calc(var(--i, 0) * 20ms); }
+.vista--respuesta[data-fase='sale'] :is(.tabla tbody tr, .lista__fila, .tabla-viva__fila, .tabla-viva__detalle, .partes__fila, .ficha-plana__dato) { animation: fila-sale var(--dur-armado-sale) var(--curva-sale) both; animation-delay: calc(var(--i, 0) * 18ms); }
 .vista--respuesta[data-fase='sale'] { pointer-events: none; }
 
 /* Respuesta: la pantalla armada, centrada */
 /* T-049 · Mismo color que la sección del menú (como las escenas): ventas naranja, citas azul, clientes ámbar */
 .vista--respuesta { position: relative; }
-.vista--respuesta[data-tono='ventas'] { --tono: var(--seccion-ventas); --tono-suave: var(--seccion-ventas-suave); }
-.vista--respuesta:is([data-tono='agenda'], [data-tono='espera']) { --tono: var(--seccion-citas); --tono-suave: var(--seccion-citas-suave); }
-.vista--respuesta[data-tono='clientes'] { --tono: var(--seccion-clientes); --tono-suave: var(--seccion-clientes-suave); }
+/* T-052 · La respuesta toma el color de SU tema: App pone ese tema en .panel[data-seccion] (y el fondo viaja a él). */
+.vista--respuesta:not([data-tono='alerta']) { --tono: var(--sec); --tono-suave: var(--sec-suave); }
 .respuesta__guia {
   position: absolute; left: 0; right: 0; top: 4.5rem; height: 3px; border-radius: var(--radio-total); pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--tono), transparent); box-shadow: 0 0 0.75rem color-mix(in oklch, var(--tono) 60%, transparent);
@@ -197,7 +196,6 @@ th.armado__pieza { animation-name: pieza-sube; }
 .tabla tr:last-child td { border-bottom: 0; }
 .tabla td:first-child { font-family: var(--letra-dato); font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tabla tbody tr { animation: fila-entra var(--dur-armado) var(--curva-resorte) both; animation-delay: calc(var(--t-grafico, 0s) + 0.25s + var(--i, 0) * 55ms); }
-.tabla tbody tr:hover { background: var(--tono-suave); }
 
 /* Cifra protagonista */
 .cifra { display: flex; flex-direction: column; gap: var(--esp-2); }
