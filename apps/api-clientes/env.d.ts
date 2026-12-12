@@ -42,4 +42,6 @@ interface Env {
   ELEVENLABS_API_KEY?: string;
   /** Aviso firmado api-clientes → api-interna (≥ 32; el mismo valor en las dos cuentas). */
   AVISO_SECRETO?: string;
+  /** T-012: ms que se espera al modelo principal del asistente antes de pasar al respaldo (opcional; por defecto 2500). */
+  IA_ESPERA_MS?: string;
 }

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { FalloApi, llamarIA, Interruptor } from '../../src/base';
 import { crearBaseLocal, type BaseLocal } from '../../src/base/simulados';
 import {
-  aCentesimos8, clasificarFallo, decidirTope, FalloOpenRouter, filaBitacora, registrarEjecucion, reintentableIA, revisarTope,
+  aCentesimos8, clasificarFallo, costoEstimadoCorte, decidirTope, FalloOpenRouter, filaBitacora, registrarEjecucion, reintentableIA, revisarTope,
   type Ejecucion,
 } from '../../src/base/ia-gasto';
 import { consultarComoNegocio } from '../../src/base/db';
@@ -206,5 +206,29 @@ describe('402 / 403 de OpenRouter (R15)', () => {
     expect(corte.estado).toBe('cerrado');
     expect(reintentableIA(new FalloApi('IA_NO_DISPONIBLE'))).toBe(false);
     expect(reintentableIA(new FalloOpenRouter('error', true, 503))).toBe(true);
+  });
+});
+
+describe('respaldo: gasto pendiente y estimado de un intento cortado (dinero)', () => {
+  const g = { limite_usd_mes: '10.00', gasto_mes: '9.99900000', limite_usd_dia_negocio: '0.5000', gasto_dia_negocio: '0.10000000' };
+
+  it('decidirTope suma lo pendiente (aún sin escribir) al mes y al día antes de dejar pasar el respaldo', () => {
+    expect(decidirTope(g, GUERO)).toEqual({ permitido: true });
+    expect(decidirTope(g, GUERO, 0.0009)).toEqual({ permitido: true });
+    expect(decidirTope(g, GUERO, 0.001)).toEqual({ permitido: false, motivo: 'tope_mes' }); // llegar ya corta
+    expect(decidirTope({ ...g, gasto_mes: '1' }, GUERO, 0.4)).toEqual({ permitido: false, motivo: 'tope_dia_negocio' });
+    expect(decidirTope({ ...g, gasto_mes: '1' }, null, 0.4)).toEqual({ permitido: true }); // sin negocio: solo el mes
+    expect(decidirTope(g, GUERO, -5)).toEqual({ permitido: true }); // un pendiente negativo no "regala" saldo
+  });
+
+  it('costoEstimadoCorte: hacia arriba, entrada (bytes/2) + salida (max_tokens o 1024), nunca 0', () => {
+    // 2000 bytes → 1000 tokens × $0.10/M + 300 × $1.50/M = 0.0001 + 0.00045
+    expect(costoEstimadoCorte(2000, 300)).toBeCloseTo(0.00055, 10);
+    expect(costoEstimadoCorte(2000)).toBeCloseTo(0.0001 + 1024 * 1.5e-6, 10);
+    expect(costoEstimadoCorte(0, 'raro')).toBeGreaterThan(0);
+    expect(costoEstimadoCorte(Number.NaN, 0)).toBeGreaterThan(0);
+    // Más caro que lo que de verdad cobraría GLM 5.3 ($0.0697/M entrada, $1.40/M salida) con ~4 caracteres por token.
+    const real = (2000 / 4) * 0.0697e-6 + 300 * 1.4e-6;
+    expect(costoEstimadoCorte(2000, 300)).toBeGreaterThan(real);
   });
 });

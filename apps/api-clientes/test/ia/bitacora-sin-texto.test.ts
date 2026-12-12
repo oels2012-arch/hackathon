@@ -85,7 +85,8 @@ describe('la app no manda texto', () => {
     expect(JSON.stringify(or.pedidos)).toContain(MARCA_PROMPT);
     // ...pero a la base no.
     const filas = await bitacora(b.pg);
-    expect(filas.map((f) => f.resultado).sort()).toEqual(['error', 'ok', 'ok']);
+    // El 400 del principal (GLM) pasa al respaldo (Haiku), que también da 400: dos filas de error, ninguna con texto.
+    expect(filas.map((f) => f.resultado).sort()).toEqual(['error', 'error', 'ok', 'ok']);
     const todo = JSON.stringify(filas) + JSON.stringify(ia.ejecuciones);
     for (const m of [MARCA_PROMPT, MARCA_ARCHIVO, MARCA_RESPUESTA, 'SECRET', '3312345678']) expect(todo).not.toContain(m);
   });
