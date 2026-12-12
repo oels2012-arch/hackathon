@@ -6,7 +6,7 @@
  * Nunca se dice "huecos": la función se llama "Actualizar lista de espera".
  */
 import type { Vocabulario } from '@deskathon/shared';
-import { palabras } from '../palabras';
+import { numero, palabras } from '../palabras';
 import type { Dia, Hora, IdIntencion, Intencion, Periodo } from './entender';
 import { sinAcentos } from './normalizar';
 
@@ -268,7 +268,7 @@ function textoPieza(p: Pieza): string {
     case 'h': return horaHablada(p.h, p.m);
     case 'nom': return p.nombre;
     case 'dia': return p.dicho;
-    case 'd': return `${new Intl.NumberFormat('es-MX').format(p.pesos)} pesos`;
+    case 'd': return `${numero(p.pesos)} pesos`;
     case 'v': return p.palabra;
   }
 }

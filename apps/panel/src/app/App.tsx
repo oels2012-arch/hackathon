@@ -52,6 +52,7 @@ import { respuestaLocal } from '../asistente/enrutar';
 import { FIJAS } from '../voz/respuestas';
 import { HAY_API } from '../config';
 import { traerCitasReales } from '../datos/citasReales';
+import { prepararAudioAlPrimerGesto } from '../voz/desbloquear';
 // T-053 · Marco en vidrio líquido: va al final para ganarle a escenario.css (que trae el Orbe).
 import '../estilo/marco.css';
 
@@ -151,6 +152,7 @@ export function App() {
   const [entradaOrbe, setEntradaOrbe] = useState<'espera' | 'arma' | undefined>('espera');
   const [entrando, setEntrando] = useState(false);
   const [asentado, setAsentado] = useState(false);
+  useEffect(() => prepararAudioAlPrimerGesto(), []);
   const alArmarOrbe = useCallback(() => setEntradaOrbe((e) => (e === 'espera' ? 'arma' : e)), []);
   const alTerminarLoader = useCallback((saltado: boolean) => {
     setCargando(false);
@@ -410,6 +412,9 @@ export function App() {
     }, 250);
     return () => { clearInterval(revisar); clearTimeout(t); };
   }, [asentado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pulido (a) · Si llega una respuesta o cambia la escena mientras se presentaba, el saludo se va: nunca se encima.
+  useEffect(() => { if (respuesta || escena !== null) cerebro.cancelarPresentacion(); }, [respuesta, escena]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opciones grandes de Configuración.
   const elegirOpcion = useCallback(async (id: IdOpcion) => {

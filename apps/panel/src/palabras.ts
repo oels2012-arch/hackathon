@@ -23,13 +23,26 @@ export function palabras(v?: Partial<Vocabulario> | null): Vocabulario {
 export const mayuscula = (s: string) => (s ? s[0]!.toLocaleUpperCase('es-MX') + s.slice(1) : s);
 
 /** Centavos → "$1,250" (sin decimales si son cero). */
+// Pulido (trabones) · Crear un Intl.NumberFormat cuesta ~0.1 ms; las escenas formatean cientos de cifras al armarse.
+// Se crean una vez por moneda y se reusan.
+const formatos = new Map<string, Intl.NumberFormat>();
+function formato(moneda: string | null, decimales: 0 | 2): Intl.NumberFormat {
+  const k = `${moneda ?? ''}:${decimales}`;
+  let f = formatos.get(k);
+  if (!f) {
+    f = moneda ? new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: decimales }) : new Intl.NumberFormat('es-MX');
+    formatos.set(k, f);
+  }
+  return f;
+}
+
 export function dinero(centavos: number, moneda = 'MXN'): string {
   const v = centavos / 100;
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: v % 1 === 0 ? 0 : 2 }).format(v);
+  return formato(moneda, v % 1 === 0 ? 0 : 2).format(v);
 }
 
 export function numero(n: number): string {
-  return new Intl.NumberFormat('es-MX').format(n);
+  return formato(null, 0).format(n);
 }
 
 /** "16:00" → "4" / "4:30" (como se dice en voz alta). */

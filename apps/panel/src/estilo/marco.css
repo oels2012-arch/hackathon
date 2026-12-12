@@ -286,3 +286,12 @@
   .panel:not([data-modo='reposo']) .pie .aviso__botones { flex-direction: row; }
   .panel:not([data-modo='reposo']) .pie .aviso .boton { min-height: 2.25rem; padding: 0 var(--esp-3); font-size: var(--texto-s); }
 }
+
+/*
+ * Pulido (trabones) · Vidrios apilados: un desenfoque encima de otro desenfoque se ve igual, pero el navegador lo
+ * recalcula en cada cuadro (el fondo de color se mueve detrás). Lo que ya está sobre un vidrio no lleva el suyo:
+ *   - la barra de escribir y el aviso dentro del pie (el pie ya desenfoca todo lo de atrás);
+ *   - el disco de la rueda de secciones (la rueda ya desenfoca toda la pantalla).
+ */
+.pie:has(.orbe, .carril__lista, .aviso) :is(.orbe__forma, .aviso),
+.menu-circular::before { -webkit-backdrop-filter: none; backdrop-filter: none; }

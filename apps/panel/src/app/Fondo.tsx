@@ -281,7 +281,12 @@ export function Fondo({ seccion, escena }: { seccion: IdSeccion; escena?: IdEsce
   }, [quieto]);
 
   // Sección o subsección nueva: los tokens ya cambiaron en el DOM (data-seccion), el fondo viaja a ellos.
-  useEffect(() => { cambiar.current?.(); }, [seccion, sub]);
+  // Pulido (trabones) · Se lee en el siguiente cuadro, no en el mismo commit de React: así el navegador calcula los
+  // estilos una vez (antes los recalculaba a media escena entrando).
+  useEffect(() => {
+    const r = requestAnimationFrame(() => cambiar.current?.());
+    return () => cancelAnimationFrame(r);
+  }, [seccion, sub]);
 
   return (
     <div ref={marco} className="fondo" data-seccion={seccion} data-sub={sub} aria-hidden="true">

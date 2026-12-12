@@ -125,7 +125,8 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
     // Fase propia de cada onda: avanza poco a poco (no brinca si cambia la velocidad).
     let faseEl = 0, faseYo = 0;
     let t0 = performance.now();
-    let [c1, c2, c3] = colores(c);
+    // Los colores se leen en el primer cuadro (no al montar: leerlos aquí forzaba los estilos a media escena).
+    let c1 = '', c2 = '', c3 = '';
     const tema = new MutationObserver(() => { [c1, c2, c3] = colores(c); });
     // A dónde mira: el cursor (en coordenadas de la pantalla). null = no se ha movido.
     let cursor: { x: number; y: number } | null = null;
@@ -137,7 +138,34 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
 
     const caja = c.parentElement as HTMLElement;
+    // Pulido (trabones) · Medidas en caché (ResizeObserver): leer clientWidth en cada cuadro forzaba el layout a media
+    // animación. El cursor encima se sabe por eventos (no :hover en cada cuadro). Si el orbe no se ve (pestaña oculta o
+    // fuera de pantalla), no se dibuja: el lienzo se queda quieto y vuelve al verse.
+    let anchoCaja = caja.clientWidth, anchoLienzo = c.clientWidth;
+    const medida = new ResizeObserver(() => { anchoCaja = caja.clientWidth; anchoLienzo = c.clientWidth; });
+    medida.observe(caja);
+    medida.observe(c);
+    let cerca = !!boton?.matches(':hover');
+    const entra = () => { cerca = true; };
+    const sale = () => { cerca = false; };
+    boton?.addEventListener('pointerenter', entra);
+    boton?.addEventListener('pointerleave', sale);
+    let enPantalla = true;
+    const seguir = () => { if (!raf && !quieto && enPantalla && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(dibujar); } };
+    const vista = new IntersectionObserver((es) => { enPantalla = es.some((e) => e.isIntersecting); seguir(); });
+    vista.observe(c);
+    document.addEventListener('visibilitychange', seguir);
+    // Dónde está el lienzo en pantalla: se vuelve a medir cada pocos cuadros (no en cada uno: getBoundingClientRect
+    // a media animación de la escena forzaba el layout ~60 veces por segundo). Los ojos lo siguen igual de suave.
+    let rectLienzo: DOMRect | null = null;
+    let cuadro = 0;
+    const dondeEsta = () => {
+      if (!rectLienzo || cuadro % 8 === 0) rectLienzo = c.getBoundingClientRect();
+      return rectLienzo;
+    };
     const dibujar = (t: number) => {
+      raf = 0;
+      cuadro++;
       const dpr = Math.min(2, devicePixelRatio || 1);
       // T-048 · Avance del armado de entrada (0 = nada, 1 = armado). Con reduced motion ya está armado (CSS lo funde).
       const ent = entradaRef.current;
@@ -145,9 +173,9 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const ka = quieto || ent === undefined ? 1 : ent === 'espera' ? 0 : Math.min(1, (t - (armaDesde.current ?? t)) / ARMA_MS);
       const armando = ka < 1;
       if (armando !== ('armando' in caja.dataset)) { if (armando) caja.dataset.armando = ''; else delete caja.dataset.armando; }
-      const w = caja.clientWidth || c.clientWidth;
+      const w = anchoCaja || anchoLienzo;
       // Mientras se arma, el lienzo es más grande que el orbe (las partículas llegan de afuera); W = lado del lienzo.
-      const W = Math.max(w, c.clientWidth); // el lienzo siempre es más grande que el orbe: nada se recorta
+      const W = Math.max(w, anchoLienzo); // el lienzo siempre es más grande que el orbe: nada se recorta
       const o = (W - w) / 2;
       // Se revisan los dos lados: un lienzo nuevo mide 300×150 y, si el orbe mide justo 300 px, se quedaba aplastado.
       const lado = Math.round(W * dpr);
@@ -184,7 +212,6 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const meta = habla || escucha ? 0.1 + vol * 0.25 : e === 'pensando' ? 0.3 : 0.06;
       energia = acercar(energia, meta, dt, 0.6);
       // Apertura: el cursor encima la abre un poco; la voz la abre según qué tan fuerte se oye.
-      const cerca = !!boton?.matches(':hover');
       const metaAbre = Math.max(cerca ? 0.35 : 0, vol * 0.45);
       apertura = acercar(apertura, metaAbre, dt, 0.5);
       // Giro lento (antes casi se duplicaba con la voz).
@@ -217,7 +244,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
       const tamK = (1 + prendido * 0.18 + luzHabla * (0.08 + golpe * 0.4)) * (1 - tenue * 0.3);
       // El cursor dentro del lienzo empuja a las partículas cercanas (reaccionan a él).
       let ux = -1e4, uy = -1e4;
-      if (cursor && cerca) { const rr = c.getBoundingClientRect(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
+      if (cursor && cerca) { const rr = dondeEsta(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
       const alcance = w * 0.22;
       for (const p of pts) {
         // Entrada: cada partícula sale a su tiempo y llega con ease-out.
@@ -310,7 +337,7 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
         let my = Math.cos(tt * 0.5) * 2;
         if (e === 'pensando') { mx = 6; my = -7; }
         else if (cursor) {
-          const r = c.getBoundingClientRect();
+          const r = dondeEsta();
           const dx = cursor.x - (r.left + r.width / 2);
           const dy = cursor.y - (r.top + r.height / 2);
           const d = Math.hypot(dx, dy) || 1;
@@ -327,10 +354,15 @@ export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props
         ojos.current.style.opacity = ojosK < 1 ? String(Math.min(1, ojosK * 3)) : '';
         ojos.current.style.transform = `translate(${mirX.toFixed(2)}px,${mirY.toFixed(2)}px) scale(${(1 + energia * 0.12 + abre * 0.08).toFixed(3)}, ${((1 + energia * 0.12 + abre * 0.28) * Math.max(0.08, 1 - Math.pow(1 - ojosK, 3))).toFixed(3)})`;
       }
-      if (!quieto) raf = requestAnimationFrame(dibujar);
+      if (!quieto && enPantalla && !document.hidden) raf = requestAnimationFrame(dibujar);
     };
     raf = requestAnimationFrame(dibujar);
-    return () => { cancelAnimationFrame(raf); tema.disconnect(); removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz'); };
+    return () => {
+      cancelAnimationFrame(raf); tema.disconnect(); medida.disconnect(); vista.disconnect();
+      document.removeEventListener('visibilitychange', seguir);
+      boton?.removeEventListener('pointerenter', entra); boton?.removeEventListener('pointerleave', sale);
+      removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz');
+    };
   }, [chico, quieto, volumen]);
 
   // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel (envolvente lenta).

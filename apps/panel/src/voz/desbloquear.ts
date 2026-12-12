@@ -29,3 +29,27 @@ export function desbloquearAudio(): void {
     s.start(0);
   } catch { /* sin audio: el panel sigue escrito */ }
 }
+
+/**
+ * Pulido (trabones) · Crear el AudioContext tarda ~90 ms. Si se crea en el Enter de la primera pregunta, la respuesta
+ * arranca con un tirón. Se crea antes, en el primer toque o tecla sobre la caja o el orbe (sigue siendo un gesto: Safari lo deja
+ * sonar y Chrome no se queja); el Enter después solo lo reanuda.
+ */
+export function prepararAudioAlPrimerGesto(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const quitar = () => {
+    removeEventListener('pointerdown', listo, true);
+    removeEventListener('keydown', listo, true);
+  };
+  // Solo cuando el toque va a la caja de escribir o al orbe (lo que termina en voz): tocar una sección no paga el
+  // costo a media animación de la escena.
+  function listo(e: Event) {
+    const t = e.target as Element | null;
+    if (!t?.closest?.('.orbe__entrada, .orbe__micro, .orbe__bola, .modo-alta')) return;
+    quitar();
+    desbloquearAudio();
+  }
+  addEventListener('pointerdown', listo, { capture: true, passive: true });
+  addEventListener('keydown', listo, { capture: true, passive: true });
+  return quitar;
+}

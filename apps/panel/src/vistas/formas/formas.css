@@ -205,6 +205,16 @@
 .calor__celda--muestra { width: 1.25rem; min-height: 0; animation: none; }
 .calor--explica .calor__fila:not(.es-explica):not(.calor__fila--horas) { filter: opacity(0.35); }
 .calor__fila.es-explica .calor__dia { color: var(--tono); font-weight: var(--peso-fuerte); }
+/* Pulido (b) · En escritorio la rejilla cabe en lo que queda arriba del pie (aviso + barra de escribir): los cuadros
+   pierden lo cuadrado antes que quedar tapados. Alto de cada fila = lo libre entre 7 (6 días + horas), con tope. */
+@media (min-width: 48rem) {
+  .calor__celda {
+    aspect-ratio: auto;
+    height: clamp(1.5rem, calc((100dvh - var(--alto-pie, 0px) - var(--calor-reserva)) / 7), 4rem);
+  }
+  .calor { --calor-reserva: 30rem; }
+  .calor__celda--muestra { height: auto; aspect-ratio: 1; }
+}
 
 /* ── Salida (data-fase="sale"): todo se recoge a la vez, en cascada corta ── */
 .vista--respuesta[data-fase='sale'] :is(.ranking__fila, .linea-dia__cita) { animation: fila-sale var(--dur-armado-sale) var(--curva-sale) both; animation-delay: calc(var(--i, 0) * 18ms); }

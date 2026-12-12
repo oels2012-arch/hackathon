@@ -30,8 +30,7 @@
     color-mix(in oklch, var(--sec) 20%, var(--vidrio-ventana));
   border: 1px solid color-mix(in oklch, var(--sec) 35%, var(--vidrio-borde));
   box-shadow: inset 0 1px 0 var(--vidrio-brillo), var(--sombra-flota);
-  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
-  backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  /* Pulido · Sin desenfoque propio: el velo de atrás ya desenfoca (dos vidrios apilados = trabón, mismo look). */
   animation: edicion-emerge var(--dur-media) var(--curva-resorte) both;
 }
 .edicion[data-saliendo] .edicion__ventana { animation: edicion-se-va var(--dur-media) var(--curva-sale) both; }

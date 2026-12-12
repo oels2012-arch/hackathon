@@ -17,6 +17,7 @@ import { anotarCambio } from '../historico/registro';
 import { abrirPaywall, type Plan } from '../plan';
 import { contextoDemo, esDePaga, planearTodo, type Liberado } from './acciones';
 import { entrarDemo } from '../asistente/gastoDemo';
+import { estadoEdicion, suscribirEdicion } from '../edicion/edicion';
 import type { IdEscena, IdSeccion } from './secciones';
 
 export type EstadoCerebro = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
@@ -74,9 +75,15 @@ export function useCerebro(manos: Manos) {
   const [demora, setDemora] = useState<number | null>(null);
   const boca = useRef<Hablando | null>(null);
   const turno = useRef(0);
+  /** Turno de la presentación del inicio (0 = no se está presentando). */
+  const presentacion = useRef(0);
+  /** Lo que dice la línea ahora (para no repetir el "listo" si la voz ya lo dijo). */
+  const dichoRef = useRef('');
+  dichoRef.current = dicho;
 
   const decir = useCallback(async (r: Respuesta, mio: number) => {
     if (mio !== turno.current) return;
+    dichoRef.current = r.texto;
     setDicho(r.texto);
     setEstado('hablando');
     boca.current?.callar();
@@ -206,12 +213,39 @@ export function useCerebro(manos: Manos) {
   const presentar = useCallback((texto: string) => {
     if (turno.current !== 0 || estado !== 'reposo') return;
     const mio = ++turno.current;
+    presentacion.current = mio;
     setDicho(texto);
     setEstado('hablando');
     const b = leer(texto);
     boca.current = b;
-    void b.termino.then(() => terminar(mio));
+    void b.termino.then(() => { if (presentacion.current === mio) presentacion.current = 0; terminar(mio); });
   }, [estado, terminar]);
+
+  /** Pulido · Llegó una respuesta mientras se presentaba: el saludo se va (nunca se encima con lo que se preguntó). */
+  const cancelarPresentacion = useCallback(() => {
+    if (!presentacion.current || presentacion.current !== turno.current) { presentacion.current = 0; return; }
+    presentacion.current = 0;
+    turno.current++;
+    boca.current?.callar();
+    setDicho('');
+    setEstado('reposo');
+  }, []);
+
+  // Pulido · Se guardó desde la ventana de edición (botón Guardar): la línea dice el "Listo: …" y no se queda en la
+  // pregunta. Si fue con la voz ("sí"), el turno ya lo dice: no se pisa.
+  useEffect(() => suscribirEdicion(() => {
+    const e = estadoEdicion();
+    if (e.fase !== 'aplicada' || !e.vista) return;
+    const listo = e.vista.listo;
+    setTimeout(() => {
+      if (dichoRef.current === listo) return;
+      const mio = ++turno.current;
+      boca.current?.callar();
+      setDicho(listo);
+      setEstado('reposo');
+      setTimeout(() => { if (mio === turno.current) setDicho(''); }, 6000);
+    }, 0);
+  }), []);
 
   const callar = useCallback(() => {
     turno.current++;
@@ -269,6 +303,7 @@ export function useCerebro(manos: Manos) {
     alternarVoz,
     callar,
     presentar,
+    cancelarPresentacion,
     pagar,
   };
 }
