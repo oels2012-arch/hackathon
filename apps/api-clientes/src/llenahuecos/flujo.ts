@@ -4,6 +4,9 @@
  *   2. TS puro decide: `elegirCandidatos` ordena y `redactarTextos` pone los textos de plantilla.
  *   3. UNA escritura atómica en SQL: `proponer_hueco` (0401) abre el hueco (idempotente) y crea la oferta del
  *      primer candidato que siga valiendo. Si otro proceso se adelantó, la función no duplica nada.
+ * Plan (T-111): la lista automática es de Pro, Negocio y Prueba Pro. En Gratis (o plan ilegible) NO se buscan
+ * candidatos: `proponer_hueco` recibe la lista vacía y el hueco queda 'sin_candidatos', sin oferta. Ese hueco es el
+ * registro "no se ofreció por plan" que GET /llenahuecos/avisos devuelve en `no_ofrecido_por_plan`.
  * Regla de oro: aquí NUNCA se le escribe al cliente; el único lugar que lo hace es "avisar" (index.ts).
  */
 import type { Context } from 'hono';
@@ -11,6 +14,7 @@ import type { AvisoHueco } from '@deskathon/shared';
 import { fuenteDe, puertosDe, registrarEn, type ConstruirConsultas, type Entorno, type Fila, type SqlTx } from '../base';
 import { consultarComoNegocio } from '../base/db';
 import { elegirCandidatos, type EntradaLista } from './candidatos';
+import { leerPlanLista } from './plan';
 import { redactarTextos } from './textos';
 
 type Ctx = Context<Entorno>;
@@ -94,6 +98,8 @@ export interface ResultadoPropuesta {
   hueco: string | null;
   oferta: string | null;
   nuevo: boolean;
+  /** true = el plan no trae la lista automática (Gratis o ilegible): no se buscaron candidatos. */
+  porPlan: boolean;
   /** Filas de las consultas extra (`antes` y `despues`) del lote de escritura, en orden. */
   antes: Fila[][];
   despues: Fila[][];
@@ -107,8 +113,13 @@ export async function proponerPara(
   c: Ctx, negocioId: string, citaId: string,
   extra: { antes?: ConstruirConsultas; despues?: ConstruirConsultas } = {},
 ): Promise<ResultadoPropuesta> {
-  const [[cita] = [], lista = []] = await conNegocio(c, negocioId, (sql) => leerHueco(sql, citaId));
-  const plan = planear(cita, lista, puertosDe(c).reloj.ahora());
+  const { automatica } = await leerPlanLista(c, negocioId);
+  const vacio: Plan = { listas: [], razones: [], dueno: [], cliente: [] };
+  let plan = vacio;
+  if (automatica) {
+    const [[cita] = [], lista = []] = await conNegocio(c, negocioId, (sql) => leerHueco(sql, citaId));
+    plan = planear(cita, lista, puertosDe(c).reloj.ahora());
+  }
   let nAntes = 0;
   const filas = await conNegocio(c, negocioId, (sql) => {
     const antes = extra.antes?.(sql) ?? [];
@@ -124,6 +135,7 @@ export async function proponerPara(
     hueco: (r?.r_hueco as string | null) ?? null,
     oferta: (r?.r_oferta as string | null) ?? null,
     nuevo: r?.r_nuevo === true,
+    porPlan: !automatica,
     antes: filas.slice(0, nAntes),
     despues: filas.slice(nAntes + 1),
   };
@@ -132,6 +144,10 @@ export async function proponerPara(
 /** Se llama (en segundo plano) cuando se cancela una cita. Idempotente: el mismo aviso dos veces no duplica. */
 export async function abrirHueco(c: Ctx, cita: CitaCanceladaLlenahuecos): Promise<void> {
   const r = await proponerPara(c, cita.negocio_id, cita.cita_id);
+  if (r.porPlan) {
+    registrarEn(c, 'info', 'llenahuecos_no_ofrecido_por_plan', { negocio_id: cita.negocio_id, cita_id: cita.cita_id, hueco_id: r.hueco });
+    return;
+  }
   registrarEn(c, 'info', 'llenahuecos_hueco', {
     cita_id: cita.cita_id, hueco_id: r.hueco, repetido: r.hueco !== null && !r.nuevo, oferta_id: r.oferta,
   });
@@ -174,6 +190,21 @@ export function leerAvisos(sql: SqlTx, f: { id?: string; huecoDe?: string; desde
        and (${f.desde?.toISOString() ?? null}::timestamptz is null
             or (h.fin > ${f.desde?.toISOString() ?? null}::timestamptz and o.estado not in ('saltada', 'descartada')))
      order by h.inicio, o.orden, o.id`;
+}
+
+/**
+ * T-111: huecos a los que no se les buscó candidato por plan (sin ninguna oferta), liberados desde que el negocio
+ * está en su plan actual (`desde`; null = todos). Mismo filtro de tiempo que los avisos recientes.
+ */
+export function leerNoOfrecidos(sql: SqlTx, f: { desde: Date; planDesde: string | null }) {
+  return sql`
+    select h.inicio, h.fin, p.nombre as persona
+      from hueco h
+      join persona p on p.id = h.persona_id
+     where h.fin > ${f.desde.toISOString()}::timestamptz
+       and (${f.planDesde}::timestamptz is null or h.creado >= ${f.planDesde}::timestamptz)
+       and not exists (select 1 from oferta o where o.hueco_id = h.id)
+     order by h.inicio, h.id`;
 }
 
 const ACCIONES_PROPUESTA: AvisoHueco['acciones'] = ['avisar', 'otro', 'dejar-libre'];

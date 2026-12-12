@@ -19,7 +19,8 @@ import {
   enSegundoPlano, FalloApi, porNegocio, puertosDe, registrarEn, requiereSesion, sinSesion, validar, validarCuerpo,
   validarSalida, type Entorno, type Fila, type SqlTx,
 } from '../base';
-import { aAvisos, leerAvisos, ligaDemo, proponerPara, proponerSiguiente, vencer } from './flujo';
+import { aAvisos, leerAvisos, leerNoOfrecidos, ligaDemo, proponerPara, proponerSiguiente, vencer } from './flujo';
+import { leerPlanLista } from './plan';
 
 type Ctx = Context<Entorno>;
 const TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
@@ -118,11 +119,21 @@ llenahuecos.post('/ofertas/:token', async (c) => {
 
 // ── Del dueño ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-// R12: avisos para el panel. Un lote: vencer + leer.
+// R12: avisos para el panel. Un lote: vencer + leer. T-111: sin lista automática (Gratis o plan ilegible) también
+// van los huecos que no se ofrecieron por plan (`no_ofrecido_por_plan`), para que el panel pinte el candado.
 llenahuecos.get('/llenahuecos/avisos', requiereSesion, async (c) => {
   const ahora = puertosDe(c).reloj.ahora();
-  const filas = await porNegocio(c, (sql) => [...vencer(sql, ahora), leerAvisos(sql, { desde: new Date(ahora.getTime() - HORAS_ATRAS_MS) })]);
-  return c.json(validarSalida(AvisosHuecosEsquema, { avisos: aAvisos(filas.at(-1) ?? []) }));
+  const desde = new Date(ahora.getTime() - HORAS_ATRAS_MS);
+  const plan = await leerPlanLista(c, c.get('negocioId'));
+  const filas = await porNegocio(c, (sql) => [
+    ...vencer(sql, ahora),
+    leerAvisos(sql, { desde }),
+    ...(plan.automatica ? [] : [leerNoOfrecidos(sql, { desde, planDesde: plan.desde })]),
+  ]);
+  const avisos = aAvisos(filas[2] ?? []);
+  if (plan.automatica) return c.json(validarSalida(AvisosHuecosEsquema, { avisos }));
+  const no_ofrecido_por_plan = (filas[3] ?? []).map((f) => ({ inicio: iso(f.inicio), fin: iso(f.fin), persona: String(f.persona) }));
+  return c.json(validarSalida(AvisosHuecosEsquema, { avisos, no_ofrecido_por_plan }));
 });
 
 const ACCIONES = ['avisar', 'otro', 'dejar-libre'] as const;

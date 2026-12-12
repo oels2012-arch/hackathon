@@ -99,6 +99,9 @@ beforeAll(async () => {
     VALUES ($1, $2, $3, NULL, '{0,1,2,3,4,5,6}', '11:00', '14:00')`, [LUPITA, L_CLIENTE, L_SERVICIO]);
   await b.pg.query(`INSERT INTO cita (id, negocio_id, persona_id, servicio_id, cliente_id, inicio, fin)
     VALUES ($1, $2, $3, $4, '60000000-0000-4000-8000-000000000201', $5, $6)`, [L_CITA, LUPITA, L_PERSONA, L_SERVICIO, a('12:00'), a('12:45')]);
+  // Lista de espera automática = Pro, Negocio o Prueba (T-111). Los dos negocios arrancan con plan de paga; el
+  // bloque "plan Gratis" (al final) baja a Uñas Lupita.
+  await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'pro'), ($2, 'pro_recepcionista')`, [GUERO, LUPITA]);
   reloj = new RelojFijo(new Date(a('09:00')));
   puertos = crearPuertosSimulados({ sql: b.sql, reloj });
   app = crearApp(puertos);
@@ -367,6 +370,121 @@ describe('aislamiento A/B', () => {
     const idA = ListaEsperaEsquema.parse(await (await ver('/lista-espera')).json()).lista[0]!.id;
     await error(await pedir(`/lista-espera?id=${idA}`, conCuerpo('DELETE', undefined, B)), 404, 'NO_ENCONTRADO');
     expect((await avisos(A)).find((x) => x.id === propuesta.id)!.estado).toBe('propuesta');
+  });
+});
+
+describe('plan Gratis: sin lista de espera automática (T-111)', () => {
+  const L_SC2 = 'cccccccc-0000-4000-8000-0000000004b2';
+  /** Cita de Lupita con Valeria en la lista (11 a 14, cualquier día): con plan de paga SÍ la propondría. */
+  async function citaLupita(id: string, hhmm: string) {
+    const fin = new Date(new Date(a(hhmm)).getTime() + 45 * 60_000).toISOString();
+    await b.pg.query(`INSERT INTO cita (id, negocio_id, persona_id, servicio_id, cliente_id, inicio, fin)
+      VALUES ($1, $2, $3, $4, '60000000-0000-4000-8000-000000000201', $5, $6)`, [id, LUPITA, L_PERSONA, L_SERVICIO, a(hhmm), fin]);
+  }
+  const cancelarB = async (id: string) => {
+    ec = new SegundoPlanoSimulado();
+    const r = await post(`/citas/${id}/cancelar`, undefined, B);
+    await ec.esperar();
+    return r;
+  };
+  const crudo = async (cookie: string) => {
+    const r = await ver('/llenahuecos/avisos', cookie);
+    expect(r.status).toBe(200);
+    return AvisosHuecosEsquema.parse(await r.json());
+  };
+  const lineas = (espia: { mock: { calls: unknown[][] } }): string[] => espia.mock.calls.map((x) => String(x[0]));
+
+  beforeAll(async () => {
+    await b.pg.query(`UPDATE plan_negocio SET plan = 'gratis', desde = now() WHERE negocio_id = $1`, [LUPITA]);
+  });
+
+  it('Gratis cancela: la cancelación responde bien, sin candidatos, sin aviso y con registro "por plan"', async () => {
+    await citaLupita(L_SC2, '13:00');
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    expect((await cancelarB(L_SC2)).status).toBe(200);
+    expect(await contar(L_SC2)).toEqual({ h: 1, o: 0 }); // queda el hueco, sin oferta
+    const h = await b.pg.query<{ estado: string }>(`SELECT estado FROM hueco WHERE cita_cancelada_id = $1`, [L_SC2]);
+    expect(h.rows[0]!.estado).toBe('sin_candidatos');
+    const j = await crudo(B);
+    expect(j.avisos.some((x) => x.hueco.inicio === a('13:00'))).toBe(false);
+    expect(j.no_ofrecido_por_plan).toEqual([{ inicio: a('13:00'), fin: a('13:45'), persona: 'Lupita' }]);
+    const reg = lineas(log).find((l) => l.includes('"llenahuecos_no_ofrecido_por_plan"'));
+    expect(reg).toBeDefined();
+    expect(reg).not.toMatch(/Valeria|Uñas|Lupita|Toño|\+52|3300\d{6}/); // sin datos personales
+  });
+
+  it('el aviso viejo (de cuando pagaba) sigue visible y "avisar" a mano sigue funcionando', async () => {
+    const vieja = (await avisos(B)).find((x) => x.candidato.nombre === 'Valeria Castillo' && x.estado === 'propuesta');
+    expect(vieja).toBeDefined();
+    const r = await accion(vieja!.id, 'avisar', B);
+    expect(r.status).toBe(200);
+  });
+
+  it('Gratis: anotar a mano en la lista y reservar siguen igual', async () => {
+    const r = await post('/lista-espera', { servicio_id: L_SERVICIO, dias_semana: [DOW], hora_desde: '15:00', hora_hasta: '16:00', nombre: 'Manual Gratis', telefono: '3300011001' }, B);
+    expect(r.status).toBe(201);
+    const l = ListaEsperaEsquema.parse(await (await ver('/lista-espera', B)).json());
+    expect(l.lista.some((x) => x.cliente.nombre === 'Manual Gratis')).toBe(true);
+  });
+
+  it('aislamiento A/B: A (Pro) sí propone y no ve el registro de B; B no ve nada de A', async () => {
+    await anotar('Pro Paga', '3300011101', '19:00');
+    const inicio = await huecoEn('19:00', '3300011109');
+    expect((await delHueco(inicio)).map((x) => x.candidato.nombre)).toEqual(['Pro Paga']);
+    const deA = await crudo(A);
+    expect(deA.no_ofrecido_por_plan).toBeUndefined(); // con plan de paga no hay candado
+    const deB = await crudo(B);
+    expect(deB.no_ofrecido_por_plan!.every((x) => x.persona === 'Lupita')).toBe(true);
+    expect(deB.avisos.some((x) => x.candidato.nombre === 'Pro Paga')).toBe(false);
+  });
+
+  it('Negocio (pro_recepcionista) vuelve: todo igual que hoy (propone a su lista)', async () => {
+    await b.pg.query(`UPDATE plan_negocio SET plan = 'pro_recepcionista', desde = now() WHERE negocio_id = $1`, [LUPITA]);
+    try {
+      const id = 'cccccccc-0000-4000-8000-0000000004b4';
+      await citaLupita(id, '11:00');
+      expect((await cancelarB(id)).status).toBe(200);
+      expect(await contar(id)).toEqual({ h: 1, o: 1 });
+      expect((await crudo(B)).no_ofrecido_por_plan).toBeUndefined();
+    } finally {
+      await b.pg.query(`UPDATE plan_negocio SET plan = 'gratis', desde = now() WHERE negocio_id = $1`, [LUPITA]);
+    }
+  });
+
+  it('sin fila de plan = Gratis', async () => {
+    await b.pg.query(`DELETE FROM plan_negocio WHERE negocio_id = $1`, [LUPITA]);
+    try {
+      const id = 'cccccccc-0000-4000-8000-0000000004b5';
+      await citaLupita(id, '11:30');
+      expect((await cancelarB(id)).status).toBe(200);
+      expect(await contar(id)).toEqual({ h: 1, o: 0 });
+    } finally {
+      await b.pg.query(`INSERT INTO plan_negocio (negocio_id, plan) VALUES ($1, 'gratis')`, [LUPITA]);
+    }
+  });
+
+  it('si el plan no se puede leer: la cancelación responde bien, se trata como Gratis y queda en el log sin datos personales', async () => {
+    await b.pg.query(`REVOKE SELECT ON plan_negocio FROM app_clientes`);
+    const aviso = vi.mocked(console.warn);
+    aviso.mockClear();
+    try {
+      // Con plan de paga (A) pero ilegible → Gratis.
+      await anotar('Ilegible Uno', '3300011201', '19:30');
+      const r = await post(`/negocios/${G}/citas`, { servicio_id: SC, persona_id: TONO, inicio: a('19:30'), nombre: 'Cancela', telefono: '3300011209' });
+      const c = CitaCreadaEsquema.parse(await r.json());
+      ec = new SegundoPlanoSimulado();
+      expect((await post(`/citas/cancelar/${c.token_cancelar}`)).status).toBe(200);
+      await ec.esperar();
+      expect(await contar(c.cita.id)).toEqual({ h: 1, o: 0 });
+      const j = await crudo(A); // el panel sigue respondiendo
+      expect(j.no_ofrecido_por_plan?.some((x) => x.inicio === a('19:30'))).toBe(true);
+      const reg = lineas(aviso).find((l) => l.includes('"llenahuecos_plan_ilegible"'));
+      expect(reg).toBeDefined();
+      expect(reg).not.toMatch(/Ilegible|Cancela|330001/);
+    } finally {
+      await b.pg.query(`GRANT SELECT ON plan_negocio TO app_clientes`);
+    }
   });
 });
 
