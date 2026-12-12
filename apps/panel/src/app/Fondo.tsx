@@ -251,7 +251,9 @@ export function Fondo({ seccion, escena }: { seccion: IdSeccion; escena?: IdEsce
     const medirPie = () => {
       const pie = document.querySelector('.pie');
       const r = pie?.getBoundingClientRect();
-      altoPie = r && r.height > 1 ? Math.max(0, innerHeight - r.top) : 0;
+      // T-053: solo si el pie es sólido. En vidrio (transparente) el color de la sección llega hasta abajo.
+      const solido = pie ? getComputedStyle(pie).backgroundColor !== 'rgba(0, 0, 0, 0)' : false;
+      altoPie = solido && r && r.height > 1 ? Math.max(0, innerHeight - r.top) : 0;
       despertar();
     };
     const ro = new ResizeObserver(medirPie);

@@ -25,7 +25,7 @@ import { TextoArmado } from '../escenas/textoArmado';
 import { CURVA, DUR } from '../escenas/coreografia';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { contestar, cuantos, pendientes, recibirArchivo, saltar, type ModoAlta as Modo, type TiendaPendientes } from './estado';
-import { esListo, esParaDespues, opcionOida, type PreguntaAlta } from './preguntas';
+import { esListo, esParaDespues, esRepetir, esRuido, esSi, opcionOida, type PreguntaAlta } from './preguntas';
 import { fraseFin as cierre } from './frases';
 import { VentanaArchivos } from './VentanaArchivos';
 import '../alta/alta.css';
@@ -57,6 +57,10 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const [saliendo, setSaliendo] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const caja = useRef<HTMLDivElement>(null);
+  /** T-053 · Lo que entendió la voz, esperando el "sí" (con la voz o con un toque). */
+  const [propuesta, setPropuesta] = useState<string | null>(null);
+  const propuestaRef = useRef<string | null>(null);
+  const proponer = (t: string | null) => { propuestaRef.current = t; setPropuesta(t); if (t !== null) setTexto(t); };
 
   const q: PreguntaAlta | undefined = preguntas.find((p) => p.id === fila[i]);
   const recibidos = q ? estado.archivos[q.id] ?? [] : [];
@@ -75,6 +79,8 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
   const gasto = useGastoDemo(DEMO === 'pro' && modo === 'voz');
 
   const siguiente = () => {
+    propuestaRef.current = null;
+    setPropuesta(null);
     setTexto('');
     setAviso(null);
     setVentana(false);
@@ -99,11 +105,17 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
     frase: () => (fase === 'pregunta' && q ? q.dice ?? q.texto : ''),
     siguiente: () => (fase === 'pregunta' && sigQ ? sigQ.dice ?? sigQ.texto : ''),
     escuchar: () => fase === 'pregunta',
+    // T-053 (Eddy: "avanza solo"): el ruido no cuenta, y lo entendido se confirma ("¿Así? Sí / Repetir") antes de seguir.
     alOir: async (t) => {
-      if (!q) return;
-      if (esParaDespues(t)) { despues(); return; }
+      if (!q || esRuido(t)) return;
+      const p = propuestaRef.current;
+      if (p !== null) {
+        if (esSi(t)) { proponer(null); responder(p); return; }
+        if (esRepetir(t)) { proponer(null); return; }
+      }
+      if (esParaDespues(t)) { proponer(null); despues(); return; }
       if (q.tipo === 'archivo') { if (esListo(t) && recibidos.length) siguiente(); return; }
-      responder(q.tipo === 'opciones' ? opcionOida(t, q.opciones ?? []) : t);
+      proponer(q.tipo === 'opciones' ? opcionOida(t, q.opciones ?? []) : t.trim());
     },
     bloqueado: DEMO === 'pro' && gasto.gasto.agotado,
     alGastarVoz: (s) => gasto.sumar({ vozSegundos: s }),
@@ -236,16 +248,18 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                   <TextoArmado texto="¿Cómo prefieres?" como="h1" className="modo-alta__pregunta" propio acento={false} retraso={0.25} />
                   <div className="modo-alta__formas">
                     {hayOido() && (
-                      <button type="button" className="forma" onClick={() => elegir('voz')}>
+                      <button type="button" className="forma forma--hablar" onClick={() => elegir('voz')}>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
                         <span className="forma__nombre">Hablando</span>
                         <span className="forma__nota">{DEMO === 'gratis' ? 'Te escucho y lo anoto' : 'Te pregunto en voz alta'}</span>
+                        <svg className="forma__ir" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
                       </button>
                     )}
-                    <button type="button" className="forma" onClick={() => elegir('texto')}>
+                    <button type="button" className="forma forma--escribir" onClick={() => elegir('texto')}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3zM6 10h1M9 10h1M12 10h1M15 10h1M18 10h1M7 14h10" /></svg>
                       <span className="forma__nombre">Escribiendo</span>
-                      <span className="forma__nota">A tu ritmo</span>
+                      <span className="forma__nota">A tu ritmo, con el teclado</span>
+                      <svg className="forma__ir" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
                     </button>
                   </div>
                   <button type="button" className="despues" onClick={ahoraNo}>
@@ -267,6 +281,17 @@ export function ModoAlta({ tienda, preguntas, vocabulario, primeraVez, onCerrar 
                   )}
                   <TextoArmado texto={q.tema} como="p" className="modo-alta__tema" propio acento={false} />
                   <TextoArmado texto={q.texto} como="h1" id="modo-alta-pregunta" className="modo-alta__pregunta" propio acento={false} retraso={0.2} />
+
+                  {propuesta !== null && (
+                    <div className="confirmar" role="status" aria-live="polite">
+                      <p className="confirmar__entendi">¿Así?</p>
+                      <p className="confirmar__texto">“{propuesta}”</p>
+                      <div className="confirmar__botones">
+                        <button type="button" className="boton boton--principal boton--grande" onClick={() => { const p = propuesta; proponer(null); responder(p); }}>Sí, así</button>
+                        <button type="button" className="boton boton--grande" onClick={() => { proponer(null); setTexto(''); }}>Repetir</button>
+                      </div>
+                    </div>
+                  )}
 
                   {q.tipo === 'opciones' && (
                     <ul className="modo-alta__opciones" aria-label="Respuestas rápidas">

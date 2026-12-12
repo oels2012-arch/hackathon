@@ -10,7 +10,8 @@
  * que ya armó el panel (respuestas del catálogo, aviso de la lista de espera). En /gratis nunca hay voz.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Conversation } from '@elevenlabs/client';
+// T-053: el cliente de ElevenLabs (con LiveKit, ~1.5 MB) se descarga al abrir la primera plática, no al cargar el panel.
+import type { Conversation } from '@elevenlabs/client';
 import type { Datos } from '../datos/ejemplo';
 import type { RespuestaCompleta } from '../datos/esquemas';
 import { preguntar as preguntarLocal } from '../orbe/catalogo';
@@ -175,6 +176,7 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       opcionesRef.current.pase ? opcionesRef.current.pase() : Promise.resolve(null),
       cual === 'voz' ? fichero.tomar() : Promise.resolve(null),
     ]);
+    const { Conversation } = await import('@elevenlabs/client');
     return Conversation.startSession({
       ...(ficha ? { conversationToken: ficha } : { agentId: AGENTE_ID }),
       ...(pase ? { customLlmExtraBody: { pase } } : {}),

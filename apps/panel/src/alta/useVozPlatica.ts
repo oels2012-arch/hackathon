@@ -11,7 +11,7 @@
  * Tope de la demo: si se llegó, no se abre la voz (el alta sigue por escrito). Publicar NUNCA es por voz.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Conversation } from '@elevenlabs/client';
+import type { Conversation } from '@elevenlabs/client'; // T-053: se carga al abrir la plática
 import { AGENTE_ID, pedirLectura, type EstadoAsistente } from '../asistente/useAsistente';
 import { entrarDemo } from '../asistente/gastoDemo';
 import { DEMO } from '../app/demo';
@@ -208,6 +208,7 @@ export function useVozPlatica(op: Opciones) {
   const abrirBoca = useCallback(async (): Promise<Sesion> => {
     if (sesion.current) return sesion.current;
     const p = await pase();
+    const { Conversation } = await import('@elevenlabs/client');
     const s = await Conversation.startSession({
       agentId: AGENTE_ID,
       ...(p ? { customLlmExtraBody: { pase: p } } : {}),

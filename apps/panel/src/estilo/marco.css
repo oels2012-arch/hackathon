@@ -1,0 +1,265 @@
+/*
+ * T-053 · Marco del panel en vidrio líquido: el fondo de color llega hasta abajo (sin franja clara) y lo que flota
+ * encima (barra de escribir, barra de abajo, aviso, histórico, pendientes) es vidrio translúcido con un toque del
+ * color de la sección y un borde de luz. Nada de cajas sólidas. Solo tokens. Se carga después de escenario.css.
+ */
+
+/* El vidrio, en un solo lugar */
+.vidrio,
+.orbe__forma,
+.pie .aviso,
+.historico__hoja,
+.pendientes {
+  background:
+    linear-gradient(180deg, var(--vidrio-luz), transparent 55%),
+    color-mix(in oklab, var(--vidrio), var(--sec, var(--color-acento)) var(--vidrio-tinte));
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), 0 14px 36px -22px var(--vidrio-sombra);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+}
+
+/* ── 1 · Pie sin franja: transparente; cada pieza trae su propio vidrio ── */
+.pie { background: none; isolation: isolate; }
+.pie::before { display: none; }
+/* Lo que pasa por debajo al bajar se ve borroso (mismo color del fondo, sin franja): vidrio que empieza suave arriba */
+.pie::after {
+  content: ''; position: absolute; inset: calc(var(--esp-6) * -1) 0 0; z-index: -1; pointer-events: none;
+  /* El mismo tono base del fondo de la sección (no blanco): si el desenfoque no está, igual tapa lo que pasa debajo */
+  background: color-mix(in oklab, color-mix(in oklab, var(--color-fondo), var(--sec) var(--fondo-tinte)) 78%, transparent);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  -webkit-mask-image: linear-gradient(transparent, black var(--esp-6));
+  mask-image: linear-gradient(transparent, black var(--esp-6));
+}
+.pie:not(:has(.orbe, .carril__lista, .aviso))::after { display: none; }
+.pie .aviso {
+  border-radius: var(--radio-l); padding: var(--esp-3) var(--esp-4);
+  /* El aviso trae texto: vidrio con más cuerpo para que se lea aunque pase algo por debajo */
+  background: linear-gradient(180deg, var(--vidrio-luz), transparent 55%), color-mix(in oklab, var(--vidrio-ventana), var(--sec, var(--color-acento)) var(--vidrio-tinte));
+}
+
+/* La barra de escribir se distingue sola: una cápsula de vidrio (no una línea perdida en el fondo) */
+.orbe__forma { border-radius: var(--radio-total); align-items: center; transition: border-color var(--dur-media) var(--curva-entra), box-shadow var(--dur-media) var(--curva-entra); }
+.orbe__forma .orbe__entrada,
+.orbe__forma .orbe__entrada:focus-visible { border-bottom-color: transparent; }
+.orbe__forma .orbe__entrada { padding-inline: var(--esp-5) calc(var(--esp-7) + var(--esp-2)); }
+.orbe__forma:has(.orbe__secciones) .orbe__entrada { padding-left: calc(var(--esp-7) + var(--esp-2)); }
+.orbe__forma .orbe__enviar { right: var(--esp-1); }
+.orbe__forma .orbe__secciones { left: var(--esp-1); right: auto; }
+/* Al escribir, el borde toma el color de la sección (foco visible sin anillo extra) */
+.orbe__forma:focus-within {
+  border-color: var(--sec, var(--color-foco));
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), 0 0 0 1px var(--sec, var(--color-foco)), 0 14px 36px -20px color-mix(in oklch, var(--sec, var(--color-foco)) 55%, transparent);
+}
+.orbe--dock .orbe__forma { flex: 1; }
+
+/* ── Celular: la barra de abajo también es vidrio del color de la sección (antes, sólida y blanca) ── */
+@media (max-width: 767px) {
+  .lados {
+    background:
+      linear-gradient(180deg, var(--vidrio-luz), transparent 60%),
+      color-mix(in oklab, color-mix(in oklab, var(--color-fondo), var(--sec) calc(var(--fondo-tinte) + var(--vidrio-tinte))) 82%, transparent);
+    border-top: 1px solid var(--vidrio-borde);
+    box-shadow: inset 0 1px 0 var(--vidrio-brillo);
+    -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+    backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  }
+  .pie { padding-bottom: var(--esp-3); }
+}
+
+/* ── 7 · Barra de arriba fija al subir: la flecha de regresar siempre a la mano ── */
+.barra { position: sticky; top: 0; z-index: 26; isolation: isolate; }
+/* Vidrio que se desvanece hacia abajo (sin borde duro): lo que pasa debajo se ve borroso, nunca encima del texto */
+.barra::before {
+  content: ''; position: absolute; inset: 0 0 calc(var(--esp-4) * -1); z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  -webkit-mask-image: linear-gradient(black 55%, transparent);
+  mask-image: linear-gradient(black 55%, transparent);
+}
+/* Arriba del todo no hace falta (y el desenfoque aclara el borde de la pantalla): aparece solo al bajar (App.tsx pone
+   data-bajado), con cuerpo del mismo tono base por si el desenfoque no está */
+.barra::before {
+  opacity: 0; transition: opacity var(--dur-media) var(--curva-entra);
+  background: color-mix(in oklab, color-mix(in oklab, var(--color-fondo), var(--sec, var(--color-acento)) var(--fondo-tinte)) 80%, transparent);
+}
+.panel[data-bajado] .barra::before { opacity: 1; }
+
+/* ── 2 · Rueda de secciones: vive en la raíz del panel; la flecha de regresar se queda visible encima ── */
+.panel:has(.menu-circular) .pie, .panel:has(.menu-circular) .pie:has(.orbe--menu) { opacity: 0; pointer-events: none; }
+.panel:has(.menu-circular) .barra { opacity: 1; pointer-events: none; z-index: 55; }
+.panel:has(.menu-circular) .barra::before { display: none; }
+.panel:has(.menu-circular) :is(.barra__marca, .barra__der) { opacity: 0; }
+.panel:has(.menu-circular) .barra__atras { pointer-events: auto; }
+.panel:has(.menu-circular) .pendientes { opacity: 0; pointer-events: none; }
+.menu-circular { background: color-mix(in oklab, var(--color-fondo) 62%, transparent); }
+.menu-circular__op, .menu-circular__hablar { font-size: var(--texto-m); }
+.menu-circular__op:focus-visible, .menu-circular__hablar:focus-visible { outline: 3px solid var(--sec); outline-offset: 2px; }
+
+/* ── 4 · Histórico: hoja de vidrio con cuerpo (se lee sobre cualquier fondo) ── */
+.historico__hoja {
+  background: linear-gradient(180deg, var(--vidrio-luz), transparent 40%), var(--vidrio-ventana);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque-ventana)) saturate(var(--vidrio-saturacion));
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), var(--sombra-flota);
+}
+/* Cerrar: solo la ✕ (sin círculo) */
+.historico__cerrar { border: 0; background: none; border-radius: var(--radio-s); color: var(--color-texto); }
+.historico__cerrar:hover { color: var(--sec); }
+.historico__cerrar svg { width: 1.5rem; height: 1.5rem; }
+.historico__titulo { font-size: var(--texto-l); }
+.historico__cambio { border-top-color: color-mix(in oklab, var(--color-linea) 60%, transparent); }
+.historico__deshacer { background: transparent; border-color: var(--vidrio-borde); }
+@media (max-width: 767px) {
+  /* Con el histórico abierto, el pie se guarda: nada se encima detrás del texto */
+  .panel:has(.historico__hoja) .pie { opacity: 0; pointer-events: none; transition: opacity var(--dur-rapida); }
+  .historico__hoja {
+    left: var(--esp-2); right: var(--esp-2); bottom: calc(var(--barra-movil) + env(safe-area-inset-bottom) + var(--esp-2));
+    border-radius: var(--radio-l); max-height: min(70dvh, 34rem);
+  }
+}
+
+/* ── 4 · "Te faltan N cosas": cápsula de vidrio, legible, con su avance abajo ── */
+.pendientes {
+  border-radius: var(--radio-total); padding: var(--esp-2) var(--esp-4) var(--esp-2) var(--esp-5);
+  column-gap: var(--esp-3); row-gap: var(--esp-1);
+  --sec: var(--seccion-hoy);
+}
+.pendientes__texto { font-weight: var(--peso-fuerte); }
+.pendientes__flecha { color: var(--sec); }
+.pendientes__linea { background: color-mix(in oklab, var(--color-linea) 70%, transparent); }
+.pendientes__linea > span { background: var(--sec); }
+.pendientes:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 3px; border-radius: var(--radio-total); }
+@media (max-width: 767px) {
+  .pendientes { top: calc(env(safe-area-inset-top) + 4.5rem); }
+}
+/* Tableta: abajo choca con el aviso; va arriba a la izquierda (solo en el inicio, donde no hay pestañas) */
+@media (min-width: 48rem) and (max-width: 1100px) {
+  .pendientes { top: calc(env(safe-area-inset-top) + 5rem); bottom: auto; }
+  .panel[data-modo='escena'] .pendientes { display: none; }
+}
+
+/* ── 5 · ¿Hablando o escribiendo? Dos opciones grandes, claras, con su ícono de color ── */
+.modo-alta__formas { gap: var(--esp-4); margin-top: var(--esp-4); }
+.forma {
+  --forma-color: var(--seccion-hoy);
+  grid-template-columns: auto 1fr auto; column-gap: var(--esp-4); row-gap: var(--esp-1);
+  padding: var(--esp-5) var(--esp-5); border-radius: var(--radio-l);
+  background:
+    linear-gradient(180deg, var(--vidrio-luz), transparent 55%),
+    color-mix(in oklab, var(--vidrio), var(--forma-color) var(--vidrio-tinte));
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), 0 14px 36px -22px var(--vidrio-sombra);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  transition: transform var(--dur-media) var(--curva-entra), border-color var(--dur-rapida), box-shadow var(--dur-media) var(--curva-entra);
+}
+.forma--escribir { --forma-color: var(--seccion-citas); }
+.forma { grid-template-columns: auto minmax(0, 1fr) auto; min-width: 0; }
+.modo-alta { overflow-x: hidden; grid-template-columns: minmax(0, 1fr); }
+.modo-alta__paso, .modo-alta__formas { min-width: 0; max-width: 100%; }
+.forma svg { color: var(--forma-color); width: 3.25rem; height: 3.25rem; stroke-width: 1.8; }
+.forma__nombre { font-size: clamp(1.25rem, 0.8rem + 2.6vw, 2.75rem); line-height: 1.05; }
+@media (max-width: 47.99rem) {
+  .forma { padding: var(--esp-4); column-gap: var(--esp-3); }
+  .forma svg { width: 2.75rem; height: 2.75rem; }
+}
+.forma__nota { font-size: var(--texto-m); }
+.forma .forma__ir { grid-row: 1 / 3; grid-column: 3; width: 1.5rem; height: 1.5rem; color: var(--forma-color); }
+.forma:hover, .forma:focus-visible {
+  transform: translateY(-3px); border-color: var(--forma-color);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), 0 0 0 1px var(--forma-color), 0 18px 40px -20px color-mix(in oklch, var(--forma-color) 60%, transparent);
+}
+.forma:hover svg, .forma:focus-visible svg { color: var(--forma-color); }
+.forma:hover .forma__nombre { color: inherit; }
+.forma:focus-visible { outline: 3px solid var(--forma-color); outline-offset: 3px; border-radius: var(--radio-l); }
+@media (min-width: 48rem) {
+  .modo-alta__formas { gap: var(--esp-5); }
+  .forma { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: var(--esp-6) var(--esp-5); row-gap: var(--esp-2); }
+  .forma svg { width: 4.5rem; height: 4.5rem; }
+  .forma .forma__ir { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forma, .orbe__forma { transition: none; }
+  .forma:hover, .forma:focus-visible { transform: none; }
+}
+
+/* Sin backdrop-filter (navegadores viejos): el vidrio queda con más cuerpo para que se lea */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vidrio, .orbe__forma, .pie .aviso, .pendientes, .forma, .lados { background: var(--vidrio-ventana); }
+}
+
+/* ── 3 · Conexiones: espacio para las cuatro apps en fila (escritorio) ── */
+.escenario-conexiones { width: min(100%, 44rem); }
+
+/* ── 6 · Onboarding por voz: lo entendido se confirma antes de pasar ── */
+/* El orbe del onboarding, del mismo tamaño que el del panel: las partículas respiran y no se amontonan */
+.modo-alta__bola { width: var(--orbe-escenario); }
+.modo-alta[data-modo='voz'] .modo-alta__paso { gap: var(--esp-4); }
+.confirmar { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); width: 100%; animation: aparece var(--dur-media) var(--curva-entra) both; }
+.confirmar__entendi { margin: 0; color: var(--color-texto-suave); font-size: var(--texto-m); font-weight: var(--peso-medio); }
+.confirmar__texto { margin: 0; font-family: var(--letra-titulo); font-size: var(--texto-l); line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; max-width: 28ch; }
+.confirmar__botones { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-3); margin-top: var(--esp-2); }
+
+/* ══ T-053 · iPhone real (Eddy) ══════════════════════════════ */
+/* El color de la sección del panel (el histórico redefine --sec para sí; sus ventanas usan el de la sección abierta) */
+.panel { --sec-marco: var(--sec); }
+.historico__hoja {
+  background: linear-gradient(180deg, var(--vidrio-luz), transparent 40%), color-mix(in oklab, var(--vidrio-ventana), var(--sec-marco, var(--sec)) var(--vidrio-tinte));
+  overscroll-behavior: contain;
+}
+
+/* Rueda: con profundidad (vidrio del color de la sección, sombra suave) y sola en pantalla: el orbe grande se guarda */
+.panel:has(.menu-circular) .orbe--grande { opacity: 0; pointer-events: none; transition: opacity var(--dur-rapida); }
+.menu-circular::before {
+  background:
+    radial-gradient(120% 90% at 30% 10%, var(--vidrio-brillo), transparent 45%),
+    radial-gradient(90% 90% at 70% 100%, color-mix(in oklch, var(--sec) 26%, transparent), transparent 65%),
+    color-mix(in oklab, var(--vidrio), var(--sec) var(--vidrio-tinte));
+  box-shadow:
+    inset 0 1px 0 var(--vidrio-brillo), inset 0 -18px 40px -22px var(--vidrio-sombra),
+    0 40px 90px -40px color-mix(in oklch, var(--sec) 60%, transparent), var(--sombra-flota);
+}
+.menu-circular__icono svg, .menu-circular__hablar svg { filter: drop-shadow(0 6px 12px color-mix(in oklch, var(--sec) 45%, transparent)); }
+@media (min-width: 768px) { .menu-circular { --menu-icono: 3rem; } }
+
+@media (max-width: 767px) {
+  /* Aviso de la lista de espera compacto: el texto a la izquierda y "Sí, dáselo" / "No" apilados a la derecha */
+  .pie .aviso {
+    grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--esp-1) var(--esp-3);
+    padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
+  }
+  .pie .aviso__texto {
+    font-size: var(--texto-s); line-height: 1.3;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
+  }
+  .pie .aviso__botones { flex-direction: column; align-items: stretch; gap: var(--esp-1); }
+  .pie .aviso .boton { min-height: 2.75rem; padding: var(--esp-1) var(--esp-4); }
+  /* "Te faltan N cosas" vive arriba: el saludo baja lo justo para que nada se encime (iPhone SE) */
+  .panel[data-modo='reposo']:has(.pendientes) .principal { padding-top: calc(var(--esp-7) + var(--esp-3)); }
+  /* Ventanas: nada se corta; si no cabe, se desliza por dentro */
+  .historico__hoja { max-height: calc(100dvh - var(--barra-movil) - env(safe-area-inset-bottom) - env(safe-area-inset-top) - var(--esp-8)); }
+}
+/* Celulares bajitos (iPhone SE, Galaxy chico): el inicio cabe entero arriba del aviso — orbe un poco menor y sin la
+   pregunta de ejemplo (la caja de escribir ya invita) */
+@media (max-width: 767px) and (max-height: 740px) {
+  .panel { --orbe-escenario: min(48vw, 23dvh); }
+  .panel[data-modo='reposo'] .orbe--grande .orbe__linea:not(:has(.orbe__dicho)) { display: none; }
+  .orbe--grande { gap: var(--esp-2); }
+}
+/* Celulares angostos (Galaxy, 320–360 px): la barra de arriba sin manitas y más junta; abajo, el histórico solo con su
+   ícono (su nombre sigue para lectores de pantalla) para que "Configuración" no lo pise */
+@media (max-width: 360px) {
+  .barra { gap: var(--esp-1); padding-inline: var(--esp-3); }
+  .barra__der, .barra__plan { gap: var(--esp-1); }
+  .logo__mano { display: none; }
+  .tema { width: 2.5rem; }
+  .lados { padding-inline: var(--esp-2); }
+  .modo-alta__marca { display: none; }
+  .historico__texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Títulos largos: se acomodan en renglones parejos y nunca se salen */
+.respuesta__titulo, .orbe__saludo, .conexiones__nombre, .historico__titulo { text-wrap: balance; overflow-wrap: anywhere; }

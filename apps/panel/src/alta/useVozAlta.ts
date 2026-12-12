@@ -4,7 +4,7 @@
  * Si no hay rama configurada, ni micrófono, ni red: el alta sigue por escritura con /alta/siguiente (R5).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Conversation } from '@elevenlabs/client';
+import type { Conversation } from '@elevenlabs/client'; // T-053: se carga al abrir la plática
 import { AGENTE_ID, type EstadoAsistente } from '../asistente/useAsistente';
 import type { FlujoAlta } from './flujo';
 import { herramientasAlta, type ManosAlta } from './herramientasAlta';
@@ -31,6 +31,7 @@ export function useVozAlta(flujo: FlujoAlta, manos: ManosAlta) {
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
       const v = a?.vocabulario;
+      const { Conversation } = await import('@elevenlabs/client');
       voz.current = await Conversation.startSession({
         agentId: AGENTE_ID,
         branchId: RAMA_ALTA,

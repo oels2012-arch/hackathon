@@ -7,7 +7,7 @@
  *   4. Abajo, sin tapar nada: aviso de la lista de espera, carril de tareas y el dock. Histórico en su esquina.
  * Hablar (orbe → Hablar, o el micrófono de la caja) y escribir hacen lo mismo: useCerebro.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { fuenteEjemplo, slugDeLaLiga } from '../datos/fuente';
 import { SLUG_POR_DEFECTO } from '../datos/ejemplo';
 import type { Oferta } from '../datos/esquemas';
@@ -21,7 +21,6 @@ import { anotarCambio } from '../historico/registro';
 import { CarrilTareas } from '../tareas/CarrilTareas';
 import { Chispas } from '../tareas/Chispas';
 import { iniciarTarea } from '../tareas/tareas';
-import { Conexiones } from '../conexiones/Conexiones';
 import { PaginaCitas } from '../paginaCitas/PaginaCitas';
 import { abrirPaywall, miPlan, type Plan } from '../plan';
 import type { IdOpcion } from '../escenas/Config';
@@ -50,6 +49,11 @@ import { entender } from '../voz/entender';
 import { contextoDemo, esDePaga } from './acciones';
 import { HAY_API } from '../config';
 import { traerCitasReales } from '../datos/citasReales';
+// T-053 · Marco en vidrio líquido: va al final para ganarle a escenario.css (que trae el Orbe).
+import '../estilo/marco.css';
+
+// T-053: Conexiones se descarga solo cuando se abre (no en la carga inicial).
+const Conexiones = lazy(() => import('../conexiones/Conexiones').then((m) => ({ default: m.Conexiones })));
 
 const ESCENA_DE_VISTA: Record<VistaPedida, IdEscena> = {
   agenda: 'citas.dia',
@@ -63,6 +67,22 @@ const CREDITOS_PRO = 180;
 const SONDEO_MS = 20_000;
 /** T-048 · Lo que tarda en entrar lo demás alrededor del orbe al irse el loader (escalera + barra + pie). */
 const ENTRADA_RESTO_MS = 1100;
+
+/** Cualquier color de CSS (oklab, oklch, rgb…) → #rrggbb, pintándolo en un lienzo de 1 px (lo entienden todas las barras). */
+function aHex(color: string): string | null {
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    const g = cv.getContext('2d');
+    if (!g) return null;
+    g.fillStyle = '#010203';
+    g.fillStyle = color;
+    if (g.fillStyle === '#010203') return null; // el lienzo no entendió el color: no se toca nada
+    g.fillRect(0, 0, 1, 1);
+    const [r, v, a] = g.getImageData(0, 0, 1, 1).data;
+    return '#' + [r, v, a].map((n) => (n ?? 0).toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
+}
 
 function saludoDelDia(nombre: string) {
   const h = new Date().getHours();
@@ -135,6 +155,45 @@ export function App() {
     const t = setTimeout(() => { setEntrando(false); setAsentado(true); setEntradaOrbe(undefined); }, ENTRADA_RESTO_MS);
     return () => clearTimeout(t);
   }, [cargando]);
+  // T-053 · Safari/Chrome del celular: sus barras y lo que queda detrás de ellas toman el color de la sección (día/noche).
+  useEffect(() => {
+    const pintar = () => {
+      const panel = document.querySelector<HTMLElement>('.panel');
+      if (!panel) return;
+      const sonda = document.createElement('i');
+      sonda.style.cssText = 'position:absolute;width:0;height:0;background:color-mix(in oklab, var(--color-fondo), var(--sec) var(--fondo-tinte))';
+      panel.appendChild(sonda);
+      const c = getComputedStyle(sonda).backgroundColor;
+      sonda.remove();
+      const hex = aHex(c);
+      if (!hex) return;
+      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+      meta.content = hex;
+      document.documentElement.style.backgroundColor = hex;
+      document.body.style.backgroundColor = hex;
+    };
+    const t = requestAnimationFrame(pintar);
+    const obs = new MutationObserver(() => requestAnimationFrame(pintar));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
+    return () => { cancelAnimationFrame(t); obs.disconnect(); };
+  }, [colorSeccion]);
+  // T-053 · La barra de arriba toma su vidrio solo cuando ya se bajó (arriba del todo, sin franja).
+  const [bajado, setBajado] = useState(false);
+  useEffect(() => {
+    const f = () => setBajado(scrollY > 8);
+    f();
+    addEventListener('scroll', f, { passive: true });
+    return () => removeEventListener('scroll', f);
+  }, []);
+  // T-053 · Ya asentado el panel, la voz de ElevenLabs (~1.5 MB, fuera de la carga inicial) se trae en segundo plano:
+  // así el primer toque al orbe no espera la descarga.
+  useEffect(() => {
+    if (!asentado || DEMO === 'gratis') return;
+    const traer = () => { void import('@elevenlabs/client').catch(() => {}); };
+    const ric = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(traer, { timeout: 4000 }); else setTimeout(traer, 1500);
+  }, [asentado]);
   /** Demo Pro: la boca del asistente (voz IQUORA). Se llena cuando existe el asistente (más abajo). */
   const decirPro = useRef<((t: string) => Promise<Hablando>) | null>(null);
   /** El dueño ya tocó algo: desde aquí el asistente puede hablar solo (el navegador deja sonar el audio). */
@@ -375,7 +434,7 @@ export function App() {
   };
 
   return (
-    <div className="panel" data-seccion={colorSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} data-entrada={entrando || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
+    <div className="panel" data-seccion={colorSeccion} data-modo={reposo ? 'reposo' : 'escena'} data-cargando={cargando || undefined} data-entrada={entrando || undefined} data-bajado={bajado || undefined} style={{ '--alto-pie': `${altoPie}px` } as CSSProperties}>
       <Fondo seccion={colorSeccion} escena={tema && tema !== idSeccion ? escenaDeSeccion(tema) : escena} />
       <a className="saltar" href="#escenario">Saltar al contenido</a>
       <header className="barra">
@@ -430,7 +489,7 @@ export function App() {
                 ? <PaginaCitas slug={slug} onCerrar={() => setPaginaCitas(false)} />
                 : <Escenario escena={escena} seccion={seccion} datos={datosEscena} clave={clave} vocabulario={negocio.vocabulario} alEntrar={alEntrar} />}
             {escena === 'config.inicio' && conexiones && (
-              <div className="escenario-conexiones"><Conexiones abiertoAlInicio /></div>
+              <div className="escenario-conexiones"><Suspense fallback={null}><Conexiones abiertoAlInicio /></Suspense></div>
             )}
           </>
         )}

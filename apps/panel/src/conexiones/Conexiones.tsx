@@ -1,47 +1,33 @@
 /**
- * Configuración → Conexiones (T-034). Desplegable con NUESTRO diseño: el dueño conecta SU WhatsApp Business
- * y SU Instagram. La liga de permiso la arma api-clientes con Composio; al volver (?conexion=<app>) se confirma.
- * Estados por fila: sin conectar · conectando (loader) · conectado ✓ · error (intentar de nuevo).
+ * Configuración → Conexiones (T-034). El dueño conecta SU WhatsApp Business y SU Instagram. La liga de permiso la
+ * arma api-clientes con Composio; al volver (?conexion=<app>) se confirma.
+ * T-053 (Eddy 12 dic): "textura liquid glass y con los íconos reales de las apps; sin recuadro ni card; botones
+ * emergentes transparentes". Cada app es su logo oficial flotando sobre vidrio translúcido; emergen con rebote.
+ * Messenger y Google Calendar se enseñan como "Muy pronto" (solo vista; api-clientes aún no las conecta).
+ * Estados: sin conectar · conectando (loader) · conectado ✓ · error (intentar de nuevo).
  * Móvil primero, Tab con foco visible, Esc cierra y regresa el foco, reduced motion = solo fundidos.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './conexiones.css';
 import { APPS, ErrorConexion, fuenteConexiones, type App, type Conexion, type EstadoConexion, type FuenteConexiones } from './fuente';
+import { LogoApp, type AppLogo } from './logos';
 
 const NOMBRE: Record<App, string> = { whatsapp: 'WhatsApp Business', instagram: 'Instagram' };
 /** Insight corto, no párrafo. */
-const PARA_QUE: Record<App, string> = { whatsapp: 'Contesta y agenda por ti', instagram: 'Responde tus mensajes directos' };
+const PARA_QUE: Record<App, string> = { whatsapp: 'Contesta y agenda por ti', instagram: 'Responde tus mensajes' };
 const ESTADO_TEXTO: Record<EstadoConexion, string> = {
-  sin_conectar: 'Sin conectar', conectando: 'Conectando…', conectado: 'Conectado', error: 'No se pudo',
+  sin_conectar: 'Toca para conectar', conectando: 'Conectando…', conectado: 'Conectado', error: 'No se pudo',
 };
+/** Las que vienen (solo se enseñan). */
+const PRONTO: { app: AppLogo; nombre: string }[] = [
+  { app: 'messenger', nombre: 'Messenger' },
+  { app: 'calendario', nombre: 'Google Calendar' },
+];
 const SALIDA_MS = 380; // = --dur-media
 const SONDEO_MS = 1500;
 const SONDEOS_MAX = 40;
 
 type EstadoVista = EstadoConexion | 'pidiendo';
-
-function IconoApp({ app }: { app: App }) {
-  return app === 'whatsapp' ? (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.4 18.6z" />
-      <path d="M9.2 8.6c.2-.5.6-.6.9-.6h.5l.9 2-.6.8a5.6 5.6 0 0 0 2.4 2.4l.8-.6 2 .9v.5c0 .3-.1.7-.6.9-1 .5-3 .2-4.7-1.5S8.7 9.6 9.2 8.6z" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.2" cy="6.8" r="0.6" />
-    </svg>
-  );
-}
-
-function IconoEnchufe() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21" />
-    </svg>
-  );
-}
 
 function Palomita() {
   return (
@@ -51,34 +37,37 @@ function Palomita() {
   );
 }
 
-function Fila({ c, vista, alConectar, mensaje, indice }: {
+function Cargador() {
+  return <span className="conexiones__cargador" aria-hidden="true"><i /><i /><i /></span>;
+}
+
+function AppBoton({ c, vista, alConectar, mensaje, indice }: {
   c: Conexion; vista: EstadoVista; alConectar: () => void; mensaje: string | null; indice: number;
 }) {
   const ocupado = vista === 'pidiendo' || vista === 'conectando';
-  const estadoTexto = vista === 'pidiendo' ? 'Abriendo permiso…' : ESTADO_TEXTO[vista];
+  const listo = vista === 'conectado';
+  const estadoTexto = vista === 'pidiendo' ? 'Abriendo permiso…' : !c.disponible ? 'Muy pronto' : ESTADO_TEXTO[vista];
+  const accion = vista === 'error' ? 'Intentar de nuevo con' : 'Conectar';
   return (
-    <li className="conexiones__fila" data-app={c.app} data-estado={vista} style={{ '--i': indice } as CSSProperties}>
-      <span className="conexiones__icono"><IconoApp app={c.app} /></span>
-      <span className="conexiones__texto">
+    <li className="conexiones__item" style={{ '--i': indice } as CSSProperties}>
+      <button
+        type="button"
+        className="conexiones__app"
+        data-app={c.app}
+        data-estado={vista}
+        onClick={() => { if (!ocupado && !listo) alConectar(); }}
+        disabled={!c.disponible}
+        aria-disabled={ocupado || listo || undefined}
+        aria-label={listo ? `${NOMBRE[c.app]}: conectado` : `${accion} ${NOMBRE[c.app]}. ${PARA_QUE[c.app]}`}
+      >
+        <span className="conexiones__logo"><LogoApp app={c.app} /></span>
         <span className="conexiones__nombre">{NOMBRE[c.app]}</span>
-        <span className="conexiones__para">{mensaje ?? PARA_QUE[c.app]}</span>
-      </span>
-      <span className="conexiones__estado" role="status" aria-live="polite">
-        {ocupado && <span className="conexiones__cargador" aria-hidden="true"><i /><i /><i /></span>}
-        {vista === 'conectado' && <Palomita />}
-        <span>{estadoTexto}</span>
-      </span>
-      {vista !== 'conectado' && !ocupado && (
-        <button
-          type="button"
-          className="conexiones__accion"
-          onClick={alConectar}
-          disabled={!c.disponible}
-          aria-label={`${vista === 'error' ? 'Intentar de nuevo con' : 'Conectar'} ${NOMBRE[c.app]}`}
-        >
-          {!c.disponible ? 'Muy pronto' : vista === 'error' ? 'Intentar de nuevo' : 'Conectar'}
-        </button>
-      )}
+        <span className="conexiones__estado" role="status" aria-live="polite">
+          {ocupado && <Cargador />}
+          {listo && <Palomita />}
+          <span>{mensaje ?? estadoTexto}</span>
+        </span>
+      </button>
     </li>
   );
 }
@@ -153,10 +142,20 @@ export function Conexiones({ fuente: fuenteDada, abiertoAlInicio = false }: { fu
     setPidiendo(null);
   }
 
+  // Al abrir desde Configuración: ya que llegaron las apps, se traen a la vista (no se quedan bajo la barra de escribir).
+  const raiz = useRef<HTMLElement>(null);
+  const traida = useRef(false);
+  useEffect(() => {
+    if (!abiertoAlInicio || !conexiones || traida.current) return;
+    traida.current = true;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => raiz.current?.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }));
+  }, [abiertoAlInicio, conexiones]);
+
   const conectadas = conexiones?.filter((c) => c.estado === 'conectado').length ?? 0;
 
   return (
-    <section className="conexiones" aria-label="Conexiones">
+    <section ref={raiz} className="conexiones" aria-label="Conexiones">
       <button
         ref={boton}
         type="button"
@@ -165,15 +164,8 @@ export function Conexiones({ fuente: fuenteDada, abiertoAlInicio = false }: { fu
         aria-controls={id}
         onClick={() => (abierto ? cerrar() : setAbierto(true))}
       >
-        <span className="conexiones__enchufe"><IconoEnchufe /></span>
         <span className="conexiones__titulo">Conexiones</span>
-        <span className="conexiones__resumen" aria-label={`${conectadas} de ${APPS.length} conectadas`}>
-          {APPS.map((a) => (
-            <span key={a} className="conexiones__punto" data-app={a} data-on={conexiones?.find((c) => c.app === a)?.estado === 'conectado'}>
-              <IconoApp app={a} />
-            </span>
-          ))}
-        </span>
+        <span className="conexiones__resumen">{conectadas} de {APPS.length} conectadas</span>
         <svg viewBox="0 0 24 24" aria-hidden="true" className="conexiones__flecha"><path d="M6 9l6 6 6-6" /></svg>
       </button>
 
@@ -181,20 +173,20 @@ export function Conexiones({ fuente: fuenteDada, abiertoAlInicio = false }: { fu
         <div id={id} className="conexiones__caja" data-saliendo={saliendo}>
           {conexiones === null && !falloCarga && (
             <div className="conexiones__cargando" role="status">
-              <span className="conexiones__cargador" aria-hidden="true"><i /><i /><i /></span>
+              <Cargador />
               <span>Revisando tus conexiones…</span>
             </div>
           )}
           {falloCarga && (
             <div className="conexiones__cargando" role="alert">
               <span>No pudimos revisar tus conexiones.</span>
-              <button type="button" className="conexiones__accion" onClick={() => void cargar()}>Reintentar</button>
+              <button type="button" className="conexiones__reintentar" onClick={() => void cargar()}>Reintentar</button>
             </div>
           )}
           {conexiones && (
             <ul className="conexiones__lista">
               {conexiones.map((c, i) => (
-                <Fila
+                <AppBoton
                   key={c.app}
                   c={c}
                   indice={i}
@@ -202,6 +194,15 @@ export function Conexiones({ fuente: fuenteDada, abiertoAlInicio = false }: { fu
                   mensaje={mensajes[c.app] ?? null}
                   alConectar={() => void conectar(c.app)}
                 />
+              ))}
+              {PRONTO.map((p, i) => (
+                <li key={p.app} className="conexiones__item" style={{ '--i': conexiones.length + i } as CSSProperties}>
+                  <button type="button" className="conexiones__app" data-app={p.app} data-estado="pronto" disabled aria-label={`${p.nombre}: muy pronto`}>
+                    <span className="conexiones__logo"><LogoApp app={p.app} /></span>
+                    <span className="conexiones__nombre">{p.nombre}</span>
+                    <span className="conexiones__estado"><span>Muy pronto</span></span>
+                  </button>
+                </li>
               ))}
             </ul>
           )}

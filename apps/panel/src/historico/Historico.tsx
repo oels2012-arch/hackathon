@@ -45,7 +45,7 @@ export function Historico() {
       >
         {lista.length > 0 && <span key={lista.length} className="historico__pulso" aria-hidden="true" />}
         <Icono nombre="reloj" />
-        <span>Histórico</span>
+        <span className="historico__texto">Histórico</span>
         {lista.length > 0 && <span className="historico__cuenta" aria-label={`, ${lista.length} cambios`}>{lista.length}</span>}
       </button>
       {abierto && (

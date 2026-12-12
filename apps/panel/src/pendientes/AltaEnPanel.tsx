@@ -1,6 +1,7 @@
 /**
  * T-046 · El alta dentro del panel.
- *   - Primera vez (R1): al terminar el loader se abre el modo onboarding y pregunta ¿hablando o escribiendo?
+ *   - Al entrar (R1; T-053: en cada sesión nueva del navegador mientras falte algo): al terminar el logo reveal se
+ *     abre el modo onboarding y pregunta ¿hablando o escribiendo?
  *   - Después (R7–R9): una partecita discreta "Te faltan N cosas"; al tocarla, toda la pantalla cambia al modo
  *     onboarding y pregunta SOLO lo pendiente. Sin pendientes, desaparece.
  * Estado por demo en este navegador (localStorage con try/catch). `?alta=no` no lo ofrece (capturas y video, R18).
@@ -17,6 +18,15 @@ const ModoAlta = lazy(() => import('./ModoAlta'));
 
 const CLAVE = `yakedo.alta-panel.v1.${DEMO ?? 'panel'}`;
 const sinOferta = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('alta') === 'no';
+const CLAVE_SESION = `yakedo.alta-sesion.${DEMO ?? 'panel'}`;
+let ofrecidaEnMemoria = false;
+const ofrecidaEnSesion = () => {
+  try { return sessionStorage.getItem(CLAVE_SESION) === '1'; } catch { return ofrecidaEnMemoria; }
+};
+const marcarOfrecida = () => {
+  ofrecidaEnMemoria = true;
+  try { sessionStorage.setItem(CLAVE_SESION, '1'); } catch { /* modo privado: queda en memoria */ }
+};
 
 interface Props {
   vocabulario?: Partial<Vocabulario> | null;
@@ -32,12 +42,13 @@ export function AltaEnPanel({ vocabulario, listo }: Props) {
   const [abierto, setAbierto] = useState<null | 'primera' | 'pendientes'>(null);
   const n = cuantos(estado, preguntas);
 
-  // Primera vez: se ofrece solo una vez, cuando el loader ya se fue.
+  // T-053 (Eddy 12 dic: "el onboarding no se hizo cuando entré al demo"): se ofrece en CADA sesión nueva del navegador
+  // mientras falte algo, ya que se fue el logo reveal. Una vez por sesión (sessionStorage); nunca con ?alta=no.
   useEffect(() => {
-    if (!listo || estado.visto || abierto || sinOferta()) return;
-    const t = setTimeout(() => setAbierto('primera'), 400);
+    if (!listo || abierto || sinOferta() || n.total === 0 || ofrecidaEnSesion()) return;
+    const t = setTimeout(() => { marcarOfrecida(); setAbierto('primera'); }, 400);
     return () => clearTimeout(t);
-  }, [listo, estado.visto, abierto]);
+  }, [listo, abierto, n.total]);
 
   const hecho = preguntas.length - n.total;
 

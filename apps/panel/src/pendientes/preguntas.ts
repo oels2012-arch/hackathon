@@ -65,3 +65,25 @@ export function opcionOida(t: string, opciones: string[]): string {
   const x = limpio(t);
   return opciones.find((o) => x.includes(limpio(o).split(',')[0]!.trim())) ?? t.trim();
 }
+
+const sinAcentos = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+/**
+ * T-053 · Ruido: lo que Whisper "oye" sin que nadie hable (vacío, una letra, puntos, o sus frases fantasma típicas).
+ * No cuenta como respuesta: el onboarding NO avanza solo con ruido.
+ */
+export function esRuido(t: string): boolean {
+  const x = sinAcentos(t).replace(/[^a-zñ0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if ((x.match(/[a-zñ0-9]/g) ?? []).length < 2) return true;
+  return /^(gracias( por ver)?|subtitulos?.*|amara.*|suscribete.*|musica|aplausos|risas|m+|e+h+|a+h+|u+m+|h+m+|bye|adios)$/.test(x);
+}
+
+/** "sí", "así", "correcto", "eso"… = confirma lo que se entendió. */
+export function esSi(t: string): boolean {
+  return /^(si|asi|asi es|correcto|eso|exacto|ok|okay|va|dale|claro|perfecto|esta bien|sale)\b/.test(sinAcentos(t).replace(/[^a-zñ ]/g, ''));
+}
+
+/** "no", "repetir", "otra vez"… = lo entendido no es; se vuelve a oír. */
+export function esRepetir(t: string): boolean {
+  return /^(no\b|repet|otra vez|de nuevo|mal\b|esta mal|cambia)/.test(sinAcentos(t).replace(/[^a-zñ ]/g, ''));
+}

@@ -1,140 +1,105 @@
-/* T-034 · Conexiones. Solo tokens de tokens.css (nada de colores ni tamaños sueltos). Nada menor a 16 px. */
+/*
+ * T-034 / T-053 · Conexiones en vidrio líquido. Cada app = su logo oficial flotando sobre vidrio translúcido;
+ * sin tarjeta, sin recuadro sólido. Solo tokens de tokens.css. Nada menor a 16 px.
+ */
 
-.conexiones {
-  /* Color de cada app, sacado de los tonos del panel: WhatsApp = verde (ventas); Instagram = ámbar → coral → morado. */
-  --app-whatsapp: var(--tono-ventas);
-  --app-whatsapp-suave: var(--tono-ventas-suave);
-  --app-instagram: linear-gradient(135deg, var(--tono-clientes), var(--tono-alerta) 55%, var(--tono-espera));
-  --app-instagram-suave: var(--tono-espera-suave);
-  width: min(100%, 44rem);
-  font-size: var(--texto-m);
-}
+.conexiones { width: min(100%, 44rem); font-size: var(--texto-m); }
 
-/* ── Botón que abre ─────────────────────────────────────────── */
+/* ── Encabezado: una línea, sin caja ───────────────────────── */
 .conexiones__boton {
-  width: 100%;
-  display: flex; align-items: center; gap: var(--esp-3);
-  padding: var(--esp-3) var(--esp-4);
-  min-height: 3.5rem;
-  border: 1px solid var(--color-linea);
-  border-radius: var(--radio-l);
-  background: var(--color-superficie);
-  box-shadow: var(--sombra-flota);
-  text-align: left;
-  transition: border-color var(--dur-rapida) var(--curva-entra), transform var(--dur-media) var(--curva-entra);
+  width: 100%; display: flex; align-items: baseline; gap: var(--esp-3); flex-wrap: wrap;
+  padding: var(--esp-2) var(--esp-1); min-height: 2.75rem;
+  border: 0; background: none; text-align: left; color: var(--color-texto);
 }
-.conexiones__boton:hover { border-color: var(--color-acento); }
-.conexiones__boton:active { transform: scale(0.99); }
-.conexiones__enchufe {
-  width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center;
-  border-radius: var(--radio-m); background: var(--color-hueco); color: var(--color-acento);
-}
-.conexiones__titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: var(--tracking-titulo); flex: 1; min-width: 0; }
-.conexiones__resumen { display: flex; gap: var(--esp-1); }
-.conexiones__punto {
-  width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--radio-total);
-  color: var(--color-texto-suave); background: var(--color-superficie-2);
-  transition: background var(--dur-media) var(--curva-entra), color var(--dur-media) var(--curva-entra);
-}
-.conexiones__punto svg { width: 1.1rem; height: 1.1rem; }
-.conexiones__punto[data-app='whatsapp'][data-on='true'] { background: var(--app-whatsapp); color: var(--color-acento-texto); }
-.conexiones__punto[data-app='instagram'][data-on='true'] { background: var(--app-instagram); color: var(--color-acento-texto); }
-.conexiones__flecha { transition: rotate var(--dur-media) var(--curva-entra); }
+.conexiones__titulo { font-family: var(--letra-titulo); font-size: var(--texto-l); letter-spacing: var(--tracking-titulo); }
+.conexiones__resumen { color: var(--color-texto-suave); flex: 1; min-width: 0; }
+.conexiones__flecha { align-self: center; transition: rotate var(--dur-media) var(--curva-entra); }
 .conexiones__boton[aria-expanded='true'] .conexiones__flecha { rotate: 180deg; }
+.conexiones__boton:hover .conexiones__titulo { color: var(--sec, var(--color-acento)); }
 
-/* ── Caja desplegada: entra y sale ──────────────────────────── */
-.conexiones__caja {
-  margin-top: var(--esp-2);
-  padding: var(--esp-2);
-  border: 1px solid var(--color-linea);
-  border-radius: var(--radio-l);
-  background: var(--color-superficie);
-  box-shadow: var(--sombra-flota);
-  transform-origin: top center;
-  animation: conexiones-abre var(--dur-media) var(--curva-entra) both;
-}
+/* ── Las apps: botones emergentes de vidrio ─────────────────── */
+.conexiones__caja { margin-top: var(--esp-3); animation: aparece var(--dur-media) var(--curva-entra) both; }
 .conexiones__caja[data-saliendo='true'] { animation: conexiones-cierra var(--dur-media) var(--curva-sale) both; }
-.conexiones__lista { display: grid; gap: var(--esp-1); }
+.conexiones__lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-4); }
+.conexiones__item { animation: conexiones-emerge var(--dur-crece) var(--curva-rebote) both; animation-delay: calc(var(--i, 0) * 90ms + 60ms); }
 
-/* Fila: móvil = ícono + texto arriba, estado + acción abajo. Escritorio = una sola línea. */
-.conexiones__fila {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'icono texto texto' 'estado estado accion';
-  align-items: center;
-  gap: var(--esp-3) var(--esp-3);
-  padding: var(--esp-4);
-  border-radius: var(--radio-m);
-  animation: entra var(--dur-media) var(--curva-entra) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 80ms);
-  transition: background var(--dur-media) var(--curva-entra);
+.conexiones__app {
+  --app: var(--color-acento);
+  position: relative; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); text-align: center;
+  padding: var(--esp-5) var(--esp-3) var(--esp-4);
+  border-radius: var(--radio-l); color: var(--color-texto);
+  background:
+    radial-gradient(70% 55% at 50% 28%, color-mix(in oklch, var(--app) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--vidrio-luz), transparent 55%),
+    var(--vidrio);
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), inset 0 -12px 28px -18px var(--vidrio-sombra), 0 16px 36px -24px var(--vidrio-sombra);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  transition: transform var(--dur-media) var(--curva-entra), border-color var(--dur-rapida), box-shadow var(--dur-media) var(--curva-entra);
 }
-.conexiones__fila[data-estado='conectado'][data-app='whatsapp'] { background: var(--app-whatsapp-suave); }
-.conexiones__fila[data-estado='conectado'][data-app='instagram'] { background: var(--app-instagram-suave); }
-.conexiones__fila[data-estado='error'] { background: var(--tono-alerta-suave); }
-
-.conexiones__icono {
-  grid-area: icono;
-  width: 3.25rem; height: 3.25rem; display: grid; place-items: center;
-  border-radius: var(--radio-m);
-  color: var(--color-acento-texto);
-  transition: transform var(--dur-media) var(--curva-entra);
+.conexiones__app[data-app='whatsapp'] { --app: var(--marca-whatsapp); }
+.conexiones__app[data-app='instagram'] { --app: var(--marca-instagram-2); }
+.conexiones__app[data-app='messenger'] { --app: var(--marca-messenger); }
+.conexiones__app[data-app='calendario'] { --app: var(--marca-google-azul); }
+.conexiones__app:not(:disabled):not([aria-disabled='true']):hover {
+  transform: translateY(-4px); border-color: color-mix(in oklch, var(--app) 60%, transparent);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), 0 20px 40px -22px color-mix(in oklch, var(--app) 70%, transparent);
 }
-.conexiones__icono svg { width: 1.75rem; height: 1.75rem; stroke-width: 2; }
-.conexiones__fila[data-app='whatsapp'] .conexiones__icono { background: var(--app-whatsapp); }
-.conexiones__fila[data-app='instagram'] .conexiones__icono { background: var(--app-instagram); }
-.conexiones__fila[data-estado='conectado'] .conexiones__icono { animation: late var(--dur-lenta) var(--curva-entra) 1; }
+.conexiones__app:not(:disabled):not([aria-disabled='true']):hover .conexiones__logo { transform: translateY(-3px) scale(1.06); }
+.conexiones__app:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 3px; border-radius: var(--radio-l); }
+.conexiones__app:disabled { cursor: default; }
+.conexiones__app[data-estado='pronto'] .conexiones__logo { opacity: 0.55; filter: saturate(0.6); }
+.conexiones__app[data-estado='conectado'] { border-color: color-mix(in oklch, var(--app) 55%, transparent); }
+.conexiones__app[data-estado='error'] { border-color: var(--color-mal); }
 
-.conexiones__texto { grid-area: texto; display: grid; gap: var(--esp-1); min-width: 0; }
-.conexiones__nombre { font-weight: var(--peso-fuerte); font-size: var(--texto-l); line-height: 1.15; }
-.conexiones__para { color: var(--color-texto-suave); font-size: var(--texto-s); }
+/* El logo es el protagonista: grande, de su color, con una sombra de luz de su marca */
+.conexiones__logo { display: grid; place-items: center; transition: transform var(--dur-media) var(--curva-entra); }
+.logo-app { width: 3.5rem; height: 3.5rem; fill: var(--app, currentColor); stroke: none; filter: drop-shadow(0 6px 14px color-mix(in oklch, var(--app, currentColor) 45%, transparent)); }
+.logo-app[data-app='whatsapp'] { fill: var(--marca-whatsapp); }
+.logo-app[data-app='messenger'] { fill: var(--marca-messenger); }
+.logo-app[data-app='calendario'] { fill: var(--marca-google-azul); }
+.logo-app__ig-1 { stop-color: var(--marca-instagram-1); }
+.logo-app__ig-2 { stop-color: var(--marca-instagram-2); }
+.logo-app__ig-3 { stop-color: var(--marca-instagram-3); }
+.conexiones__app[data-estado='conectado'] .conexiones__logo { animation: late var(--dur-lenta) var(--curva-entra) 1; }
 
+.conexiones__nombre { font-weight: var(--peso-fuerte); font-size: var(--texto-m); line-height: 1.2; }
 .conexiones__estado {
-  grid-area: estado;
-  display: inline-flex; align-items: center; gap: var(--esp-2);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); min-height: 1.75rem;
   font-size: var(--texto-s); font-weight: var(--peso-medio); color: var(--color-texto-suave);
-  min-height: 2.75rem;
 }
-.conexiones__fila[data-estado='conectado'] .conexiones__estado { color: var(--color-bien); }
-.conexiones__fila[data-estado='error'] .conexiones__estado { color: var(--color-mal); }
-
-.conexiones__accion {
-  grid-area: accion; justify-self: end;
-  min-height: 2.75rem; padding: var(--esp-2) var(--esp-5);
-  border: 0; border-radius: var(--radio-total);
-  background: var(--color-texto); color: var(--color-fondo);
-  font-weight: var(--peso-medio); font-size: var(--texto-s);
-  transition: transform var(--dur-rapida) var(--curva-entra), opacity var(--dur-rapida) var(--curva-entra);
-}
-.conexiones__accion:hover:not(:disabled) { transform: translateY(-1px); }
-.conexiones__accion:disabled { opacity: 0.45; }
-.conexiones__fila[data-estado='error'] .conexiones__accion { background: var(--color-mal); color: var(--color-acento-texto); }
+.conexiones__app[data-estado='sin_conectar'] .conexiones__estado { color: var(--color-texto); }
+.conexiones__app[data-estado='conectado'] .conexiones__estado { color: var(--color-bien); }
+.conexiones__app[data-estado='error'] .conexiones__estado { color: var(--color-mal); }
 
 /* Palomita que se dibuja */
-.conexiones__palomita { stroke-width: 2.6; stroke-dasharray: 24; stroke-dashoffset: 0; animation: conexiones-traza var(--dur-lenta) var(--curva-entra) both; }
+.conexiones__palomita { width: 1.25rem; height: 1.25rem; stroke-width: 2.6; stroke-dasharray: 24; stroke-dashoffset: 0; animation: conexiones-traza var(--dur-lenta) var(--curva-entra) both; }
 
-/* Loader: tres puntos que suben en ola, con el color de la app */
+/* Loader: tres puntos que suben en ola, del color de la app */
 .conexiones__cargador { display: inline-flex; gap: var(--esp-1); align-items: center; height: 1.25rem; }
-.conexiones__cargador i { width: var(--esp-2); height: var(--esp-2); border-radius: var(--radio-total); background: var(--color-acento); animation: conexiones-ola 900ms var(--curva-entra) infinite; }
-.conexiones__fila[data-app='whatsapp'] .conexiones__cargador i { background: var(--app-whatsapp); }
-.conexiones__fila[data-app='instagram'] .conexiones__cargador i { background: var(--app-instagram); }
+.conexiones__cargador i { width: var(--esp-2); height: var(--esp-2); border-radius: var(--radio-total); background: var(--app, var(--color-acento)); animation: conexiones-ola 900ms var(--curva-entra) infinite; }
 .conexiones__cargador i:nth-child(2) { animation-delay: 120ms; }
 .conexiones__cargador i:nth-child(3) { animation-delay: 240ms; }
 .conexiones__cargando { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--esp-3); padding: var(--esp-5) var(--esp-4); color: var(--color-texto-suave); }
+.conexiones__reintentar { min-height: 2.75rem; padding: var(--esp-2) var(--esp-5); border: 1px solid var(--vidrio-borde); border-radius: var(--radio-total); background: var(--vidrio); font-weight: var(--peso-medio); }
 
 @media (min-width: 40rem) {
-  .conexiones__fila { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'icono texto estado accion'; gap: var(--esp-4); }
+  .conexiones__lista { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .logo-app { width: 4rem; height: 4rem; }
 }
 
-@keyframes conexiones-abre { from { opacity: 0; transform: translateY(-8px) scaleY(0.96); } }
-@keyframes conexiones-cierra { to { opacity: 0; transform: translateY(-8px) scaleY(0.96); } }
+@keyframes conexiones-emerge { from { opacity: 0; transform: translateY(1.5rem) scale(0.7); } 40% { opacity: 1; } }
+@keyframes conexiones-cierra { to { opacity: 0; transform: translateY(-8px) scale(0.98); } }
 @keyframes conexiones-ola { 0%, 60%, 100% { transform: translateY(0); opacity: 0.55; } 30% { transform: translateY(-6px); opacity: 1; } }
 @keyframes conexiones-traza { from { stroke-dashoffset: 24; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .conexiones__caja, .conexiones__fila { animation: aparece var(--dur-rapida) linear both; animation-delay: 0s; }
+  .conexiones__caja, .conexiones__item { animation: aparece var(--dur-rapida) linear both; animation-delay: 0s; }
   .conexiones__caja[data-saliendo='true'] { animation: none; }
-  .conexiones__fila[data-estado='conectado'] .conexiones__icono, .conexiones__palomita { animation: none; }
+  .conexiones__app[data-estado='conectado'] .conexiones__logo, .conexiones__palomita { animation: none; }
   .conexiones__cargador i { animation: none; opacity: 0.8; }
-  .conexiones__flecha, .conexiones__boton, .conexiones__accion { transition: none; }
+  .conexiones__flecha, .conexiones__app, .conexiones__logo { transition: none; }
+  .conexiones__app:not(:disabled):hover, .conexiones__app:not(:disabled):hover .conexiones__logo { transform: none; }
 }

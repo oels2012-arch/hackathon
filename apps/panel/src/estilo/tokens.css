@@ -153,7 +153,8 @@
   --seccion-config-luz-2: oklch(87% 0.07 255 / 0.55);
   --seccion-historico-luz-2: oklch(87% 0.08 180 / 0.55);
   /* Base del fondo: el color de la sección tiñe un poco el fondo liso. Cambio suave y largo, sin saltos. */
-  --fondo-tinte: 9%;
+  /* T-053: en día, un tono más profundo (antes 9 %) para que el orbe y los textos no se pierdan en lo claro */
+  --fondo-tinte: 15%;
   /* Trazo de gráfica del color de la sección: se oscurece con la tinta para ≥ 3:1 sobre el fondo (día) */
   --trazo-mezcla: 30%;
   --dur-fondo: 1100ms;
@@ -185,7 +186,7 @@
   --curva-barrido: cubic-bezier(0.7, 0, 0.2, 1);
   --orbe-escenario: min(70vw, 19.5rem, 32dvh); /* T-051 · más grande (antes min(56vw, 16rem, 30dvh)) */
   --orbe-cerca: 1.1;
-  --menu-radio: min(36vw, 9.5rem);
+  --menu-radio: min(36vw, 9.5rem, 26dvh);
   --menu-boton: 4rem;
   --lado-boton: 4.5rem;
   --anillo: 1.75rem;
@@ -203,6 +204,26 @@
   --vidrio-borde: oklch(100% 0 0 / 0.6);
   --vidrio-sombra: oklch(24% 0.035 205 / 0.12);
   --vidrio-desenfoque: 22px;
+  /*
+   * T-053 · Vidrio líquido del marco (barra de escribir, barra de abajo, ventanas, conexiones):
+   * translúcido con un toque del color de la sección, borde de luz arriba. Nunca una caja sólida.
+   */
+  --vidrio-saturacion: 1.7;
+  --vidrio-tinte: 12%;
+  --vidrio-luz: oklch(100% 0 0 / 0.5);
+  /* Ventanas con texto (histórico): más cuerpo para que se lea sobre cualquier fondo */
+  --vidrio-ventana: oklch(98.5% 0.006 175 / 0.84);
+  --vidrio-desenfoque-ventana: 28px;
+  /* Colores oficiales de cada app (sus logos) */
+  --marca-whatsapp: #25D366;
+  --marca-instagram-1: #FFC107;
+  --marca-instagram-2: #FF0069;
+  --marca-instagram-3: #7638FA;
+  --marca-messenger: #0866FF;
+  --marca-google-azul: #4285F4;
+  --marca-google-verde: #34A853;
+  --marca-google-amarillo: #FBBC04;
+  --marca-google-rojo: #EA4335;
   --menu-icono: 2.5rem;
   --lado-icono: 2rem;
   --lado-icono-grande: 3rem;
@@ -321,6 +342,9 @@
   --vidrio-brillo: oklch(100% 0 0 / 0.16);
   --vidrio-borde: oklch(100% 0 0 / 0.14);
   --vidrio-sombra: oklch(5% 0.02 210 / 0.5);
+  --vidrio-tinte: 16%;
+  --vidrio-luz: oklch(100% 0 0 / 0.12);
+  --vidrio-ventana: oklch(21% 0.032 210 / 0.84);
   /* T-049 · De noche el brillo se nota más (la luz sobre lo oscuro) */
   --brillo-dato: 0 0 0.55em color-mix(in oklch, currentColor 55%, transparent);
   --brillo-grafica: 0 0 1.6rem -0.2rem color-mix(in oklch, currentColor 70%, transparent);
