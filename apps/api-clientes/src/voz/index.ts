@@ -13,7 +13,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { porNegocio, registrarEn, requiereSesion, validarCuerpo, type Entorno } from '../base';
+import { noEncontrado, porNegocio, registrarEn, requiereSesion, validarCuerpo, type Entorno } from '../base';
 import { memoriaCompartida as memoriaPlan } from '../plan';
 import { iguales } from '../plan/firma';
 
@@ -96,7 +96,7 @@ export function crearVoz(deps: { almacen?: (c: Context<Entorno>) => AlmacenVoz }
   voz.use('/voz/*', async (c, next) => {
     if (!llamadaInterna(c.env.VOZ_INTERNA_SECRETO, c.req.header(CABECERA_VOZ_INTERNA))) {
       registrarEn(c, 'aviso', 'voz.sin_secreto');
-      return c.json({ error: 'No encontrado' }, 404);
+      return noEncontrado(c);
     }
     await next();
   });
