@@ -11,7 +11,6 @@ import { ejemplo, usar, vocabularioEjemplo, type DatosLocal, type EstadoLugar } 
 import { Escena, useVocabulario } from './piezas';
 import { palabras } from '../palabras';
 import { useSinMovimiento } from '../graficas/movimiento';
-import { ID_MAPA } from './ids';
 
 export const SENALAR = 'escena-mapa-cambio';
 
@@ -65,7 +64,7 @@ export function EscenaLocal({ datos }: { datos?: unknown }) {
   const tLugar = (i: number) => TIEMPO.grafico + 0.5 + i * PASO.dia;
 
   return (
-    <Escena id={ID_MAPA} tono="hoy" clase="local" frase={frase(d, v)}>
+    <Escena id="hoy.lugares" tono="hoy" clase="local" frase={frase(d, v)}>
       <div className="local">
         <svg className="local__plano" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">
           <motion.rect x="2" y="2" width="96" height="60" rx="3" variants={TRAZO} custom={TIEMPO.grafico} />

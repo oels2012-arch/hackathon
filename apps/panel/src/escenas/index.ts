@@ -9,7 +9,7 @@
  */
 import type { ComponentType } from 'react';
 import type { Vocabulario } from '@deskathon/shared';
-import { IDS, ID_MAPA, ID_VENTAS_PERSONA, type IdEscena } from './ids';
+import { IDS, type IdEscena } from './ids';
 import type { Tono } from './piezas';
 import * as Semana from './Semana';
 import * as Local from './Local';
@@ -28,7 +28,7 @@ export interface MetaEscena { tono: Tono; senalar: string; frase: (datos?: unkno
 
 export const ESCENAS: Record<IdEscena, ComponentType<PropsEscena>> = {
   'hoy.resumen': S.EscenaResumen,
-  [ID_MAPA]: Local.EscenaLocal,
+  'hoy.lugares': Local.EscenaLocal,
   'hoy.siguiente': S.EscenaSiguiente,
   'citas.semana': Semana.EscenaSemana,
   'citas.dia': Dia.EscenaDia,
@@ -41,17 +41,17 @@ export const ESCENAS: Record<IdEscena, ComponentType<PropsEscena>> = {
   'clientes.frecuentes': S.EscenaFrecuentes,
   'clientes.ficha': S.EscenaFicha,
   'ventas.dia': S.EscenaVentasDia,
-  [ID_VENTAS_PERSONA]: S.EscenaVentasPersona,
+  'ventas.persona': S.EscenaVentasPersona,
   'ventas.servicio': S.EscenaVentasServicio,
   'ventas.registrar': Registrar.EscenaRegistrar,
   'equipo.ocupacion': S.EscenaOcupacion,
   'equipo.horarios': S.EscenaHorarios,
   'config.inicio': Config.EscenaConfig,
-} as Record<IdEscena, ComponentType<PropsEscena>>;
+};
 
 export const META: Record<IdEscena, MetaEscena> = {
   'hoy.resumen': { tono: 'hoy', senalar: S.SENALAR_RESUMEN, frase: S.fraseResumen },
-  [ID_MAPA]: { tono: 'hoy', senalar: Local.SENALAR, frase: Local.frase },
+  'hoy.lugares': { tono: 'hoy', senalar: Local.SENALAR, frase: Local.frase },
   'hoy.siguiente': { tono: 'hoy', senalar: S.SENALAR_SIGUIENTE, frase: S.fraseSiguiente },
   'citas.semana': { tono: 'agenda', senalar: Semana.SENALAR, frase: Semana.frase },
   'citas.dia': { tono: 'agenda', senalar: Dia.SENALAR_DIA, frase: Dia.fraseDia },
@@ -64,13 +64,13 @@ export const META: Record<IdEscena, MetaEscena> = {
   'clientes.frecuentes': { tono: 'clientes', senalar: S.SENALAR_FRECUENTES, frase: S.fraseFrecuentes },
   'clientes.ficha': { tono: 'clientes', senalar: S.SENALAR_FICHA, frase: S.fraseFicha },
   'ventas.dia': { tono: 'ventas', senalar: S.SENALAR_VENTAS_DIA, frase: S.fraseVentasDia },
-  [ID_VENTAS_PERSONA]: { tono: 'ventas', senalar: S.SENALAR_VENTAS_PERSONA, frase: S.fraseVentasPersona },
+  'ventas.persona': { tono: 'ventas', senalar: S.SENALAR_VENTAS_PERSONA, frase: S.fraseVentasPersona },
   'ventas.servicio': { tono: 'ventas', senalar: S.SENALAR_VENTAS_SERVICIO, frase: S.fraseVentasServicio },
   'ventas.registrar': { tono: 'ventas', senalar: Registrar.SENALAR, frase: Registrar.frase },
   'equipo.ocupacion': { tono: 'equipo', senalar: S.SENALAR_OCUPACION, frase: S.fraseOcupacion },
   'equipo.horarios': { tono: 'equipo', senalar: S.SENALAR_HORARIOS, frase: S.fraseHorarios },
   'config.inicio': { tono: 'config', senalar: Config.SENALAR, frase: Config.frase },
-} as Record<IdEscena, MetaEscena>;
+};
 
 /** Frase corta (insight) que dice el orbe para esa escena con esos datos. */
 export function fraseDe(id: IdEscena, datos?: unknown, v?: Vocabulario): string {

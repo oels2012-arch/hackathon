@@ -11,7 +11,6 @@ import {
 } from './datos';
 import { Contador, Escena, colorPersona, useVocabulario } from './piezas';
 import { Anillo, BarrasVivas, ColumnasVivas, Filas } from './vivas';
-import { ID_VENTAS_PERSONA } from './ids';
 
 const voc = (v?: Vocabulario) => palabras(v ?? vocabularioEjemplo());
 const primer = (s: string) => s.split(' ')[0] ?? s;
@@ -248,7 +247,7 @@ export function fraseVentasPersona(x?: unknown): string {
 export function EscenaVentasPersona({ datos }: { datos?: unknown }) {
   const d = dVentasPersona(datos);
   return (
-    <Escena id={ID_VENTAS_PERSONA} tono="ventas" clase="ranking" frase={fraseVentasPersona(d)}>
+    <Escena id="ventas.persona" tono="ventas" clase="ranking" frase={fraseVentasPersona(d)}>
       <BarrasVivas puntos={d.puntos} unidad={d.unidad} moneda={d.moneda} idMax={SENALAR_VENTAS_PERSONA} />
     </Escena>
   );

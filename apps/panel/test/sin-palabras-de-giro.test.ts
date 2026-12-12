@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const PROHIBIDAS = ['barber', 'corte', 'barba', 'silla', 'paciente', 'doctor', 'manicur', 'uñas', 'terapeuta', 'camilla', 'cabina', 'tatuaj', 'consultorio'];
-// escenas/ids.ts: claves del contrato con el orbe (p. ej. 'hoy.sillas'), no texto de pantalla.
-const EXCEPTO = [join('src', 'datos', 'ejemplo.ts'), join('src', 'alta'), join('src', 'escenas', 'ids.ts')];
+const EXCEPTO = [join('src', 'datos', 'ejemplo.ts'), join('src', 'alta')];
 
 function archivos(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
