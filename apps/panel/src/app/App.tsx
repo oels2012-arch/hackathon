@@ -4,7 +4,6 @@
  * (Citas y Configuración), el fondo con profundidad que toma el color de la sección, el carril de tareas y el histórico.
  * Al centro, el escenario monta la escena activa (contrato en Escenario.tsx).
  */
-import '../estilo/escenario.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { fuenteEjemplo, slugDeLaLiga } from '../datos/fuente';
 import type { Oferta, RespuestaCompleta } from '../datos/esquemas';

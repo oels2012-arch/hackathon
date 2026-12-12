@@ -5,6 +5,7 @@
  * - Obedece los vuelos de vuelo.ts: va hasta algo de la pantalla, lo señala y regresa.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import '../estilo/escenario.css';
 import type { EstadoAsistente } from '../asistente/useAsistente';
 import type { IdSeccion, Seccion } from '../app/secciones';
 import { useSinMovimiento } from '../graficas/movimiento';
@@ -22,10 +23,15 @@ interface Props {
   onPreguntar: (texto: string) => void;
   onVoz: () => void;
   saludo?: string;
-  preguntas: string[];
-  secciones: Seccion[];
-  seccion: IdSeccion;
-  onSeccion: (s: Seccion) => void;
+  /** Preguntas de ejemplo que pasan de una en una (panel). */
+  preguntas?: string[];
+  /** Con secciones, tocar el orbe abre el menú circular; sin ellas, tocarlo habla (como en el alta). */
+  secciones?: Seccion[];
+  seccion?: IdSeccion;
+  onSeccion?: (s: Seccion) => void;
+  /** Compatibilidad con el alta: tamaño y opciones fijas debajo del orbe. */
+  modo?: 'grande' | 'chico';
+  sugeridas?: string[];
 }
 
 const AYUDA: Record<EstadoAsistente, string> = {
@@ -38,7 +44,9 @@ const AYUDA: Record<EstadoAsistente, string> = {
 
 const ESCALA_VUELO = 0.42;
 
-export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion }: Props) {
+export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas }: Props) {
+  const conMenu = !!secciones?.length;
+  const grande = modo === 'grande';
   const [texto, setTexto] = useState('');
   const [menu, setMenu] = useState(false);
   const [senal, setSenal] = useState<DOMRect | null>(null);
@@ -83,53 +91,53 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
   };
 
   const tocar = () => {
-    if (modoVoz) { onVoz(); return; }
+    if (modoVoz || !conMenu) { onVoz(); return; }
     setMenu((m) => !m);
   };
 
-  const etiqueta = modoVoz ? 'Terminar la plática por voz' : menu ? 'Cerrar el menú de secciones' : 'Abrir el menú: secciones y hablar';
+  const etiqueta = modoVoz ? 'Terminar la plática por voz' : !conMenu ? 'Hablar con tu asistente' : menu ? 'Cerrar el menú de secciones' : 'Abrir el menú: secciones y hablar';
   const subtitulo = estado === 'hablando' || (estado === 'reposo' && dicho) ? dicho : estado === 'escuchando' && oido ? `“${oido}”` : AYUDA[estado];
 
   return (
-    <div className={`orbe orbe--grande${menu ? ' orbe--menu' : ''}`} data-estado={estado}>
-      {saludo && <p className="orbe__saludo">{saludo}</p>}
+    <div className={`orbe orbe--${modo}${menu ? ' orbe--menu' : ''}`} data-estado={estado}>
+      {grande && saludo && <p className="orbe__saludo">{saludo}</p>}
       <div className="orbe__escena">
         <button
           ref={bola}
           type="button"
           className="orbe__bola"
           aria-label={etiqueta}
-          aria-expanded={modoVoz ? undefined : menu}
+          aria-expanded={modoVoz || !conMenu ? undefined : menu}
           aria-pressed={modoVoz || undefined}
           disabled={estado === 'conectando'}
           onClick={tocar}
         >
           <span ref={cuerpo} className="orbe__cuerpo">
-            <OrbeParticulas estado={estado} volumen={volumen} />
+            <OrbeParticulas estado={estado} volumen={volumen} chico={!grande} />
             {modoVoz && <span className="orbe__vivo" aria-hidden="true" />}
           </span>
         </button>
-        {menu && (
+        {menu && secciones && (
           <MenuCircular
             secciones={secciones}
-            actual={seccion}
-            onElegir={(s) => { setMenu(false); onSeccion(s); }}
+            actual={seccion ?? secciones[0]!.id}
+            onElegir={(s) => { setMenu(false); onSeccion?.(s); }}
             onHablar={() => { setMenu(false); onVoz(); }}
             onCerrar={cerrarMenu}
           />
         )}
       </div>
-      <p className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>
-      <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} />
+      {grande && <p className="orbe__dicho" role="status" aria-live="polite">{subtitulo}</p>}
+      {grande && preguntas && <PreguntasRotan preguntas={preguntas} onPreguntar={onPreguntar} desactivado={ocupado} />}
       <form className="orbe__forma" onSubmit={enviar} role="search">
-        <label className="visually-hidden" htmlFor="pregunta-orbe">Pregúntale a tu asistente</label>
+        <label className="visually-hidden" htmlFor={`pregunta-${modo}`}>Pregúntale a tu asistente</label>
         <input
-          id="pregunta-orbe"
+          id={`pregunta-${modo}`}
           className="orbe__entrada"
           type="text"
           autoComplete="off"
           enterKeyHint="send"
-          placeholder="Toca el orbe o escribe aquí"
+          placeholder={grande ? 'Toca el orbe o escribe aquí' : 'Pregunta otra cosa…'}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           disabled={ocupado}
@@ -139,6 +147,14 @@ export function Orbe({ estado, modoVoz, dicho, oido, volumen, onPreguntar, onVoz
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
         </button>
       </form>
+      {!grande && <p className="visually-hidden" role="status" aria-live="polite">{subtitulo}</p>}
+      {grande && sugeridas && (
+        <ul className="sugeridas" aria-label="Opciones">
+          {sugeridas.map((x) => (
+            <li key={x}><button type="button" className="sugeridas__op" disabled={ocupado} onClick={() => onPreguntar(x)}>{x}</button></li>
+          ))}
+        </ul>
+      )}
       {senal && (
         <span
           className="senal"
