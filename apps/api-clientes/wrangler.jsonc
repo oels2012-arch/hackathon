@@ -10,10 +10,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   // Variables NO secretas. DEMO="1" solo para la demo del hackathon (apagar después: R21).
-  // ORIGENES: lista cerrada (localhost + web/reservas/panel en deskathon-clientes.workers.dev).
+  // ORIGENES: lista cerrada de producción (web/reservas/panel en deskathon-clientes.workers.dev). Sin localhost (Eddy, 11 dic);
+  // en local los orígenes salen de .dev.vars. Ojo: mientras DEMO="1", base/cors.ts aún deja pasar localhost (T-010 R23).
   "vars": {
     "DEMO": "1",
     "PANEL_URL": "https://deskathon-panel.deskathon-clientes.workers.dev",
-    "ORIGENES": "http://localhost:5173,http://localhost:5174,http://localhost:5175,https://deskathon-web.deskathon-clientes.workers.dev,https://deskathon-reservas.deskathon-clientes.workers.dev,https://deskathon-panel.deskathon-clientes.workers.dev"
+    "ORIGENES": "https://deskathon-web.deskathon-clientes.workers.dev,https://deskathon-reservas.deskathon-clientes.workers.dev,https://deskathon-panel.deskathon-clientes.workers.dev"
   }
 }
