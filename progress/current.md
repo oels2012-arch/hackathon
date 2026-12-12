@@ -75,3 +75,10 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - Falta (Eddy): llaves de prueba (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), webhook en Stripe, `VITE_STRIPE_PK` y `VITE_API` en el panel. Sin probar contra Stripe real todavía.
 - 11 dic tarde (cambios de Eddy): precios con IVA incluido, beneficios nuevos por plan, 180 créditos de IA con tope + paquete de 100 por $119 a la siguiente factura (`POST /plan/creditos-extra`), escena "tope" con medidor. Pendiente: que la IA llame `gastarCreditos` antes de cada acción de paga; cambiar Pro → Pro+Recepcionista (actualizar suscripción).
 - Falta (panel): llamar `abrirPaywall` donde se pide algo de paga; rutas de plan en `apps/shared/src/rutas.ts` (necesita el sí de los dos).
+
+## T-031 · Escenas motion graphics (agente de escenas, 11 dic noche)
+- Hecho: `apps/panel/src/escenas/` — las 20 escenas del contrato (`ESCENAS`, `META` con frase + id a señalar, `Escenario` con salida animada). Tiempos y curvas solo en `escenas/coreografia.ts`. Reduced motion = solo fundidos.
+- Estrellas: calendario de la semana, mapa del local (cambio amarillo → verde), reagendar (se levanta, viaja, se asienta), registrar venta (cuenta hacia arriba), configuración (íconos de línea que se trazan, candado en Pro).
+- Muestra temporal (solo dev): `/src/escenas/muestra/?escena=citas.semana`. Capturas: `progress/capturas/t031-escena-*-{390,1440}.png`. Sin scroll horizontal ni texto < 16 px en las 20 escenas (revisado con Playwright).
+- Tokens que faltan: menta de "Hoy", gris morado de Configuración, naranja de Ventas (hoy es verde), amarillo de "cita pronto" (se usa ámbar). Se derivan con color-mix en `escenas/escenas.css`.
+- Falta: conectar datos reales (cada escena acepta `datos`), probar con lector de pantalla, quitar la muestra cuando el panel ya las use.
