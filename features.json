@@ -523,7 +523,7 @@
       "owner": "diego",
       "module": "alta",
       "title": "Herramientas de voz 'avanzar' y 'publicar' en el modo alta (publicar solo con sí claro) + confirmar propuestas del Lector en bloque",
-      "status": "pending",
+      "status": "done",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -534,7 +534,8 @@
         "T-021"
       ],
       "spec": "specs/T-021/",
-      "notes": "Esperando el sí de Diego y Terry (toca apps/shared)"
+      "notes": "Diego aprobó (11 dic noche); apps/shared con la excepción de esa noche. Lane real: también apps/shared/src/herramientas.ts, alta.ts y test/alta/voz.test.ts.",
+      "evidencia": "Back en main: herramientas avanzar, publicar {confirmacion:\"si\", huella} (POST /alta/publicar/confirmado) y confirmar_propuestas (POST /alta/propuestas/confirmar); 16 tests (sin sí no publica, huella vieja no, inyección en datos no, A/B, 401). Falta: pantalla (Eddy, CON_P1) y voz real en ElevenLabs."
     },
     {
       "id": "T-090",
