@@ -107,6 +107,8 @@ export interface Montaje {
   app: ReturnType<typeof crearApp>;
   puertos: PuertosSimulados;
   reloj: RelojFijo;
+  /** ExecutionContext simulado: `await m.ec.esperar()` espera las tareas en segundo plano (avisos, llenahuecos). */
+  ec: SegundoPlanoSimulado;
   /** Mueve el reloj a un instante exacto. */
   fijar: (instante: Date) => void;
   pedir: (ruta: string, init?: RequestInit) => Promise<Response>;
@@ -137,7 +139,7 @@ export async function montar(): Promise<Montaje> {
   const comoDueno = async <T>(sql: string, params: unknown[] = []) =>
     (params.length ? (await b.pg.query<T>(sql, params)).rows : ((await b.pg.exec(sql)).at(-1)?.rows ?? [])) as T[];
   const fijar = (instante: Date) => reloj.avanzar(instante.getTime() - reloj.ahora().getTime());
-  return { b, app, puertos, reloj, fijar, pedir, sesion, comoDueno };
+  return { b, app, puertos, reloj, ec, fijar, pedir, sesion, comoDueno };
 }
 
 export const get = (m: Montaje, ruta: string, negocio = A) => m.sesion(negocio).then((cookie) => m.pedir(ruta, { headers: { cookie } }));
