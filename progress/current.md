@@ -32,3 +32,11 @@
 - Aprobar spec T-050 (web) y contestar las 5 preguntas del loader.
 - Guion del video T-070 antes de gastar créditos.
 - Pedir a Diego: sí a `apps/shared/src/vistas.ts` (T-030 #1) y a adr/0007.
+
+## Back de Diego unificado (rama t-100-back, 11 dic noche) — para Eddy y su Claude
+- Back completo sobre el Cimientos de main: reservas, alta + lector (respaldo de las 4 herramientas del modo alta), llenahuecos sin IA, panel solo datos (respaldo de `mostrar_vista` y `responder_en_pantalla`), api-interna con avisos firmados. Base local PGlite para tests sin red; producción sigue con Neon como antes. 735 tests verdes (7 de Neon saltados sin `.dev.vars`).
+- **⚠️ Hueco de seguridad en 0001 (lo resuelve Eddy):** `app_clientes` tiene permiso completo sobre `negocio`: puede cambiar el `slug` de su negocio (apropiarse de una liga) y, con un `app.negocio_id` inventado, insertar un negocio ya publicado sin pasar por el alta. Propuesta: quitar `INSERT` y `UPDATE (slug, publicado_en)` a `app_clientes`; crear y publicar solo por funciones `SECURITY DEFINER` (`crear_negocio_alta`, `publicar_alta`) + test. Detalle en `db/clientes/MAPEO.md`.
+- **Contrato que necesita el sí de Eddy (`apps/shared`):** 1) `POST /citas/:id/cancelar` pasa a ser del dueño; el cliente cancela con `POST /citas/cancelar/:token`. 2) Rutas reales del llenahuecos reemplazan las provisionales. 3) Formas de las 4 vistas y `/panel/datos` (`apps/shared/src/panel.ts`). 4) Quitar `/panel/preguntar` (adr/0006). 5) Rutas reales del alta y campo opcional `herramienta` en `DefinicionRuta`.
+- **Decidir:** con las 4 herramientas del modo alta la voz no puede avanzar de paso ni publicar (hoy lo hace la pantalla con `accion` de `/alta/siguiente`). ¿Se agrega herramienta `avanzar`/`publicar`? Subida de archivos es JSON base64 (el candado CSRF solo deja JSON).
+- **Migraciones nuevas sin aplicar en Neon:** 0201, 0301, 0401, 0501 y `db/interno/0601`. Antes de aplicar en `dev`, revisar con Diego.
+- Diego aún no da el sí a adr/0007 (OpenRouter); el puerto IA del back ya es neutral al proveedor.
