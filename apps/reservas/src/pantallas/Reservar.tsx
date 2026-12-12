@@ -164,20 +164,38 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
   }, [paso, pasos]);
 
   const atras = () => {
+    vuelta.current++;
     setAviso(null);
     const a = anterior(pasos, paso);
     if (a) setPaso(a);
   };
 
-  const elegirDia = (f: string) => { setAviso(null); setFecha(f); setInicio(null); setPaso('horas'); };
+  /** Cuenta cada elección de día u hora: si la persona se movió mientras cargaba, el resultado viejo se ignora. */
+  const vuelta = useRef(0);
+  const pasoActual = useRef(paso);
+  pasoActual.current = paso;
+
+  const elegirDia = (f: string) => { vuelta.current++; setAviso(null); setFecha(f); setInicio(null); setPaso('horas'); };
 
   const elegirHora = async (h: string) => {
+    const mia = ++vuelta.current;
     setAviso(null);
     setInicio(h);
     const ds = fecha ? await cargarDia(fecha) : disps;
+    if (mia !== vuelta.current || pasoActual.current !== 'horas') return; // tocó Atrás u otra hora mientras cargaba
     setDisps(ds);
     setPaso(pendiente(preguntas, r, contexto(r, ds, h)));
   };
+
+  /** La hora elegida ya no tiene ningún servicio que quepa: de vuelta a las horas con una frase. */
+  const horaPerdida = useCallback(() => {
+    if (fecha) olvidarDia(fecha);
+    setDispDias((x) => { const y = { ...x }; if (fecha) delete y[fecha]; return y; });
+    setInicio(null);
+    setRecarga((x) => x + 1);
+    setAviso({ texto: 'Esa hora ya no está; elige otra.' });
+    setPaso('horas');
+  }, [fecha, olvidarDia]);
 
   const contestar = (q: Pregunta, cambio: Partial<Respuestas>) => {
     const nuevas = { ...r, ...cambio };
@@ -227,6 +245,9 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
       setEnviando(false);
     }
   };
+
+  const cabenAhora = paso === 'servicio' && inicio ? serviciosQueCaben(n, disps, inicio) : null;
+  useEffect(() => { if (cabenAhora && cabenAhora.length === 0) horaPerdida(); }, [cabenAhora, horaPerdida]);
 
   const indice = pasos.indexOf(paso);
   const servicio = n.servicios.find((s) => s.id === r.servicioId) ?? null;
@@ -279,7 +300,7 @@ function Flujo({ slug, n }: { slug: string; n: NegocioPublico }) {
             {T('¿Qué te vas a hacer?')}
             {resumenHora}
             <ul className="opciones">
-              {serviciosQueCaben(n, disps, inicio).map((s) => (
+              {(cabenAhora ?? []).map((s) => (
                 <li key={s.id}>
                   <button type="button" className="opcion" aria-pressed={s.id === r.servicioId} onClick={() => contestar('servicio', { servicioId: s.id })}>
                     <span className="opcion__nombre">{s.nombre}</span>
@@ -401,7 +422,7 @@ function Calendario(props: {
           return (
             <button key={f} type="button" className={`cal-dia cal-dia--${e}${hoy ? ' cal-dia--hoy' : ''}`}
               disabled={!tocable} aria-pressed={f === elegido}
-              aria-label={`${hoy ? 'Hoy, ' : ''}${semana} ${dia}${e === 'libre' ? ', con lugar' : e === 'cargando' ? ', revisando' : e === 'error' ? '' : ', sin lugar'}`}
+              aria-label={`${hoy ? 'Hoy, ' : ''}${semana} ${dia}${e === 'libre' ? ', con lugar' : e === 'cargando' ? ', revisando' : e === 'error' ? ', no pudimos revisarlo; tócalo para intentar de nuevo' : ', sin lugar'}`}
               onClick={() => onDia(f)}>
               {dia}
             </button>

@@ -14,20 +14,34 @@ import type { CitaEj, Datos } from './ejemplo';
 export const DESDE_TU_PAGINA = 'tu página';
 const PREFIJO = 'real-';
 
-/** Pide las citas reales de la semana pasada a dos semanas adelante. [] si algo falla (nunca lanza). */
-export async function pedirCitasReales(f: typeof fetch = fetch, ahora = new Date()): Promise<CitaAgenda[]> {
+/** Tiempo máximo para traer las citas: si la API tarda más, el panel sigue solo con el ejemplo. */
+export const ESPERA_MAX_MS = 4000;
+
+/**
+ * Pide las citas reales de la semana pasada a dos semanas adelante. [] si algo falla o tarda (nunca lanza).
+ * Siempre entra antes con la sesión de demostración: así un dueño real con sesión abierta nunca mezcla sus citas.
+ */
+export async function pedirCitasReales(f: typeof fetch = fetch, ahora = new Date(), esperaMs = ESPERA_MAX_MS): Promise<CitaAgenda[]> {
   const desde = new Date(ahora.getTime() - 7 * 86_400_000).toISOString();
   const hasta = new Date(ahora.getTime() + 21 * 86_400_000).toISOString();
   const url = `${API}/citas?${new URLSearchParams({ desde, hasta })}`;
-  const pedir = () => f(url, { credentials: 'include', cache: 'no-store' });
-  try {
-    let r = await pedir();
-    if (r.status === 401 && (await entrarDemo(f))) r = await pedir();
+  const freno = new AbortController();
+  const reloj = setTimeout(() => freno.abort(), esperaMs);
+  const conLimite = ((u: RequestInfo | URL, init?: RequestInit) => f(u, { ...init, signal: freno.signal })) as typeof fetch;
+  const trabajo = (async () => {
+    if (!(await entrarDemo(conLimite))) return [];
+    const r = await conLimite(url, { credentials: 'include', cache: 'no-store' });
     if (!r.ok) return [];
     const ok = AgendaEsquema.safeParse(await r.json());
     return ok.success ? ok.data.citas : [];
+  })();
+  const tarde = new Promise<CitaAgenda[]>((listo) => freno.signal.addEventListener('abort', () => listo([])));
+  try {
+    return await Promise.race([trabajo, tarde]);
   } catch {
     return [];
+  } finally {
+    clearTimeout(reloj);
   }
 }
 
@@ -73,14 +87,16 @@ export function mezclarCitas(d: Datos, reales: CitaAgenda[]): CitaEj[] {
 const horaCorta = (x: Date) => x.toLocaleString('es-MX', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 /**
- * Lo que llama App.tsx al abrir la demo: pide, mezcla y anota en el histórico las nuevas ("Cita nueva · Ana").
+ * Lo que llama App.tsx al abrir la demo: pide, mezcla y anota en el histórico las nuevas de la página
+ * que son de hoy en adelante ("Cita nueva · Ana", desde tu página). Las pasadas entran a la agenda sin aviso.
  * Devuelve cuántas entraron (0 si la API falla o no hay).
  */
-export async function traerCitasReales(d: Datos, f: typeof fetch = fetch): Promise<number> {
-  const nuevas = mezclarCitas(d, await pedirCitasReales(f));
-  for (const c of nuevas.filter((x) => x.nueva)) {
+export async function traerCitasReales(d: Datos, f: typeof fetch = fetch, ahora = new Date()): Promise<number> {
+  const nuevas = mezclarCitas(d, await pedirCitasReales(f, ahora));
+  const hoy = new Date(ahora); hoy.setHours(0, 0, 0, 0);
+  for (const c of nuevas.filter((x) => x.nueva && x.inicio >= hoy)) {
     const nombre = d.clientes.find((x) => x.id === c.cliente_id)?.nombre.split(' ')[0] ?? '';
-    anotarCambio({ que: `Cita nueva · ${nombre}`, despues: `${horaCorta(c.inicio)} · desde ${DESDE_TU_PAGINA}`, via: 'clic', hora: new Date() });
+    anotarCambio({ que: `Cita nueva · ${nombre}`, despues: horaCorta(c.inicio), via: 'pagina', hora: ahora });
   }
   return nuevas.length;
 }

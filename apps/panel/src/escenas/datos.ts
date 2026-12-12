@@ -9,7 +9,7 @@ import { inicioSemana, ventas } from '../datos/consultas';
 
 export type EstadoLugar = 'ocupado' | 'reservado' | 'libre';
 export interface Persona { nombre: string; color: number }
-export interface Bloque { persona: number; ini: number; fin: number; cliente?: string; servicio?: string }
+export interface Bloque { persona: number; ini: number; fin: number; cliente?: string; servicio?: string; /** T-022: apartada desde la página. */ origen?: string }
 
 export interface DatosResumen { citas: number; vendido: number; porAtender: number; moneda: string }
 export interface DatosLocal {
@@ -140,6 +140,7 @@ export function bloque(d: Datos, c: CitaEj): Bloque {
     ini: minDe(c.inicio), fin: minDe(c.fin),
     cliente: nombre(d.clientes, c.cliente_id).split(' ')[0],
     servicio: nombre(d.servicios, c.servicio_id),
+    ...(c.nueva && c.origen ? { origen: c.origen } : {}),
   };
 }
 

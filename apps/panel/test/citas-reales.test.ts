@@ -4,6 +4,7 @@ import type { CitaAgenda } from '@deskathon/shared';
 import { crearDatos } from '../src/datos/ejemplo';
 import { mezclarCitas, pedirCitasReales, traerCitasReales, DESDE_TU_PAGINA } from '../src/datos/citasReales';
 import { agenda } from '../src/datos/consultas';
+import { bloque } from '../src/escenas/datos';
 import { _vaciarCambios, cambios } from '../src/historico/registro';
 
 const AHORA = new Date(2026, 11, 14, 9, 0); // lunes 14 dic, antes de abrir
@@ -61,36 +62,63 @@ describe('mezclarCitas', () => {
 });
 
 describe('pedirCitasReales', () => {
-  it('sin sesión: entra con la demo y vuelve a pedir', async () => {
+  it('siempre entra primero con la demo (aunque ya haya sesión) y luego pide /citas', async () => {
     const llamadas: string[] = [];
-    let sesion = false;
     const f = (async (url: string, init?: RequestInit) => {
-      llamadas.push(`${init?.method ?? 'GET'} ${String(url).replace(/\?.*/, '')}`);
-      if (String(url).endsWith('/sesion/demo')) { sesion = true; return resp(200, { ok: true }); }
-      return sesion ? resp(200, { citas: [real()] }) : resp(401, { error: { codigo: 'SIN_SESION', mensaje: 'x', rastreo: 'r' } });
+      llamadas.push(`${init?.method ?? 'GET'} ${String(url).replace(/\?.*/, '').replace(/^.*?(\/citas|\/sesion\/demo)$/, '$1')}`);
+      return String(url).endsWith('/sesion/demo') ? resp(200, { ok: true }) : resp(200, { citas: [real()] });
     }) as typeof fetch;
-    const citas = await pedirCitasReales(f, AHORA);
-    expect(citas).toHaveLength(1);
-    expect(llamadas.map((l) => l.replace(/^.*?(GET|POST) .*?(\/citas|\/sesion\/demo)$/, '$1 $2'))).toEqual(['GET /citas', 'POST /sesion/demo', 'GET /citas']);
+    expect(await pedirCitasReales(f, AHORA)).toHaveLength(1);
+    expect(llamadas).toEqual(['POST /sesion/demo', 'GET /citas']);
+  });
+  it('si no puede entrar a la demo no pide /citas (no mezcla citas de un dueño real)', async () => {
+    const llamadas: string[] = [];
+    const f = (async (url: string) => { llamadas.push(String(url)); return resp(404); }) as typeof fetch;
+    expect(await pedirCitasReales(f, AHORA)).toEqual([]);
+    expect(llamadas.some((u) => u.includes('/citas'))).toBe(false);
   });
   it('si la API falla (red, 500 o forma rara): lista vacía, nunca lanza', async () => {
+    const ok = (citas: unknown, st = 200) => (async (url: string) => String(url).endsWith('/sesion/demo') ? resp(200) : resp(st, citas)) as typeof fetch;
     expect(await pedirCitasReales((async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch)).toEqual([]);
-    expect(await pedirCitasReales((async () => resp(500)) as typeof fetch)).toEqual([]);
-    expect(await pedirCitasReales((async () => resp(200, { citas: [{ raro: 1 }] })) as typeof fetch)).toEqual([]);
+    expect(await pedirCitasReales(ok({}, 500))).toEqual([]);
+    expect(await pedirCitasReales(ok({ citas: [{ raro: 1 }] }))).toEqual([]);
+  });
+  it('si tarda más del límite: lista vacía y corta la petición', async () => {
+    let cortada = false;
+    const f = ((_u: string, init?: RequestInit) => new Promise<Response>(() => { init?.signal?.addEventListener('abort', () => { cortada = true; }); })) as typeof fetch;
+    expect(await pedirCitasReales(f, AHORA, 30)).toEqual([]);
+    expect(cortada).toBe(true);
   });
 });
 
+const api = (citas: CitaAgenda[]) => (async (url: string) => String(url).endsWith('/sesion/demo') ? resp(200) : resp(200, { citas })) as typeof fetch;
+
 describe('traerCitasReales', () => {
-  it('anota en el histórico cada cita nueva desde la página', async () => {
+  it('anota en el histórico la cita nueva de hoy, vía tu página', async () => {
     const d = crearDatos('el-guero-barberia', AHORA);
-    const n = await traerCitasReales(d, (async () => resp(200, { citas: [real()] })) as typeof fetch);
+    expect(await traerCitasReales(d, api([real()]), AHORA)).toBe(1);
+    expect(cambios()[0]).toMatchObject({ que: 'Cita nueva · Ana', via: 'pagina' });
+  });
+  it('las de días pasados entran a la agenda pero no llenan el histórico', async () => {
+    const d = crearDatos('el-guero-barberia', AHORA);
+    const ayer = new Date(2026, 11, 12, 12, 0);
+    const n = await traerCitasReales(d, api([real({ inicio: ayer.toISOString(), fin: new Date(ayer.getTime() + 30 * 60_000).toISOString() })]), AHORA);
     expect(n).toBe(1);
-    expect(cambios()[0]?.que).toBe('Cita nueva · Ana');
+    expect(cambios()).toHaveLength(0);
   });
   it('con la API caída se queda solo con el ejemplo', async () => {
     const d = crearDatos('el-guero-barberia', AHORA);
     const antes = d.citas.length;
-    expect(await traerCitasReales(d, (async () => { throw new Error('x'); }) as typeof fetch)).toBe(0);
+    expect(await traerCitasReales(d, (async () => { throw new Error('x'); }) as typeof fetch, AHORA)).toBe(0);
     expect(d.citas.length).toBe(antes);
+  });
+});
+
+describe('bloque de la agenda', () => {
+  it('la cita de la página lleva "tu página" para pintar Nueva · desde tu página; las de ejemplo no', () => {
+    const d = crearDatos('el-guero-barberia', AHORA);
+    const [c] = mezclarCitas(d, [real()]);
+    expect(bloque(d, c!).origen).toBe(DESDE_TU_PAGINA);
+    expect(bloque(d, d.citas.find((x) => !x.id.startsWith('real-'))!).origen).toBeUndefined();
   });
 });

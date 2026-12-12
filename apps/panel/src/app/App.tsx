@@ -117,11 +117,12 @@ export function App() {
     miPlan().then((e) => setPlan(e.plan), () => {});
   }, []);
 
-  // T-022: en la demo, las citas reales que se apartaron desde la página se suman al ejemplo (si la API falla, solo ejemplo).
+  // T-022: en la demo, las citas reales que se apartaron desde la página se suman al ejemplo (si la API falla o tarda >4 s, solo ejemplo).
   useEffect(() => {
     if (!DEMO || !HAY_API || slug !== SLUG_POR_DEFECTO) return;
     let vivo = true;
-    traerCitasReales(fuente.datos()).then((n) => { if (vivo && n) { setVersion((x) => x + 1); setClave((c) => c + 1); } }, () => {});
+    // Solo `version` (no `clave`): la escena abierta no se reinicia; la siguiente que se abra ya trae las citas.
+    traerCitasReales(fuente.datos()).then((n) => { if (vivo && n) setVersion((x) => x + 1); }, () => {});
     return () => { vivo = false; };
   }, [fuente, slug]);
 
