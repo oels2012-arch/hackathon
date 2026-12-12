@@ -5,6 +5,10 @@
 // v5 (rendimiento + Eddy): el WebGL se arma solo cuando la sección está cerca de la pantalla; las pantallas son mini videos
 // (lib/pantallas.ts) y SOLO la del centro se anima (≈30 cuadros/s, lienzo chico); las demás muestran un cuadro quieto.
 // Sin capturas PNG. Un solo bucle (gsap.ticker) y solo mientras se ve. El halo de atrás toma el color de la del centro.
+// v6 (Eddy: "se ven borrosas"): nitidez → lienzo WebGL hasta 2x (--dpr-carril); las de los lados son cuadros quietos
+// potencia de 2 con mipmaps + filtro anisotrópico (limpias al encogerse); la del CENTRO tiene su propio lienzo "vivo"
+// del tamaño exacto que ocupa en pantalla (letra 1:1, nítida) y solo se anima cuando el carril está quieto
+// (mientras se mueve no se sube nada a la GPU: así el scroll no se traba). El diálogo ampliado se dibuja a tamaño real.
 import gsap from "gsap";
 import { crearDibujos, QUIETO, DURACION, type Pantalla as Datos, type Dibujo } from "./pantallas";
 
@@ -88,7 +92,7 @@ function malla() {
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-const dprMax = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dpr-max")) || 1.5;
+const dprCarril = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dpr-carril")) || 2;
 
 export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null {
   const seccion = raiz.closest("section")!;
@@ -118,6 +122,11 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   };
   const ampliar = (i: number) => {
     kDialogo = mod(i, datos.length);
+    // al tamaño real en pantalla (no 1600 fijos): letra nítida también en pantallas 2x
+    const anchoD = Math.min(innerWidth * 0.96, 1440);
+    const d = Math.min(dprCarril(), devicePixelRatio || 1);
+    lienzoGrande.width = Math.round(anchoD * d);
+    lienzoGrande.height = Math.round((anchoD * d * 9) / 16);
     tDialogo = 0;
     lienzoGrande.setAttribute("aria-label", datos[kDialogo]!.alt);
     dibujos[kDialogo]!(ctxGrande, QUIETO);
@@ -139,8 +148,8 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
       const hueco = raiz.querySelector<HTMLElement>(`[data-carril-img="${i}"]`);
       if (!hueco || hueco.firstChild) return;
       const c = document.createElement("canvas");
-      c.width = 960;
-      c.height = 540;
+      c.width = 1280;
+      c.height = 720;
       dibujos[i]!(c.getContext("2d")!, QUIETO);
       hueco.append(c);
     });
@@ -190,6 +199,8 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   const lienzo = document.createElement("canvas");
   const gl = lienzo.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: true });
   if (!gl) return false;
+  const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+  const anisoMax = aniso ? Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 0;
   caja.append(lienzo);
 
   const sh = (tipo: number, src: string) => {
@@ -231,13 +242,13 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   gl.clearColor(0, 0, 0, 0);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
-  // Un lienzo chico por pantalla (cuadro quieto); el del centro se redibuja en su bucle
+  // Un lienzo por pantalla (cuadro quieto, potencia de 2 para mipmaps en WebGL1); se dibujan UNA vez.
   const chico = innerWidth < 700;
-  const TW = chico ? 720 : 1024;
+  const TW = chico ? 512 : 1024;
   const texturas = datos.map(() => {
     const c = document.createElement("canvas");
     c.width = TW;
-    c.height = Math.round((TW * 9) / 16);
+    c.height = TW / 2;
     // lienzo en memoria normal (no en GPU): subirlo como textura no obliga a la GPU a "leer de regreso"
     const ctx = c.getContext("2d", { willReadFrequently: true })!;
     const t = gl.createTexture()!;
@@ -246,10 +257,22 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([238, 244, 242, 255]));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, anisoMax);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return { t, c, ctx, asp: 16 / 9 };
   });
+  // El lienzo vivo de la pantalla del centro (tamaño = lo que ocupa en pantalla; lo fija medir())
+  const vivoC = document.createElement("canvas");
+  const vivoCtx = vivoC.getContext("2d", { willReadFrequently: true })!;
+  const vivoT = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, vivoT);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([238, 244, 242, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  let vivoListo = false; // la textura viva ya tiene un cuadro de la pantalla `animada`
 
   const llenar = (i: number) => {
     if (i >= texturas.length) return;
@@ -257,7 +280,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     dibujos[i]!(r.ctx, QUIETO);
     subir(r);
     sucio = true;
-    setTimeout(() => llenar(i + 1), 20);
+    setTimeout(() => llenar(i + 1), 30);
   };
   setTimeout(() => llenar(0), 0);
 
@@ -272,7 +295,7 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
   let acumulado = 0;
 
   const medir = () => {
-    const dpr = Math.min(dprMax(), devicePixelRatio || 1);
+    const dpr = Math.min(dprCarril(), devicePixelRatio || 1);
     const ancho = caja.clientWidth;
     const alto = caja.clientHeight;
     if (!ancho || !alto) return;
@@ -286,6 +309,11 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     // más grande: la pantalla central ocupa ~62% del ancho en escritorio y ~86% en móvil, sin pasarse del alto
     const fraccion = ancho < 700 ? 0.86 : 0.62;
     escala = Math.min((fraccion * medioAncho) / HW, (0.88 * medioAlto) / HH);
+    // ancho en pantalla (px reales) de la pantalla del centro → tamaño del lienzo vivo (tope 1600×900)
+    const vw = Math.min(1600, Math.round(((proy[0]! * HW * escala) / CAM) * lienzo.width));
+    vivoC.width = Math.max(320, vw);
+    vivoC.height = Math.round((vivoC.width * 9) / 16);
+    vivoListo = false;
     sucio = true;
   };
   medir();
@@ -299,16 +327,20 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     const base = Math.floor(mostrado);
     for (let s = base - 3; s <= base + 4; s++) {
       const centro = (s - mostrado) * PASO;
-      const reg = texturas[mod(s, texturas.length)]!;
-      gl.bindTexture(gl.TEXTURE_2D, reg.t);
+      const k = mod(s, texturas.length);
+      const reg = texturas[k]!;
+      gl.bindTexture(gl.TEXTURE_2D, vivoListo && k === animada && Math.abs(s - mostrado) < 0.5 ? vivoT : reg.t);
       gl.uniform1f(uImg, reg.asp);
       gl.uniform1f(uCentro, centro);
       gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
     }
   };
+  /** cuadro quieto: se sube una vez con mipmaps (las de los lados se ven limpias al encogerse) */
   const subir = (reg: (typeof texturas)[number]) => {
     gl.bindTexture(gl.TEXTURE_2D, reg.t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, reg.c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   };
 
   // Un solo bucle para todo (gsap.ticker), y solo mientras el carril se ve
@@ -321,24 +353,28 @@ export function montarCarril(raiz: HTMLElement, usarGL: boolean): Carril | null 
     vel += (v * 2.2 - vel) * 0.14;
     const centro = mod(Math.round(mostrado), datos.length);
     marcarAccion(centro);
-    // la pantalla del centro corre su mini video (~30 cuadros/s); al cambiar, la anterior vuelve a su cuadro quieto
+    // la pantalla del centro corre su mini video (~30 cuadros/s) en su lienzo vivo, SOLO con el carril quieto
     if (centro !== animada) {
-      if (animada >= 0) {
-        const r = texturas[animada]!;
-        dibujos[animada]!(r.ctx, QUIETO);
-        subir(r);
-      }
       animada = centro;
       tBucle = 0;
+      vivoListo = false;
     }
-    tBucle = (tBucle + dt / 1000 / DURACION) % 1;
-    acumulado += dt;
-    if (acumulado >= 33) {
-      acumulado = 0;
-      const r = texturas[animada]!;
-      dibujos[animada]!(r.ctx, tBucle);
-      subir(r);
-      sucio = true;
+    const asentado = !arrastrando && Math.abs(objetivo - mostrado) < 0.02;
+    if (!asentado) {
+      if (vivoListo) sucio = true;
+      vivoListo = false;
+      acumulado = 33; // al asentarse, el primer cuadro sale de inmediato
+    } else {
+      tBucle = (tBucle + dt / 1000 / DURACION) % 1;
+      acumulado += dt;
+      if (acumulado >= 33) {
+        acumulado = 0;
+        dibujos[animada]!(vivoCtx, tBucle);
+        gl.bindTexture(gl.TEXTURE_2D, vivoT);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vivoC);
+        vivoListo = true;
+        sucio = true;
+      }
     }
     const quieto = Math.abs(objetivo - mostrado) < 0.0005 && Math.abs(vel) < 0.0005;
     if (quieto) {

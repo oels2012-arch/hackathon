@@ -1,16 +1,32 @@
 ---
-// Mano en pistolita (línea simple, como la del logo). Apunta a la derecha; "espejo" la voltea.
+// Mano en pistolita v6 (Eddy): la del logo original, más minimalista. Contorno grueso redondeado (token --trazo-mano),
+// relleno blanco, índice que señala, pulgar arriba y tres dedos doblados. Apunta a la derecha; "espejo" la voltea.
+// Cada trazo trae pathLength="1" para que el loader la DIBUJE (stroke-dashoffset 1 → 0).
 interface Props { espejo?: boolean; class?: string }
 const { espejo = false, class: clase = "" } = Astro.props;
 ---
-<svg class:list={["mano", espejo && "mano--espejo", clase]} viewBox="0 0 124 84" aria-hidden="true" focusable="false">
-  <g fill="var(--blanco)" stroke="var(--tinta)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M8 48 C8 30 20 20 38 19 L66 10 C74 8 80 15 74 21 L58 31 L110 31 C119 31 119 44 110 44 L64 44 C70 47 68 55 61 55 C67 58 65 66 58 66 C63 70 59 77 52 76 L30 76 C16 76 8 64 8 48 Z" />
-  </g>
-  <g fill="none" stroke="var(--tinta)" stroke-width="4" stroke-linecap="round">
-    <path d="M44 44 L56 44" /><path d="M46 55 L56 55" /><path d="M44 66 L52 66" />
-  </g>
+<svg class:list={["mano", espejo && "mano--espejo", clase]} viewBox="9 1 100 80" aria-hidden="true" focusable="false">
+  <path class="mano__contorno" pathLength="1"
+    d="M56 28 L96 28 C106 28 106 44 96 44 L66 44 C75 44 75 55 66 55 C73 56 72 66 64 66 C70 67 69 76 61 76 L44 76 C26 76 14 66 14 51 C14 38 22 30 32 27 C36 18 42 9 49 7 C56 5 60 11 57 17 C55 21 53 25 56 28 Z" />
+  <path class="mano__pliegue" pathLength="1" d="M66 44 L55 45" />
+  <path class="mano__pliegue" pathLength="1" d="M66 55 L54 55.5" />
+  <path class="mano__pliegue" pathLength="1" d="M64 66 L53 66.5" />
+  <path class="mano__pliegue" pathLength="1" d="M40 33 C44 36 46 40 46 45" />
 </svg>
 <style>
+  .mano { overflow: visible; }
   .mano--espejo { scale: -1 1; }
+  .mano__contorno {
+    fill: var(--blanco);
+    stroke: var(--tinta);
+    stroke-width: var(--trazo-mano);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .mano__pliegue {
+    fill: none;
+    stroke: var(--tinta);
+    stroke-width: calc(var(--trazo-mano) * 0.9);
+    stroke-linecap: round;
+  }
 </style>

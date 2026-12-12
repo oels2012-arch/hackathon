@@ -189,17 +189,28 @@ button {
   }
 }
 
-/* v5: lluvia de partículas (fija, detrás del contenido, solo con movimiento) */
-.lluvia { display: none; }
-html.mov .lluvia {
+/* v6: líneas de velocidad (fijas, detrás del contenido, solo con movimiento) */
+.velocidad { display: none; }
+html.mov .velocidad {
   display: block;
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
-  max-width: none;
+  overflow: clip;
   z-index: 0;
   pointer-events: none;
+  opacity: 0;
+}
+.velocidad__raya {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--g);
+  height: 100px; /* se estira con scaleY desde lib/velocidad.ts */
+  border-radius: var(--r-pastilla);
+  background: var(--c);
+  transform-origin: 50% 0;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 html.mov main,
 html.mov .pie { position: relative; z-index: 1; }

@@ -1,5 +1,6 @@
 // Screenshots de verificación (390, 768, 1440): reduced motion completa + cuadros a media animación + arrastre del carril.
-// v5: loader nuevo (manos + letras), 13 tiempos del video de El Güero, chispas de las palabras grandes, carril animado,
+// v6: loader cuadro por cuadro (mano que se dibuja, manos que bajan, letras, manecilla, vuelo a la barra), entrada de la portada,
+// frase con íconos, recorrido Hablas → Apartan → ¡Ya quedó!, carril nítido, plan inclinado con el puntero,
 // y un "recorrido" (una captura por cada pantalla de alto) para cazar huecos en blanco.
 // Requiere `npm run preview` corriendo. Uso: node scripts/shots.mjs <url> <carpeta> [ancho]
 // Si playwright no está en el proyecto: PLAYWRIGHT_PATH=/ruta/a/node_modules/playwright
@@ -40,11 +41,14 @@ for (const a of anchos) {
   p.on("pageerror", (e) => errores.push(`[${a.n} mov] ${e.message}`));
   p.on("console", (m) => ["error", "warning"].includes(m.type()) && errores.push(`[${a.n} mov] ${m.type()}: ${m.text()}`));
   await p.goto(url, { waitUntil: "networkidle" });
-  for (const t of [300, 800, 1400, 2000, 2700]) {
-    await p.waitForTimeout(t - (p.__t || 0)); p.__t = t;
+  // loader: 0.5 mano dibujándose · 1.0 mano dibujada · 1.5 bajando · 2.0 letras · 2.4 manecilla · 2.9 señalan ·
+  // 3.4 el logo vuela a la barra · luego la portada entra (orbe → titular → sub → botón)
+  let tAhora = 0;
+  for (const t of [500, 1000, 1500, 2000, 2400, 2900, 3400, 3800, 4200, 4700]) {
+    await p.waitForTimeout(t - tAhora); tAhora = t;
     await p.screenshot({ path: `${dir}/${a.n}-mov-loader-${t}ms.png` });
   }
-  await p.waitForTimeout(1300);
+  await p.waitForTimeout(1500);
   await p.screenshot({ path: `${dir}/${a.n}-mov-portada.png` });
   // el puntero sobre el orbe: las partículas se apartan
   const ob = await p.locator("#orbe-portada").boundingBox();
@@ -53,7 +57,7 @@ for (const a of anchos) {
     await p.waitForTimeout(250);
     await p.screenshot({ path: `${dir}/${a.n}-mov-portada-cursor.png` });
   }
-  const tit = await p.evaluate(() => { const r = document.querySelector("#t-cinta-giros").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; });
+  const tit = await p.evaluate(() => { const r = document.querySelector("#t-cinta-giros .frase__vista").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; });
   if (tit[0] < 0 || tit[1] > a.w + 2) errores.push(`[${a.n}] título de la cinta fuera de pantalla ${tit}`);
   console.log(`[${a.n}] título cinta left/right: ${tit}`);
   const sobra2 = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -69,10 +73,8 @@ for (const a of anchos) {
   };
   const paradas = [
     ["cinta", "[data-cinta]", 0.0],
-    ...Array.from({ length: 13 }, (_, i) => [`video-${String(i).padStart(2, "0")}`, "[data-pin-video]", (i + 0.5) / 13]),
-    ["video-cambio", "[data-pin-video]", 2.95 / 13],
-    // palabras grandes: varios cuadros, incluidos los de cambio, para comprobar que nunca se enciman
-    ...[0.08, 0.2, 0.3, 0.36, 0.42, 0.52, 0.64, 0.7, 0.76, 0.86].map((f) => [`gigantes-${Math.round(f * 100)}`, "[data-pin-gigantes]", f]),
+    // recorrido: cada parada al centro de la pantalla y los tramos de la línea entre ellas
+    ...[0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88].map((f) => [`recorrido-${Math.round(f * 100)}`, "[data-recorrido]", f]),
     ["carril-a", "[data-pin-panel]", 0.05], ["carril-b", "[data-pin-panel]", 0.25], ["carril-c", "[data-pin-panel]", 0.45],
     ["carril-d", "[data-pin-panel]", 0.65], ["carril-e", "[data-pin-panel]", 0.85], ["carril-salida", "[data-pin-panel]", 0.97],
     ["coleccion-0", "[data-coleccion]", 0.0], ["coleccion-50", "[data-coleccion]", 0.45], ["coleccion-100", "[data-coleccion]", 1],
@@ -83,9 +85,27 @@ for (const a of anchos) {
 
   for (const [n, sel, f] of paradas) {
     await ir(sel, f);
-    if (n === "cinta") await p.evaluate(() => { const c = document.querySelector("[data-cinta]"); scrollTo(0, c.getBoundingClientRect().top + scrollY - innerHeight * 0.5); });
+    if (n.startsWith("recorrido")) await p.evaluate(([s, f]) => { const el = document.querySelector(s); scrollTo(0, el.getBoundingClientRect().top + scrollY + el.offsetHeight * f - innerHeight / 2); }, [sel, f]);
+    if (n.startsWith("recorrido")) await p.waitForTimeout(1200);
+    if (n === "cinta") await p.evaluate(() => { const c = document.querySelector("[data-cinta]"); scrollTo(0, c.getBoundingClientRect().top + scrollY - innerHeight * 0.62); });
     if (n === "cinta") await p.waitForTimeout(800);
     await p.screenshot({ path: `${dir}/${a.n}-mov-${n}.png` });
+  }
+  // frase con íconos a media construcción y completa
+  for (const [n, k] of [["frase-armando", 0.85], ["frase-completa", 0.55]]) {
+    await p.evaluate((k) => { const h = document.querySelector("[data-frase]"); scrollTo(0, h.getBoundingClientRect().top + scrollY - innerHeight * k); }, k);
+    await p.waitForTimeout(1300);
+    await p.screenshot({ path: `${dir}/${a.n}-mov-${n}.png` });
+  }
+  // plan con el puntero encima de la columna Pro (se inclina)
+  if (a.w >= 1000) {
+    await ir("[data-pin-plan]", 0.95);
+    const col = await p.locator("[data-plan-col]").nth(1).boundingBox();
+    if (col) {
+      await p.mouse.move(col.x + col.width * 0.85, col.y + col.height * 0.2, { steps: 10 });
+      await p.waitForTimeout(900);
+      await p.screenshot({ path: `${dir}/${a.n}-mov-plan-puntero.png` });
+    }
   }
   // 3) arrastre del carril con eventos de puntero
   const gl = p.locator("[data-carril-gl]");

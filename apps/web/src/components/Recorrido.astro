@@ -1,0 +1,153 @@
+---
+// v6 (Eddy: "que se digiera como un recorrido"). Reemplaza al video de El Güero (demasiados pasos) y a las palabras gigantes.
+// Un camino que baja por la página en zigzag: "Hablas." a la izquierda → "Apartan." a la derecha → "¡Ya quedó!" a la izquierda.
+// Cada parada = palabra + su ícono (se dibuja trazo por trazo, con chispitas) + UNA línea de El Güero Barbería.
+// Una línea fina de los colores del logo une las paradas y se va dibujando con el scroll (lib/movimiento.ts → recorrido()).
+// Sin JS o con reduced motion: las tres paradas quietas, en zigzag, sin la línea.
+import Icono from "./Icono.astro";
+import { recorrido } from "../contenido";
+const ANGULOS = [0, 45, 90, 135, 180, 225, 270, 315];
+---
+<section class="recorrido" data-recorrido aria-labelledby="t-recorrido">
+  <svg class="recorrido__ruta" data-ruta aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="ruta-color" data-ruta-grad gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1000">
+        <stop offset="0" stop-color="var(--verde)" />
+        <stop offset="0.5" stop-color="var(--azul)" />
+        <stop offset="1" stop-color="var(--rosa)" />
+      </linearGradient>
+    </defs>
+    <g class="recorrido__linea" data-ruta-tramos stroke="url(#ruta-color)"></g>
+    <circle class="recorrido__punta" data-ruta-punta r="7" cx="-20" cy="-20" />
+  </svg>
+  <h2 class="recorrido__inicio" id="t-recorrido" data-ruta-ancla data-recorrido-inicio>
+    <Icono nombre="scissors" color="verde" />
+    <span>{recorrido.negocio}</span>
+  </h2>
+  <ol class="recorrido__paradas">
+    {recorrido.paradas.map((p, i) => (
+      <li class:list={["parada", i % 2 ? "parada--der" : "parada--izq"]} style={`--c: var(--${p.color}); --c-texto: var(--${p.color}-texto)`} data-parada>
+        <span class="parada__ico" data-parada-ico data-ruta-ancla>
+          <span class="parada__chispas" aria-hidden="true">
+            {ANGULOS.map((a) => <span class="parada__chispa" style={`--a:${a + i * 20}deg`}><i data-chispa /></span>)}
+          </span>
+          <Icono nombre={p.icono} dibujo />
+        </span>
+        <p class:list={["parada__palabra", `t-${p.color}`]}>
+          <span class="sr-only">{p.palabra}</span>
+          <span aria-hidden="true">{[...p.palabra].map((c) => <span class="parada__l" data-parada-l>{c === " " ? " " : c}</span>)}</span>
+        </p>
+        <p class="parada__ejemplo" data-parada-ejemplo>{p.ejemplo}</p>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  .recorrido {
+    position: relative;
+    max-width: var(--ancho);
+    margin-inline: auto;
+    padding: var(--aire-seccion) var(--orilla);
+    display: grid;
+    gap: var(--e-8);
+    /* las paradas entran desde un lado: nunca deben empujar la página a lo ancho */
+    overflow-x: clip;
+  }
+  .recorrido__ruta { display: none; }
+  .recorrido__inicio {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--e-3);
+    font-size: var(--t-subtitulo);
+    font-weight: var(--peso-titulo);
+    letter-spacing: var(--tracking-titulo);
+    line-height: 1.1;
+  }
+  .recorrido__inicio :global(.ico) { width: 1.2em; height: 1.2em; --trazo: var(--trazo-portada); }
+  .recorrido__paradas { display: grid; gap: var(--e-9); }
+  .parada {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-areas: "ico palabra" ". ejemplo";
+    align-items: center;
+    column-gap: clamp(0.75rem, 2.4vw, 2rem);
+    row-gap: var(--e-2);
+    max-width: min(100%, 52rem);
+  }
+  .parada--izq { justify-self: start; }
+  .parada--der {
+    justify-self: end;
+    grid-template-areas: "palabra ico" "ejemplo .";
+    text-align: right;
+  }
+  .parada--der .parada__ejemplo { justify-self: end; }
+  .parada__ico { grid-area: ico; position: relative; display: block; color: var(--c); }
+  .parada__ico :global(.ico) { width: clamp(3.4rem, 9vw, 7.5rem); height: clamp(3.4rem, 9vw, 7.5rem); stroke-width: 2; }
+  .parada__palabra {
+    grid-area: palabra;
+    font-weight: var(--peso-portada);
+    font-size: var(--t-parada);
+    line-height: 1;
+    letter-spacing: var(--tracking-gigante);
+    white-space: nowrap;
+    /* máscara: las letras se arman DENTRO de su línea */
+    overflow: clip;
+    overflow-clip-margin: 0.1em;
+    padding-block: 0.06em 0.12em;
+  }
+  .parada__l { display: inline-block; white-space: pre; }
+  .parada__ejemplo {
+    grid-area: ejemplo;
+    max-width: 24ch;
+    font-size: var(--t-insight);
+    font-weight: var(--peso-medio);
+    line-height: 1.3;
+    color: var(--c-texto);
+    text-wrap: balance;
+  }
+  /* chispitas: rayitas del color de la parada que salen del ícono cuando se dibuja */
+  .parada__chispas { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .parada__chispa {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    rotate: var(--a);
+  }
+  .parada__chispa i {
+    position: absolute;
+    left: 0;
+    top: calc(var(--trazo-portada) / -2);
+    width: clamp(0.6rem, 1.6vw, 1.1rem);
+    height: var(--trazo-portada);
+    border-radius: var(--r-pastilla);
+    background: var(--c);
+    transform-origin: 0 50%;
+    opacity: 0;
+  }
+
+  /* ---------- Con movimiento: más aire entre paradas (es un camino), la línea que las une ---------- */
+  :global(html.mov) .recorrido { gap: 14svh; padding-block: var(--e-8) 16svh; }
+  :global(html.mov) .recorrido__paradas { gap: 26svh; }
+  :global(html.mov) .recorrido__ruta {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  :global(html.mov) .parada__chispas { display: block; }
+  .recorrido__linea { fill: none; stroke-width: var(--trazo-ruta); stroke-linecap: round; }
+  .recorrido__punta { fill: var(--tinta); }
+  @media (max-width: 40rem) {
+    .parada { column-gap: var(--e-3); }
+    .parada__ejemplo { max-width: 18ch; }
+  }
+</style>

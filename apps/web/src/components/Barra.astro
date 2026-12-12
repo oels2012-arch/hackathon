@@ -1,5 +1,6 @@
 ---
-// Barra integrada a la página: mismo fondo, sin franja ni borde. v5: arriba a la izquierda, el logo con sus manitas en pistolita.
+// Barra integrada a la página: mismo fondo, sin franja ni borde. Arriba a la izquierda, el logo con sus manitas en pistolita.
+// v6: mientras corre el loader, este logo espera escondido; el logo del loader vuela hasta aquí y se cruzan.
 import Logo from "./Logo.astro";
 ---
 <header class="barra" data-barra>
@@ -32,4 +33,6 @@ import Logo from "./Logo.astro";
   .barra__logo:focus-visible :global(.logo__mano--izq) { translate: 0.12em 0; }
   .barra__logo:hover :global(.logo__mano--der),
   .barra__logo:focus-visible :global(.logo__mano--der) { translate: -0.12em 0; }
+  :global(html.mov:not(.cargado)) .barra__logo :global(.logo) { opacity: 0; animation: barra-aparece 0s 6.2s forwards; }
+  @keyframes barra-aparece { to { opacity: 1; } }
 </style>

@@ -1,7 +1,7 @@
 // Pantallas de EJEMPLO para el carril curvo, dibujadas en código (canvas 2D). No son capturas reales (el panel va a cambiar).
 // v5 (Eddy): cada pantalla es un mini "video" en bucle: arriba la pregunta dicha en voz alta (se escribe sola)
 // y abajo el panel se arma como respuesta. Gráficos simples, casi sin texto, que se leen de un vistazo.
-//   hoy (azul): la agenda se arma · fue (verde): los anillos se llenan · mueve (uva): la cita se desliza al jueves ·
+//   hoy (azul): la agenda se arma · fue (verde): total de la semana + barras por día · mueve (uva): Carlos brinca al jueves ·
 //   precios (rosa): la lista se llena · recuerda (miel): los avisos aparecen en el teléfono.
 // dibujar(ctx, t): t ∈ [0,1) es el momento del bucle. Cuadro quieto = QUIETO. Colores y letra salen de los tokens CSS.
 
@@ -151,85 +151,129 @@ function hoy(ctx: C, k: Tok, t: number) {
   ctx.globalAlpha = 1;
 }
 
-/* 2 · ¿Cómo nos fue? → anillos de colores que se llenan + total */
+/* 2 · ¿Cómo nos fue? → v6 (Eddy: "los anillos no se entienden"): el total de la semana cuenta hacia arriba, grande,
+   y abajo una barra por día; el mejor día (sábado) se pinta de color pleno con su monto encima. Se entiende de un vistazo. */
+const SEMANA = [
+  { d: "Lun", v: 900 }, { d: "Mar", v: 1100 }, { d: "Mié", v: 950 }, { d: "Jue", v: 1300 },
+  { d: "Vie", v: 1500 }, { d: "Sáb", v: 1900 }, { d: "Dom", v: 800 },
+];
+const pesos = (n: number) => "$" + Math.round(n).toLocaleString("es-MX");
 function fue(ctx: C, k: Tok, t: number) {
-  const cx = 800, cy = 540;
-  const an = [
-    { r: 270, f: 0.82, c: k.verde },
-    { r: 205, f: 0.6, c: k.azul },
-    { r: 140, f: 0.46, c: k.uva },
-  ];
-  an.forEach((a, i) => {
-    trazo(ctx, alfa(k.tinta, 0.07), 44);
-    ctx.beginPath();
-    ctx.arc(cx, cy, a.r, 0, Math.PI * 2);
-    ctx.stroke();
-    const p = sale(tramo(t, 0.24 + i * 0.08, 0.66 + i * 0.08));
-    if (p <= 0) return;
-    trazo(ctx, a.c, 44);
-    ctx.beginPath();
-    ctx.arc(cx, cy, a.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a.f * p);
-    ctx.stroke();
-  });
-  const p = sale(tramo(t, 0.3, 0.75));
-  ctx.globalAlpha = lim(p * 3);
-  texto(ctx, "$" + Math.round(19200 * p).toLocaleString("es-MX"), cx, cy, 76, 720, k.tinta, "center");
+  const total = SEMANA.reduce((a, x) => a + x.v, 0);
+  const max = Math.max(...SEMANA.map((x) => x.v));
+  const mejor = SEMANA.findIndex((x) => x.v === max);
+  // el total
+  const pc = sale(tramo(t, 0.22, 0.62));
+  ctx.globalAlpha = lim(pc * 4);
+  ctx.font = `760 150px ${LETRA}`;
+  const cifra = pesos(total * pc);
+  texto(ctx, cifra, 150, 330, 150, 760, k.tinta);
+  const ancho = ctx.measureText(pesos(total)).width;
+  texto(ctx, "esta semana", 150 + ancho + 36, 345, 56, 560, k.suave);
   ctx.globalAlpha = 1;
+  // barras por día
+  const base = 790, altoMax = 330, paso = 186, w = 118, x0 = 150 + (1300 - paso * 6 - w) / 2;
+  SEMANA.forEach((x, i) => {
+    const p = rebota(tramo(t, 0.3 + i * 0.045, 0.58 + i * 0.045));
+    const cx = x0 + i * paso + w / 2;
+    const h = Math.max(0, (x.v / max) * altoMax * p);
+    const esMejor = i === mejor;
+    ctx.fillStyle = esMejor ? k.verde : alfa(k.verde, 0.3);
+    if (h > 2) {
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2, base - h, w, h, [22, 22, 8, 8]);
+      ctx.fill();
+    }
+    texto(ctx, x.d, cx, base + 50, 42, esMejor ? 720 : 560, esMejor ? k.verdeTexto : k.suave, "center");
+  });
+  // el mejor día se presenta
+  const pm = sale(tramo(t, 0.66, 0.78));
+  if (pm > 0) {
+    const cx = x0 + mejor * paso + w / 2;
+    ctx.globalAlpha = pm;
+    texto(ctx, pesos(max), cx, base - altoMax - 46 - 14 * (1 - pm), 50, 720, k.verdeTexto, "center");
+    ctx.globalAlpha = 1;
+  }
 }
 
-/* 3 · Mueve a Carlos al jueves → la cita se desliza de miércoles a jueves */
+/* 3 · Mueve a Carlos al jueves → v6: la semana completa (Lun–Sáb) con letra nítida; la tarjeta de Carlos se LEVANTA del
+   miércoles, viaja en curva hasta el jueves, aterriza con un rebote, el jueves se ilumina y sale "Listo: jueves 4:00". */
+const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 function mueve(ctx: C, k: Tok, t: number) {
-  const cols = [{ x: 420, d: "Mié" }, { x: 1080, d: "Jue" }];
-  cols.forEach((c) => {
-    texto(ctx, c.d, c.x, 300, 54, 640, k.suave, "center");
-    trazo(ctx, alfa(k.tinta, 0.1), 4);
+  const paso = 216, x0 = 150 + paso / 2;
+  const cx = (i: number) => x0 + i * paso;
+  const DE = 2, A = 3;
+  const llega = tramo(t, 0.62, 0.74);
+  const brillo = sale(tramo(t, 0.64, 0.8));
+  DIAS.forEach((d, i) => {
+    const x = cx(i);
+    const esJue = i === A;
+    texto(ctx, d, x, 290, 50, esJue && brillo > 0.5 ? 740 : 620, esJue && brillo > 0.5 ? k.uvaTexto : k.suave, "center");
+    // citas de relleno (barras suaves), lejos de la tarjeta y de la confirmación
+    trazo(ctx, alfa(k.tinta, 0.08), 30);
     ctx.beginPath();
-    ctx.moveTo(c.x - 230, 345);
-    ctx.lineTo(c.x + 230, 345);
-    ctx.stroke();
-    // citas de relleno (barras suaves)
-    trazo(ctx, alfa(k.tinta, 0.08), 34);
-    ctx.beginPath();
-    ctx.moveTo(c.x - 200, 420);
-    ctx.lineTo(c.x + 120, 420);
-    ctx.moveTo(c.x - 200, 700);
-    ctx.lineTo(c.x + 60, 700);
+    ctx.moveTo(x - 80, 400 + (i % 2) * 20);
+    ctx.lineTo(x + 40 - (i % 3) * 20, 400 + (i % 2) * 20);
+    if (i !== DE && i !== A) {
+      ctx.moveTo(x - 80, 560);
+      ctx.lineTo(x + 60 - (i % 2) * 40, 560);
+    }
+    ctx.moveTo(x - 80, 690);
+    ctx.lineTo(x + 20 + (i % 2) * 30, 690);
     ctx.stroke();
   });
-  const p = tramo(t, 0.28, 0.62);
-  const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-  // hueco que deja
-  if (p > 0) {
-    ctx.setLineDash([16, 14]);
-    trazo(ctx, alfa(k.uva, 0.55 * lim(p * 3)), 5);
+  // el jueves se ilumina: contorno de color que se dibuja alrededor de su columna
+  if (brillo > 0) {
+    trazo(ctx, k.uva, 6);
+    ctx.globalAlpha = brillo;
     ctx.beginPath();
-    ctx.roundRect(cols[0]!.x - 220, 500, 440, 130, 30);
+    ctx.roundRect(cx(A) - paso / 2 + 8, 240, paso - 16, 510, 30);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // el hueco que deja en el miércoles
+  const sube = tramo(t, 0.24, 0.34);
+  if (sube > 0) {
+    ctx.setLineDash([14, 12]);
+    trazo(ctx, alfa(k.uva, 0.5 * lim(sube * 2)), 4);
+    ctx.beginPath();
+    ctx.roundRect(cx(DE) - 98, 500, 196, 120, 26);
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  const x = cols[0]!.x + (cols[1]!.x - cols[0]!.x) * e;
-  const y = 565 - Math.sin(Math.PI * e) * 70;
+  // la tarjeta: se levanta → viaja en curva → aterriza con rebote
+  const via = tramo(t, 0.34, 0.62);
+  const e = via < 0.5 ? 4 * via * via * via : 1 - Math.pow(-2 * via + 2, 3) / 2;
+  const x = cx(DE) + (cx(A) - cx(DE)) * e;
+  const y = 560 - 22 * sale(sube) * (1 - llega) - Math.sin(Math.PI * e) * 150;
+  const esc = 1 + 0.09 * sale(sube) * (1 - rebota(llega));
+  const aplasta = llega > 0 && llega < 1 ? Math.sin(Math.PI * llega) * 0.06 : 0;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(Math.sin(Math.PI * e) * -0.06);
-  ctx.shadowColor = alfa(k.uva, 0.35);
-  ctx.shadowBlur = 30 * Math.sin(Math.PI * e) + 8;
-  ctx.shadowOffsetY = 12;
+  ctx.rotate(Math.sin(Math.PI * e) * -0.08);
+  ctx.scale(esc * (1 + aplasta), esc * (1 - aplasta));
+  ctx.shadowColor = alfa(k.uva, 0.4);
+  ctx.shadowBlur = 10 + 40 * sale(sube) * (1 - llega);
+  ctx.shadowOffsetY = 6 + 18 * sale(sube) * (1 - llega);
   ctx.fillStyle = k.sup;
   ctx.beginPath();
-  ctx.roundRect(-220, -65, 440, 130, 30);
+  ctx.roundRect(-98, -60, 196, 120, 26);
   ctx.fill();
   ctx.shadowColor = "transparent";
-  trazo(ctx, k.uva, 7);
+  trazo(ctx, k.uva, 6);
   ctx.stroke();
-  circulo(ctx, -150, 0, 34, k.uva);
-  texto(ctx, "Carlos", -90, 0, 54, 660, k.tinta);
-  texto(ctx, "4:00", 190, 0, 46, 600, k.uvaTexto, "right");
+  texto(ctx, "Carlos", -72, -18, 42, 700, k.tinta);
+  texto(ctx, "4:00", -72, 30, 36, 620, k.uvaTexto);
   ctx.restore();
-  const ok = tramo(t, 0.64, 0.76);
+  // confirmación
+  const ok = tramo(t, 0.72, 0.84);
   if (ok > 0) {
-    circulo(ctx, cols[1]!.x + 250, 520, 46 * rebota(ok), k.uva);
-    palomita(ctx, cols[1]!.x + 250, 520, 46, k.sup, ok);
+    const yc = 820;
+    ctx.globalAlpha = lim(ok * 2);
+    circulo(ctx, 640, yc, 34 * rebota(ok), k.uva);
+    palomita(ctx, 640, yc, 34, k.sup, ok);
+    texto(ctx, "Listo: jueves 4:00", 694, yc, 48, 680, k.tinta);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -348,13 +392,16 @@ function recuerda(ctx: C, k: Tok, t: number) {
 
 const DIBUJOS: Record<string, (ctx: C, k: Tok, t: number) => void> = { hoy, fue, mueve, precios, recuerda };
 
-/** Devuelve, por pantalla, una función que dibuja su cuadro en el momento t del bucle (en un lienzo de cualquier tamaño 16:9). */
+/** Devuelve, por pantalla, una función que dibuja su cuadro en el momento t del bucle.
+ *  v6: el lienzo puede NO ser 16:9 (texturas 2048×1024 para que la GPU haga mipmaps): se estira en x/y y el plano 16:9
+ *  del carril lo devuelve a su proporción, sin deformar. */
 export function crearDibujos(datos: Pantalla[]): Dibujo[] {
   const k = tokens();
   return datos.map((d) => (ctx: C, t: number) => {
     const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
     ctx.save();
-    ctx.setTransform(w / ANCHO, 0, 0, w / ANCHO, 0, 0);
+    ctx.setTransform(w / ANCHO, 0, 0, h / ALTO, 0, 0);
     base(ctx, k, d.color, d.pregunta, t);
     (DIBUJOS[d.id] ?? (() => {}))(ctx, k, t);
     // fundido al final del bucle para que vuelva a empezar sin brinco

@@ -61,6 +61,8 @@
   --trazo: 1.75px; /* trazo de los íconos de línea, a cualquier tamaño */
   --trazo-grueso: 2.4px; /* íconos grandes */
   --trazo-portada: 3px; /* v5: íconos que flotan en la portada */
+  --trazo-mano: 4.8; /* v6: contorno de la mano en pistolita (unidades del dibujo, crece con la mano) */
+  --trazo-ruta: 2.5px; /* v6: línea que une Hablas → Apartan → ¡Ya quedó! */
 
   /* Orbe (el personaje): mismos tonos que el orbe del panel */
   --orbe-1: var(--verde);
@@ -86,7 +88,7 @@
   --t-insight: clamp(1.125rem, 2.6vw, 1.5rem);
   --t-texto: 1rem;
   --t-portada: clamp(3rem, 11.5vw, 8.4rem);
-  --t-gigante-medio: clamp(2.6rem, 10vw, 8.5rem); /* Hablas. / Apartan. / ¡Ya quedó! */
+  --t-parada: clamp(2.7rem, 11vw, 8.5rem); /* v6: Hablas. / Apartan. / ¡Ya quedó! en el recorrido */
   /* Regla "sin texto chico": nada por debajo de 16 px */
   --t-chico: 1rem;
   --t-mini: 1rem;
@@ -119,6 +121,9 @@
   --curva: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
   --suavizado: 0.1; /* lerp del scroll (Lenis): más bajo = más suave (v5: un poco más vivo) */
   --dpr-max: 1.5; /* tope de nitidez de los lienzos (rendimiento) */
+  --dpr-carril: 1.5; /* v6: nitidez del carril de mini videos en celular (2x en pantallas medianas y grandes, abajo) */
+  --curva-suave: cubic-bezier(0.65, 0, 0.35, 1); /* ida y vuelta suave (manos que bajan, manecilla) */
+  --curva-rebote: cubic-bezier(0.34, 1.45, 0.64, 1); /* llega con un rebotito */
 
   /* Foco */
   --foco: 2px solid var(--uva);
@@ -126,6 +131,7 @@
 
 @media (min-width: 48rem) {
   :root {
+    --dpr-carril: 2; /* v6: carril nítido hasta 2x */
     --orilla: 2rem;
   }
 }

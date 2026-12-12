@@ -37,10 +37,23 @@ export const giros: { nombre: string; icono: string; color: ColorIcono }[] = [
   { nombre: "peluquería canina", icono: "dog", color: "miel" },
 ];
 
+// v6 (Eddy, ref. Genie Studio): la frase lleva íconos METIDOS entre las palabras; letras e íconos se arman con el scroll.
+// `t` = palabra (con `color` opcional), `ico` = ícono Lucide que va en ese hueco. El texto para lectores de pantalla es `titulo`.
 export const cintaGiros = {
   titulo: "Manejar tus citas nunca había sido tan fácil.",
-  // palabras que se pintan con un color del logo (índice de palabra → color). v5: "fácil." con UN solo acento, sin degradado.
-  resaltes: { 2: "azul", 7: "verde" } as Record<number, ColorIcono>,
+  partes: [
+    { t: "Manejar" },
+    { t: "tus" },
+    { ico: "calendar-check", color: "azul" as ColorIcono },
+    { t: "citas", color: "azul" as ColorIcono },
+    { t: "nunca" },
+    { t: "había" },
+    { ico: "mic", color: "rosa" as ColorIcono },
+    { t: "sido" },
+    { t: "tan" },
+    { ico: "check", color: "verde" as ColorIcono },
+    { t: "fácil.", color: "verde" as ColorIcono },
+  ] as { t?: string; ico?: string; color?: ColorIcono }[],
 };
 
 export const portada = {
@@ -62,67 +75,17 @@ export const portada = {
   ],
 };
 
-// Video de ejemplo v5 (Eddy: "un protagonista a la vez"): El Güero Barbería de punta a punta, comprimida en 4 historias.
-// Cada historia = 3 tiempos llevados por el scroll: Don Beto lo dice (se transcribe) → el orbe lo hace → el resultado.
-// Una sola línea corta por tiempo. PROPUESTA de copy, falta el sí de Eddy.
-export const video = {
+// v6 (Eddy: "que se digiera como un recorrido"): Hablas → Apartan → ¡Ya quedó! en zigzag por la página,
+// unidos por una línea que se dibuja con el scroll. Cada parada = una palabra + su ícono + UNA línea de El Güero Barbería.
+// PROPUESTA de copy (las 3 líneas y la presentación), falta el sí de Eddy.
+export const recorrido = {
   negocio: "El Güero Barbería",
-  dueno: "Don Beto",
-  historias: [
-    {
-      id: "precios",
-      color: "rosa" as ColorIcono,
-      dice: "Aquí está mi lista de precios.",
-      hace: "Leyendo tu lista…",
-      queda: "Tus servicios, listos.",
-      servicios: [
-        { nombre: "Corte", precio: "$150" },
-        { nombre: "Barba", precio: "$100" },
-        { nombre: "Corte + barba", precio: "$220" },
-      ],
-    },
-    {
-      id: "aparta",
-      color: "azul" as ColorIcono,
-      dice: "Apártale a Carlos el jueves a las 4.",
-      hace: "Apartando…",
-      queda: "Carlos ya tiene su cita.",
-      dia: "Jueves",
-      hora: "4:00",
-      quien: "Carlos",
-    },
-    {
-      id: "hueco",
-      color: "uva" as ColorIcono,
-      dice: "Carlos canceló. ¿Quién puede a las 4?",
-      hace: "Buscando en la lista de espera…",
-      queda: "Luis toma el lugar.",
-      sale: "Carlos",
-      entra: "Luis",
-      hora: "4:00",
-    },
-    {
-      id: "semana",
-      color: "verde" as ColorIcono,
-      dice: "¿Cómo nos fue esta semana?",
-      hace: "Sumando la semana…",
-      queda: "Toño fue el que más vendió.",
-      total: "$19,200",
-      barras: [
-        { quien: "Toño", valor: 8400, color: "verde" as ColorIcono },
-        { quien: "Memo", valor: 6100, color: "azul" as ColorIcono },
-        { quien: "Beto", valor: 4700, color: "uva" as ColorIcono },
-      ],
-    },
+  paradas: [
+    { palabra: "Hablas.", icono: "mic", color: "verde" as ColorIcono, ejemplo: "“Aquí está mi lista de precios.”" },
+    { palabra: "Apartan.", icono: "calendar-check", color: "azul" as ColorIcono, ejemplo: "Carlos apartó el jueves a las 4." },
+    { palabra: "¡Ya quedó!", icono: "star", color: "rosa" as ColorIcono, ejemplo: "Si Carlos cancela, Luis toma el lugar." },
   ],
 };
-
-// Palabras gigantes (Create / Like / Magic de Genie): una entra por cada lado y sus letras se arman.
-export const gigantes: { palabra: string; icono: string; color: ColorIcono }[] = [
-  { palabra: "Hablas.", icono: "mic", color: "verde" },
-  { palabra: "Apartan.", icono: "calendar-check", color: "azul" },
-  { palabra: "¡Ya quedó!", icono: "star", color: "rosa" },
-];
 
 export const panel = {
   titulo: "Pregúntale. La pantalla responde.",
@@ -132,8 +95,8 @@ export const panel = {
   // PROPUESTA de copy, falta el sí de Eddy.
   pantallas: [
     { id: "hoy", pregunta: "¿Quién viene hoy?", accion: "Tu agenda, en un segundo.", color: "azul" as ColorIcono, alt: "Le preguntas quién viene hoy y la agenda del día se arma sola" },
-    { id: "fue", pregunta: "¿Cómo nos fue?", accion: "Tus ventas, en anillos de color.", color: "verde" as ColorIcono, alt: "Le preguntas cómo les fue y se llenan anillos de colores con las ventas" },
-    { id: "mueve", pregunta: "Mueve a Carlos al jueves.", accion: "Se mueve con decirlo.", color: "uva" as ColorIcono, alt: "Le pides mover a Carlos al jueves y su cita se desliza al jueves" },
+    { id: "fue", pregunta: "¿Cómo nos fue?", accion: "Tu semana, de un vistazo.", color: "verde" as ColorIcono, alt: "Le preguntas cómo les fue y aparece el total de la semana, 8,450 pesos, con una barra por día; el sábado fue el mejor" },
+    { id: "mueve", pregunta: "Mueve a Carlos al jueves.", accion: "Se mueve con decirlo.", color: "uva" as ColorIcono, alt: "Le pides mover a Carlos al jueves y su cita brinca del miércoles al jueves; el jueves se ilumina y dice listo" },
     { id: "precios", pregunta: "Sube tu lista de precios.", accion: "Tu lista se llena sola.", color: "rosa" as ColorIcono, alt: "Subes tu lista de precios y los servicios se llenan con su precio" },
     { id: "recuerda", pregunta: "Recuérdales.", accion: "Les llega el aviso.", color: "miel" as ColorIcono, alt: "Le pides recordarles y a cada cliente le llega un aviso en su teléfono" },
   ],

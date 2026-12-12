@@ -11,8 +11,7 @@ import Loader from "../components/Loader.astro";
 import Barra from "../components/Barra.astro";
 import Portada from "../components/Portada.astro";
 import CintaGiros from "../components/CintaGiros.astro";
-import Video from "../components/Video.astro";
-import Gigantes from "../components/Gigantes.astro";
+import Recorrido from "../components/Recorrido.astro";
 import Panel from "../components/Panel.astro";
 import Giros from "../components/Giros.astro";
 import Plan from "../components/Plan.astro";
@@ -38,13 +37,12 @@ import Cierre from "../components/Cierre.astro";
   <body>
     <a class="saltar" href="#contenido">Saltar al contenido</a>
     <Loader />
-    <canvas class="lluvia" data-lluvia aria-hidden="true"></canvas>
+    <div class="velocidad" data-velocidad aria-hidden="true"></div>
     <Barra />
     <main id="contenido">
       <Portada />
       <CintaGiros />
-      <Video />
-      <Gigantes />
+      <Recorrido />
       <Panel />
       <Giros />
       <Plan />

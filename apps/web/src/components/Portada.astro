@@ -2,6 +2,7 @@
 // Portada: el orbe protagonista (reacciona al cursor y hace gestos), titular en verde de marca, sub y el botón.
 // Alrededor, íconos de línea sueltos que flotan (sin marco, sin fondo, sin sombra).
 // v5: 10 íconos (agenda, voz, recordatorio, reagendar, cobro, cliente, chat…) con trazo de 3 px.
+// v6: con mouse, los íconos se apartan del puntero con profundidad (data-par = cuánto); el titular entra desde su máscara.
 import Orbe from "./Orbe.astro";
 import Icono from "./Icono.astro";
 import Boton from "./Boton.astro";
@@ -11,7 +12,7 @@ import { portada } from "../contenido";
   <div class="portada__iconos" aria-hidden="true">
     {portada.iconos.map((s, i) => (
       <span class={`portada__ico portada__ico--${i}`} data-portada-ico>
-        <span class="portada__flota" style={`--d:${6 + (i % 3) * 1.3}s;--r:${i % 2 ? -1 : 1}`}><Icono nombre={s.icono} color={s.color} /></span>
+        <span class="portada__flota" style={`--d:${6 + (i % 3) * 1.3}s;--r:${i % 2 ? -1 : 1}`}><span class="portada__par" data-par={(0.5 + (i % 3) * 0.45).toFixed(2)}><Icono nombre={s.icono} color={s.color} /></span></span>
       </span>
     ))}
   </div>
@@ -61,7 +62,7 @@ import { portada } from "../contenido";
   .portada__boton { margin-top: var(--e-2); }
   .portada__iconos { position: absolute; inset: 0; pointer-events: none; }
   .portada__ico { position: absolute; display: block; font-size: clamp(2.3rem, 4.4vw, 4.2rem); }
-  .portada__flota { display: block; }
+  .portada__flota, .portada__par { display: block; }
   /* trazo de 3 px (token) sin importar el tamaño */
   .portada__flota :global(.ico) { width: 1em; height: 1em; --trazo: var(--trazo-portada); }
   :global(html.mov) .portada__flota { animation: flota var(--d) ease-in-out infinite alternate; will-change: transform; }
