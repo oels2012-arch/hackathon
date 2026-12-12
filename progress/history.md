@@ -28,3 +28,10 @@
 - 2026-12-11 noche: Eddy dio sí a todo lo recomendado: (a) 5 cambios de contrato de Diego (cancelar dueño en panel / cliente con liga única sin cuenta; rutas reales de llenahuecos y alta; formas de 4 vistas; quitar /panel/preguntar); (b) spec T-012 aprobada con 3 decisiones (aceptado solo en Lector; potente solo respaldo; ElevenLabs propio como respaldo de la voz); (c) spec T-050 web aprobada; (d) PRODUCT.md dice Reagendamiento (regla sin IA).
 - 2026-12-11 noche: producción (Neon main) solo tiene 0001. El candado 0601 depende de 0201–0501 de Diego: se aplica todo junto cuando se despliegue el back unificado, no suelto.
 - 2026-12-11 noche: T-012 tareas 2-7 (escalera, tope, bitácora sin texto, puerto OpenRouter con candado anti doble cobro) en main tras 3 rondas de revisor. Carrera simultánea aceptada para hackathon.
+- 2026-12-11 (noche): Eddy aprobó la lista de Diego para trabajar de noche:
+  1) Eddy le manda por medio privado `clientes-dev.env` y también `interno.env` (de ~/.deskathon-secretos/). 2) Accesos: ya estaban (Cloudflare Administrator en las 2 cuentas Deskathon, Neon en deskathon-*); Diego entra con su propia cuenta.
+  3) El Lector tiene su llave propia de OpenRouter (separada de la del asistente), puesta con `wrangler secret put`; falta el sí de Diego a adr/0007 y que T-012 llegue a main.
+  4) Diego aprueba solo las specs de su carril (T-020, T-040, T-060, Lector). Puede cambiar apps/shared esta noche si init.sh queda en verde y deja 📣 en current.md (cubre sus 5 cambios de contrato pendientes).
+  5) Carriles: pantalla + modo alta = Eddy; Lector = Diego. features.json y AGENTS.md actualizados.
+  6) T-090 y T-091 pasan a después del hackathon (anotadas en features.json); la Recepcionista pedirá ADR nuevo por adr/0006.
+  7) Seguridad antes de la entrega: sin llaves en código ni historial (revisado: solo llaves de prueba); quitar localhost de ORIGENES en producción; DEMO se queda hasta después de presentar.

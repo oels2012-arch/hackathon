@@ -199,7 +199,7 @@
     },
     {
       "id": "T-021",
-      "owner": "diego",
+      "owner": "eddy",
       "module": "alta",
       "title": "Alta platicada: modo alta del asistente + regla 'qué falta' + plantillas por giro + Lector (foto/PDF con IA, Excel sin IA)",
       "status": "pending",
@@ -207,13 +207,13 @@
       "priority": "P0",
       "lane": [
         "apps/panel/src/alta/",
-        "apps/api-clientes/src/alta/",
-        "apps/api-clientes/src/lector/"
+        "apps/api-clientes/src/alta/"
       ],
       "depends_on": [
         "T-010"
       ],
-      "spec": "specs/T-021/"
+      "spec": "specs/T-021/",
+      "note": "Eddy (11 dic): pantalla + modo alta = Eddy. El Lector (agente backstage, apps/api-clientes/src/lector/) sigue siendo de Diego."
     },
     {
       "id": "T-030",
@@ -504,6 +504,24 @@
       ],
       "spec": "specs/T-021/",
       "notes": "Esperando el sí de Diego y Terry (toca apps/shared)"
+    },
+    {
+      "id": "T-090",
+      "owner": "diego",
+      "module": "whatsapp",
+      "title": "Botón 'Conectar WhatsApp' (solo pantallas, carpeta aparte del panel)",
+      "status": "pending",
+      "priority": "post-hackathon",
+      "note": "Eddy (11 dic): pasa a después del hackathon."
+    },
+    {
+      "id": "T-091",
+      "owner": "diego",
+      "module": "whatsapp",
+      "title": "Recepcionista por WhatsApp con el bot de Forja",
+      "status": "pending",
+      "priority": "post-hackathon",
+      "note": "Eddy (11 dic): después del hackathon. Pláticas en Neon (no D1). Necesita ADR nuevo por adr/0006 (tercer agente con IA). Antes: confirmar con Forja si se puede revender (parece del plan de paga 'Modo Agencia') y decidir si los $399 incluyen el costo de Meta."
     }
   ]
 }

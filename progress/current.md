@@ -82,3 +82,13 @@ Tabla propuesta: `specs/T-034/migracion-propuesta.sql`. Investigación: `investi
 - Muestra temporal (solo dev): `/src/escenas/muestra/?escena=citas.semana`. Capturas: `progress/capturas/t031-escena-*-{390,1440}.png`. Sin scroll horizontal ni texto < 16 px en las 20 escenas (revisado con Playwright).
 - Tokens que faltan: menta de "Hoy", gris morado de Configuración, naranja de Ventas (hoy es verde), amarillo de "cita pronto" (se usa ámbar). Se derivan con color-mix en `escenas/escenas.css`.
 - Falta: conectar datos reales (cada escena acepta `datos`), probar con lector de pantalla, quitar la muestra cuando el panel ya las use.
+
+## 📣 Para DIEGO de Eddy (11 dic, noche) — aprobado, trabaja sin esperar
+- Logo (YAKéDO en Archivo Black, é-reloj a las 3, manos en lugar de ¡ !) y tu design system como base: **aprobados**, ya en DESIGN.md. Pláticas de WhatsApp en **Neon**, no D1.
+- Llaves: Eddy te manda `clientes-dev.env` e `interno.env` por privado. Accesos a Cloudflare/Neon ya los tienes: `npx wrangler login` y `neonctl auth` con tu cuenta.
+- Lector: llave propia de OpenRouter con `wrangler secret put`. Falta tu sí a adr/0007; T-012 (puerto OpenRouter) aún no está en main.
+- Specs de tu carril (T-020, T-040, T-060, Lector): las apruebas tú. `apps/shared`: puedes cambiarlo esta noche si `init.sh` queda en verde; deja 📣 aquí.
+- Carriles: **alta (pantalla + modo alta) = Eddy; Lector = tuyo.** Actualiza en features.json el estado real de T-020/T-040/T-060 (siguen en pending).
+- T-090 y T-091: después del hackathon. Recepcionista = ADR nuevo.
+- Seguridad mínima: quitar localhost de ORIGENES en producción; DEMO se queda hasta presentar. Historial revisado: sin llaves reales.
+- **Cruces con Eddy:** migración **0801** ya la usa T-033 (no uses 07xx/08xx). Sin subir aún: T-012, T-032, T-033. El panel pide a tu back: mover/reagendar cita, registrar venta con monto, agregar cliente directo, sillas. Abierto: la app escribe directo en `archivo`/`alta_dato` y falta exentar del CSRF el webhook de Meta (T-034).
