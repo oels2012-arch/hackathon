@@ -46,6 +46,7 @@ beforeEach(() => {
     async leerSesion(id) { const s = sesionesStripe.get(id); if (!s) throw new Error('no'); return s; },
     async leerSuscripcion() { throw new Error('sin prueba en estas pruebas'); },
     async sumarASiguienteFactura(p) { facturas.push(p); return { id: 'ii_1' }; },
+    async cancelarSuscripcion() { return 'cancelada'; },
   };
   const { plan, stripeWebhook } = crearPlan({ almacen: () => almacen, pasarela: () => pasarela, ahoraS: () => AHORA });
   app = new Hono<Entorno>();

@@ -19,7 +19,7 @@ import { activarSiPagado } from './activar';
 import { almacenMemoria, almacenNeon, type AlmacenPlan } from './almacen';
 import { crearDemoGasto, type DepsDemoGasto } from './demo-gasto';
 import { firmaValida } from './firma';
-import { pasarelaStripe, type Pasarela, type SesionStripe } from './pasarela';
+import { ESTADOS_TERMINADOS, pasarelaStripe, type Pasarela, type SesionStripe } from './pasarela';
 import { CompraEsquema, PAQUETE_EXTRA } from './precios';
 
 export interface DepsPlan {
@@ -36,6 +36,12 @@ const almacenPorDefecto = (c: Context<Entorno>): AlmacenPlan => (c.get('sql') ||
 /** Error permanente de datos de la base (PL422): reintentar no lo arregla. */
 const esPermanente = (e: unknown) => (e as { code?: unknown } | null)?.code === 'PL422';
 
+/**
+ * Estados de Stripe en los que la suscripción YA NO da plan: no cobró (past_due, unpaid), se pausó o terminó.
+ * `incomplete` NO está: es el instante normal antes del primer cobro de un Checkout (bajar ahí cancelaría un pago
+ * que está entrando). `active` y `trialing` dan plan.
+ */
+const ESTADOS_SIN_PLAN = new Set(['past_due', 'unpaid', 'paused', 'canceled', 'incomplete_expired']);
 const PagoEntradaEsquema = z.object({ compra: CompraEsquema }).strict();
 /** `clave`: la genera la pantalla una vez por oferta; dos clics = una sola compra. */
 const ExtraEntradaEsquema = z.object({ clave: z.uuid() }).strict();
@@ -79,8 +85,9 @@ export function crearPlan(deps: DepsPlan = {}) {
     const { clave } = await validarCuerpo(c, ExtraEntradaEsquema);
     const cobro = await almacen(c).datosCobro(negocioId);
     if (!cobro) throw new FalloApi('PROHIBIDO', { mensaje: 'Los créditos extra son para Pro y Negocio.' });
-    // En la prueba no: el tope de gasto de la prueba ($40) no se puede brincar comprando paquetes.
-    if ((await almacen(c).leer(negocioId)).estado === 'prueba') {
+    // En la prueba no: el tope de gasto de la prueba ($40) no se puede brincar comprando paquetes. Tampoco con la
+    // prueba vencida sin cobro (se lee como Gratis, estado null): sumaría un cargo a una factura que no se cobró.
+    if ((await almacen(c).leer(negocioId)).estado !== 'activa') {
       throw new FalloApi('PROHIBIDO', { mensaje: 'Los créditos extra se pueden comprar cuando termine tu prueba.' });
     }
     const llave = `extra:${negocioId}:${clave}`;
@@ -126,6 +133,21 @@ export function crearPlan(deps: DepsPlan = {}) {
             const r = await almacen(c).bajarAGratis({ eventoId: evento.id, suscripcion });
             registrarEn(c, 'info', 'stripe.suscripcion_cancelada', { evento: evento.id, resultado: r });
           }
+          break;
+        }
+        case 'customer.subscription.updated': {
+          // Al día 15 de la prueba, si la tarjeta rechaza el cargo, Stripe deja la suscripción en past_due (luego unpaid
+          // o canceled). El estado se LEE de Stripe (no del aviso: puede llegar viejo o fuera de orden). Si ya no da
+          // plan → Gratis y se cancela en Stripe, para que un reintento de cobro posterior no cobre $349 sin dar Pro.
+          const id = String(evento.data.object.id ?? '');
+          if (!/^sub_[A-Za-z0-9_]+$/.test(id)) break;
+          const sub = await pasarela(c).leerSuscripcion(id);
+          if (sub.livemode || !ESTADOS_SIN_PLAN.has(sub.status)) break;
+          const r = await almacen(c).bajarAGratis({ eventoId: evento.id, suscripcion: id });
+          // Siempre (también si el aviso es 'repetido'): si un intento anterior bajó el plan pero no alcanzó a cancelar,
+          // el reintento de Stripe termina el trabajo. cancelarSuscripcion es idempotente.
+          const cancelada = ESTADOS_TERMINADOS.has(sub.status) ? 'ya_estaba' : await pasarela(c).cancelarSuscripcion(id);
+          registrarEn(c, 'info', 'stripe.suscripcion_sin_cobro', { evento: evento.id, estado: sub.status, resultado: r, cancelada });
           break;
         }
         case 'invoice.paid': {

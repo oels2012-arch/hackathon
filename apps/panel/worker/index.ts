@@ -31,14 +31,17 @@ const CONTEXTO = 'Dueño de un negocio en México hablando con su asistente sobr
 const BYTES_POR_SEGUNDO = 32_000;
 
 /**
- * Segundos de un WAV (RIFF/WAVE). null si no es WAV. Se usa el MENOR entre el byteRate del encabezado y 32,000:
+ * Segundos de un WAV PCM (RIFF/WAVE, formato 1). null si no es WAV PCM sin comprimir. Se usa el MENOR entre el byteRate del encabezado y 32,000:
  * un encabezado que diga "más rápido" no logra que el audio cuente menos segundos (cuenta de más, nunca de menos).
  */
 export function segundosWav(audio: Uint8Array): number | null {
   if (audio.length < 44) return null;
   const txt = (i: number) => String.fromCharCode(audio[i]!, audio[i + 1]!, audio[i + 2]!, audio[i + 3]!);
   if (txt(0) !== 'RIFF' || txt(8) !== 'WAVE') return null;
-  const byteRate = new DataView(audio.buffer, audio.byteOffset, audio.byteLength).getUint32(28, true);
+  const vista = new DataView(audio.buffer, audio.byteOffset, audio.byteLength);
+  // Solo PCM sin comprimir (formato 1, byte 20, little-endian): con audio comprimido, bytes / 32,000 contaría de menos.
+  if (vista.getUint16(20, true) !== 1) return null;
+  const byteRate = vista.getUint32(28, true);
   const porSegundo = Math.min(byteRate > 0 ? byteRate : BYTES_POR_SEGUNDO, BYTES_POR_SEGUNDO);
   return Math.max(1, Math.ceil((audio.length - 44) / porSegundo));
 }
@@ -105,7 +108,7 @@ export async function oir(req: Request, env: Env): Promise<Response> {
   if (!audio.length) return json(req, { error: 'Sin audio' }, 400);
   if (audio.length > MAX_BYTES) return json(req, { error: 'Audio muy largo' }, 413);
   const segundos = segundosWav(audio);
-  if (segundos === null) return json(req, { error: 'El audio debe ser WAV' }, 415);
+  if (segundos === null) return json(req, { error: 'El audio debe ser WAV PCM sin comprimir' }, 415);
 
   const permiso = await pedirPermisoVoz(req, env, segundos);
   if (!permiso.ok) return json(req, { error: permiso.error, ...(permiso.motivo ? { motivo: permiso.motivo } : {}) }, permiso.status);

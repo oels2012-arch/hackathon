@@ -95,6 +95,23 @@ describe('/oir pide permiso antes de Whisper', () => {
     expect(ai.run).not.toHaveBeenCalled();
   });
 
+  it('WAV comprimido (formato ≠ 1, p. ej. 0x0055 MP3 o 0x0011 ADPCM) → 415 sin preguntar ni llamar a Whisper', async () => {
+    const { ai, llamadasApi, oir } = montar(respuesta({ permitido: true }));
+    for (const formato of [0x0055, 0x0011, 0x0003, 0]) {
+      const a = wav(5);
+      new DataView(a.buffer).setUint16(20, formato, true);
+      expect(segundosWav(a)).toBeNull();
+      expect((await oir(a)).status).toBe(415);
+    }
+    // El byte 20 se lee little-endian: 0x0100 (= 1 en big-endian) no es PCM.
+    const be = wav(5);
+    new DataView(be.buffer).setUint16(20, 1, false);
+    expect((await oir(be)).status).toBe(415);
+    expect(llamadasApi).toHaveLength(0);
+    expect(ai.run).not.toHaveBeenCalled();
+    expect(segundosWav(wav(5))).toBe(5);
+  });
+
   it('origen ajeno → 403 sin preguntar ni llamar a Whisper', async () => {
     const { ai, llamadasApi, oir } = montar(respuesta({ permitido: true }));
     expect((await oir(wav(5), { origin: 'https://malo.example' })).status).toBe(403);

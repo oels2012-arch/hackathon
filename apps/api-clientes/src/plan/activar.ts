@@ -58,8 +58,13 @@ export async function activarSiPagado(almacen: AlmacenPlan, pasarela: Pasarela, 
       negocioId, sesionPago: s.id, eventoId, cliente: s.customer, suscripcion: s.subscription, hasta: v.hasta,
     });
     if (r === 'cancelada') return { activado: false, motivo: 'la suscripción ya se canceló' };
-    if (r === 'prueba_usada') return { activado: false, motivo: 'este negocio ya usó su prueba' };
-    if (r === 'ya_paga') return { activado: false, motivo: 'ya tiene un plan de paga' };
+    if (r === 'prueba_usada' || r === 'ya_paga') {
+      // Suscripción SOBRANTE (p. ej. dos pruebas abiertas en dos pestañas: la base activó solo una). Si se queda viva
+      // en Stripe, al día 15 cobra $349 sin dar Pro → se cancela ya. Idempotente: si ya estaba cancelada, no truena.
+      const c = await pasarela.cancelarSuscripcion(s.subscription);
+      const motivo = r === 'prueba_usada' ? 'este negocio ya usó su prueba' : 'ya tiene un plan de paga';
+      return { activado: false, motivo: `${motivo}; suscripción sobrante ${c === 'cancelada' ? 'cancelada' : 'ya estaba cancelada'} en Stripe` };
+    }
     return { activado: true, repetido: r === 'repetido', negocioId, prueba: true };
   }
 

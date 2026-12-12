@@ -42,7 +42,15 @@ export interface Pasarela {
   leerSuscripcion(id: string): Promise<SuscripcionStripe>;
   /** Suma un cargo a la SIGUIENTE factura de la suscripción (no cobra aparte). `clave` evita cargos dobles. */
   sumarASiguienteFactura(p: { cliente: string; suscripcion: string; centavos: number; descripcion: string; clave: string }): Promise<{ id: string }>;
+  /**
+   * Cancela YA una suscripción en Stripe (sobrante o sin cobro). Idempotente: si ya estaba cancelada (o expiró sin
+   * activarse) no truena y dice 'ya_estaba'.
+   */
+  cancelarSuscripcion(id: string): Promise<'cancelada' | 'ya_estaba'>;
 }
+
+/** Estados de Stripe en los que una suscripción ya no cobra: cancelarla no hace falta. */
+export const ESTADOS_TERMINADOS = new Set(['canceled', 'incomplete_expired']);
 
 const API = 'https://api.stripe.com/v1';
 
@@ -105,6 +113,19 @@ export function pasarelaStripe(llave: string | undefined, f: typeof fetch = fetc
       });
       const r = await pedir('/invoiceitems', { method: 'POST', body: p.toString(), headers: { 'Idempotency-Key': clave } });
       return { id: String(r.id) };
+    },
+    async cancelarSuscripcion(id) {
+      if (!/^sub_[A-Za-z0-9_]+$/.test(id)) throw new FalloApi('NO_ENCONTRADO', { mensaje: 'Esa suscripción no existe.' });
+      const estado = async () => String((await pedir(`/subscriptions/${id}`)).status ?? '');
+      if (ESTADOS_TERMINADOS.has(await estado())) return 'ya_estaba';
+      try {
+        await pedir(`/subscriptions/${id}`, { method: 'DELETE', headers: { 'Idempotency-Key': `cancelar:${id}` } });
+        return 'cancelada';
+      } catch (e) {
+        // Carrera (otro aviso la canceló entre la lectura y el DELETE): si ya quedó cancelada, está bien.
+        if (ESTADOS_TERMINADOS.has(await estado())) return 'ya_estaba';
+        throw e;
+      }
     },
   };
 }

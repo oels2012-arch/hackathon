@@ -75,8 +75,17 @@ export function topeCreditos(plan: PlanPaga, estado: EstadoCobro, extra: number)
   return estado === 'prueba' ? { incluidos: creditosEnPrueba(plan), extra: 0 } : { incluidos: CREDITOS_POR_PLAN[plan], extra };
 }
 
-export function estadoDe(f: Fila | undefined): EstadoPlan {
-  if (!f || f.plan === 'gratis') {
+/**
+ * ¿Prueba vencida? Una fila en 'prueba' cuyo fin ya pasó CUENTA COMO GRATIS (aquí, al gastar créditos y en la voz;
+ * igual en la base, 0804). El plan solo sale de lo cobrado: si Stripe no cobró al día 15 (tarjeta rechazada, past_due)
+ * y no avisó, la prueba no sigue dando Pro. Si llega la factura pagada, reiniciarMes la pasa a 'activa'.
+ */
+export function pruebaVencida(f: Pick<Fila, 'estado' | 'pruebaHasta'>, ahora: Date): boolean {
+  return f.estado === 'prueba' && (!f.pruebaHasta || Date.parse(f.pruebaHasta) <= ahora.getTime());
+}
+
+export function estadoDe(f: Fila | undefined, ahora: Date = new Date()): EstadoPlan {
+  if (!f || f.plan === 'gratis' || pruebaVencida(f, ahora)) {
     return { plan: 'gratis', estado: null, desde: f?.desde ?? null, pruebaHasta: null, pruebaDisponible: !f?.pruebaUsada, creditos: null, mensajes: null };
   }
   const t = topeCreditos(f.plan, f.estado, f.creditosExtra);
@@ -101,7 +110,7 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
   const memoria = {
     activaciones: 0,
     filas,
-    async leer(negocioId: string) { return estadoDe(filas.get(negocioId)); },
+    async leer(negocioId: string) { return estadoDe(filas.get(negocioId), ahora()); },
     async activar(a: Activacion): Promise<'activado' | 'repetido' | 'cancelada'> {
       const claveSesion = `sesion:${a.sesionPago}`;
       const repetido = procesado.has(claveSesion);
@@ -152,7 +161,7 @@ export function almacenMemoria(ahora: () => Date = () => new Date()): AlmacenPla
     },
     async gastarCreditos(negocioId: string, n: number) {
       const f = filas.get(negocioId);
-      if (!f || f.plan === 'gratis' || n <= 0) return false;
+      if (!f || f.plan === 'gratis' || pruebaVencida(f, ahora()) || n <= 0) return false;
       const t = topeCreditos(f.plan, f.estado, f.creditosExtra);
       if (f.creditosUsados + n > t.incluidos + t.extra) return false;
       f.creditosUsados += n;
@@ -208,7 +217,7 @@ export function almacenNeon(c: Context<Entorno>): AlmacenPlan {
         pruebaHasta: f.prueba_hasta ? new Date(f.prueba_hasta as string).toISOString() : null, pruebaUsada: f.prueba_usada_en != null,
         cliente: f.stripe_cliente as string | null, suscripcion: f.stripe_suscripcion as string | null,
         creditosUsados: Number(f.creditos_usados), creditosExtra: Number(f.creditos_extra), mensajesUsados: Number(f.mensajes_usados),
-      } : undefined);
+      } : undefined, new Date());
     },
     async datosCobro() {
       const [filas] = await porNegocio(c, (sql) => [sql`select stripe_cliente, stripe_suscripcion from plan_negocio where plan <> 'gratis'`]);

@@ -71,17 +71,33 @@ let subs: Map<string, SuscripcionStripe>;
 let sesiones: Map<string, SesionStripe>;
 let creadas: { negocioId: string; compra: string }[];
 let app: Hono<Entorno>;
+/** Reloj del almacén (para la prueba vencida) y suscripciones canceladas en el Stripe falso. */
+let reloj: Date;
+let canceladas: string[];
+let facturas: unknown[];
 
 beforeEach(() => {
-  almacen = almacenMemoria();
+  reloj = new Date(AHORA * 1000);
+  almacen = almacenMemoria(() => reloj);
   subs = new Map([['sub_p1', suscripcion()]]);
   sesiones = new Map();
   creadas = [];
+  canceladas = [];
+  facturas = [];
   const pasarela: Pasarela = {
     async crearSesion(p) { creadas.push(p); return { id: 'cs_test_nueva', client_secret: 'secreto' }; },
     async leerSesion(id) { const s = sesiones.get(id); if (!s) throw new Error('no'); return s; },
     async leerSuscripcion(id) { const s = subs.get(id); if (!s) throw new Error('no existe'); return s; },
-    async sumarASiguienteFactura() { return { id: 'ii_1' }; },
+    async sumarASiguienteFactura(p) { facturas.push(p); return { id: 'ii_1' }; },
+    async cancelarSuscripcion(id) {
+      // Como Stripe: idempotente. Una ya cancelada no truena.
+      const s = subs.get(id);
+      if (!s) throw new Error('no existe');
+      if (s.status === 'canceled') return 'ya_estaba';
+      subs.set(id, { ...s, status: 'canceled' });
+      canceladas.push(id);
+      return 'cancelada';
+    },
   };
   const r = crearPlan({ almacen: () => almacen, pasarela: () => pasarela, ahoraS: () => AHORA });
   app = new Hono<Entorno>();
@@ -230,5 +246,174 @@ describe('prueba de Pro de 14 días', () => {
     expect(ajena.status).toBe(404);
     const r = await app.request('/plan/pago/cs_test_prueba1', { headers: { Cookie: await entrar(GUERO) } }, env());
     expect(await r.json()).toMatchObject({ confirmado: true, plan: 'pro', estado: 'prueba' });
+  });
+});
+
+// --- Revisión de dinero T-037 -----------------------------------------------------------------------------------------
+describe('prueba vencida sin cobro (tarjeta que se guarda pero rechaza el cargo, p. ej. 4000000000000341)', () => {
+  const vencer = () => { reloj = new Date((AHORA + 14 * DIA + 1) * 1000); };
+
+  it('al pasar prueba_hasta sin factura pagada cuenta como Gratis: al leer, al gastar créditos y en la voz', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    expect(await almacen.gastarCreditos(GUERO, 10)).toBe(true);
+    vencer();
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'gratis', estado: null, pruebaHasta: null, creditos: null, pruebaDisponible: false });
+    expect(await almacen.gastarCreditos(GUERO, 1)).toBe(false);
+    // Voz: la regla en memoria usa el mismo leer() del plan → tope de Gratis (180 s).
+    const { almacenVozMemoria } = await import('../../src/voz');
+    const voz = almacenVozMemoria(async (n) => (await almacen.leer(n)).plan !== 'gratis', () => reloj);
+    expect(await voz.reservar(GUERO, 120)).toMatchObject({ permitido: true, tope_hoy: 180 });
+    expect(await voz.reservar(GUERO, 61)).toMatchObject({ permitido: false, motivo: 'tope_negocio' });
+  });
+
+  it('justo antes del fin sigue en prueba; si llega la factura pagada del ciclo vuelve a Pro "activa"', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    reloj = new Date((AHORA + 14 * DIA - 1) * 1000);
+    expect((await almacen.leer(GUERO)).estado).toBe('prueba');
+    vencer();
+    await avisar(evento('evt_i1', { billing_reason: 'subscription_cycle', amount_paid: 34_900, subscription: 'sub_p1' }, 'invoice.paid'));
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'pro', estado: 'activa' });
+    expect(await almacen.gastarCreditos(GUERO, 1)).toBe(true);
+  });
+
+  it('con la prueba vencida no se suman créditos extra a la factura (403, sin cargo en Stripe)', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    vencer();
+    const r = await app.request('/plan/creditos-extra', {
+      method: 'POST', headers: { Cookie: await entrar(GUERO), 'Content-Type': 'application/json' }, body: JSON.stringify({ clave: '7d0c2b4e-1f3a-4c5d-8e9f-0a1b2c3d4e5f' }),
+    }, env());
+    expect(r.status).toBe(403);
+    expect(facturas).toHaveLength(0);
+  });
+
+  it.each(['past_due', 'unpaid', 'paused', 'incomplete_expired', 'canceled'])(
+    'customer.subscription.updated → %s (leído de Stripe): baja a Gratis y la suscripción queda cancelada', async (estado) => {
+      await avisar(evento('evt_p1', sesionPrueba()));
+      subs.set('sub_p1', suscripcion({ status: estado }));
+      expect((await avisar(evento('evt_u1', { id: 'sub_p1', status: estado }, 'customer.subscription.updated'))).status).toBe(200);
+      expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'gratis', estado: null });
+      expect(subs.get('sub_p1')!.status === 'canceled' || estado === 'incomplete_expired').toBe(true);
+      // Un reintento de cobro / factura pagada posterior de esa suscripción ya no revive el plan sin pasar por Checkout.
+      expect(await almacen.activar({ negocioId: GUERO, plan: 'pro', sesionPago: 'cs_tarde', eventoId: null, cliente: 'cus_p1', suscripcion: 'sub_p1' })).toBe('cancelada');
+    });
+
+  it('past_due: cancela en Stripe una sola vez; el mismo aviso repetido no truena y no cancela de nuevo', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    subs.set('sub_p1', suscripcion({ status: 'past_due' }));
+    for (let i = 0; i < 3; i++) expect((await avisar(evento('evt_u1', { id: 'sub_p1', status: 'past_due' }, 'customer.subscription.updated'))).status).toBe(200);
+    expect(canceladas).toEqual(['sub_p1']);
+    expect((await almacen.leer(GUERO)).plan).toBe('gratis');
+  });
+
+  it('el estado sale de Stripe, no del aviso: un aviso "past_due" viejo con la suscripción ya activa no baja nada', async () => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    subs.set('sub_p1', suscripcion({ status: 'active' }));
+    await avisar(evento('evt_u_viejo', { id: 'sub_p1', status: 'past_due' }, 'customer.subscription.updated'));
+    expect((await almacen.leer(GUERO)).plan).toBe('pro');
+    expect(canceladas).toEqual([]);
+  });
+
+  it.each(['trialing', 'active', 'incomplete'])('customer.subscription.updated → %s: no baja ni cancela', async (estado) => {
+    await avisar(evento('evt_p1', sesionPrueba()));
+    subs.set('sub_p1', suscripcion({ status: estado }));
+    await avisar(evento('evt_u2', { id: 'sub_p1', status: estado }, 'customer.subscription.updated'));
+    expect((await almacen.leer(GUERO)).plan).toBe('pro');
+    expect(canceladas).toEqual([]);
+  });
+});
+
+describe('dos pruebas abiertas en dos pestañas', () => {
+  const sesionB = () => sesionPrueba({ id: 'cs_test_prueba_b', subscription: 'sub_p2' });
+  beforeEach(() => { subs.set('sub_p2', suscripcion({ id: 'sub_p2' })); });
+
+  it('por webhook: activa una, y la suscripción sobrante se cancela en Stripe (no cobra $349 al día 15)', async () => {
+    await avisar(evento('evt_a', sesionPrueba()));
+    await avisar(evento('evt_b', sesionB()));
+    expect(almacen.activaciones).toBe(1);
+    expect(await almacen.leer(GUERO)).toMatchObject({ plan: 'pro', estado: 'prueba' });
+    expect(canceladas).toEqual(['sub_p2']);
+    expect(subs.get('sub_p1')!.status).toBe('trialing');   // la buena sigue viva
+    // Stripe reintenta el aviso de la pestaña B: no truena y no hay doble cancelación.
+    expect((await avisar(evento('evt_b', sesionB()))).status).toBe(200);
+    expect(canceladas).toEqual(['sub_p2']);
+  });
+
+  it('a la vez (las dos llegan juntas): solo una queda viva en Stripe', async () => {
+    await Promise.all([avisar(evento('evt_a', sesionPrueba())), avisar(evento('evt_b', sesionB()))]);
+    expect(almacen.activaciones).toBe(1);
+    const vivas = ['sub_p1', 'sub_p2'].filter((id) => subs.get(id)!.status === 'trialing');
+    expect(vivas).toHaveLength(1);
+    expect(almacen.filas.get(GUERO)!.suscripcion).toBe(vivas[0]);
+  });
+
+  it('por la confirmación en pantalla (GET /plan/pago/:sesion) también cancela la sobrante', async () => {
+    sesiones.set('cs_test_prueba1', sesionPrueba());
+    sesiones.set('cs_test_prueba_b', sesionB());
+    const cookie = await entrar(GUERO);
+    expect(await (await app.request('/plan/pago/cs_test_prueba1', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: true });
+    expect(await (await app.request('/plan/pago/cs_test_prueba_b', { headers: { Cookie: cookie } }, env())).json()).toMatchObject({ confirmado: false, plan: 'pro' });
+    expect(canceladas).toEqual(['sub_p2']);
+  });
+
+  it('una prueba sobre un plan de paga ("ya paga") también se cancela; la pagada no se toca', async () => {
+    subs.set('sub_pagada', suscripcion({ id: 'sub_pagada', status: 'active' }));
+    await almacen.activar({ negocioId: GUERO, plan: 'pro', sesionPago: 'cs_pagada', eventoId: null, cliente: 'cus_p1', suscripcion: 'sub_pagada' });
+    await avisar(evento('evt_p1', sesionPrueba()));
+    expect(canceladas).toEqual(['sub_p1']);
+    expect(subs.get('sub_pagada')!.status).toBe('active');
+  });
+
+  it('si la sobrante ya estaba cancelada, no truena (200)', async () => {
+    await avisar(evento('evt_a', sesionPrueba()));
+    subs.set('sub_p2', suscripcion({ id: 'sub_p2', status: 'canceled' }));
+    // La sesión B se leyó antes de cancelarse (trialing al leer); al cancelar ya estaba cancelada.
+    const leer = subs.get('sub_p2')!;
+    subs.set('sub_p2', { ...leer, status: 'trialing' });
+    const original = subs.get.bind(subs);
+    let primera = true;
+    subs.get = ((id: string) => { if (id === 'sub_p2' && !primera) return { ...leer, status: 'canceled' }; if (id === 'sub_p2') primera = false; return original(id); }) as typeof subs.get;
+    expect((await avisar(evento('evt_b', sesionB()))).status).toBe(200);
+    expect(canceladas).toEqual([]);
+    expect(almacen.activaciones).toBe(1);
+  });
+});
+
+describe('pasarelaStripe.cancelarSuscripcion (idempotente)', () => {
+  const stripeFalso = (estados: string[], borrarFalla = false) => {
+    const llamadas: { metodo: string; url: string; llave: string | null }[] = [];
+    const f = (async (u: string, init: RequestInit = {}) => {
+      const metodo = init.method ?? 'GET';
+      llamadas.push({ metodo, url: u, llave: new Headers(init.headers).get('Idempotency-Key') });
+      if (metodo === 'DELETE') {
+        return borrarFalla
+          ? new Response(JSON.stringify({ error: { message: 'already canceled' } }), { status: 400 })
+          : new Response(JSON.stringify({ id: 'sub_x', status: 'canceled' }));
+      }
+      return new Response(JSON.stringify({ id: 'sub_x', status: estados.shift() ?? 'canceled' }));
+    }) as unknown as typeof fetch;
+    return { p: pasarelaStripe('sk_test_x', f), llamadas };
+  };
+
+  it('viva → DELETE /subscriptions/:id con llave de idempotencia', async () => {
+    const { p, llamadas } = stripeFalso(['trialing']);
+    expect(await p.cancelarSuscripcion('sub_x')).toBe('cancelada');
+    expect(llamadas.map((l) => l.metodo)).toEqual(['GET', 'DELETE']);
+    expect(llamadas[1]).toMatchObject({ url: 'https://api.stripe.com/v1/subscriptions/sub_x', llave: 'cancelar:sub_x' });
+  });
+
+  it.each(['canceled', 'incomplete_expired'])('ya %s → no llama DELETE', async (estado) => {
+    const { p, llamadas } = stripeFalso([estado]);
+    expect(await p.cancelarSuscripcion('sub_x')).toBe('ya_estaba');
+    expect(llamadas.map((l) => l.metodo)).toEqual(['GET']);
+  });
+
+  it('carrera: el DELETE falla porque otro la canceló → "ya_estaba", no truena', async () => {
+    const { p } = stripeFalso(['past_due', 'canceled'], true);
+    expect(await p.cancelarSuscripcion('sub_x')).toBe('ya_estaba');
+  });
+
+  it('el DELETE falla y sigue viva → error (Stripe reintenta el aviso)', async () => {
+    const { p } = stripeFalso(['past_due', 'past_due'], true);
+    await expect(p.cancelarSuscripcion('sub_x')).rejects.toThrow();
   });
 });
