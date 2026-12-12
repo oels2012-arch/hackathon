@@ -3,6 +3,8 @@
 // y abajo el panel se arma como respuesta. Gráficos simples, casi sin texto, que se leen de un vistazo.
 //   hoy (azul): la agenda se arma · fue (verde): total de la semana + barras por día · mueve (uva): Carlos brinca al jueves ·
 //   precios (rosa): la lista se llena · recuerda (miel): los avisos aparecen en el teléfono.
+// v7 (Eddy: "súbele la calidad visual"): fondo con degradado del color (más rico), sombras suaves y letra más grande
+// (nada chico en 390: los días de "Mueve a Carlos", las horas, los avisos del teléfono).
 // dibujar(ctx, t): t ∈ [0,1) es el momento del bucle. Cuadro quieto = QUIETO. Colores y letra salen de los tokens CSS.
 
 export const ANCHO = 1600;
@@ -83,20 +85,39 @@ function palomita(ctx: C, x: number, y: number, s: number, color: string, p = 1)
   ctx.stroke();
 }
 
-/** Fondo de color + la pregunta dicha (micrófono + texto que se escribe solo). Devuelve el alfa del cuadro (fundido al final del bucle). */
-function base(ctx: C, k: Tok, c: Color, pregunta: string, t: number) {
-  ctx.globalAlpha = 1;
+/** Fondo: blanco + degradado diagonal del color (más intenso abajo a la derecha) + dos círculos grandes (gráfico,
+ *  nunca detrás del texto). También es el "telón" del fundido al final del bucle, así vuelve a empezar sin brinco. */
+function fondo(ctx: C, k: Tok, c: Color) {
   ctx.fillStyle = k.sup;
   ctx.fillRect(0, 0, ANCHO, ALTO);
-  // velo del color + dos círculos grandes (gráfico, nunca detrás del texto)
-  ctx.fillStyle = alfa(k[c], 0.1);
+  const g = ctx.createLinearGradient(0, 0, ANCHO, ALTO);
+  g.addColorStop(0, alfa(k[c], 0.05));
+  g.addColorStop(0.55, alfa(k[c], 0.11));
+  g.addColorStop(1, alfa(k[c], 0.22));
+  ctx.fillStyle = g;
   ctx.fillRect(0, 0, ANCHO, ALTO);
-  circulo(ctx, ANCHO - 120, ALTO + 80, 520, alfa(k[c], 0.14));
+  const r = ctx.createRadialGradient(ANCHO - 120, ALTO + 80, 120, ANCHO - 120, ALTO + 80, 560);
+  r.addColorStop(0, alfa(k[c], 0.24));
+  r.addColorStop(1, alfa(k[c], 0.08));
+  circulo(ctx, ANCHO - 120, ALTO + 80, 540, "transparent");
+  ctx.fillStyle = r;
+  ctx.fill();
   circulo(ctx, -60, -120, 300, alfa(k[c], 0.1));
+}
+
+/** Fondo de color + la pregunta dicha (micrófono + texto que se escribe solo). */
+function base(ctx: C, k: Tok, c: Color, pregunta: string, t: number) {
+  ctx.globalAlpha = 1;
+  fondo(ctx, k, c);
   // micrófono con ondas que laten mientras "habla"
   const habla = t < 0.24 ? 1 : 0;
   const mx = 130, my = 130;
+  ctx.save();
+  ctx.shadowColor = alfa(k[c], 0.35);
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
   circulo(ctx, mx, my, 58, k[c]);
+  ctx.restore();
   trazo(ctx, k.sup, 9);
   ctx.beginPath();
   ctx.roundRect(mx - 14, my - 32, 28, 44, 14);
@@ -140,7 +161,7 @@ function hoy(ctx: C, k: Tok, t: number) {
     const p = sale(tramo(t, 0.24 + i * 0.09, 0.5 + i * 0.09));
     const y = 330 + i * 140;
     ctx.globalAlpha = p;
-    texto(ctx, f.h, 150, y, 54, 600, k.suave);
+    texto(ctx, f.h, 150, y, 66, 620, k.suave);
     circulo(ctx, 390, y, 38 * rebota(p), f.c);
     trazo(ctx, f.c, 46);
     ctx.beginPath();
@@ -169,7 +190,7 @@ function fue(ctx: C, k: Tok, t: number) {
   const cifra = pesos(total * pc);
   texto(ctx, cifra, 150, 330, 150, 760, k.tinta);
   const ancho = ctx.measureText(pesos(total)).width;
-  texto(ctx, "esta semana", 150 + ancho + 36, 345, 56, 560, k.suave);
+  texto(ctx, "esta semana", 150 + ancho + 36, 345, 62, 580, k.suave);
   ctx.globalAlpha = 1;
   // barras por día
   const base = 790, altoMax = 330, paso = 186, w = 118, x0 = 150 + (1300 - paso * 6 - w) / 2;
@@ -178,13 +199,24 @@ function fue(ctx: C, k: Tok, t: number) {
     const cx = x0 + i * paso + w / 2;
     const h = Math.max(0, (x.v / max) * altoMax * p);
     const esMejor = i === mejor;
-    ctx.fillStyle = esMejor ? k.verde : alfa(k.verde, 0.3);
     if (h > 2) {
+      // barra con degradado (más color arriba); la del mejor día, plena y con sombrita
+      const g = ctx.createLinearGradient(0, base - h, 0, base);
+      g.addColorStop(0, esMejor ? k.verde : alfa(k.verde, 0.42));
+      g.addColorStop(1, esMejor ? alfa(k.verde, 0.82) : alfa(k.verde, 0.22));
+      ctx.save();
+      if (esMejor) {
+        ctx.shadowColor = alfa(k.verde, 0.35);
+        ctx.shadowBlur = 26;
+        ctx.shadowOffsetY = 10;
+      }
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.roundRect(cx - w / 2, base - h, w, h, [22, 22, 8, 8]);
+      ctx.roundRect(cx - w / 2, base - h, w, h, [26, 26, 10, 10]);
       ctx.fill();
+      ctx.restore();
     }
-    texto(ctx, x.d, cx, base + 50, 42, esMejor ? 720 : 560, esMejor ? k.verdeTexto : k.suave, "center");
+    texto(ctx, x.d, cx, base + 54, 58, esMejor ? 740 : 600, esMejor ? k.verdeTexto : k.suave, "center");
   });
   // el mejor día se presenta
   const pm = sale(tramo(t, 0.66, 0.78));
@@ -208,7 +240,7 @@ function mueve(ctx: C, k: Tok, t: number) {
   DIAS.forEach((d, i) => {
     const x = cx(i);
     const esJue = i === A;
-    texto(ctx, d, x, 290, 50, esJue && brillo > 0.5 ? 740 : 620, esJue && brillo > 0.5 ? k.uvaTexto : k.suave, "center");
+    texto(ctx, d, x, 296, 74, esJue && brillo > 0.5 ? 760 : 640, esJue && brillo > 0.5 ? k.uvaTexto : k.suave, "center");
     // citas de relleno (barras suaves), lejos de la tarjeta y de la confirmación
     trazo(ctx, alfa(k.tinta, 0.08), 30);
     ctx.beginPath();
@@ -237,7 +269,7 @@ function mueve(ctx: C, k: Tok, t: number) {
     ctx.setLineDash([14, 12]);
     trazo(ctx, alfa(k.uva, 0.5 * lim(sube * 2)), 4);
     ctx.beginPath();
-    ctx.roundRect(cx(DE) - 98, 500, 196, 120, 26);
+    ctx.roundRect(cx(DE) - 104, 490, 208, 140, 28);
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -257,13 +289,13 @@ function mueve(ctx: C, k: Tok, t: number) {
   ctx.shadowOffsetY = 6 + 18 * sale(sube) * (1 - llega);
   ctx.fillStyle = k.sup;
   ctx.beginPath();
-  ctx.roundRect(-98, -60, 196, 120, 26);
+  ctx.roundRect(-104, -70, 208, 140, 28);
   ctx.fill();
   ctx.shadowColor = "transparent";
   trazo(ctx, k.uva, 6);
   ctx.stroke();
-  texto(ctx, "Carlos", -72, -18, 42, 700, k.tinta);
-  texto(ctx, "4:00", -72, 30, 36, 620, k.uvaTexto);
+  texto(ctx, "Carlos", -80, -22, 50, 720, k.tinta);
+  texto(ctx, "4:00", -80, 34, 44, 660, k.uvaTexto);
   ctx.restore();
   // confirmación
   const ok = tramo(t, 0.72, 0.84);
@@ -272,7 +304,7 @@ function mueve(ctx: C, k: Tok, t: number) {
     ctx.globalAlpha = lim(ok * 2);
     circulo(ctx, 640, yc, 34 * rebota(ok), k.uva);
     palomita(ctx, 640, yc, 34, k.sup, ok);
-    texto(ctx, "Listo: jueves 4:00", 694, yc, 48, 680, k.tinta);
+    texto(ctx, "Listo: jueves 4:00", 694, yc, 56, 700, k.tinta);
     ctx.globalAlpha = 1;
   }
 }
@@ -336,10 +368,15 @@ function precios(ctx: C, k: Tok, t: number) {
 function recuerda(ctx: C, k: Tok, t: number) {
   const px = 800, py = 600;
   // teléfono
+  ctx.save();
+  ctx.shadowColor = alfa(k.tinta, 0.3);
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 16;
   ctx.fillStyle = k.tinta;
   ctx.beginPath();
-  ctx.roundRect(px - 250, py - 330, 500, 760, 64);
+  ctx.roundRect(px - 320, py - 330, 640, 760, 70);
   ctx.fill();
+  ctx.restore();
   texto(ctx, "9:41", px, py - 220, 72, 640, k.sup, "center");
   const avisos = ["Ana · mañana 10:00", "Carlos · jue 4:00", "Memo · vie 5:00"];
   avisos.forEach((a, i) => {
@@ -353,25 +390,25 @@ function recuerda(ctx: C, k: Tok, t: number) {
     ctx.globalAlpha = lim(p * 2);
     ctx.fillStyle = k.sup;
     ctx.beginPath();
-    ctx.roundRect(-220, -54, 440, 108, 28);
+    ctx.roundRect(-290, -58, 580, 116, 30);
     ctx.fill();
-    circulo(ctx, -160, 0, 32, k.miel);
+    circulo(ctx, -232, 0, 34, k.miel);
     // campana
     ctx.fillStyle = k.sup;
     ctx.beginPath();
-    ctx.moveTo(-178, 10);
-    ctx.quadraticCurveTo(-178, -20, -160, -20);
-    ctx.quadraticCurveTo(-142, -20, -142, 10);
+    ctx.moveTo(-250, 10);
+    ctx.quadraticCurveTo(-250, -20, -232, -20);
+    ctx.quadraticCurveTo(-214, -20, -214, 10);
     ctx.closePath();
     ctx.fill();
-    circulo(ctx, -160, 15, 5, k.sup);
-    texto(ctx, a, -112, 0, 34, 600, k.tinta);
+    circulo(ctx, -232, 15, 5, k.sup);
+    texto(ctx, a, -180, 0, 44, 620, k.tinta);
     ctx.restore();
   });
   ctx.globalAlpha = 1;
   // campana grande que suena a un lado
   const sb = tramo(t, 0.26, 0.9);
-  const bx = 1260, by = 420;
+  const bx = 1340, by = 420;
   ctx.save();
   ctx.translate(bx, by);
   ctx.rotate(Math.sin(sb * Math.PI * 8) * 0.25 * (1 - sb));
@@ -408,10 +445,7 @@ export function crearDibujos(datos: Pantalla[]): Dibujo[] {
     const f = tramo(t, 0.93, 1);
     if (f > 0) {
       ctx.globalAlpha = f;
-      ctx.fillStyle = k.sup;
-      ctx.fillRect(0, 0, ANCHO, ALTO);
-      ctx.fillStyle = alfa(k[d.color], 0.1);
-      ctx.fillRect(0, 0, ANCHO, ALTO);
+      fondo(ctx, k, d.color);
     }
     ctx.restore();
     ctx.globalAlpha = 1;
