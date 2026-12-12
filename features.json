@@ -103,7 +103,7 @@
         "T-010"
       ],
       "spec": "adr/0007-openrouter-escalera-automejora.md",
-      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición."
+      "evidencia": "Tareas 2-7 en main: api-clientes 658/658, revisor independiente APROBAR (3 rondas). Falta: llaves de Eddy, tareas 1 y 8-12, aplicar 0701 en dev. Carrera simultánea aceptada para hackathon (respaldo: límite de llave). Puerto debe crearse uno por petición. Pasarela (tarea 8) en main: revisor APROBAR + ajustes; montada con excepción CSRF exacta /ia/v1*. Falta: llaves, ElevenLabs Custom LLM con liga firmada, despliegue."
     },
     {
       "id": "T-013",
@@ -167,7 +167,7 @@
       "owner": "claude",
       "module": "infra",
       "title": "Safari: el panel reenvía /api/* a api-clientes por service binding (mismo origen, cookie de primera parte)",
-      "status": "in_progress",
+      "status": "review",
       "risk_level": "HIGH",
       "priority": "P0",
       "lane": [
@@ -179,7 +179,8 @@
       "depends_on": [
         "T-013"
       ],
-      "spec": "tests/e2e/resultados/resumen.md"
+      "spec": "tests/e2e/resultados/resumen.md",
+      "evidencia": "local chromium+webkit 390/1440 mismo origen; revisor APROBAR; unido con /oir (Whisper). Falta desplegar panel y probar Safari real."
     },
     {
       "id": "T-020",
@@ -408,7 +409,7 @@
       "owner": "eddy",
       "module": "negocio",
       "title": "Modelo de créditos y margen neto por plan (IA tipo Sonnet barata, ElevenLabs en producción, IVA, Stripe, créditos extra)",
-      "status": "in_progress",
+      "status": "review",
       "risk_level": "MEDIUM",
       "priority": "P1",
       "lane": [

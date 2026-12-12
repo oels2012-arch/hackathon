@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "test:sesion": "playwright test sesion-cookie"
+    "test:sesion": "playwright test sesion-cookie",
+    "test:mismo-origen": "PANEL_MISMO_ORIGEN=${PANEL_MISMO_ORIGEN:-https://localhost:8797} playwright test mismo-origen"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2"

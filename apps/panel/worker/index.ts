@@ -7,7 +7,18 @@
 
 interface Ai { run(modelo: string, entrada: Record<string, unknown>): Promise<{ text?: string } & Record<string, unknown>> }
 interface Assets { fetch(req: Request): Promise<Response> }
-export interface Env { AI: Ai; ASSETS: Assets }
+interface Servicio { fetch(req: Request): Promise<Response> }
+/** API: service binding a deskathon-api-clientes (T-016: mismo origen para que Safari no bloquee la cookie). */
+export interface Env { AI: Ai; ASSETS: Assets; API: Servicio }
+
+const PREFIJO_API = '/api';
+
+/** T-016 · "/api/yo" → "/yo"; "/api" → "/". null si la ruta no es de la API. */
+export function rutaApi(pathname: string): string | null {
+  if (pathname === PREFIJO_API) return '/';
+  if (pathname.startsWith(`${PREFIJO_API}/`)) return pathname.slice(PREFIJO_API.length);
+  return null;
+}
 
 const MODELO = '@cf/openai/whisper-large-v3-turbo';
 const MAX_BYTES = 1_100_000;
@@ -76,6 +87,12 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/oir') return oir(req, env);
+    // T-016: /api/* va a la API por dentro de Cloudflare (misma petición, sin el prefijo; respuesta tal cual).
+    const ruta = rutaApi(url.pathname);
+    if (ruta !== null) {
+      url.pathname = ruta;
+      return env.API.fetch(new Request(url.toString(), new Request(req, { redirect: 'manual' })));
+    }
     return env.ASSETS.fetch(req);
   },
 };

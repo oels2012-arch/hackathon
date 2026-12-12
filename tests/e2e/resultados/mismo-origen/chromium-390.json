@@ -1,0 +1,30 @@
+{
+  "proyecto": "chromium-390",
+  "navegador": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "origenPagina": "https://localhost:8797",
+  "htmlOk": true,
+  "demo": {
+    "status": 200,
+    "ok": true,
+    "cuerpo": "{\"negocio\":{\"id\":\"10000000-0000-4000-8000-000000000001\",\"slug\":\"el-guero-barberia\",\"nombre\":\"El Güero Barbería\"}}"
+  },
+  "yo": {
+    "status": 200,
+    "ok": true,
+    "cuerpo": "{\"negocio\":{\"id\":\"10000000-0000-4000-8000-000000000001\",\"slug\":\"el-guero-barberia\",\"nombre\":\"El Güero Barbería\",\"giro\":\"barbería\",\"zona_horaria\":\"America/Mexico_City\",\"vocabulario\":{\"cliente\":\"cliente\",\"clientes\":\"clientes\",\"persona\":\"barbero\",\"personas\":\"barberos\",\"lugar\":\"silla\",\"lugares\":\"sillas\",\"servicio\":\"servicio\",\"servicios\":\"servicios\"},\"creado\":\"2026-12-11T22:04:39.982Z\"}}"
+  },
+  "cookieGuardada": {
+    "dominio": "localhost",
+    "sameSite": "None",
+    "secure": true,
+    "httpOnly": true
+  },
+  "cookieVisibleEnJs": false,
+  "consola": [],
+  "pasa": true,
+  "fecha": "2026-12-12T02:20:54.113Z"
+}

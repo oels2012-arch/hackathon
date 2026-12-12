@@ -31,5 +31,36 @@ export default function resumir(): void {
     ]),
     '',
   ];
+  if (filas.length) writeFileSync(join(dir, 'resumen.md'), lineas.join('\n'));
+  resumirMismoOrigen(join(dir, 'mismo-origen'));
+}
+
+/** T-016: panel y API en el mismo origen (service binding). */
+function resumirMismoOrigen(dir: string): void {
+  if (!existsSync(dir)) return;
+  const filas = readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  if (!filas.length) return;
+  const lineas = [
+    '# T-016 · Mismo origen: panel → /api/* → api-clientes (service binding)',
+    '',
+    `Corrida: ${new Date().toISOString()} · Panel: ${filas[0].origenPagina}`,
+    '',
+    '| Navegador · tamaño | HTML / | POST /api/sesion/demo | GET /api/yo | Cookie 1ª parte | HttpOnly | Resultado |',
+    '|---|---|---|---|---|---|---|',
+    ...filas.map((r) =>
+      `| ${r.proyecto} | ${r.htmlOk ? 'sí' : 'no'} | ${r.demo.status}${r.demo.error ? ` (${r.demo.error})` : ''} | ${r.yo.status} | ${r.cookieGuardada ? `sí (${r.cookieGuardada.dominio})` : 'no'} | ${r.cookieVisibleEnJs ? 'no' : 'sí'} | ${r.pasa ? 'PASA' : 'FALLA'} |`,
+    ),
+    '',
+    '## Detalle de fallas',
+    '',
+    ...filas.filter((r) => !r.pasa).flatMap((r) => [
+      `- **${r.proyecto}**: demo \`${r.demo.cuerpo}\` · yo \`${r.yo.cuerpo}\``,
+      ...r.consola.map((c: string) => `  - consola: ${c}`),
+    ]),
+    '',
+  ];
   writeFileSync(join(dir, 'resumen.md'), lineas.join('\n'));
 }
