@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "id": "yakedo-agenda",
+  "name": "YAKeDO Agenda",
+  "version": "1.0.0",
+  "description": "La agenda de un negocio con sillas: citas, lista de espera y un llenahuecos que rellena cada cancelación solo.",
+  "author": "Eddy y Diego",
+  "icon": "icon.svg",
+  "color": "#00a76c",
+  "category": "productivity",
+  "permissions": ["agent"],
+  "sdk": 8,
+  "contributes": { "panel": { "entry": "index.html", "size": { "width": 960, "height": 640 } } },
+  "agent": {
+    "summary": "Agenda de la barbería El Güero: consulta horas libres, aparta y cancela citas, anota la lista de espera y da el resumen del día.",
+    "actions": [
+      {
+        "name": "ver_agenda",
+        "description": "Lista las citas de un día con su id, hora, barbero, servicio, cliente, estado y origen. La fecha va como AAAA-MM-DD; sin fecha usa hoy.",
+        "kind": "read",
+        "input": { "type": "object", "properties": { "fecha": { "type": "string", "maxLength": 10 } } },
+        "output": {
+          "type": "object",
+          "properties": {
+            "fecha": { "type": "string", "maxLength": 10 },
+            "citas": {
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "maxLength": 40 },
+                  "hora": { "type": "string", "maxLength": 5 },
+                  "barbero": { "type": "string", "maxLength": 40 },
+                  "servicio": { "type": "string", "maxLength": 40 },
+                  "cliente": { "type": "string", "maxLength": 80 },
+                  "estado": { "type": "string", "maxLength": 20 },
+                  "origen": { "type": "string", "maxLength": 20 }
+                },
+                "required": ["id", "hora", "barbero", "servicio", "cliente", "estado", "origen"]
+              }
+            }
+          },
+          "required": ["fecha", "citas"]
+        }
+      },
+      {
+        "name": "horas_libres",
+        "description": "Devuelve las horas en punto o media hora en que todavía cabe un servicio ese día, con el barbero que lo puede hacer.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": {
+            "fecha": { "type": "string", "maxLength": 10 },
+            "servicio": { "type": "string", "enum": ["Corte", "Barba", "Corte y barba"] }
+          },
+          "required": ["fecha", "servicio"]
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "horas": {
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": { "hora": { "type": "string", "maxLength": 5 }, "barbero": { "type": "string", "maxLength": 40 } },
+                "required": ["hora", "barbero"]
+              }
+            }
+          },
+          "required": ["horas"]
+        }
+      },
+      {
+        "name": "apartar_cita",
+        "description": "Aparta una cita para un cliente. Si no se indica barbero, toma al primero libre. La revisión que regresa es el id de la cita.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "fecha": { "type": "string", "maxLength": 10 },
+            "hora": { "type": "string", "maxLength": 5 },
+            "servicio": { "type": "string", "enum": ["Corte", "Barba", "Corte y barba"] },
+            "cliente": { "type": "string", "maxLength": 80 },
+            "barbero": { "type": "string", "enum": ["Beto", "Memo"] }
+          },
+          "required": ["fecha", "hora", "servicio", "cliente"]
+        }
+      },
+      {
+        "name": "cancelar_cita",
+        "description": "Cancela una cita por su id. Si alguien de la lista de espera cabe en ese hueco, el llenahuecos se la da en ese momento.",
+        "kind": "write",
+        "input": { "type": "object", "properties": { "id": { "type": "string", "maxLength": 40 } }, "required": ["id"] }
+      },
+      {
+        "name": "marcar_atendida",
+        "description": "Marca una cita como atendida y cuenta su precio en las ventas del día.",
+        "kind": "write",
+        "input": { "type": "object", "properties": { "id": { "type": "string", "maxLength": 40 } }, "required": ["id"] }
+      },
+      {
+        "name": "anotar_espera",
+        "description": "Anota a un cliente en la lista de espera de un día para un servicio. Recibe el primer hueco que se abra ese día.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "fecha": { "type": "string", "maxLength": 10 },
+            "servicio": { "type": "string", "enum": ["Corte", "Barba", "Corte y barba"] },
+            "cliente": { "type": "string", "maxLength": 80 }
+          },
+          "required": ["fecha", "servicio", "cliente"]
+        }
+      },
+      {
+        "name": "resumen_dia",
+        "description": "Resumen de un día: citas, atendidas, canceladas, huecos rellenados, ventas y dinero recuperado en pesos, y cuántos esperan.",
+        "kind": "read",
+        "input": { "type": "object", "properties": { "fecha": { "type": "string", "maxLength": 10 } } },
+        "output": {
+          "type": "object",
+          "properties": {
+            "fecha": { "type": "string", "maxLength": 10 },
+            "citas": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "atendidas": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "canceladas": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "rellenadas": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "ventas_pesos": { "type": "number", "minimum": 0, "maximum": 10000000 },
+            "recuperado_pesos": { "type": "number", "minimum": 0, "maximum": 10000000 },
+            "en_espera": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          },
+          "required": ["fecha", "citas", "atendidas", "canceladas", "rellenadas", "ventas_pesos", "recuperado_pesos", "en_espera"]
+        }
+      }
+    ]
+  }
+}

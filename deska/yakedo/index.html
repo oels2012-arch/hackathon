@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YAKéDO Agenda</title>
+  <link rel="stylesheet" href="estilos.css">
+  <script src="/__deska/sdk.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca"><span class="logo">¡YAKéDO!</span><span class="negocio">Barbería El Güero</span></div>
+    <nav class="dia" aria-label="Día">
+      <button id="antes" aria-label="Día anterior">‹</button>
+      <strong id="fecha"></strong>
+      <button id="despues" aria-label="Día siguiente">›</button>
+      <button id="hoy" class="suave">Hoy</button>
+    </nav>
+  </header>
+  <section class="cifras" aria-label="Resumen del día">
+    <div><span class="num" id="c-citas">0</span><span>citas</span></div>
+    <div><span class="num" id="c-ventas">$0</span><span>vendido</span></div>
+    <div class="clave"><span class="num" id="c-recuperado">$0</span><span>recuperado por el llenahuecos</span></div>
+    <div><span class="num" id="c-espera">0</span><span>en espera</span></div>
+  </section>
+  <main class="cuerpo">
+    <section class="agenda" aria-label="Agenda por silla"><div id="sillas" class="sillas"></div></section>
+    <aside class="lado">
+      <form id="apartar" class="tarjeta">
+        <h2>Apartar</h2>
+        <input name="cliente" placeholder="Nombre del cliente" required maxlength="80">
+        <div class="fila">
+          <select name="servicio"></select>
+          <select name="hora"></select>
+        </div>
+        <div class="fila">
+          <button type="submit">Apartar</button>
+          <button type="button" id="a-espera" class="suave">A la lista de espera</button>
+        </div>
+        <p id="aviso" class="aviso" role="status"></p>
+      </form>
+      <section class="tarjeta">
+        <h2>Lista de espera</h2>
+        <ul id="espera" class="lista"></ul>
+      </section>
+      <section class="tarjeta">
+        <h2>Lo que pasó</h2>
+        <ul id="bitacora" class="lista bitacora"></ul>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

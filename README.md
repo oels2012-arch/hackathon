@@ -1,5 +1,12 @@
 # Hackathon — Eddy + Diego
 
+## Panel de Deska (¡YAKéDO! Agenda)
+La agenda con llenahuecos también corre como community panel dentro de Deska, y otros agentes de Deska
+pueden usar sus acciones (ver agenda, horas libres, apartar, cancelar, lista de espera, resumen del día).
+Instalar: Deska → Marketplace → Yours → My panels → Create a panel → **Load a folder** → `deska/yakedo`.
+Detalle y lista de acciones: [`deska/yakedo/README.md`](deska/yakedo/README.md).
+
+
 Empieza aquí: `AGENTS.md` (reglas) → `bash init.sh` → `progress/current.md`.
 
 - `docs/flujo-hackathon.md` — los 9 pasos del día con skills por paso
