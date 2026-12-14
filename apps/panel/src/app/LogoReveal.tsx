@@ -19,14 +19,14 @@ import './logoReveal.css';
 /** Lo que dura el reveal completo (ms): para encadenar lo que sigue. */
 export const LOGO_REVEAL_MS = 1550;
 
-const MANO = 'M8 48 C8 30 20 20 38 19 L66 10 C74 8 80 15 74 21 L58 31 L110 31 C119 31 119 44 110 44 L64 44 C70 47 68 55 61 55 C67 58 65 66 58 66 C63 70 59 77 52 76 L30 76 C16 76 8 64 8 48 Z';
-const DEDOS = 'M44 44 L56 44 M46 55 L56 55 M44 66 L52 66';
+const MANO = 'M56 28 L96 28 C106 28 106 44 96 44 L66 44 C75 44 75 55 66 55 C73 56 72 66 64 66 C70 67 69 76 61 76 L44 76 C26 76 14 66 14 51 C14 38 22 30 32 27 C36 18 42 9 49 7 C56 5 60 11 57 17 C55 21 53 25 56 28 Z';
+const DEDOS = 'M66 44 L55 45M66 55 L54 55.5M64 66 L53 66.5M40 33 C44 36 46 40 46 45';
 
 function Mano({ lado }: { lado: 'izq' | 'der' }) {
   return (
-    <svg className={`lr__mano lr__mano--${lado}`} viewBox="0 0 124 84" aria-hidden="true" focusable="false">
+    <svg className={`lr__mano lr__mano--${lado}`} viewBox="9 1 100 80" aria-hidden="true" focusable="false">
       {/* La derecha se voltea dentro del dibujo (no con CSS) para que el giro de la muñeca use su propia caja. */}
-      <g transform={lado === 'der' ? 'matrix(-1 0 0 1 124 0)' : undefined}>
+      <g transform={lado === 'der' ? 'matrix(-1 0 0 1 118 0)' : undefined}>
         <path className="lr__palma" d={MANO} />
         <path className="lr__dedos" d={DEDOS} />
       </g>
@@ -43,7 +43,7 @@ export function LogoReveal({ animar = true, className = '' }: { animar?: boolean
       <span className="lr__palabra" aria-hidden="true">
         {[...'YAK'].map((l, i) => letra(l, i))}
         <span className="lr__e" style={{ '--lr-i': 3 } as CSSProperties}>
-          <svg className="lr__reloj" viewBox="0 0 100 100" focusable="false">
+          <svg className="lr__reloj" viewBox="8 13 84 84" focusable="false">
             <path className="lr__aro" pathLength={1} d="M84 55 A34 34 0 1 0 76 76.9" />
             <line className="lr__horas" x1="50" y1="55" x2="78" y2="55" />
             <line className="lr__minutos" x1="50" y1="55" x2="50" y2="31" />

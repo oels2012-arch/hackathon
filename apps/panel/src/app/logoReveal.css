@@ -7,25 +7,24 @@
 .lr {
   --lr-curva: var(--curva-entra, cubic-bezier(0.2, 0.8, 0.2, 1));
   --lr-muneca: cubic-bezier(0.45, 0, 0.25, 1);
-  --lr-acento: var(--color-acento, currentColor);
-  display: inline-flex; align-items: center; gap: 0.18em;
-  font-family: var(--letra-logo, 'Archivo Black', 'Arial Black', sans-serif);
-  line-height: 1; letter-spacing: -0.01em; color: var(--color-texto, currentColor);
+  --lr-acento: var(--logo-e, currentColor);
+  display: inline-flex; align-items: center; gap: 0.24em; white-space: nowrap;
+  font-family: var(--letra-logo, 'Dosis', sans-serif); font-weight: var(--peso-logo, 800);
+  line-height: 1; letter-spacing: var(--tracking-logo, 0.03em); color: var(--color-texto, currentColor);
 }
 .lr__palabra { display: inline-flex; align-items: baseline; }
 .lr__letra { display: inline-block; }
-.lr__e { display: inline-block; width: 0.82em; margin-inline: 0.03em; translate: 0 0.1em; }
+.lr__e { display: inline-block; width: 0.7em; margin-inline: 0.03em; translate: 0 0.02em; }
 .lr__reloj { width: 100%; height: auto; display: block; overflow: visible; }
 .lr__aro { fill: none; stroke: var(--lr-acento); stroke-width: 15; stroke-linecap: butt; }
 .lr__horas, .lr__minutos { stroke: var(--lr-acento); stroke-width: 8; stroke-linecap: round; transform-box: view-box; transform-origin: 50px 55px; }
 .lr__centro { fill: var(--lr-acento); }
-.lr__mano { width: 1.45em; height: auto; flex: none; overflow: visible; }
-.lr__palma { fill: var(--tinta-clara, Canvas); stroke: var(--tinta-oscura, CanvasText); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
-.lr__dedos { fill: none; stroke: var(--tinta-oscura, CanvasText); stroke-width: 4; stroke-linecap: round; }
+.lr__mano { width: 1.05em; height: 0.84em; flex: none; overflow: visible; }
+.lr__palma { fill: var(--mano-relleno, Canvas); stroke: var(--mano-trazo, CanvasText); stroke-width: 4.8; stroke-linejoin: round; stroke-linecap: round; }
+.lr__dedos { fill: none; stroke: var(--mano-trazo, CanvasText); stroke-width: 4.3; stroke-linejoin: round; stroke-linecap: round; }
 /* Pivote en la muñeca (la derecha está volteada dentro del dibujo) y hacia qué lado gira para levantar la punta */
-.lr__mano--izq { --lr-lado: -1; transform-origin: 8% 62%; }
-.lr__mano--der { --lr-lado: 1; transform-origin: 92% 62%; }
-@media (max-width: 767px) { .lr__mano { width: 1.2em; } }
+.lr__mano--izq { --lr-lado: -1; transform-origin: 6% 64%; }
+.lr__mano--der { --lr-lado: 1; transform-origin: 94% 64%; }
 
 /* ── Animación ── */
 .lr--anima .lr__letra, .lr--anima .lr__e {

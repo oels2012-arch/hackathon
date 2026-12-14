@@ -427,19 +427,19 @@
 @keyframes escalon { from { opacity: 0; translate: 0 var(--esp-6); } }
 .panel[data-cargando] .escalon { animation-play-state: paused; }
 
-/* ── Logo con las manos en pistolita en lugar de ¡ y ! ── */
-.logo { display: inline-flex; align-items: center; gap: 0.18em; font-family: var(--letra-logo); line-height: 1; letter-spacing: -0.01em; color: var(--color-texto); }
+/* ── Logo del manual de marca: Dosis 800, dos manos en lugar de ¡ y !, la é-reloj en verde ── */
+.logo { display: inline-flex; align-items: center; gap: 0.24em; font-family: var(--letra-logo); font-weight: var(--peso-logo); line-height: 1; letter-spacing: var(--tracking-logo); color: var(--color-texto); white-space: nowrap; }
 .logo__palabra { display: inline-flex; align-items: baseline; }
-.logo__e { display: inline-block; width: 0.82em; margin-inline: 0.03em; translate: 0 0.1em; }
+.logo__e { display: inline-block; width: 0.7em; margin-inline: 0.03em; translate: 0 0.02em; color: var(--logo-e); }
 .logo__e .erelo { width: 100%; height: auto; display: block; }
-.logo__mano { width: 1.45em; height: auto; flex: none; }
+.logo__mano { width: 1.05em; height: 0.84em; flex: none; overflow: visible; }
 .mano { fill: none; }
-.mano__palma { fill: var(--tinta-clara); stroke: var(--tinta-oscura); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
-.mano__dedos { fill: none; stroke: var(--tinta-oscura); stroke-width: 4; stroke-linecap: round; }
+.mano__palma { fill: var(--mano-relleno); stroke: var(--mano-trazo); stroke-width: 4.8; stroke-linejoin: round; stroke-linecap: round; }
+.mano__dedos { fill: none; stroke: var(--mano-trazo); stroke-width: 4.3; stroke-linejoin: round; stroke-linecap: round; }
 .mano--espejo { scale: -1 1; }
-.erelo__anillo { fill: none; stroke: var(--color-acento); stroke-width: 15; stroke-linecap: butt; }
-.erelo line { stroke: var(--color-acento); stroke-width: 8; stroke-linecap: round; }
-.erelo__centro { fill: var(--color-acento); stroke: none; }
+.erelo__anillo { fill: none; stroke: var(--logo-e); stroke-width: 15; stroke-linecap: butt; }
+.erelo line { stroke: var(--logo-e); stroke-width: 8; stroke-linecap: round; }
+.erelo__centro { fill: var(--logo-e); stroke: none; }
 .erelo__horas, .erelo__minutos { transform-box: view-box; transform-origin: 50px 55px; }
 .erelo--gira .erelo__minutos { animation: gira-reloj 0.7s linear infinite; }
 .erelo--gira .erelo__horas { animation: gira-reloj 4.2s linear infinite; }
@@ -523,7 +523,6 @@
   .menu-circular::before { width: calc(var(--menu-radio) * 2 + var(--menu-icono) * 3.4); }
   .barra { gap: var(--esp-2); }
   .barra__marca { font-size: var(--texto-s); }
-  .logo__mano { width: 1.2em; }
   .barra__plan { gap: var(--esp-2); }
   /* T-042: en 390 el distintivo se queda, compacto ("Pro"): se sabe que es la demo Pro */
   .barra__distintivo { padding: 0; gap: 0; }

@@ -25,12 +25,12 @@ const TOPE_SALUDO_MS = 600;
 /** Reducir movimiento: el logo se ve quieto este rato y se funde. */
 const QUIETO_MS = 900;
 
-/** Espera la letra del logo (Archivo Black) con tope: así el reveal no arranca con otra letra y cambia a media animación. */
+/** Espera la letra del logo (Dosis 800, del manual de marca) con tope: así el reveal no arranca con otra letra y cambia a media animación. */
 function letraLogo(tope: number): Promise<void> {
   const f = typeof document !== 'undefined' ? document.fonts : undefined;
   if (!f?.load) return Promise.resolve();
-  const fam = getComputedStyle(document.documentElement).getPropertyValue('--letra-logo').trim() || 'Archivo Black';
-  return Promise.race([f.load(`1em ${fam}`, 'YAKDO').then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, tope))]);
+  const fam = getComputedStyle(document.documentElement).getPropertyValue('--letra-logo').trim() || 'Dosis';
+  return Promise.race([f.load(`800 1em ${fam}`, 'YAKDO').then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, tope))]);
 }
 
 interface Props {

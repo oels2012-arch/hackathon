@@ -1,46 +1,117 @@
 /*
- * TOKENS del panel (T-030, R31), sacados del logo elegido (design-system/recursos/logo-elegido.pdf):
- * tinta verde-azulada profunda, la é-reloj verde y los íconos de colores.
- * Único lugar con valores visuales. Si la sesión web publica design-system/tokens.css con estos nombres, se reemplaza.
- * Psicología del color por sección: agenda = azul (orden, confianza) · clientes = ámbar (calidez, cercanía) ·
- * reagendamiento = morado (paciencia, transformación) · ventas = verde (dinero, crecimiento) · alerta = coral.
+ * TOKENS del panel (R31). 14 dic: pasados al manual de marca de Eddy (design-system/brand-id.html).
+ * Reparto en pantalla: fondo claro casi todo · tinta para textos · verde para títulos y logo ·
+ * vivos para íconos y gráficas (nunca texto) · ámbar SOLO para el botón principal · iris solo para orbe y destellos.
+ * Color por sección: hoy = verde · citas = azul · clientes = rosa · ventas = miel · equipo = uva · configuración = tinta.
+ * Letras: Dosis (títulos y cifras, 700; logo 800) y Figtree (todo lo demás). Único lugar con valores visuales.
  */
 :root {
+  /* ── Manual de marca (design-system/brand-id.html, 14 dic): colores medidos del logo ── */
+  --tinta: #092727;
+  --blanco: #fcfefd;
+  --fondo: #f4f8f6;
+  --verde: #01a66e;
+  --azul: #0e82b5;
+  --uva: #6558b2;
+  --rosa: #d45b90;
+  --miel: #ab731d;
+  --ambar: #f5b62e; /* SOLO el botón principal */
+  --ambar-fuerte: #eea316;
+  /* Vivos: íconos, destellos y luces del fondo (nunca texto) */
+  --verde-vivo: #00b877;
+  --azul-vivo: #0a93d6;
+  --uva-vivo: #6f52e6;
+  --rosa-vivo: #ec4a95;
+  --ambar-vivo: #f59a14;
+  /* Iris: solo para el orbe y los destellos */
+  --iris-centro: #ff7ad8;
+  --iris-lila: #a67dff;
+  --iris-azul: #4d86ff;
+  --iris-cian: #1ad6ff;
+  --iris-menta: #14ee98;
+  --iris-ambar: #ffc02e;
+  --iris-coral: #ff5433;
+  /* Roles del manual (claro) */
+  --tinta-suave: #3b5553;
+  --linea-marca: #d5e0dc;
+  --titulo-marca: #008556; /* verde de títulos: se lee bien sobre el fondo claro */
+  /* Roles del manual (oscuro): se usan en :root[data-tema='noche'] */
+  --fondo-noche: #061b1b;
+  --panel-noche: #0c2a2a;
+  --texto-noche: #eef4f2;
+  --texto-suave-noche: #a9c3bd;
+  --linea-noche: #1d3b39;
+  --titulo-noche: #37d99d;
+  --foco-noche: #b3a7ff;
+  /* Títulos verdes (el saludo, las preguntas grandes) */
+  --color-titulo: var(--titulo-marca);
+  /* Curvas del manual: --curva para entrar, --rebote para lo que se toca */
+  --curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --rebote: cubic-bezier(0.34, 1.45, 0.64, 1);
+  /* Letras: Dosis gruesa (700) para títulos y cifras; el logo en su peso más grueso */
+  --peso-titulo: 700;
+  --peso-logo: 800;
+  --tracking-logo: 0.03em;
+  --texto-logo-barra: 1.5rem;
+  --texto-logo-barra-movil: 1.2rem;
+  /* Tamaños de los íconos de vidrio */
+  --lado-icono-vidrio: 3rem;
+  --lado-icono-vidrio-grande: 4.5rem;
+  --menu-icono-vidrio: 4.25rem;
+  --historico-icono-vidrio: 2.75rem;
+  /* Botón principal: ámbar con su sombra de miel (el único lugar del ámbar) */
+  --boton-fondo: var(--ambar);
+  --boton-fondo-encima: var(--ambar-fuerte);
+  --boton-texto: var(--tinta);
+  --boton-sombra: inset 0 1px 0 color-mix(in oklch, var(--blanco) 60%, transparent), inset 0 -3px 0 color-mix(in oklch, var(--miel) 50%, transparent), 0 0.7rem 1.6rem -0.5rem color-mix(in oklch, var(--miel) 60%, transparent);
+  /* Logo: manos blancas con trazo de tinta (de noche se invierten) */
+  --mano-relleno: var(--blanco);
+  --mano-trazo: var(--tinta);
+  --logo-e: var(--verde);
+  /* Íconos de vidrio de cada sección (vivos) */
+  --icono-hoy: var(--verde-vivo);
+  --icono-citas: var(--azul-vivo);
+  --icono-clientes: var(--rosa-vivo);
+  --icono-ventas: var(--ambar-vivo);
+  --icono-equipo: var(--uva-vivo);
+  --icono-config: var(--tinta-suave);
+  --icono-historico: var(--uva-vivo);
+
   color-scheme: light;
-  --color-fondo: oklch(97.6% 0.008 175);
-  --color-superficie: oklch(99.2% 0.004 175);
-  --color-superficie-2: oklch(94.5% 0.012 175);
-  --color-linea: oklch(88% 0.015 175);
-  --color-texto: oklch(24% 0.035 205);
-  --color-texto-suave: oklch(44% 0.03 205);
-  --color-acento: oklch(58% 0.15 160);
-  --color-acento-texto: oklch(99% 0 0);
-  --color-foco: oklch(58% 0.15 160);
-  --color-bien: oklch(52% 0.15 158);
-  --color-mal: oklch(55% 0.19 25);
-  --color-hueco: oklch(90% 0.06 160);
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--blanco);
+  --color-superficie-2: color-mix(in oklab, var(--linea-marca) 45%, var(--fondo));
+  --color-linea: var(--linea-marca);
+  --color-texto: var(--tinta);
+  --color-texto-suave: var(--tinta-suave);
+  --color-acento: var(--titulo-marca);
+  --color-acento-texto: var(--blanco);
+  --color-foco: var(--uva);
+  --color-bien: var(--titulo-marca);
+  --color-mal: color-mix(in oklab, var(--rosa) 78%, var(--tinta));
+  --color-hueco: color-mix(in oklab, var(--verde) 22%, var(--blanco));
   /* T-051 · QR que se imprime: tinta del logo sobre papel blanco, igual de día y de noche (no se redefine en oscuro) */
-  --qr-tinta: #062427;
-  --qr-papel: #ffffff;
+  --qr-tinta: var(--tinta);
+  --qr-papel: #ffffff; /* papel de impresión, siempre blanco puro */
 
   /* T-040 · Tonos de gráficas un poco más profundos en día: ≥ 3:1 sobre el fondo con luces (WCAG 1.4.11) */
-  --tono-agenda: oklch(52% 0.22 255);
-  --tono-clientes: oklch(57% 0.17 55);
-  --tono-espera: oklch(51% 0.26 295);
-  --tono-ventas: oklch(52% 0.18 155);
-  --tono-alerta: oklch(54% 0.23 27);
-  --tono-agenda-suave: oklch(90% 0.07 250);
-  --tono-clientes-suave: oklch(92% 0.09 72);
-  --tono-espera-suave: oklch(91% 0.07 295);
-  --tono-ventas-suave: oklch(91% 0.08 158);
-  --tono-alerta-suave: oklch(92% 0.07 28);
+  --tono-agenda: var(--azul);
+  --tono-clientes: var(--rosa);
+  --tono-espera: var(--uva);
+  --tono-ventas: var(--titulo-marca);
+  --tono-alerta: color-mix(in oklab, var(--rosa) 78%, var(--tinta));
+  --tono-agenda-suave: color-mix(in oklab, var(--azul) 14%, var(--blanco));
+  --tono-clientes-suave: color-mix(in oklab, var(--rosa) 14%, var(--blanco));
+  --tono-espera-suave: color-mix(in oklab, var(--uva) 14%, var(--blanco));
+  --tono-ventas-suave: color-mix(in oklab, var(--verde) 14%, var(--blanco));
+  --tono-alerta-suave: color-mix(in oklab, var(--rosa) 12%, var(--blanco));
 
   /* Profundidad del fondo: luces suaves de los colores de la marca */
-  --fondo-luz-1: oklch(88% 0.08 160 / 0.55);
-  --fondo-luz-2: oklch(86% 0.07 248 / 0.45);
-  --fondo-luz-3: oklch(88% 0.07 295 / 0.35);
-  --fondo-sombra: oklch(24% 0.035 205 / 0.06);
-  --sombra-flota: 0 24px 60px -24px oklch(24% 0.035 205 / 0.28), 0 2px 6px -2px oklch(24% 0.035 205 / 0.08);
+  --fondo-luz-1: color-mix(in oklab, var(--verde-vivo) 18%, transparent);
+  --fondo-luz-2: color-mix(in oklab, var(--azul-vivo) 14%, transparent);
+  --fondo-luz-3: color-mix(in oklab, var(--uva-vivo) 12%, transparent);
+  --fondo-sombra: color-mix(in oklab, var(--tinta) 6%, transparent);
+  --sombra-flota: 0 24px 60px -24px color-mix(in oklab, var(--tinta) 28%, transparent), 0 2px 6px -2px color-mix(in oklab, var(--tinta) 8%, transparent);
 
   /* Orbe de partículas */
   /* T-051 · Modo claro: tonos más profundos y saturados (antes 58–62 % de luz se perdían sobre el fondo claro) */
@@ -68,17 +139,17 @@
   --dur-orbe-luz: 520ms;
 
   /*
-   * Tipografía "Órbita" (elegida por Eddy, T-041). Nada menor a 16 px.
-   * logo = Archivo Black (no cambia) · títulos, saludos, insights y cifras grandes = Unbounded (500/800)
-   * interfaz (botones, etiquetas, caja, avisos, menú) = Hanken Grotesk (400/600) · datos chicos tabulares = Space Mono (400/700)
+   * Letras del manual de marca (14 dic). Nada menor a 16 px.
+   * logo = Dosis 800 · títulos, saludos, insights y cifras grandes = Dosis 700 (solo se carga 700–800: así nunca sale delgada)
+   * todo lo demás (botones, etiquetas, caja, avisos, menú, datos) = Figtree; los datos con números parejos (tabular-nums)
    */
-  --letra-logo: 'Archivo Black', 'Arial Black', sans-serif;
-  --letra-titulo: 'Unbounded', 'Archivo Black', sans-serif;
-  --letra-texto: 'Hanken Grotesk', 'Avenir Next', sans-serif;
-  --letra-dato: 'Space Mono', ui-monospace, monospace;
-  /* Unbounded es ancha: se aprieta un poco para que no desborde en 390 */
-  --tracking-titulo: -0.025em;
-  --tracking-cifra: -0.05em;
+  --letra-logo: 'Dosis', sans-serif;
+  --letra-titulo: 'Dosis', sans-serif;
+  --letra-texto: 'Figtree', sans-serif;
+  --letra-dato: 'Figtree', sans-serif;
+  /* Dosis es angosta: un poco de aire entre letras, como en el manual */
+  --tracking-titulo: 0.01em;
+  --tracking-cifra: 0;
   --texto-xs: 1rem;
   --texto-s: 1rem;
   --texto-m: 1.0625rem;
@@ -87,7 +158,7 @@
   --texto-cifra: clamp(4rem, 2.2rem + 8vw, 9rem);
   --peso-normal: 400;
   --peso-medio: 600;
-  --peso-fuerte: 800;
+  --peso-fuerte: 700;
 
   /* Espacio */
   --esp-1: 0.25rem;
@@ -110,7 +181,7 @@
   --dur-rapida: 160ms;
   --dur-media: 380ms;
   --dur-lenta: 720ms;
-  --curva-entra: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --curva-entra: var(--curva);
   --curva-sale: cubic-bezier(0.4, 0, 1, 1);
 
   --orbe-grande: min(78vw, 22rem, 38dvh);
@@ -118,62 +189,63 @@
   --barra-movil: 4.75rem;
 
   /*
-   * T-031 · Un color por sección, emparentados: misma luz y fuerza, solo gira el tono.
-   * Hoy = menta (marca) · Citas = azul · Clientes = ámbar · Ventas = naranja · Equipo = violeta · Configuración = gris morado.
+   * Un color por sección, sacado del logo (manual de marca, 14 dic). El ámbar NO va aquí: es solo del botón principal.
+   * Hoy = verde · Citas = azul · Clientes = rosa · Ventas = miel · Equipo = uva · Configuración e histórico = tinta suave.
+   * Las luces del fondo usan los "vivos" y van suaves: el fondo claro manda.
    * -suave: fondo de botones/pastillas · -luz: lo que pinta el fondo del escenario.
    */
-  --seccion-hoy: #00A76C; /* menta de la marca */
-  --seccion-citas: oklch(57% 0.21 255);
-  --seccion-clientes: oklch(68% 0.17 70);
-  --seccion-ventas: oklch(64% 0.21 45);
-  --seccion-equipo: oklch(56% 0.25 298);
-  --seccion-config: oklch(54% 0.1 290);
-  --seccion-hoy-suave: oklch(93% 0.05 162);
-  --seccion-citas-suave: oklch(92% 0.045 252);
-  --seccion-clientes-suave: oklch(94% 0.06 78);
-  --seccion-ventas-suave: oklch(93% 0.055 50);
-  --seccion-equipo-suave: oklch(93% 0.045 298);
-  --seccion-config-suave: oklch(93% 0.018 300);
-  --seccion-hoy-luz: oklch(84% 0.16 162 / 0.75);
-  --seccion-citas-luz: oklch(80% 0.15 252 / 0.75);
-  --seccion-clientes-luz: oklch(88% 0.16 80 / 0.8);
-  --seccion-ventas-luz: oklch(84% 0.15 50 / 0.75);
-  --seccion-equipo-luz: oklch(81% 0.15 298 / 0.75);
-  --seccion-config-luz: oklch(84% 0.08 290 / 0.7);
+  --seccion-hoy: var(--titulo-marca); /* el verde que se lee sobre claro */
+  --seccion-citas: var(--azul);
+  --seccion-clientes: var(--rosa);
+  --seccion-ventas: var(--miel);
+  --seccion-equipo: var(--uva);
+  --seccion-config: var(--tinta-suave);
+  --seccion-hoy-suave: color-mix(in oklab, var(--verde) 12%, var(--blanco));
+  --seccion-citas-suave: color-mix(in oklab, var(--azul) 12%, var(--blanco));
+  --seccion-clientes-suave: color-mix(in oklab, var(--rosa) 12%, var(--blanco));
+  --seccion-ventas-suave: color-mix(in oklab, var(--miel) 12%, var(--blanco));
+  --seccion-equipo-suave: color-mix(in oklab, var(--uva) 12%, var(--blanco));
+  --seccion-config-suave: color-mix(in oklab, var(--tinta-suave) 12%, var(--blanco));
+  --seccion-hoy-luz: color-mix(in oklab, var(--verde-vivo) 16%, transparent);
+  --seccion-citas-luz: color-mix(in oklab, var(--azul-vivo) 16%, transparent);
+  --seccion-clientes-luz: color-mix(in oklab, var(--rosa-vivo) 16%, transparent);
+  --seccion-ventas-luz: color-mix(in oklab, var(--ambar-vivo) 16%, transparent);
+  --seccion-equipo-luz: color-mix(in oklab, var(--uva-vivo) 16%, transparent);
+  --seccion-config-luz: color-mix(in oklab, var(--azul-vivo) 16%, transparent);
   /* T-040 · Histórico: la tinta de la marca (memoria, calma). -luz-2: segunda luz hermana (+30° de tono) que se mezcla en el fondo. */
-  --seccion-historico: oklch(48% 0.07 205);
-  --seccion-historico-suave: oklch(93% 0.025 205);
-  --seccion-historico-luz: oklch(84% 0.09 205 / 0.7);
+  --seccion-historico: var(--tinta-suave);
+  --seccion-historico-suave: color-mix(in oklab, var(--tinta-suave) 12%, var(--blanco));
+  --seccion-historico-luz: color-mix(in oklab, var(--verde-vivo) 16%, transparent);
   --seccion-historico-tinta: var(--tinta-clara);
-  --seccion-hoy-luz-2: oklch(88% 0.13 195 / 0.6);
-  --seccion-citas-luz-2: oklch(86% 0.12 215 / 0.6);
-  --seccion-clientes-luz-2: oklch(90% 0.14 105 / 0.6);
-  --seccion-ventas-luz-2: oklch(87% 0.12 22 / 0.6);
-  --seccion-equipo-luz-2: oklch(86% 0.13 330 / 0.6);
-  --seccion-config-luz-2: oklch(87% 0.07 255 / 0.55);
-  --seccion-historico-luz-2: oklch(87% 0.08 180 / 0.55);
+  --seccion-hoy-luz-2: color-mix(in oklab, var(--azul-vivo) 10%, transparent);
+  --seccion-citas-luz-2: color-mix(in oklab, var(--verde-vivo) 10%, transparent);
+  --seccion-clientes-luz-2: color-mix(in oklab, var(--uva-vivo) 10%, transparent);
+  --seccion-ventas-luz-2: color-mix(in oklab, var(--rosa-vivo) 10%, transparent);
+  --seccion-equipo-luz-2: color-mix(in oklab, var(--azul-vivo) 10%, transparent);
+  --seccion-config-luz-2: color-mix(in oklab, var(--uva-vivo) 10%, transparent);
+  --seccion-historico-luz-2: color-mix(in oklab, var(--azul-vivo) 10%, transparent);
   /* Base del fondo: el color de la sección tiñe un poco el fondo liso. Cambio suave y largo, sin saltos. */
   /* T-053: en día, un tono más profundo (antes 9 %) para que el orbe y los textos no se pierdan en lo claro */
-  --fondo-tinte: 15%;
+  --fondo-tinte: 5%;
   /* Trazo de gráfica del color de la sección: se oscurece con la tinta para ≥ 3:1 sobre el fondo (día) */
   --trazo-mezcla: 30%;
   --dur-fondo: 1100ms;
   --curva-fondo: cubic-bezier(0.45, 0, 0.25, 1);
-  --tinta-clara: oklch(99% 0 0);
-  --tinta-oscura: oklch(22% 0.035 205);
-  --seccion-hoy-tinta: var(--tinta-oscura);
-  --seccion-citas-tinta: var(--tinta-clara);
-  --seccion-clientes-tinta: var(--tinta-oscura);
-  --seccion-ventas-tinta: var(--tinta-oscura);
-  --seccion-equipo-tinta: var(--tinta-clara);
-  --seccion-config-tinta: var(--tinta-clara);
+  --tinta-clara: var(--blanco);
+  --tinta-oscura: var(--tinta);
+  --seccion-hoy-tinta: var(--tinta);
+  --seccion-citas-tinta: var(--blanco);
+  --seccion-clientes-tinta: var(--blanco);
+  --seccion-ventas-tinta: var(--blanco);
+  --seccion-equipo-tinta: var(--blanco);
+  --seccion-config-tinta: var(--blanco);
   /* Mapa del local: atendiendo = rojo · cita pronto (≤ 30 min) = amarillo · disponible = verde. Misma luz y fuerza. */
-  --estado-ocupado: oklch(58% 0.2 27);
-  --estado-pronto: oklch(80% 0.17 92);
-  --estado-libre: oklch(62% 0.17 152);
+  --estado-ocupado: var(--rosa-vivo);
+  --estado-pronto: var(--ambar-vivo);
+  --estado-libre: var(--verde-vivo);
 
   /* Escenario: profundidad del fondo, cambio de toma y orbe vivo */
-  --fondo-reja: oklch(24% 0.035 205 / 0.07);
+  --fondo-reja: color-mix(in oklab, var(--tinta) 7%, transparent);
   --fondo-paso-reja: 2.75rem;
   --parallax-1: 10px;
   --parallax-2: 26px;
@@ -196,23 +268,23 @@
   --orbe-dock: 5rem; /* T-051 · antes 3.5rem: casi no se leía mientras muestra respuestas */
   --ancho-dock: 36rem;
   --ancho-historico: 10rem;
-  --velo: oklch(97.6% 0.008 175 / 0.72);
+  --velo: color-mix(in oklab, var(--fondo) 72%, transparent);
 
   /* T-038 · Vidrio líquido (menú del orbe), íconos sin círculo, orbe de escritorio y escalera */
-  --vidrio: oklch(99% 0.005 175 / 0.42);
+  --vidrio: color-mix(in oklab, var(--blanco) 55%, transparent);
   --vidrio-brillo: oklch(100% 0 0 / 0.75);
   --vidrio-borde: oklch(100% 0 0 / 0.6);
-  --vidrio-sombra: oklch(24% 0.035 205 / 0.12);
+  --vidrio-sombra: color-mix(in oklab, var(--tinta) 12%, transparent);
   --vidrio-desenfoque: 22px;
   /*
    * T-053 · Vidrio líquido del marco (barra de escribir, barra de abajo, ventanas, conexiones):
    * translúcido con un toque del color de la sección, borde de luz arriba. Nunca una caja sólida.
    */
   --vidrio-saturacion: 1.7;
-  --vidrio-tinte: 12%;
+  --vidrio-tinte: 6%;
   --vidrio-luz: oklch(100% 0 0 / 0.5);
   /* Ventanas con texto (histórico): más cuerpo para que se lea sobre cualquier fondo */
-  --vidrio-ventana: oklch(98.5% 0.006 175 / 0.84);
+  --vidrio-ventana: color-mix(in oklab, var(--blanco) 88%, transparent);
   --vidrio-desenfoque-ventana: 28px;
   /* Colores oficiales de cada app (sus logos) */
   --marca-whatsapp: #25D366;
@@ -254,35 +326,35 @@
 /* Noche: tinta profunda; las luces brillan más */
 :root[data-tema='noche'] {
   color-scheme: dark;
-  --color-fondo: oklch(17% 0.03 210);
-  --color-superficie: oklch(21% 0.032 210);
-  --color-superficie-2: oklch(25% 0.034 210);
-  --color-linea: oklch(32% 0.03 210);
-  --color-texto: oklch(96% 0.01 175);
-  --color-texto-suave: oklch(78% 0.02 200);
-  --color-acento: oklch(74% 0.16 160);
-  --color-acento-texto: oklch(17% 0.03 210);
-  --color-foco: oklch(80% 0.14 160);
-  --color-bien: oklch(78% 0.16 158);
-  --color-mal: oklch(74% 0.16 25);
-  --color-hueco: oklch(32% 0.07 160);
+  --color-fondo: var(--fondo-noche);
+  --color-superficie: var(--panel-noche);
+  --color-superficie-2: color-mix(in oklab, var(--panel-noche) 70%, var(--linea-noche));
+  --color-linea: var(--linea-noche);
+  --color-texto: var(--texto-noche);
+  --color-texto-suave: var(--texto-suave-noche);
+  --color-acento: var(--titulo-noche);
+  --color-acento-texto: var(--fondo-noche);
+  --color-foco: var(--foco-noche);
+  --color-bien: var(--titulo-noche);
+  --color-mal: color-mix(in oklab, var(--rosa-vivo) 70%, var(--blanco));
+  --color-hueco: color-mix(in oklab, var(--verde) 30%, var(--fondo-noche));
 
-  --tono-agenda: oklch(72% 0.18 250);
-  --tono-clientes: oklch(81% 0.17 72);
-  --tono-espera: oklch(72% 0.21 295);
-  --tono-ventas: oklch(78% 0.2 155);
-  --tono-alerta: oklch(74% 0.2 27);
-  --tono-agenda-suave: oklch(30% 0.07 248);
-  --tono-clientes-suave: oklch(32% 0.06 75);
-  --tono-espera-suave: oklch(30% 0.08 295);
-  --tono-ventas-suave: oklch(30% 0.07 158);
-  --tono-alerta-suave: oklch(31% 0.07 28);
+  --tono-agenda: color-mix(in oklab, var(--azul-vivo) 75%, var(--blanco));
+  --tono-clientes: color-mix(in oklab, var(--rosa-vivo) 75%, var(--blanco));
+  --tono-espera: color-mix(in oklab, var(--uva-vivo) 65%, var(--blanco));
+  --tono-ventas: var(--titulo-noche);
+  --tono-alerta: color-mix(in oklab, var(--rosa-vivo) 70%, var(--blanco));
+  --tono-agenda-suave: color-mix(in oklab, var(--azul) 26%, var(--fondo-noche));
+  --tono-clientes-suave: color-mix(in oklab, var(--rosa) 26%, var(--fondo-noche));
+  --tono-espera-suave: color-mix(in oklab, var(--uva) 30%, var(--fondo-noche));
+  --tono-ventas-suave: color-mix(in oklab, var(--verde) 26%, var(--fondo-noche));
+  --tono-alerta-suave: color-mix(in oklab, var(--rosa) 24%, var(--fondo-noche));
 
-  --fondo-luz-1: oklch(45% 0.13 160 / 0.4);
-  --fondo-luz-2: oklch(40% 0.13 248 / 0.38);
-  --fondo-luz-3: oklch(38% 0.15 295 / 0.32);
+  --fondo-luz-1: color-mix(in oklab, var(--verde-vivo) 26%, transparent);
+  --fondo-luz-2: color-mix(in oklab, var(--azul-vivo) 22%, transparent);
+  --fondo-luz-3: color-mix(in oklab, var(--uva-vivo) 20%, transparent);
   --fondo-sombra: oklch(5% 0.02 210 / 0.5);
-  --sombra-flota: 0 24px 60px -20px oklch(5% 0.02 210 / 0.7);
+  --sombra-flota: 0 24px 60px -20px color-mix(in oklab, black 70%, transparent);
 
   --orbe-1: oklch(82% 0.19 158);
   --orbe-2: oklch(76% 0.17 248);
@@ -298,56 +370,64 @@
   --orbe-prendido-luz: 1.3;
   --orbe-prendido-halo: oklch(80% 0.17 158 / 0.7);
 
-  --seccion-hoy: oklch(78% 0.19 160);
-  --seccion-citas: oklch(72% 0.18 252);
-  --seccion-clientes: oklch(82% 0.17 75);
-  --seccion-ventas: oklch(76% 0.19 48);
-  --seccion-equipo: oklch(72% 0.21 298);
-  --seccion-config: oklch(74% 0.09 290);
-  --seccion-hoy-suave: oklch(30% 0.07 162);
-  --seccion-citas-suave: oklch(30% 0.07 252);
-  --seccion-clientes-suave: oklch(32% 0.06 78);
-  --seccion-ventas-suave: oklch(31% 0.07 50);
-  --seccion-equipo-suave: oklch(30% 0.08 298);
-  --seccion-config-suave: oklch(29% 0.025 300);
-  --seccion-hoy-luz: oklch(46% 0.16 162 / 0.65);
-  --seccion-citas-luz: oklch(44% 0.17 255 / 0.65);
-  --seccion-clientes-luz: oklch(50% 0.13 75 / 0.6);
-  --seccion-ventas-luz: oklch(50% 0.17 45 / 0.6);
-  --seccion-equipo-luz: oklch(42% 0.2 298 / 0.65);
-  --seccion-config-luz: oklch(40% 0.08 290 / 0.6);
-  --seccion-historico: oklch(76% 0.08 205);
-  --seccion-historico-suave: oklch(29% 0.04 205);
-  --seccion-historico-luz: oklch(38% 0.07 205 / 0.5);
-  --seccion-historico-tinta: var(--tinta-oscura);
-  --seccion-hoy-luz-2: oklch(40% 0.13 195 / 0.55);
-  --seccion-citas-luz-2: oklch(40% 0.14 215 / 0.55);
-  --seccion-clientes-luz-2: oklch(42% 0.11 105 / 0.5);
-  --seccion-ventas-luz-2: oklch(42% 0.15 22 / 0.5);
-  --seccion-equipo-luz-2: oklch(38% 0.17 330 / 0.55);
-  --seccion-config-luz-2: oklch(36% 0.08 255 / 0.5);
-  --seccion-historico-luz-2: oklch(34% 0.06 180 / 0.4);
-  --fondo-tinte: 12%;
+  --seccion-hoy: var(--titulo-noche);
+  --seccion-citas: color-mix(in oklab, var(--azul-vivo) 75%, var(--blanco));
+  --seccion-clientes: color-mix(in oklab, var(--rosa-vivo) 75%, var(--blanco));
+  --seccion-ventas: color-mix(in oklab, var(--ambar-vivo) 70%, var(--blanco));
+  --seccion-equipo: color-mix(in oklab, var(--uva-vivo) 62%, var(--blanco));
+  --seccion-config: var(--texto-suave-noche);
+  --seccion-hoy-suave: color-mix(in oklab, var(--verde-vivo) 22%, var(--fondo-noche));
+  --seccion-citas-suave: color-mix(in oklab, var(--azul-vivo) 22%, var(--fondo-noche));
+  --seccion-clientes-suave: color-mix(in oklab, var(--rosa-vivo) 22%, var(--fondo-noche));
+  --seccion-ventas-suave: color-mix(in oklab, var(--ambar-vivo) 22%, var(--fondo-noche));
+  --seccion-equipo-suave: color-mix(in oklab, var(--uva-vivo) 22%, var(--fondo-noche));
+  --seccion-config-suave: color-mix(in oklab, var(--azul-vivo) 22%, var(--fondo-noche));
+  --seccion-hoy-luz: color-mix(in oklab, var(--verde-vivo) 18%, transparent);
+  --seccion-citas-luz: color-mix(in oklab, var(--azul-vivo) 18%, transparent);
+  --seccion-clientes-luz: color-mix(in oklab, var(--rosa-vivo) 18%, transparent);
+  --seccion-ventas-luz: color-mix(in oklab, var(--ambar-vivo) 18%, transparent);
+  --seccion-equipo-luz: color-mix(in oklab, var(--uva-vivo) 18%, transparent);
+  --seccion-config-luz: color-mix(in oklab, var(--azul-vivo) 18%, transparent);
+  --seccion-historico: var(--texto-suave-noche);
+  --seccion-historico-suave: color-mix(in oklab, var(--verde-vivo) 22%, var(--fondo-noche));
+  --seccion-historico-luz: color-mix(in oklab, var(--verde-vivo) 18%, transparent);
+  --seccion-historico-tinta: var(--fondo-noche);
+  --seccion-hoy-luz-2: color-mix(in oklab, var(--azul-vivo) 12%, transparent);
+  --seccion-citas-luz-2: color-mix(in oklab, var(--verde-vivo) 12%, transparent);
+  --seccion-clientes-luz-2: color-mix(in oklab, var(--uva-vivo) 12%, transparent);
+  --seccion-ventas-luz-2: color-mix(in oklab, var(--rosa-vivo) 12%, transparent);
+  --seccion-equipo-luz-2: color-mix(in oklab, var(--azul-vivo) 12%, transparent);
+  --seccion-config-luz-2: color-mix(in oklab, var(--uva-vivo) 12%, transparent);
+  --seccion-historico-luz-2: color-mix(in oklab, var(--azul-vivo) 12%, transparent);
+  --fondo-tinte: 6%;
   --trazo-mezcla: 0%;
   --seccion-citas-tinta: var(--tinta-oscura);
   --seccion-equipo-tinta: var(--tinta-oscura);
   --seccion-config-tinta: var(--tinta-oscura);
-  --tinta-oscura: oklch(17% 0.03 210);
-  --estado-ocupado: oklch(72% 0.17 27);
-  --estado-pronto: oklch(87% 0.16 95);
-  --estado-libre: oklch(78% 0.17 152);
-  --fondo-reja: oklch(96% 0.01 175 / 0.06);
-  --velo: oklch(17% 0.03 210 / 0.72);
-  --vidrio: oklch(28% 0.03 210 / 0.38);
+  --tinta-oscura: var(--fondo-noche);
+  --estado-ocupado: var(--rosa-vivo);
+  --estado-pronto: var(--ambar-vivo);
+  --estado-libre: var(--verde-vivo);
+  --fondo-reja: color-mix(in oklab, var(--texto-noche) 6%, transparent);
+  --velo: color-mix(in oklab, var(--fondo-noche) 72%, transparent);
+  --vidrio: color-mix(in oklab, var(--panel-noche) 55%, transparent);
   --vidrio-brillo: oklch(100% 0 0 / 0.16);
   --vidrio-borde: oklch(100% 0 0 / 0.14);
   --vidrio-sombra: oklch(5% 0.02 210 / 0.5);
-  --vidrio-tinte: 16%;
+  --vidrio-tinte: 8%;
   --vidrio-luz: oklch(100% 0 0 / 0.12);
-  --vidrio-ventana: oklch(21% 0.032 210 / 0.84);
+  --vidrio-ventana: color-mix(in oklab, var(--panel-noche) 90%, transparent);
   /* T-049 · De noche el brillo se nota más (la luz sobre lo oscuro) */
   --brillo-dato: 0 0 0.55em color-mix(in oklch, currentColor 55%, transparent);
   --brillo-grafica: 0 0 1.6rem -0.2rem color-mix(in oklch, currentColor 70%, transparent);
+  --color-titulo: var(--titulo-noche);
+  --mano-relleno: var(--fondo-noche);
+  --mano-trazo: var(--blanco);
+  --logo-e: var(--verde-vivo);
+  --icono-config: var(--texto-suave-noche);
+  --seccion-hoy-tinta: var(--fondo-noche);
+  --seccion-clientes-tinta: var(--fondo-noche);
+  --seccion-ventas-tinta: var(--fondo-noche);
 }
 
 /* T-051 · Pantallas bajitas (iPhone SE): el orbe crece menos para que la caja de texto no quede bajo el aviso */

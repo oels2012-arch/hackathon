@@ -125,7 +125,7 @@ svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-wi
   transition: transform var(--dur-rapida);
 }
 .boton:active { transform: scale(0.97); }
-.boton--principal { background: var(--color-texto); color: var(--color-fondo); border-color: var(--color-texto); }
+.boton--principal { background: var(--boton-fondo); color: var(--boton-texto); border-color: transparent; box-shadow: var(--boton-sombra); } /* ámbar del manual */
 .boton--claro { background: transparent; border-color: transparent; }
 
 /* ── Vistas ─────────────────────────────────────────────────── */

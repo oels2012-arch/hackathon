@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import type { DatoAlta, SiguienteAlta, TemaAlta, Vocabulario } from '@deskathon/shared';
+import { Logo } from '../app/Logo';
 import { Tema } from '../app/Tema';
 import { useGastoDemo } from '../asistente/useGastoDemo';
 import { abrirPaywall } from '../plan';
@@ -135,7 +136,7 @@ export function PantallaAlta() {
     <div className="panel alta" data-fase={e.fase} data-voz={voz.activa ? 'si' : 'no'}>
       <a className="saltar" href="#principal">Saltar al contenido</a>
       <header className="barra">
-        <span className="barra__marca">¡YAK<span className="barra__e">é</span>DO!</span>
+        <span className="barra__marca" role="img" aria-label="¡YAKéDO!"><Logo /></span>
         <div className="barra__der">
           {e.avance && <p className="barra__negocio">{e.avance.negocio.nombre}</p>}
           <span className="alta__plan">Pro</span>

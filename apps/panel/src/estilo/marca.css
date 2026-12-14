@@ -1,0 +1,68 @@
+/*
+ * Manual de marca aplicado al panel (14 dic, design-system/brand-id.html). Se carga al final (App.tsx) para que
+ * mande sobre lo anterior. Solo tokens. Más limpio: menos cosas compitiendo, más aire, jerarquía clara.
+ */
+
+/* ── Letras: títulos y cifras en Dosis gruesa; el resto en Figtree. Los números de datos, parejos ── */
+h1, h2, .orbe__saludo, .vista__titulo, .respuesta__titulo, .cifra__valor { font-weight: var(--peso-titulo); }
+.barra__creditos, .gasto__cifra, .tabla td:first-child, .barras__valor, .columnas__valor, .agenda__horas span { font-variant-numeric: tabular-nums; }
+
+/* ── Verde para los títulos grandes (el saludo y la pregunta del alta), como en el manual ── */
+.orbe__saludo, .modo-alta__pregunta, .vista__titulo, .pregunta__texto { color: var(--color-titulo); }
+.pregunta__texto { letter-spacing: var(--tracking-titulo); }
+/* Sin la rayita de color debajo del título: el verde ya marca la jerarquía */
+.vista__titulo::after { display: none; }
+
+/* ── Botón principal: ámbar con su sombra de miel y un rebote al tocarlo (el ÚNICO lugar del ámbar) ── */
+.boton--principal {
+  background: var(--boton-fondo); color: var(--boton-texto); border-color: transparent;
+  box-shadow: var(--boton-sombra); font-weight: var(--peso-fuerte);
+  transition: transform var(--dur-media) var(--rebote), background var(--dur-media);
+}
+.boton--principal:not(:disabled):hover { background: var(--boton-fondo-encima); transform: translateY(-2px) scale(1.03); }
+.boton--principal:not(:disabled):active { transform: translateY(2px); }
+.boton--principal:disabled { opacity: 0.5; box-shadow: none; }
+.edicion__boton--principal:hover { background: var(--boton-fondo-encima); }
+
+/* ── Íconos de vidrio (IconoVidrio.tsx): atrás color, adelante vidrio, dibujo blanco ── */
+svg.gi { overflow: visible; fill: none; stroke: none; filter: drop-shadow(0 0.45rem 0.7rem color-mix(in oklch, var(--c) 20%, transparent)); }
+.gi-a { fill: color-mix(in oklch, var(--c) 92%, var(--blanco)); }
+.gi-t { fill: color-mix(in oklch, var(--c) 72%, var(--blanco)); opacity: 0.44; }
+.gi-v { opacity: 0.8; }
+.gi-o { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: 0.3; }
+.gi-borde { fill: none; stroke-width: 1.8; }
+.gi-brillo-1 { stop-color: var(--blanco); stop-opacity: 0.95; }
+.gi-brillo-2 { stop-color: var(--blanco); stop-opacity: 0.2; }
+.gi-g { fill: var(--blanco); stroke: none; filter: drop-shadow(0 1px 2px color-mix(in oklch, var(--c) 80%, transparent)); }
+.gi-ln { fill: none; stroke: var(--blanco); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+/* La forma de atrás se asoma un poco al pasar el mouse (con rebote) */
+.gi-b { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-lenta) var(--rebote); }
+:is(.lado, .menu-circular__op, .historico__boton):hover .gi-b { transform: translate(3px, -4px) rotate(4deg); }
+/* Los contenedores ya no le ponen sombra de color ni lo crecen: el vidrio trae la suya */
+.menu-circular__icono svg.gi, .lado__icono svg.gi { filter: drop-shadow(0 0.45rem 0.7rem color-mix(in oklch, var(--c) 22%, transparent)); }
+.lado__icono svg.gi { width: var(--lado-icono-vidrio); height: var(--lado-icono-vidrio); }
+.menu-circular__icono svg.gi { width: var(--menu-icono-vidrio); height: var(--menu-icono-vidrio); }
+.historico__boton > svg.gi { width: var(--historico-icono-vidrio); height: var(--historico-icono-vidrio); }
+/* En el carril de tareas: el ícono de vidrio solo, sin círculo de color detrás */
+.carril__icono { background: none; width: 2.5rem; height: 2.5rem; }
+.carril__icono svg.gi { width: 100%; height: 100%; }
+@media (min-width: 768px) { .lado__icono svg.gi { width: var(--lado-icono-vidrio-grande); height: var(--lado-icono-vidrio-grande); } }
+
+/* ── Barra de arriba más limpia: el distintivo de la demo sin cápsula; logo un poco más grande ── */
+.barra__distintivo { border-color: transparent; padding-inline: 0; }
+.barra__marca { font-size: var(--texto-logo-barra); }
+@media (max-width: 767px) { .barra__marca { font-size: var(--texto-logo-barra-movil); } }
+
+/* ── Más aire en el inicio: el saludo, el orbe y la caja respiran ── */
+.orbe--grande { gap: var(--esp-5); }
+.orbe__saludo { line-height: 1.05; }
+
+/* ── Las secciones del menú y de los lados: nombre en Figtree seminegra, sin subrayado grueso ── */
+.lado, .menu-circular__op, .historico__boton { font-weight: var(--peso-medio); }
+.lado[aria-current='page'] .lado__texto, .menu-circular__op[aria-current='page'] .menu-circular__texto { text-decoration-thickness: 2px; font-weight: var(--peso-fuerte); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gi-b, .boton--principal { transition: none; }
+  :is(.lado, .menu-circular__op, .historico__boton):hover .gi-b { transform: none; }
+  .boton--principal:not(:disabled):hover { transform: none; }
+}

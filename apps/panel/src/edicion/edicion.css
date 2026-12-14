@@ -110,7 +110,8 @@
   font: inherit; font-size: var(--texto-m); font-weight: var(--peso-medio);
   transition: transform var(--dur-rapida), border-color var(--dur-rapida);
 }
-.edicion__boton--principal { background: var(--sec); border-color: var(--sec); color: var(--tinta); }
+/* Botón principal del manual: ámbar con su sombra */
+.edicion__boton--principal { background: var(--boton-fondo); border-color: transparent; color: var(--boton-texto); box-shadow: var(--boton-sombra); font-weight: var(--peso-fuerte); }
 .edicion__boton:hover { border-color: var(--sec); transform: translateY(-1px); }
 .edicion__boton:active { transform: scale(0.97); }
 .edicion__boton:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 3px; }

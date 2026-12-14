@@ -56,7 +56,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2);
   text-decoration: none; color: inherit;
 }
-.pagina-citas .boton--principal.boton--grande { color: var(--color-fondo); }
+.pagina-citas .boton--principal.boton--grande { color: var(--boton-texto); }
 
 /* ── 2 y 3 · QR y botón para la web ─────────────────────────── */
 .pagina-citas__cuerpo { display: grid; gap: var(--esp-7); }

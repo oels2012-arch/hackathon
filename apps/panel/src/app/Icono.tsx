@@ -1,5 +1,9 @@
-/** Íconos de línea de las secciones y del escenario (mismo trazo que el resto del panel). */
+/**
+ * Íconos del panel. Las secciones (y el histórico) usan los íconos de vidrio del manual de marca (IconoVidrio);
+ * los de acción (cerrar, micro, palomita, deshacer) siguen de línea, del mismo trazo que el resto del panel.
+ */
 import type { IdSeccion } from './secciones';
+import { IconoVidrio, esVidrio } from './IconoVidrio';
 
 const TRAZOS = {
   hoy: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -17,7 +21,8 @@ const TRAZOS = {
 
 export type NombreIcono = IdSeccion | keyof typeof TRAZOS;
 
-export function Icono({ nombre, className }: { nombre: NombreIcono; className?: string }) {
+export function Icono({ nombre, className, linea = false }: { nombre: NombreIcono; className?: string; linea?: boolean }) {
+  if (!linea && esVidrio(nombre)) return <IconoVidrio nombre={nombre} className={className} />;
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d={TRAZOS[nombre]} />

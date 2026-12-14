@@ -55,6 +55,7 @@ import { traerCitasReales } from '../datos/citasReales';
 import { prepararAudioAlPrimerGesto } from '../voz/desbloquear';
 // T-053 · Marco en vidrio líquido: va al final para ganarle a escenario.css (que trae el Orbe).
 import '../estilo/marco.css';
+import '../estilo/marca.css'; // manual de marca (14 dic): va al final para que mande
 
 // T-053: Conexiones se descarga solo cuando se abre (no en la carga inicial).
 const Conexiones = lazy(() => import('../conexiones/Conexiones').then((m) => ({ default: m.Conexiones })));

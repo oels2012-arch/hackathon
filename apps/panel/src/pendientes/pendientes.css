@@ -73,7 +73,7 @@
   min-height: 3.25rem; padding-inline: var(--esp-6); font-size: var(--texto-m);
   display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2); cursor: pointer;
 }
-.modo-alta .boton--principal.boton--grande, .ventana .boton--principal.boton--grande { color: var(--color-fondo); }
+.modo-alta .boton--principal.boton--grande, .ventana .boton--principal.boton--grande { color: var(--boton-texto); }
 
 /* Orbe en modo voz (el protagonista de la plática) */
 .modo-alta__orbe { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); }
