@@ -7,6 +7,7 @@ import { Estrella } from '../graficas/Estrella';
 import { NumeroQueCuenta } from '../graficas/Cuenta';
 import { APARECE, ESCENA, ETAPAS, FILA, GUIA, REMATE, TIEMPO, TRAZO } from './coreografia';
 import { Sube, TextoArmado } from './textoArmado';
+import { IconoVidrio, type NombreVidrio } from '../app/IconoVidrio';
 import { vocabularioEjemplo } from './datos';
 
 /** Vocabulario del negocio (persona, lugar…). Por defecto, el del negocio de ejemplo. */
@@ -79,6 +80,15 @@ export function IconoTrazo({ trazos, retraso = TIEMPO.grafico, clase = '' }: { t
     <svg className={`icono-trazo ${clase}`} viewBox="0 0 48 48" aria-hidden="true">
       {trazos.map((d, i) => <motion.path key={i} d={d} variants={TRAZO} custom={retraso + i * 0.12} />)}
     </svg>
+  );
+}
+
+/** 14 dic · Ícono de vidrio del manual de marca para las escenas (entra con un pop, sale con la escena). */
+export function IconoVidrioEscena({ nombre, retraso = TIEMPO.grafico, clase = '' }: { nombre: NombreVidrio; retraso?: number; clase?: string }) {
+  return (
+    <motion.span className={`icono-vidrio ${clase}`} variants={APARECE} custom={retraso} aria-hidden="true">
+      <IconoVidrio nombre={nombre} />
+    </motion.span>
   );
 }
 

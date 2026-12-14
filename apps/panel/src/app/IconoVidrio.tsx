@@ -31,6 +31,19 @@ const DIBUJOS = {
     trazo: <><ellipse cx="44" cy="49" rx="3.8" ry="5.4" transform="rotate(-12 44 49)" /><ellipse cx="60" cy="46" rx="4.6" ry="6.2" transform="rotate(-8 60 46)" /></>,
   },
   config: { color: '--icono-config', atras: rr(48, 14, 52, 52, 16, -12), frente: ci(54, 66, 38), trazo: <>{ln('M34 56h40M34 76h40')}{ci(46, 56, 6)}{ci(64, 76, 6)}</> },
+  /* 14 dic · Opciones de Configuración y escenas de Citas: misma receta (atrás color · vidrio · dibujo blanco) */
+  negocio: { color: '--icono-negocio', atras: rr(58, 14, 44, 44, 14, 10), frente: rr(18, 42, 72, 62, 18), trazo: ln('M31 60q7.5 8 15 0q7.5 8 15 0q7.5 8 15 0M47 94V80h14v14') },
+  servicios: { color: '--icono-servicios', atras: ci(84, 36, 22), frente: rr(27, 40, 56, 56, 16, 45), trazo: <>{ci(55, 47, 6)}{ln('M43 70h24M47 82h16')}</> },
+  reservas: { color: '--icono-reservas', atras: rr(56, 14, 46, 46, 16, -12), frente: ci(52, 68, 36), trazo: ln('M45 75l14-14M42 66l-5 5a8 8 0 0 0 11 11l5-5M62 70l5-5a8 8 0 0 0-11-11l-5 5') },
+  alma: {
+    color: '--icono-alma', atras: ci(82, 38, 24), frente: ci(54, 66, 38),
+    trazo: <><ellipse cx="44" cy="60" rx="4" ry="5.6" /><ellipse cx="64" cy="60" rx="4" ry="5.6" />{ln('M42 77q12 10 24 0')}</>,
+  },
+  conexiones: { color: '--icono-conexiones', atras: rr(60, 62, 42, 42, 14, 12), frente: rr(18, 22, 72, 72, 22), trazo: ln('M44 40v12M64 40v12M38 56h32v4a16 16 0 0 1-32 0zM54 76v8') },
+  plan: { color: '--icono-plan', atras: ci(84, 34, 22), frente: <path d="M54 24L65.8 49.8L94 53L73 72.2L78.7 100L54 86L29.3 100L35 72.2L14 53L42.2 49.8Z" />, trazo: ln('M54 60v12M48 66h12') },
+  agendar: { color: '--icono-citas', atras: rr(42, 16, 58, 58, 16, 12), frente: rr(20, 36, 70, 68, 19), trazo: ln('M41 44v9M69 44v9M40 78l10 10 20-20') },
+  cancelar: { color: '--icono-cancelar', atras: rr(42, 16, 58, 58, 16, 12), frente: rr(20, 36, 70, 68, 19), trazo: ln('M41 44v9M69 44v9M45 68l20 20M65 68L45 88') },
+  espera: { color: '--icono-espera', atras: ci(82, 38, 24), frente: rr(24, 30, 64, 76, 22), trazo: ln('M42 46h28M42 90h28M45 48c0 12 22 12 22 20s-22 8-22 20M67 48c0 12-22 12-22 20s22 8 22 20') },
   reloj: { color: '--icono-historico', atras: rr(40, 14, 60, 60, 18, -14), frente: rr(24, 34, 70, 70, 24), trazo: ln('M59 55v16l11 7') },
 } satisfies Record<string, Dibujo>;
 

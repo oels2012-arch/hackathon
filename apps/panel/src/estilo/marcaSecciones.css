@@ -1,0 +1,126 @@
+/*
+ * Manual de marca POR DENTRO de las secciones (14 dic, design-system/brand-id.html).
+ * La portada ya tenía la marca; aquí se lleva a Citas (día y semana), Configuración (opciones, editores, página de
+ * citas, conexiones) e Histórico. Se carga después de marca.css. Solo tokens, nada suelto.
+ * Reparto: títulos en Dosis 700 verde · subtítulos en Dosis 700 tinta · textos en Figtree tinta ·
+ * color de la sección para acentos y gráficas · rótulos de tabla en tinta suave · líneas finas (--color-linea).
+ */
+
+/* ── 1 · Títulos: la frase de cada escena en Dosis gruesa y verde (como el saludo de la portada) ── */
+.escena .insight, .proximamente__titulo { font-weight: var(--peso-titulo); color: var(--color-titulo); }
+/* Subtítulos (lo que sigue, citas del día, servicios y precios, histórico): Dosis gruesa en tinta */
+.proximas__titulo, .pagina-citas__subtitulo, .conexiones__titulo, .proximamente__nombre, .historico__titulo {
+  font-family: var(--letra-titulo); font-weight: var(--peso-titulo); letter-spacing: var(--tracking-titulo); color: var(--color-texto);
+}
+/* El nombre del editor abierto y el de "Tu página de citas" son el título de su pantalla: verde */
+.config-editor__titulo, .pagina-citas__titulo { font-weight: var(--peso-titulo); color: var(--color-titulo); letter-spacing: var(--tracking-titulo); }
+/* Cifras grandes de las gráficas: Dosis gruesa, números parejos */
+:is(.semana__cifra, .jornada__cifra, .cols__cifra, .cifra-icono__cifra, .listado__cifra, .momento__hora, .mueve__despues, .protagonista__cifra, .registro__monto) {
+  font-weight: var(--peso-titulo); font-variant-numeric: tabular-nums;
+}
+.jornada__nombre, button.jornada__nombre, .semana__etiqueta { font-weight: var(--peso-titulo); }
+.semana__etiqueta { font-family: var(--letra-titulo); font-size: var(--texto-l); }
+
+/* ── 2 · Subsecciones (Semana · Agenda del día…): botones secundarios limpios, sin cápsula ── */
+.subsecciones__op {
+  position: relative; border: 0; box-shadow: none; min-height: 2.75rem; padding-inline: var(--esp-3);
+  font-size: var(--texto-m); color: var(--color-texto-suave);
+  transition: color var(--dur-rapida);
+}
+.subsecciones__op:hover { color: var(--color-texto); }
+.subsecciones__op[aria-current='page'] { box-shadow: none; color: var(--sec-trazo); font-weight: var(--peso-fuerte); }
+/* La activa: una rayita del color de la sección que crece con rebote (debajo, nunca detrás de la palabra) */
+.subsecciones__op::after {
+  content: ''; position: absolute; left: var(--esp-3); right: var(--esp-3); bottom: var(--esp-1); height: var(--raya-activa);
+  border-radius: var(--radio-total); background: var(--sec); transform: scaleX(0); transition: transform var(--dur-media) var(--rebote);
+}
+.subsecciones__op[aria-current='page']::after { transform: scaleX(1); }
+
+/* ── 3 · Tablas de citas: rótulos en tinta suave, líneas finas, la hora del color de la sección ── */
+.cec__cabeza { color: var(--color-texto-suave); font-weight: var(--peso-medio); border-bottom: 1px solid var(--color-linea); }
+.cec__fila { border-bottom-color: var(--color-linea); }
+.cec__hora { color: var(--sec-trazo, var(--tono)); font-weight: var(--peso-medio); }
+.cec__cliente { color: var(--color-texto); }
+.cec__servicio { color: var(--color-texto-suave); }
+.cec__dia { font-weight: var(--peso-titulo); color: var(--color-titulo); }
+/* La línea que separa la gráfica de la lista: fina y de tinta, no gruesa de color */
+.proximas__linea { height: 1px; background: var(--color-linea); }
+.cols::after { height: 1px; background: var(--color-linea); }
+.pista__cita { border-radius: var(--radio-total); }
+.pista__cita, .semana__barra, .cols__barra { transition: filter var(--dur-media) var(--curva); }
+
+/* ── 4 · Configuración: opciones con íconos de vidrio (el ícono manda, sin caja) ── */
+.opcion__icono { display: grid; place-items: center; width: var(--opcion-icono); height: var(--opcion-icono); stroke: none; transition: transform var(--dur-media) var(--rebote); }
+.opcion__icono svg.gi { width: 100%; height: 100%; }
+.opcion:hover .opcion__icono { transform: translateY(-3px) scale(1.04); }
+.opcion:hover .gi-b { transform: translate(3px, -4px) rotate(4deg); }
+.opcion__texto { color: var(--color-texto); font-weight: var(--peso-medio); }
+.opcion:hover .opcion__texto { color: var(--color-titulo); }
+.opcion:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 4px; }
+@media (min-width: 48rem) { .opcion__icono { width: var(--opcion-icono-grande); height: var(--opcion-icono-grande); } }
+
+/* Íconos de vidrio dentro de las escenas (agendar, cancelaciones, lista de espera) */
+.icono-vidrio { display: grid; place-items: center; flex: none; }
+.icono-vidrio svg.gi { width: 100%; height: 100%; }
+
+/* Editores (Mi negocio, Servicios y precios, Equipo): rótulos en tinta suave, líneas finas, datos en tinta */
+.config-editor { gap: var(--esp-5); }
+.config-editor__arriba { gap: var(--esp-4); }
+.config-editor__volver {
+  display: grid; place-items: center; border-color: var(--color-linea); color: var(--color-texto); font-family: var(--letra-texto);
+  transition: transform var(--dur-media) var(--rebote), border-color var(--dur-rapida), color var(--dur-rapida);
+}
+.config-editor__volver:hover { border-color: var(--color-titulo); color: var(--color-titulo); transform: translateX(-3px); }
+.editor__encabezado { color: var(--color-texto-suave); font-size: var(--texto-m); font-weight: var(--peso-medio); padding-bottom: var(--esp-2); border-bottom: 1px solid var(--color-linea); }
+.editor__fila { min-height: var(--fila-alta); }
+.editor__nombre { font-weight: var(--peso-medio); color: var(--color-texto); }
+.campo { font-weight: var(--peso-medio); align-items: center; }
+/* En el celular cada renglón es su propia rejilla: columnas de ancho fijo para que rótulos y datos queden alineados */
+@media (max-width: 520px) {
+  .editor__fila:not(.editor__fila--nueva), .editor__encabezado { grid-template-columns: minmax(0, 1fr) var(--editor-col) var(--editor-col) var(--editor-col-accion); }
+  .editor__quitar { justify-self: end; }
+}
+.editor__quitar { color: var(--color-texto-suave); }
+.editor__mas { color: var(--color-titulo); }
+.confirmar { border-top: 1px solid var(--color-linea); }
+
+/* ── 5 · Tu página de citas: títulos de marca y los tres íconos de red con brillo de vidrio ── */
+.pagina-citas__icono {
+  border-radius: var(--radio-m);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--blanco) 60%, transparent), 0 0.45rem 0.9rem -0.4rem color-mix(in oklch, var(--tinta) 35%, transparent);
+  background-blend-mode: soft-light;
+}
+.pagina-citas__icono { background-image: linear-gradient(160deg, color-mix(in oklch, var(--blanco) 45%, transparent), transparent 55%); }
+.pagina-citas__paso[data-red='instagram'] .pagina-citas__icono { background-image: linear-gradient(160deg, color-mix(in oklch, var(--blanco) 45%, transparent), transparent 55%), linear-gradient(135deg, var(--rosa-vivo), var(--uva-vivo)); }
+.pagina-citas__paso[data-red='maps'] .pagina-citas__icono { background-color: var(--azul-vivo); }
+.pagina-citas__paso[data-red='whatsapp'] .pagina-citas__icono { background-color: var(--verde-vivo); }
+.pagina-citas__insight, .pagina-citas__paso-texto span { font-size: var(--texto-m); }
+.pagina-citas__atras { font-size: var(--texto-m); }
+.pagina-citas__atras:hover svg { transform: translateX(-3px); }
+.pagina-citas__atras svg { transition: transform var(--dur-media) var(--rebote); }
+
+/* ── 6 · Histórico: el ícono de vidrio, título de marca, renglones limpios, deshacer como botón secundario ── */
+.historico__titulo { font-size: var(--texto-xl); line-height: 1.05; color: var(--color-titulo); }
+@media (min-width: 768px) { .historico__titulo { font-size: var(--texto-l); } }
+.historico__arriba { margin-bottom: var(--esp-5); }
+.historico__cambio { padding-block: var(--esp-4); border-top: 1px solid var(--color-linea); }
+.historico__que { font-family: var(--letra-titulo); font-weight: var(--peso-titulo); font-size: var(--texto-l); letter-spacing: var(--tracking-titulo); }
+.historico__despues { color: var(--color-titulo); }
+.historico__vacio { font-size: var(--texto-m); line-height: 1.4; }
+.historico__deshacer {
+  min-height: 2.75rem; border: 1px solid var(--color-linea); background: transparent; color: var(--color-texto);
+  transition: transform var(--dur-media) var(--rebote), border-color var(--dur-rapida);
+}
+.historico__deshacer:hover { border-color: var(--color-titulo); transform: translateY(-2px); }
+.historico__deshacer svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.historico__cuenta { background: var(--color-titulo); font-weight: var(--peso-fuerte); }
+
+/* ── Foco visible con Tab en todo lo tocable de las secciones ── */
+:is(.subsecciones__op, .config-editor__volver, .editor__quitar, .editor__mas, .campo, .historico__deshacer, .historico__cerrar, button.semana__dia, button.jornada__nombre, .pagina-citas__atras):focus-visible {
+  outline: 3px solid var(--color-foco); outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subsecciones__op::after, .opcion__icono, .config-editor__volver, .historico__deshacer, .pagina-citas__atras svg { transition: none; }
+  .opcion:hover .opcion__icono, .opcion:hover .gi-b, .config-editor__volver:hover, .historico__deshacer:hover, .pagina-citas__atras:hover svg { transform: none; }
+}

@@ -9,7 +9,7 @@ import {
   diaLargo, ejemplo, horaTexto, usar, vocabularioEjemplo,
   type DatosCancelaciones, type DatosFicha, type DatosHorarios, type DatosLista, type DatosNuevos, type DatosOcupacion, type DatosPerdidos, type DatosRanking, type DatosResumen, type DatosSiguiente, type DatosVentasFoco,
 } from './datos';
-import { Contador, Escena, IconoTrazo, Renglon, TRAZOS, colorPersona, useVocabulario } from './piezas';
+import { Contador, Escena, IconoVidrioEscena, Renglon, colorPersona, useVocabulario } from './piezas';
 import { Anillo, BarrasVivas, ColumnasVivas, Filas } from './vivas';
 import { TextoArmado } from './textoArmado';
 
@@ -89,7 +89,7 @@ export function EscenaCancelaciones({ datos }: { datos?: unknown }) {
   return (
     <Escena id="citas.cancelaciones" tono="alerta" clase="listado" frase={fraseCancel(d)}>
       <div className="cifra-icono">
-        <IconoTrazo trazos={[...TRAZOS.cancelado]} clase="cifra-icono__icono" />
+        <IconoVidrioEscena nombre="cancelar" clase="cifra-icono__icono" />
         <span className="cifra-icono__dato">
           <Contador valor={d.total} retraso={TIEMPO.grafico + 0.2} formato={numero} clase="cifra-icono__cifra" />
           <TextoArmado className="cifra-icono__pie" texto={d.total === 1 ? 'cita se cayó' : 'citas se cayeron'} retraso={TIEMPO.grafico + 0.4} acento={false} />
@@ -119,7 +119,7 @@ export function EscenaEspera({ datos }: { datos?: unknown }) {
   return (
     <Escena id="citas.espera" tono="espera" clase="listado" frase={fraseEspera(d, v)}>
       <div className="cifra-icono">
-        <IconoTrazo trazos={[...TRAZOS.espera]} clase="cifra-icono__icono" />
+        <IconoVidrioEscena nombre="espera" clase="cifra-icono__icono" />
         <span className="cifra-icono__dato">
           <Contador valor={d.total} retraso={TIEMPO.grafico + 0.2} formato={numero} clase="cifra-icono__cifra" />
           <TextoArmado className="cifra-icono__pie" texto="esperan lugar" retraso={TIEMPO.grafico + 0.4} acento={false} />

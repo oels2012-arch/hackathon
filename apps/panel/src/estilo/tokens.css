@@ -59,6 +59,13 @@
   --lado-icono-vidrio-grande: 4.5rem;
   --menu-icono-vidrio: 4.25rem;
   --historico-icono-vidrio: 2.75rem;
+  /* 14 dic · Secciones por dentro: íconos de vidrio de Configuración, raya de la subsección activa, alto de fila */
+  --opcion-icono: 4.5rem;
+  --opcion-icono-grande: 6.5rem;
+  --raya-activa: 3px;
+  --fila-alta: 3.75rem;
+  --editor-col: 4.75rem;
+  --editor-col-accion: 4.25rem;
   /* Botón principal: ámbar con su sombra de miel (el único lugar del ámbar) */
   --boton-fondo: var(--ambar);
   --boton-fondo-encima: var(--ambar-fuerte);
@@ -76,6 +83,15 @@
   --icono-equipo: var(--uva-vivo);
   --icono-config: var(--tinta-suave);
   --icono-historico: var(--uva-vivo);
+  /* 14 dic · Opciones de Configuración y escenas de Citas (vidrio): un vivo por opción, sin repetir vecinos */
+  --icono-negocio: var(--verde-vivo);
+  --icono-servicios: var(--ambar-vivo);
+  --icono-reservas: var(--azul-vivo);
+  --icono-alma: var(--rosa-vivo);
+  --icono-conexiones: var(--azul-vivo);
+  --icono-plan: var(--ambar-vivo);
+  --icono-cancelar: var(--rosa-vivo);
+  --icono-espera: var(--uva-vivo);
 
   color-scheme: light;
   --color-fondo: var(--fondo);

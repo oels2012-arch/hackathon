@@ -12,7 +12,7 @@ import { motion } from 'motion/react';
 import type { Vocabulario } from '@deskathon/shared';
 import { CAE, CRECE_X, CRECE_Y, CURVA, DUR, PASO, QUIETO, RESORTE, TIEMPO, TRAZO } from './coreografia';
 import { ejemplo, horaTexto, usar, vocabularioEjemplo, type Bloque, type DatosAgendar, type DatosDia, type DatosReagendar } from './datos';
-import { Contador, Escena, IconoTrazo, Palomita, TRAZOS, colorPersona, useVocabulario } from './piezas';
+import { Contador, Escena, IconoVidrioEscena, Palomita, colorPersona, useVocabulario } from './piezas';
 import { TextoArmado } from './textoArmado';
 import { CitasEnColumnas } from './CitasEnColumnas';
 import { numero, palabras } from '../palabras';
@@ -148,7 +148,7 @@ export function EscenaAgendar({ datos }: { datos?: unknown }) {
   return (
     <Escena id="citas.agendar" tono="agenda" clase="momento" frase={fraseAgendar(d)}>
       <div className="momento" style={colorPersona(b.persona)}>
-        <IconoTrazo trazos={[...TRAZOS.agendado]} retraso={t} clase="momento__icono" />
+        <IconoVidrioEscena nombre="agendar" retraso={t} clase="momento__icono" />
         <TextoArmado como="p" className="momento__hora" texto={horaTexto(b.ini)} retraso={t + 0.35} />
         <TextoArmado como="p" className="momento__quien" texto={b.cliente ?? ''} retraso={t + 0.6} acento={false} />
         <span className="momento__detalle"><TextoArmado texto={`${b.cuando} · con ${p}`} retraso={t + 0.75} acento={false} /></span>
