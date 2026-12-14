@@ -6,7 +6,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVozGratis } from '../voz/useVozGratis';
-import { entender, type Entendido } from '../voz/entender';
+import { entender, siONo, type Entendido } from '../voz/entender';
+import { elegirOpcion } from '../voz/opciones';
+import { propuestaActual } from '../datos/almacen';
 import { responder, FIJAS, type Respuesta } from '../voz/respuestas';
 import { hablar, nivelSalida, type Hablando } from '../voz/hablar';
 import { conDetalle, ponerMicro, type EstadoMicro } from '../voz/micro';
@@ -15,9 +17,9 @@ import { senalar } from '../orbe/vuelo';
 import { iniciarTarea } from '../tareas/tareas';
 import { anotarCambio } from '../historico/registro';
 import { abrirPaywall, type Plan } from '../plan';
-import { contextoDemo, esDePaga, planearTodo, type Liberado } from './acciones';
+import { contextoDemo, esDePaga, esperaActual, planearTodo, type Liberado } from './acciones';
 import { entrarDemo } from '../asistente/gastoDemo';
-import { estadoEdicion, suscribirEdicion } from '../edicion/edicion';
+import { enfocarCaja, estadoEdicion, estaEscribiendo, suscribirEdicion } from '../edicion/edicion';
 import type { IdEscena, IdSeccion } from './secciones';
 
 export type EstadoCerebro = 'reposo' | 'escuchando' | 'pensando' | 'hablando';
@@ -45,6 +47,15 @@ interface Manos {
    * la pantalla se arma con lo que se preguntó y regresa la frase para decirla. null = tampoco lo sabe.
    */
   consultar?: (texto: string) => string | null;
+  /**
+   * Voz que actúa · Hay un aviso con botones "Sí / No" (lista de espera): contestarlo hablando es picar el botón.
+   * Regresa false si no había aviso.
+   */
+  contestarAviso?: (si: boolean) => boolean;
+  /** ¿Hay un aviso con "Sí / No" en pantalla? */
+  hayAviso?: () => boolean;
+  /** Voz que actúa (/pro) · El panel ya hizo lo que el dueño dijo a la otra voz: se le cuenta al asistente. */
+  alActuarSolo?: (dicho: string) => void;
 }
 
 /** Pendiente 8 · WhatsApp e Instagram: las dos ventanas de "Próximamente" (se descargan al pedirlas). */
@@ -71,6 +82,9 @@ export function useCerebro(manos: Manos) {
   const [estado, setEstado] = useState<EstadoCerebro>('reposo');
   const [dicho, setDicho] = useState('');
   const [sugerencias, setSugerencias] = useState<string[]>([]);
+  /** Las opciones que están en pantalla para picar (decir "la segunda" elige esa). */
+  const opciones = useRef<string[]>([]);
+  opciones.current = sugerencias;
   /** ms desde que se entendió la frase hasta que la escena cambió. */
   const [demora, setDemora] = useState<number | null>(null);
   const boca = useRef<Hablando | null>(null);
@@ -80,6 +94,17 @@ export function useCerebro(manos: Manos) {
   /** Lo que dice la línea ahora (para no repetir el "listo" si la voz ya lo dijo). */
   const dichoRef = useRef('');
   dichoRef.current = dicho;
+
+  /**
+   * Voz que actúa · Lo dicho contesta los botones de la pantalla: el "Sí / No" del aviso (si no hay un cambio esperando
+   * su sí, que va primero) o una de las opciones para picar ("la segunda"). null = no contesta ningún botón.
+   */
+  const respuestaABotones = (texto: string): { tipo: 'aviso'; si: boolean } | { tipo: 'opcion'; texto: string } | null => {
+    const sn = propuestaActual() ? null : siONo(texto);
+    if (sn && m.current.contestarAviso?.(sn === 'si')) return { tipo: 'aviso', si: sn === 'si' };
+    const k = elegirOpcion(texto, opciones.current);
+    return k !== null ? { tipo: 'opcion', texto: opciones.current[k]! } : null;
+  };
 
   const decir = useCallback(async (r: Respuesta, mio: number) => {
     if (mio !== turno.current) return;
@@ -105,9 +130,20 @@ export function useCerebro(manos: Manos) {
     return p;
   }, []);
 
-  const procesar = useCallback(async (e: Entendido, via: 'voz' | 'clic') => {
+  const procesar = useCallback(async (e0: Entendido, via: 'voz' | 'clic'): Promise<void> => {
+    let e = e0;
     const mio = ++turno.current;
     const t0 = performance.now();
+    // Voz que actúa · Contestar hablando = picar el botón que está en pantalla.
+    const dicho0 = e.intenciones.map((i) => i.frase).join(' ');
+    const r = respuestaABotones(dicho0);
+    if (r?.tipo === 'aviso') {
+      setSugerencias([]);
+      await decir({ piezas: [], texto: r.si ? 'Va, le aviso.' : 'Va, le preguntamos a alguien más.' }, mio);
+      terminar(mio);
+      return;
+    }
+    if (r?.tipo === 'opcion') e = entender(r.texto, contextoDemo(m.current.seccion));
     setSugerencias([]);
 
     // "¿Por qué…?", "¿qué me recomiendas?": análisis libre = IA de Pro (aunque toque un tema del catálogo).
@@ -158,6 +194,8 @@ export function useCerebro(manos: Manos) {
       if (p.abrir === 'pagina-citas') m.current.abrirPaginaCitas();
       if (p.abrir === 'proximamente') abrirProximamente();
       if (k === 0) setDemora(Math.round(performance.now() - t0));
+      // Lo escribió: con la escena nueva, la caja de abajo es otra; el foco pasa a ella para seguir escribiendo.
+      if (k === 0 && via === 'clic' && estaEscribiendo()) setTimeout(() => enfocarCaja(), 0);
       const r = responder(p.intencion, p.hechos, vocab);
       const hablando = decir(r, mio);
       // El orbe vuela a lo que importa cuando la escena ya armó su gráfico.
@@ -172,7 +210,12 @@ export function useCerebro(manos: Manos) {
         if (plan && p.intencion.datos.opcion === 'conexiones') m.current.abrirConexiones();
       }
     }
+    // Voz que actúa · Se le preguntó algo hablando ("¿Lo guardo?", "¿A cuánto?"): al terminar de decirlo, escucha la
+    // respuesta sin tener que tocar el micrófono (que además queda detrás de la ventana del cambio).
+    if (via === 'voz' && (propuestaActual() || esperaActual())) setArmado(true);
     terminar(mio);
+    // Y si lo escribió, la caja vuelve a tener el foco para contestar escribiendo (se apagó mientras pensaba).
+    if (via === 'clic' && (propuestaActual() || esperaActual()) && estaEscribiendo()) setTimeout(() => enfocarCaja(), 0);
   }, [decir, pagar, terminar]);
 
   const voz = useVozGratis({
@@ -188,7 +231,10 @@ export function useCerebro(manos: Manos) {
 
   /** Lo que el dueño dijo por voz a otro oído (el asistente de /pro): solo cambia la escena, sin contestar (contesta el asistente). */
   const mostrarSolo = useCallback((texto: string) => {
-    const e = entender(texto, contextoDemo(m.current.seccion));
+    // Voz que actúa · "Sí, dáselo" al aviso o "la segunda" a las opciones: igual que picar.
+    const b = respuestaABotones(texto);
+    if (b?.tipo === 'aviso') return true;
+    const e = entender(b?.tipo === 'opcion' ? b.texto : texto, contextoDemo(m.current.seccion));
     if (!e.ok || esDePaga(e.normal)) return false;
     const [p] = planearTodo(e, { plan: m.current.plan });
     if (!p) return false;
@@ -198,7 +244,15 @@ export function useCerebro(manos: Manos) {
     setTimeout(() => senalar(senalarDe(p.escena), 1400), ANTES_DE_SENALAR_MS);
     if (p.liberado) setTimeout(() => m.current.alLiberar(p.liberado!), MIN_CAMBIO_MS);
     if (p.cambio) anotarCambio({ ...p.cambio, via: 'voz', deshacer: p.deshacer ? () => { p.deshacer!(); m.current.refrescar(); } : undefined });
+    // Lo de Configuración lo hizo el panel (proponer, preguntar el dato que falta o guardar): el asistente lo sabe.
+    if (p.escena === 'config.inicio' && p.hechos.dicho) m.current.alActuarSolo?.(p.hechos.dicho);
     return true;
+  }, []);
+
+  /** ¿Lo que se dijo contesta un botón que está en pantalla? (sin hacer nada todavía). */
+  const contestaBotones = useCallback((texto: string) => {
+    if (!propuestaActual() && siONo(texto) && m.current.hayAviso?.()) return true;
+    return elegirOpcion(texto, opciones.current) !== null;
   }, []);
 
   /** Escribir en la caja hace lo mismo que hablar. */
@@ -300,6 +354,7 @@ export function useCerebro(manos: Manos) {
     volumen,
     escribir,
     mostrarSolo,
+    contestaBotones,
     alternarVoz,
     callar,
     presentar,

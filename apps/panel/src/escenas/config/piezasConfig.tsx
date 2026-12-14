@@ -8,6 +8,7 @@ import { base } from '../datos';
 import { confirmarPropuesta, descartarPropuesta, useAlmacen, type Hecho, type Propuesta } from '../../datos/almacen';
 import { anotarCambio } from '../../historico/registro';
 import { CURVA, DUR, QUIETO } from '../coreografia';
+import { enfocarCaja, estaEscribiendo } from '../../edicion/edicion';
 
 /** Entrada y salida de cada pieza (fila, barra): sube al entrar, se va hacia arriba al salir. */
 // Con nombres de etapa (oculto/visible/sale) como las escenas: así los hijos con sus variantes se arman en cascada.
@@ -125,7 +126,8 @@ export function Confirmar({ cual, alConfirmar, textoSi = 'Sí, guardar' }: { cua
   // Al aparecer: el foco va al "Sí" (Tab/Enter) y la barra se trae a la vista (no se queda debajo del pie).
   useEffect(() => {
     if (!visible) return;
-    si.current?.focus({ preventScroll: true });
+    // Voz que actúa · Si el dueño está escribiendo en la caja de preguntas, ahí se queda (contesta "sí" escribiendo).
+    if (estaEscribiendo()) enfocarCaja(); else si.current?.focus({ preventScroll: true });
     // Con la ventana de edición en vivo abierta, no se mueve la página de atrás (el sí se da en la ventana).
     const t = setTimeout(() => !document.querySelector('.edicion') && si.current?.closest('.confirmar')?.scrollIntoView({ block: 'center', behavior: QUIETO ? 'auto' : 'smooth' }), 700);
     return () => clearTimeout(t);

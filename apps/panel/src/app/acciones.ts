@@ -7,16 +7,17 @@
  * aquí es donde se llamará a la API; la pantalla no cambia.
  * Sin palabras de un giro escritas a mano (R2): salen del vocabulario.
  */
-import type { Contexto, Entendido, Hora, Intencion } from '../voz/entender';
+import type { Contexto, DatosIntencion, Entendido, EsperaDato, FaltaDato, Hora, Intencion } from '../voz/entender';
 import type { Hechos } from '../voz/respuestas';
 import { normalizar } from '../voz/normalizar';
+import { dinero } from '../palabras';
 import {
   base, bloque, buscarLibre, citasDelDia, diaLargo, ejemplo, horaTexto, minDe, mismoDia, personas, precio,
   type DatosAgendar, type DatosLista, type DatosLocal, type DatosRegistrar, type DatosReagendar, type EstadoLugar,
 } from '../escenas/datos';
 import type { CitaEj, Datos } from '../datos/ejemplo';
 import { inicioDelDia, personasConBajas, serviciosConBajas } from '../datos/ejemplo';
-import { finanzas, rubroPorNombre, ventas, type PeriodoFin } from '../datos/consultas';
+import { finanzas, horarioDelDia, rubroPorNombre, ventas, type PeriodoFin } from '../datos/consultas';
 import type { Periodo as PeriodoVentas } from '../datos/esquemas';
 import type { IdEscena, IdSeccion } from './secciones';
 import {
@@ -67,6 +68,8 @@ export function contextoDemo(seccion?: string): Contexto {
     seccion,
     // T-054: hay un cambio esperando el sí ("¿Cambio el servicio X a $180?") → "sí" / "no" se entienden.
     pendiente: !!propuestaActual(),
+    // Voz que actúa: falta un dato de un cambio (o se puede corregir el pendiente): la respuesta lo completa.
+    espera: esperaActual(),
   };
 }
 
@@ -463,6 +466,7 @@ function registrar(i: Intencion, d: Datos, ahora: Date): Paso {
   const x = i.datos;
   const cambio = ventaDe(d, ahora, x);
   const p = proponer(d, cambio, ahora);
+  propuestaLocal = Date.now();
   const cliente = PRIMER(clienteDe(d, x.cliente)?.nombre ?? x.cliente ?? '');
   i.datos = { ...x, monto: cambio.monto_centavos / 100, ...(cliente ? { cliente } : {}) };
   return {
@@ -488,92 +492,180 @@ export function ventaDe(d: Datos, ahora: Date, x: Pick<Intencion['datos'], 'clie
 }
 
 // ── Configuración (T-054): proponer el cambio, y con el sí guardarlo (queda en el histórico con deshacer) ──
-const ACCIONES_CONFIG = new Set(['precio', 'duracion', 'agregar_servicio', 'quitar_servicio', 'horario', 'agregar_persona', 'quitar_persona', 'turno', 'negocio', 'confirmar', 'descartar']);
+// Voz que actúa (14 dic): TODO lo de Configuración se puede pedir hablando. Si falta un dato, se pregunta SOLO ese dato
+// y la respuesta (hablada o escrita) completa el cambio. Nunca se dice "no pude" de algo que sí se puede.
+const ACCIONES_CONFIG = new Set(['precio', 'duracion', 'agregar_servicio', 'quitar_servicio', 'horario', 'agregar_persona', 'quitar_persona', 'turno', 'descanso', 'negocio', 'confirmar', 'descartar']);
 const pesosA = (n?: number) => (n === undefined ? undefined : Math.round(n * 100));
+const enHoras = (h: Hora) => h.h + h.m / 60;
+const DIAS_TXT = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const listaY = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`);
+/** "de 9 a 3" se dice sin am/pm: la hora de salida que queda antes de la de entrada es de la tarde. */
+const cierreDespues = (abre: number, cierra: number) => (cierra <= abre && cierra < 12 ? cierra + 12 : cierra);
 
-/** Lo que se dijo → el cambio concreto (o un "no encuentro…" para decir). */
-export function cambioDe(i: Intencion, d: Datos): CambioConfig | string {
+/** Lo que falta para un cambio: la pregunta (para decirla) y qué dato es (para que la respuesta lo complete). */
+export interface Falta { pregunta: string; falta?: FaltaDato }
+
+/** Lo que se dijo → el cambio concreto, o lo que falta (en palabras, y qué dato es). */
+export function cambioOFalta(i: Intencion, d: Datos): CambioConfig | Falta {
   const x = i.datos;
   const serv = servicioDe(d, x.servicio);
+  const equipo = listaY(d.personas.map((p) => p.nombre));
+  const servicios = listaY(d.servicios.slice(0, 4).map((s) => s.nombre));
+  const persona = personaDe(d, x.persona) ?? (x.nombre ? personaDe(d, x.nombre) : undefined);
   switch (x.accion) {
     case 'precio': {
-      if (!serv) return 'No encuentro ese servicio. ¿Cuál quieres cambiar?';
+      if (!serv) return { pregunta: `¿Qué servicio cambio? Tienes ${servicios}…`, falta: 'servicio' };
       const c = pesosA(x.monto);
-      if (!c || c <= 0) return `¿A cuánto dejo ${serv.nombre}?`;
+      if (!c || c <= 0) return { pregunta: `¿A cuánto dejo ${serv.nombre}?`, falta: 'monto' };
+      if (c === serv.precio_centavos) return { pregunta: `${serv.nombre} ya cuesta ${dinero(c, d.negocio.moneda)}.` };
       return { tipo: 'precio', servicio_id: serv.id, centavos: c };
     }
     case 'duracion':
-      if (!serv) return 'No encuentro ese servicio. ¿Cuál quieres cambiar?';
-      if (!x.minutos || x.minutos < 5 || x.minutos > 480) return `¿Cuántos minutos dura ${serv.nombre}?`;
+      if (!serv) return { pregunta: `¿Qué servicio cambio? Tienes ${servicios}…`, falta: 'servicio' };
+      if (!x.minutos || x.minutos < 5 || x.minutos > 480) return { pregunta: `¿Cuántos minutos dura ${serv.nombre}?`, falta: 'minutos' };
       return { tipo: 'duracion', servicio_id: serv.id, min: x.minutos };
     case 'agregar_servicio': {
       const nombre = (x.nombre ?? '').trim();
-      if (!nombre) return '¿Cómo se llama el servicio nuevo?';
-      if (servicioDe(d, nombre) && normalizar(servicioDe(d, nombre)!.nombre) === normalizar(nombre)) return `${nombre} ya está en tus servicios.`;
+      if (!nombre) return { pregunta: '¿Cómo se llama el servicio nuevo?', falta: 'nombre' };
+      const ya = servicioDe(d, nombre);
+      if (ya && normalizar(ya.nombre) === normalizar(nombre)) {
+        // Ya existe: lo que se pidió es su precio o su duración nueva (no se dice "ya está" y ya).
+        const c = pesosA(x.monto);
+        if (c && c !== ya.precio_centavos) return { tipo: 'precio', servicio_id: ya.id, centavos: c };
+        if (x.minutos && x.minutos !== ya.duracion_min) return { tipo: 'duracion', servicio_id: ya.id, min: x.minutos };
+        return { pregunta: `${ya.nombre} ya está en tus servicios, a ${dinero(ya.precio_centavos, d.negocio.moneda)} y de ${ya.duracion_min} minutos.` };
+      }
       const c = pesosA(x.monto);
-      if (!c) return `¿Cuánto cuesta ${nombre}?`;
+      if (!c) return { pregunta: `¿Cuánto cuesta ${nombre}?`, falta: 'monto' };
       return { tipo: 'servicio_nuevo', id: nuevoId('serv'), nombre, centavos: c, duracion_min: x.minutos ?? 30 };
     }
     case 'quitar_servicio':
-      if (!serv) return 'No encuentro ese servicio. ¿Cuál quito?';
-      if (d.servicios.length <= 1) return 'Es tu único servicio: no lo puedo quitar.';
+      if (!serv) return { pregunta: `¿Qué servicio quito? Tienes ${servicios}…`, falta: 'servicio' };
+      if (d.servicios.length <= 1) return { pregunta: 'Es tu único servicio: primero agrega otro y luego quito este.' };
       return { tipo: 'servicio_baja', servicio_id: serv.id };
     case 'horario': {
       const dia = x.diaSemana ?? 'todos';
       if (x.cerrado) {
-        if (dia === 'todos') return '¿Qué día cierras?';
+        if (dia === 'todos') return { pregunta: '¿Qué día cierras?', falta: 'dia' };
         return { tipo: 'horario', dia, abre: null, cierra: null };
       }
-      if (!x.abre || !x.cierra) return '¿De qué hora a qué hora abres?';
-      const abre = x.abre.h + x.abre.m / 60;
-      const cierra = x.cierra.h + x.cierra.m / 60;
-      if (cierra <= abre) return 'La hora de cierre va después de la de abrir. ¿Me la repites?';
+      // Lo que no se dijo se queda como está ("abre los sábados hasta las 3": abre a la hora de siempre).
+      const hoy = dia === 'todos' ? [d.abre, d.cierra] as const : horarioDelDia(d, dia);
+      if (!x.abre && !x.cierra) {
+        if (dia !== 'todos' && !hoy) return { tipo: 'horario', dia, abre: d.abre, cierra: d.cierra };
+        return { pregunta: `¿De qué hora a qué hora abres ${dia === 'todos' ? 'todos los días' : `el ${DIAS_TXT[dia]}`}?`, falta: 'horas' };
+      }
+      const abre = x.abre ? enHoras(x.abre) : (hoy?.[0] ?? d.abre);
+      const cierra = cierreDespues(abre, x.cierra ? enHoras(x.cierra) : (hoy?.[1] ?? d.cierra));
+      if (cierra <= abre) return { pregunta: '¿A qué hora cierras? Tiene que ser después de la de abrir.', falta: 'horas' };
+      if (hoy && hoy[0] === abre && hoy[1] === cierra) return { pregunta: `Ya abres ${dia === 'todos' ? 'todos los días' : `el ${DIAS_TXT[dia]}`} de ${horaTexto24(Math.round(abre * 60))} a ${horaTexto24(Math.round(cierra * 60))}.` };
       return { tipo: 'horario', dia, abre, cierra };
     }
     case 'agregar_persona': {
       const nombre = (x.nombre ?? x.persona ?? '').trim();
-      if (!nombre) return '¿Cómo se llama la persona nueva?';
-      if (personaDe(d, nombre) && normalizar(personaDe(d, nombre)!.nombre) === normalizar(nombre)) return `${nombre} ya está en tu equipo.`;
-      const entra = x.abre ? x.abre.h + x.abre.m / 60 : d.abre;
-      const sale = x.cierra ? x.cierra.h + x.cierra.m / 60 : d.cierra;
+      if (!nombre) return { pregunta: '¿Cómo se llama la persona nueva?', falta: 'nombre' };
+      const ya = personaDe(d, nombre);
+      if (ya && normalizar(ya.nombre) === normalizar(nombre)) {
+        if (x.abre || x.cierra) return cambioOFalta({ ...i, datos: { ...x, accion: 'turno', persona: ya.nombre } }, d);
+        return { pregunta: `${ya.nombre} ya está en tu equipo.` };
+      }
+      const entra = x.abre ? enHoras(x.abre) : d.abre;
+      const sale = x.cierra ? cierreDespues(entra, enHoras(x.cierra)) : d.cierra;
       return { tipo: 'persona_nueva', id: nuevoId('pers'), nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), entra, sale: sale > entra ? sale : d.cierra };
     }
     case 'quitar_persona': {
-      const p = personaDe(d, x.persona ?? x.nombre);
-      if (!p) return 'No encuentro a esa persona en tu equipo.';
-      if (d.personas.length <= 1) return 'Es la única persona del equipo: no la puedo quitar.';
-      return { tipo: 'persona_baja', persona_id: p.id };
+      if (!persona) {
+        const quien = x.nombre ?? x.persona;
+        return { pregunta: `${quien ? `${quien} no está en tu equipo. ` : ''}Tienes a ${equipo}. ¿A quién quito?`, falta: 'persona' };
+      }
+      if (d.personas.length <= 1) return { pregunta: 'Es la única persona del equipo: primero agrega a alguien y luego la quito.' };
+      return { tipo: 'persona_baja', persona_id: persona.id };
     }
     case 'turno': {
-      const p = personaDe(d, x.persona);
-      if (!p) return '¿De quién es el horario?';
-      if (!x.abre || !x.cierra) return `¿A qué hora entra y sale ${p.nombre}?`;
-      return { tipo: 'turno', persona_id: p.id, entra: x.abre.h + x.abre.m / 60, sale: x.cierra.h + x.cierra.m / 60 };
+      if (!persona) {
+        // No está en el equipo pero ya dijo su horario: se propone sumarlo con ese horario (con el sí, queda).
+        if (x.nombre && (x.abre || x.cierra)) return cambioOFalta({ ...i, datos: { ...x, accion: 'agregar_persona', persona: undefined } }, d);
+        return { pregunta: `${x.nombre ? `${x.nombre} no está en tu equipo. ` : ''}¿De quién cambio el horario? Tienes a ${equipo}.`, falta: 'persona' };
+      }
+      const [e0, s0] = d.turnos?.[persona.nombre] ?? [d.abre, d.cierra];
+      if (!x.abre && !x.cierra) return { pregunta: `¿De qué hora a qué hora trabaja ${persona.nombre}?`, falta: 'horas' };
+      const entra = x.abre ? enHoras(x.abre) : e0;
+      const sale = cierreDespues(entra, x.cierra ? enHoras(x.cierra) : s0);
+      if (sale <= entra) return { pregunta: `¿A qué hora sale ${persona.nombre}? Tiene que ser después de las ${horaTexto24(Math.round(entra * 60))}.`, falta: 'horas' };
+      if (entra === e0 && sale === s0) return { pregunta: `${persona.nombre} ya trabaja de ${horaTexto24(Math.round(entra * 60))} a ${horaTexto24(Math.round(sale * 60))}.` };
+      return { tipo: 'turno', persona_id: persona.id, entra, sale };
+    }
+    case 'descanso': {
+      if (!persona) return { pregunta: `${x.nombre ? `${x.nombre} no está en tu equipo. ` : ''}¿Quién descansa? Tienes a ${equipo}.`, falta: 'persona' };
+      if (typeof x.diaSemana !== 'number') return { pregunta: `¿Qué día descansa ${persona.nombre}?`, falta: 'dia' };
+      return { tipo: 'descanso', persona_id: persona.id, dia: x.diaSemana, descansa: x.cerrado !== false };
     }
     case 'negocio':
-      if (!x.campo || !x.valor?.trim()) return '¿Qué dato de tu negocio cambio?';
+      if (!x.campo) return { pregunta: '¿Qué dato de tu negocio cambio: el nombre, la dirección o el teléfono?' };
+      if (!x.valor?.trim()) return { pregunta: `¿Cuál es ${x.campo === 'nombre' ? 'el nombre nuevo' : x.campo === 'direccion' ? 'la dirección nueva' : 'el teléfono nuevo'}?`, falta: 'valor' };
       return { tipo: 'negocio', campo: x.campo, valor: x.valor.trim() };
     default:
-      return 'No entendí qué cambiar.';
+      return { pregunta: 'Puedo cambiar precios, servicios, el horario, tu equipo y los datos de tu negocio. ¿Qué cambio?' };
   }
 }
+
+/** Lo que se dijo → el cambio concreto (o lo que falta, para decirlo). */
+export function cambioDe(i: Intencion, d: Datos): CambioConfig | string {
+  const c = cambioOFalta(i, d);
+  return 'pregunta' in c ? c.pregunta : c;
+}
+
+// ── Lo que el asistente espera oír (un dato que falta, o la corrección de un "¿lo guardo?") ─────────────────
+/** Lo que se pregunta se puede contestar unos minutos; después, la respuesta ya no se junta con nada. */
+const ESPERA_MS = 3 * 60_000;
+let espera: { e: EsperaDato; cuando: number } | null = null;
+/** Qué dato de la propuesta pendiente se corrige si el dueño dice otro valor ("no, mejor a 300"). */
+const CORRIGE: Partial<Record<NonNullable<DatosIntencion['accion']>, FaltaDato>> = {
+  precio: 'monto', duracion: 'minutos', agregar_servicio: 'monto', horario: 'horas', turno: 'horas', agregar_persona: 'horas',
+};
+
+/** Lo que se está esperando ahora (o nada). */
+export function esperaActual(): EsperaDato | undefined {
+  if (!espera || Date.now() - espera.cuando > ESPERA_MS) { espera = null; return undefined; }
+  // Una corrección solo vale mientras su "¿lo guardo?" siga en pantalla.
+  if (espera.e.corrige && !propuestaActual()) { espera = null; return undefined; }
+  return espera.e;
+}
+export function olvidarEspera() { espera = null; }
+/** Cuándo el panel propuso un cambio con lo que entendió (para que la IA no lo pise con otro). */
+let propuestaLocal = 0;
+export const propuestaLocalReciente = (ms = 10_000) => !!propuestaActual() && Date.now() - propuestaLocal <= ms;
+function esperar(e: EsperaDato | null) { espera = e ? { e, cuando: Date.now() } : null; }
 
 function pasoConfig(i: Intencion, d: Datos, ahora: Date): Paso {
   const x = i.datos;
   const id: IdEscena = 'config.inicio';
   if (x.accion === 'confirmar') {
+    olvidarEspera();
     const h = confirmarPropuesta(d, ahora);
     if (!h) return { ...consulta(i, id, { dicho: 'No tengo nada pendiente por guardar.' }), tarea: { trabajando: 'Revisando…', lista: 'Nada pendiente', seccion: 'config' } };
     return pasoHecho(i, d, h);
   }
   if (x.accion === 'descartar') {
+    olvidarEspera();
     descartarPropuesta();
     return consulta(i, id, { dicho: 'Va, no cambio nada.' }, undefined, 'Descartando…', 'Sin cambios');
   }
-  const c = cambioDe(i, d);
-  if (typeof c === 'string') return consulta(i, id, { dicho: c }, undefined, 'Revisando…', 'Falta un dato');
+  const c = cambioOFalta(i, d);
+  if ('pregunta' in c) {
+    // Falta un dato: se pregunta SOLO ese y se guarda lo ya dicho para que la respuesta lo complete.
+    esperar(c.falta ? { datos: { ...x }, falta: c.falta, pregunta: c.pregunta } : null);
+    return consulta(i, id, { dicho: c.pregunta }, undefined, 'Revisando…', c.falta ? 'Falta un dato' : 'Listo');
+  }
   const p = proponer(d, c, ahora);
-  return { ...consulta(i, id, { dicho: p.pregunta }), tarea: { trabajando: 'Preparando el cambio', lista: 'Esperando tu sí', seccion: 'config' } };
+  propuestaLocal = Date.now();
+  // Con el "¿lo guardo?" en pantalla, decir otro valor ("mejor a 300") lo corrige.
+  const corrige = x.accion ? CORRIGE[x.accion] : undefined;
+  const real = c.tipo === 'persona_nueva' ? 'agregar_persona' : c.tipo === 'precio' ? 'precio' : c.tipo === 'duracion' ? 'duracion' : x.accion;
+  esperar(corrige ? { datos: { ...x, accion: real }, falta: real ? CORRIGE[real] ?? corrige : corrige, corrige: true } : null);
+  // Se pidió el horario de alguien que no está en el equipo: se dice antes de proponer sumarlo.
+  const aviso = x.accion === 'turno' && c.tipo === 'persona_nueva' ? `${c.nombre} no está en tu equipo. ` : '';
+  return { ...consulta(i, id, { dicho: aviso + p.pregunta }), tarea: { trabajando: 'Preparando el cambio', lista: 'Esperando tu sí', seccion: 'config' } };
 }
 
 /** Ya guardado: la escena enseña el resultado y el histórico recibe el cambio con su deshacer. */

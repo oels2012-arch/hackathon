@@ -155,7 +155,8 @@ export function EditorEquipo() {
       <AnimatePresence initial={false}>
         {d.personas.map((p) => {
           const [entra, sale] = d.turnos?.[p.nombre] ?? [d.abre, d.cierra];
-          return <FilaPersona key={p.id} id={p.id} nombre={p.nombre} entra={entra} sale={sale} propuesta={propuesta} unica={d.personas.length <= 1} />;
+          const descansa = (d.descansos?.[p.nombre] ?? []).map((k) => DIAS_SEMANA[k]!.slice(0, 3)).join(', ');
+          return <FilaPersona key={p.id} id={p.id} nombre={p.nombre} descansa={descansa} entra={entra} sale={sale} propuesta={propuesta} unica={d.personas.length <= 1} />;
         })}
       </AnimatePresence>
       <NuevaPersona abre={d.abre} cierra={d.cierra} />
@@ -163,12 +164,13 @@ export function EditorEquipo() {
   );
 }
 
-function FilaPersona({ id, nombre, entra, sale, propuesta, unica }: { id: string; nombre: string; entra: number; sale: number; propuesta: Propuesta | null; unica: boolean }) {
+function FilaPersona({ id, nombre, descansa, entra, sale, propuesta, unica }: { id: string; nombre: string; descansa?: string; entra: number; sale: number; propuesta: Propuesta | null; unica: boolean }) {
   const recien = useRecien(`turno:${id}`);
   const cambiar = (e: number, s: number) => pedir({ tipo: 'turno', persona_id: id, entra: e, sale: s });
   return (
     <Fila recien={recien}>
-      <span className="editor__nombre">{nombre}</span>
+      {/* Voz que actúa · Su día de descanso (se pide hablando: "Beto no trabaja el lunes"). */}
+      <span className="editor__nombre">{nombre}{descansa ? ` · descansa ${descansa}` : ''}</span>
       <Campo texto={horaTexto(entra)} inicial={aCampoHora(entra)} etiqueta={`${nombre}: entra`} tipo="hora" recien={recien}
         alCambiar={(x) => { const h = deCampoHora(x); if (h === null || h >= sale) return false; cambiar(h, sale); }} />
       <Campo texto={horaTexto(sale)} inicial={aCampoHora(sale)} etiqueta={`${nombre}: sale`} tipo="hora" recien={recien} propuesto={propuestoPara(propuesta, `turno:${id}`)}

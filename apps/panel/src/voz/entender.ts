@@ -24,6 +24,8 @@ export interface Contexto {
   seccion?: string;
   /** T-054 · Hay un cambio esperando el sí ("¿Cambio el servicio X a $180?"): "sí" confirma y "no" lo descarta. */
   pendiente?: boolean;
+  /** Voz que actúa · Un cambio a medias esperando un dato ("¿A cuánto lo dejo?"): la respuesta lo completa. */
+  espera?: EsperaDato;
 }
 
 export interface Hora { h: number; m: number; texto: string }
@@ -46,7 +48,9 @@ export interface DatosIntencion {
   accion?: 'consultar' | 'cancelar' | 'anotar' | 'avisar' | 'actualizar' | 'ausencia'
     // T-054 · Configurar (config.inicio) y contestar el "¿lo cambio?".
     | 'precio' | 'duracion' | 'agregar_servicio' | 'quitar_servicio' | 'horario' | 'agregar_persona' | 'quitar_persona' | 'turno' | 'negocio'
-    | 'confirmar' | 'descartar';
+    | 'confirmar' | 'descartar'
+    // Voz que actúa · Día de descanso de una persona (`cerrado: true` = descansa ese día; false = vuelve a trabajarlo).
+    | 'descanso';
   /** T-054 · Varios servicios en una venta ("X y Y"). */
   servicios?: string[];
   /** T-054 · Cómo pagó. */
@@ -97,7 +101,7 @@ export interface Entendido {
 
 // ── Entidades ──────────────────────────────────────────────────────────────────────────────────────────────
 type TipoEnt = 'c' | 'p' | 's' | 'h' | 'm';
-interface Entidad { tipo: TipoEnt; valor: string; hora?: Hora; monto?: number; nuevo?: boolean }
+interface Entidad { tipo: TipoEnt; valor: string; hora?: Hora; monto?: number; nuevo?: boolean; /** Lo que se dijo tal cual ("carlos"), aunque el nombre completo sea otro. */ dicho?: string }
 
 const STOP = new Set(`a al la las el los lo le les un una uno unos unas de del en con para por que quien quienes cual como cuando cuanto cuanta cuantos cuantas
 mi mis tu su sus me te se nos y e o u ya no si mas muy tambien luego despues ademas hoy manana ayer pasado antier semana mes dia dias hora horas
@@ -235,17 +239,17 @@ function etiquetar(texto: string, ctx: Contexto) {
       const cerca = claves.find((k) => k.toks.length === 1 && k.fuerza >= 2 && k.toks[0]!.length >= 4 && distancia(k.toks[0]!, w) <= 1);
       if (cerca) { mejor = cerca; largo = 1; }
     }
-    if (mejor) { out.push(poner({ tipo: mejor.tipo, valor: mejor.nombre })); i += largo; continue; }
+    if (mejor) { out.push(poner({ tipo: mejor.tipo, valor: mejor.nombre, dicho: palabras.slice(i, i + largo).join(' ') })); i += largo; continue; }
     out.push(w); i++;
   }
   t = out.join(' ');
 
   // Nombres que no están en el negocio, solo en lugares donde va un nombre ("anota a Mario", "con Ana").
   const nuevo = (w: string) => w.length >= 3 && !STOP.has(w) && /^[a-z]+$/.test(w) && !/(?:ar|er|ir|ando|iendo|ado|ido|mente)$/.test(w);
-  t = t.replace(/\bcon ([a-z]+)\b/g, (todo, w: string) => (nuevo(w) ? `con ${poner({ tipo: 'p', valor: titulo(w), nuevo: true })}` : todo));
+  t = t.replace(/\bcon ([a-z]+)\b/g, (todo, w: string) => (nuevo(w) ? `con ${poner({ tipo: 'p', valor: titulo(w), nuevo: true, dicho: w })}` : todo));
   t = t.replace(/\b(agenda(?:le|me)?|anota(?:le)?|apunta(?:le)?|aparta(?:le)?|reserva(?:le)?|busca(?:me|le)?|cobra(?:le)?|avisa(?:le)?|avisale|llamale|marcale|ofrecele|registra(?:le)?|cancela(?:le)?|mueve(?:le)?|la de|el de|la cita de|ficha de|se hizo|vino|viene|para) (a )?([a-z]+)\b/g,
-    (todo, pre: string, a: string | undefined, w: string) => (nuevo(w) ? `${pre} ${a ?? ''}${poner({ tipo: 'c', valor: titulo(w), nuevo: true })}` : todo));
-  t = t.replace(/^([a-z]+) (?=ya (?:pago|llego|se fue)|prefiere|no vino|pago)/, (todo, w: string) => (nuevo(w) ? `${poner({ tipo: 'c', valor: titulo(w), nuevo: true })} ` : todo));
+    (todo, pre: string, a: string | undefined, w: string) => (nuevo(w) ? `${pre} ${a ?? ''}${poner({ tipo: 'c', valor: titulo(w), nuevo: true, dicho: w })}` : todo));
+  t = t.replace(/^([a-z]+) (?=ya (?:pago|llego|se fue)|prefiere|no vino|pago)/, (todo, w: string) => (nuevo(w) ? `${poner({ tipo: 'c', valor: titulo(w), nuevo: true, dicho: w })} ` : todo));
   return { t: t.replace(/\s+/g, ' ').trim(), ents };
 }
 
@@ -424,7 +428,7 @@ function horaDicha(x: string, ents: Entidad[], abre?: Hora): Hora | undefined {
 }
 
 const H1 = '(@h\\d+|\\d{1,2}(?::\\d{2})?)';
-const RE_RANGO = new RegExp(`\\b(?:de|desde|entre|abro a|abre a|entra a)(?: las?)? ${H1}(?: (?:am|pm|de la manana|de la tarde))? (?:a|y|hasta)(?: las?)? ${H1}`);
+const RE_RANGO = new RegExp(`(?:\\b(?:de|desde|entre|abro a|abre a|entra a|a|para)|^)(?: las?)? ${H1}(?: (?:am|pm|de la manana|de la tarde))? (?:a|y|hasta)(?: las?)? ${H1}(?!:)`);
 
 function rango(seg: string, ents: Entidad[]): { abre?: Hora; cierra?: Hora } {
   const m = seg.match(RE_RANGO);
@@ -451,6 +455,8 @@ function accionConfig(seg: string, d: DatosIntencion, ents: Entidad[]): Partial<
   }
   if (d.servicio && /\b(?:dura|duracion|tarda)\b/.test(seg) && Number.isFinite(minutos)) return { accion: 'duracion', minutos };
   if (d.servicio && d.monto !== undefined && VERBOS_PRECIO.test(seg)) return { accion: 'precio' };
+  // Voz que actúa · "Sube el precio de <servicio>" (sin cifra): es un cambio; se pregunta a cuánto.
+  if (d.servicio && /\b(?:sube|subele|baja|bajale|cambia|cambiale|actualiza|ajusta|modifica)\b/.test(seg) && /\b(?:precio|cuesta|tarifa|costo)\b/.test(seg)) return { accion: 'precio' };
   if (d.servicio && (/^(?!.*\bcita).*\b(?:quita|quitale|borra|elimina|da de baja)\b/.test(seg) || /\bya no (?:ofrezco|hago|damos|hacemos|vendo)\b/.test(seg))) return { accion: 'quitar_servicio' };
   // Equipo.
   if (/@p\d/.test(seg) && (/\b(?:quita|quitale|saca|da de baja|borra|elimina|despide|despedi|corre|corri)\b/.test(seg) || /\bya no trabaja (?:aqui|con nosotros|conmigo)\b/.test(seg))) return { accion: 'quitar_persona' };
@@ -483,8 +489,177 @@ function valorNegocio(texto: string): string | undefined {
   return m?.[1]?.replace(/^(?:a|es|por)\s+/i, '').trim() || undefined;
 }
 
-const RE_SI = /^(?:si|sip|simon|claro|dale|va|sale|ok|okay|okey|confirmo|confirmado|hazlo|adelante|andale|correcto|asi es|de acuerdo|perfecto|cambialo|guardalo|registralo|agregalo|quitalo|cierralo)\b/;
-const RE_NO = /^(?:no|nel|mejor no|cancela|cancelalo|olvidalo|dejalo|asi dejalo|ninguno|espera)\b/;
+const RE_SI = /^(?:si|sip|simon|claro|dale|va|sale|ok|okay|okey|confirmo|confirmado|hazlo|hazle|adelante|andale|orale|correcto|asi es|de acuerdo|perfecto|exacto|eso|esta bien|me parece|por favor|afirmativo|ya|listo|cambialo|guardalo|guarda|registralo|agregalo|agregala|quitalo|quitala|cierralo|daselo|dale el lugar|aprueba|aprobado)\b/;
+const RE_NO = /^(?:no|nel|nop|nope|mejor no|cancela|cancelalo|olvidalo|dejalo|asi dejalo|deja asi|ninguno|espera|todavia no|aun no|nada)\b/;
+
+/**
+ * Voz que actúa (14 dic) · ¿La frase corta es un "sí" o un "no"? (lo mismo que picar el botón de Sí o de No).
+ * Solo frases cortas: "sí, guárdalo", "órale", "no, déjalo así". null = no es una respuesta de sí o no.
+ */
+export function siONo(texto: string): 'si' | 'no' | null {
+  const n = normalizar(texto ?? '').replace(/[,.!?¡¿]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.split(' ').length > 6) return null;
+  if (RE_NO.test(n)) return 'no';
+  if (RE_SI.test(n) && !/\bno\b/.test(n)) return 'si';
+  return null;
+}
+
+// ── Voz que actúa: órdenes de configuración dichas como sea (14 dic) ──────────────────────────────────────────
+// "Cambia el horario de Carlos a 10 a 6", "Beto no trabaja el lunes", "Abre los sábados hasta las 3",
+// "Quita a Luis del equipo". Se revisan ANTES del catálogo (que las confundía con consultas o cancelaciones).
+
+/** Qué dato falta para completar un cambio (lo que el asistente pregunta y la respuesta llena). */
+export type FaltaDato = 'monto' | 'minutos' | 'horas' | 'persona' | 'servicio' | 'dia' | 'nombre' | 'valor';
+/** Un cambio a medias: lo que ya se dijo y el dato que falta. `corrige` = ya hay un "¿lo guardo?" y la respuesta lo corrige. */
+export interface EsperaDato { datos: DatosIntencion; falta: FaltaDato; corrige?: boolean; /** Lo que se le preguntó al dueño. */ pregunta?: string }
+
+const RE_PREGUNTA_CONF = /\b(?:a que hora|que dias?|cuando|que horario|cual es|cuales son|quien|quienes|cuanto|cuantos|cuantas|como)\b/;
+const RE_QUITAR = /\b(?:quita|quitale|quitar|saca|sacale|sacar|da de baja|dar de baja|dale de baja|borra|elimina|despide|despedi|corre|corri)\b/;
+const RE_DEL_EQUIPO = /\b(?:del|de mi|de el|de nuestro) (?:equipo|personal|staff)\b|\bya no trabaja (?:aqui|con nosotros|conmigo)\b/;
+const RE_NO_TRABAJA = /\b(?:no trabaja|no va a trabajar|no labora|descansa|descansara|su dia (?:libre|de descanso)|libra|no viene los|no va a venir los)\b/;
+const RE_SI_TRABAJA = /\b(?:si|ya|tambien|ahora|vuelve a|que) trabaj\w*\b|\bya no descansa\b/;
+const RE_TURNO = /\b(?:horario|turno|entra|entrada|sale|salida|trabaja|se va|empieza|termina)\b/;
+const RE_CAMBIO = /\b(?:cambia|cambiale|cambiar|mueve|muevele|modifica|ajusta|pon|ponle|deja|dejale|actualiza)\b/;
+const RE_NEGOCIO_HORA = /\b(?:abre|abro|abrimos|abrir|abren|cierra|cierro|cerramos|cerrar|cierran|horario|cerrado|no abro|no abrimos|no trabajamos|descansamos)\b/;
+const RE_NO_ES_HORARIO = /\b(?:agenda|citas?|calendario|configuracion|pantalla|ventas|lista|seccion|vista|liga|pagina|ficha)\b/;
+const HORA_ENT = '(@h\\d+|\\d{1,2}(?::\\d{2})?)';
+const CLAVES_HORA = '(?:hasta|desde|sale|salida|cierra|cierro|cerramos|cierran|cerrar|entra|entrada|abre|abro|abrimos|abren|abrir|termina|empieza|se)';
+/** El nombre como se escribió ("Toño", con su ñ) a partir de la palabra ya normalizada ("tono"). */
+function comoSeDijo(texto: string, nombre: string): string {
+  const buscado = normalizar(nombre);
+  const w = (texto ?? '').split(/[\s,.;:!?¡¿]+/).find((x) => x && normalizar(x) === buscado);
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : nombre;
+}
+const NOMBRE_SOLO = /^(?:a |con |de |el |la )?([a-z]{3,})$/;
+
+/** El nombre que se dijo (de alguien del equipo o no): primero las entidades, luego "horario de X", "quita a X"… */
+function quienDe(t: string, ents: Entidad[], equipo: string[] = []): { persona?: string; nombre?: string } | undefined {
+  const m = t.match(/@([pc])(\d+)/);
+  if (m) {
+    const e = ents[Number(m[2])]!;
+    const nombre = titulo(e.dicho ?? e.valor.split(' ')[0]!.toLowerCase());
+    if (e.tipo === 'p' && !e.nuevo) return { persona: e.valor, nombre };
+    // "de Carlos" se etiquetó como el cliente Juan Carlos, pero en el equipo hay un Carlos: en Configuración es él.
+    const delEquipo = equipo.find((p) => normalizar(p).split(' ')[0] === normalizar(nombre).split(' ')[0]);
+    return delEquipo ? { persona: delEquipo, nombre } : { nombre };
+  }
+  const suelto = t.match(/\b(?:horario de|turno de|quita a|quitale a|saca a|da de baja a|despide a|corre a)\s+([a-z]+)\b/)?.[1]
+    ?? t.match(/^([a-z]+) (?=no trabaja|descansa|entra|sale|trabaja|ya no trabaja)/)?.[1];
+  if (suelto && suelto.length >= 3 && !STOP.has(suelto)) return { nombre: titulo(suelto) };
+  return undefined;
+}
+
+/** Una hora sola dicha después de ciertas palabras ("hasta las 3", "entra a las 11"). */
+function horaTras(t: string, palabras: string, ents: Entidad[]): Hora | undefined {
+  // Las palabras de en medio no pueden ser de la otra hora ("abre los sábados HASTA las 3" no es la de abrir).
+  const m = t.match(new RegExp(`\\b(?:${palabras})\\b(?: (?!${CLAVES_HORA}\\b)[a-z]+){0,3}? (?:a las?|las?|a)? ?${HORA_ENT}`));
+  return m ? horaDicha(m[1]!, ents) : undefined;
+}
+
+/** La orden de configuración de la frase (o nada). Pura: los nombres y las horas ya vienen etiquetados. */
+function ordenConfig(t: string, ents: Entidad[], equipo: string[] = []): DatosIntencion | undefined {
+  if (/@s\d|\bcitas?\b/.test(t)) return undefined;
+  const quien = quienDe(t, ents, equipo);
+  const diaTxt = t.match(DIA_RE)?.[1];
+  const dia = diaTxt ? DIAS.indexOf(diaTxt) : undefined;
+  const r = rango(t, ents);
+  const pregunta = RE_PREGUNTA_CONF.test(t) && !RE_CAMBIO.test(t);
+  const persona = quien ? { ...(quien.persona ? { persona: quien.persona } : {}), ...(quien.nombre ? { nombre: quien.nombre } : {}) } : {};
+
+  // Quitar a alguien del equipo ("Quita a Luis del equipo"): aunque se llame como un cliente, es del equipo.
+  if (quien && RE_QUITAR.test(t) && (quien.persona || RE_DEL_EQUIPO.test(t))) return { accion: 'quitar_persona', ...persona };
+  if (quien && /\bya no trabaja (?:aqui|con nosotros|conmigo)\b/.test(t)) return { accion: 'quitar_persona', ...persona };
+
+  // Día de descanso de una persona ("Beto no trabaja el lunes", "Memo descansa los domingos").
+  if (quien && dia !== undefined && !pregunta) {
+    if (RE_NO_TRABAJA.test(t)) return { accion: 'descanso', ...persona, diaSemana: dia, cerrado: true };
+    if (RE_SI_TRABAJA.test(t) && !/\bno trabaj/.test(t)) return { accion: 'descanso', ...persona, diaSemana: dia, cerrado: false };
+  }
+
+  // Turno de una persona ("Cambia el horario de Carlos a 10 a 6", "Memo entra a las 11").
+  if (quien && RE_TURNO.test(t) && !pregunta) {
+    const abre = r.abre ?? horaTras(t, 'entra|entrada|empieza|desde', ents);
+    const cierra = r.cierra ?? horaTras(t, 'sale|salida|se va|termina|hasta', ents);
+    if (abre || cierra) return { accion: 'turno', ...persona, ...(abre ? { abre } : {}), ...(cierra ? { cierra } : {}) };
+    if (RE_CAMBIO.test(t) && /\b(?:horario|turno)\b/.test(t)) return { accion: 'turno', ...persona };
+  }
+
+  // Horario del negocio ("Abre los sábados hasta las 3", "cerramos a las 8", "los domingos no abro").
+  if (!quien?.persona && RE_NEGOCIO_HORA.test(t) && !pregunta && !RE_NO_ES_HORARIO.test(t)) {
+    const diaSemana = dia ?? (/\b(?:todos los dias|diario|entre semana|siempre)\b/.test(t) ? ('todos' as const) : undefined);
+    const conDia = diaSemana !== undefined ? { diaSemana } : {};
+    const abre = r.abre ?? horaTras(t, 'abre|abro|abrimos|abren|abrir|desde', ents);
+    const cierra = r.cierra ?? horaTras(t, 'cierra|cierro|cerramos|cierran|cerrar|hasta', ents);
+    if (abre || cierra) return { accion: 'horario', ...conDia, ...(abre ? { abre } : {}), ...(cierra ? { cierra } : {}) };
+    if (diaSemana !== undefined && VERBOS_CERRAR.test(t)) return { accion: 'horario', ...conDia, cerrado: true };
+    if (diaSemana !== undefined && /\b(?:abre|abro|abrimos|abren|abrir)\b/.test(t)) return { accion: 'horario', ...conDia };
+  }
+  return undefined;
+}
+
+/**
+ * La respuesta a "¿qué dato falta?" ("a 250", "de 10 a 6", "Toño", "el lunes"): junta lo que ya se había dicho con
+ * el dato nuevo. Solo frases cortas (una pregunta larga es otra cosa). undefined = no contestó eso.
+ */
+function completarEspera(e: EsperaDato, t: string, ents: Entidad[], texto: string, equipo: string[] = []): DatosIntencion | undefined {
+  if (t.split(' ').length > 8 || /\?/.test(texto) || (RE_PREGUNTA_CONF.test(t) && !/^(?:a|de|el|la|en)\b/.test(t))) return undefined;
+  const datos: DatosIntencion = { ...e.datos };
+  const numero = () => {
+    const m = t.match(/@m(\d+)/);
+    if (m) return ents[Number(m[1])]!.monto;
+    const x = t.match(/(?<![@\w:])(\d+(?:\.\d+)?)\b(?!:)/);
+    return x ? Number(x[1]) : undefined;
+  };
+  switch (e.falta) {
+    case 'monto': { const x = numero(); if (x === undefined || x <= 0) return undefined; datos.monto = x; break; }
+    case 'minutos': { const x = numero(); if (!x) return undefined; datos.minutos = x; break; }
+    case 'horas': {
+      const r = rango(t, ents);
+      const abre = r.abre ?? horaTras(t, 'entra|entrada|empieza|abre|abro|abrimos|desde', ents);
+      const cierra = r.cierra ?? horaTras(t, 'sale|salida|termina|cierra|cierro|cerramos|hasta', ents);
+      if (abre) datos.abre = abre;
+      if (cierra) datos.cierra = cierra;
+      if (!abre && !cierra) {
+        // Una hora sola ("a las 5"): es la de salida o cierre.
+        const h = t.match(/@h(\d+)/);
+        if (!h) return undefined;
+        datos.cierra = ents[Number(h[1])]!.hora;
+      }
+      if (datos.accion === 'horario') delete datos.cerrado;
+      break;
+    }
+    case 'persona': {
+      const solo = NOMBRE_SOLO.exec(t)?.[1];
+      const q = quienDe(t, ents, equipo) ?? (solo && !STOP.has(solo) ? { nombre: titulo(solo) } : undefined);
+      if (!q) return undefined;
+      delete datos.persona; delete datos.nombre;
+      if (q.persona) datos.persona = q.persona;
+      if (q.nombre) datos.nombre = q.nombre;
+      break;
+    }
+    case 'servicio': {
+      const m = t.match(/@s(\d+)/);
+      if (!m) return undefined;
+      datos.servicio = ents[Number(m[1])]!.valor;
+      break;
+    }
+    case 'dia': {
+      const d = t.match(DIA_RE)?.[1];
+      if (!d) return undefined;
+      datos.diaSemana = DIAS.indexOf(d);
+      break;
+    }
+    case 'nombre': case 'valor': {
+      // Si suena a otra orden o pregunta del catálogo, no es el nombre que se esperaba.
+      if (puntuar(t)[0]!.puntos >= UMBRAL) return undefined;
+      const limpio = (texto ?? '').trim().replace(/^(?:se llama|que se llama|el nombre es|es|ponle|pon)\s+/i, '').replace(/[.!¡¿?]+$/g, '').trim();
+      if (!limpio || limpio.split(/\s+/).length > 6) return undefined;
+      if (e.falta === 'nombre') datos.nombre = limpio.charAt(0).toUpperCase() + limpio.slice(1); else datos.valor = limpio;
+      break;
+    }
+  }
+  return datos;
+}
 
 // ── Sugerencias ────────────────────────────────────────────────────────────────────────────────────────────
 function primerNombre(n?: string): string | undefined {
@@ -503,10 +678,12 @@ export function sugerencias(ctx: Contexto = {}, primero?: IdIntencion): string[]
 export function entender(texto: string, ctx: Contexto = {}): Entendido {
   const ahora = ctx.ahora ?? new Date();
   // T-054 · "Sí" / "no" al "¿lo cambio?" pendiente.
+  // Voz que actúa · contestar hablando = picar el botón ("sí, guárdalo" = Guardar; "no" = No). "No, mejor a 300" corrige.
   if (ctx.pendiente) {
     const n = normalizar(texto ?? '').replace(/[,.!?¡¿]/g, ' ').replace(/\s+/g, ' ').trim();
-    const corta = n.split(' ').length <= 5;
-    const accion = corta && RE_NO.test(n) ? 'descartar' as const : corta && RE_SI.test(n) && !/\bno\b/.test(n) ? 'confirmar' as const : undefined;
+    const sn = siONo(texto);
+    const corrige = !!ctx.espera?.corrige && /\d/.test(n);
+    const accion = sn === 'no' && !corrige ? 'descartar' as const : sn === 'si' && !corrige ? 'confirmar' as const : undefined;
     if (accion) {
       return { ok: true, intenciones: [{ id: 'config.inicio', datos: { accion }, frase: (texto ?? '').trim(), puntos: UMBRAL + 5 }], sugerencias: sugerencias(ctx, 'config.inicio'), normal: n };
     }
@@ -514,11 +691,26 @@ export function entender(texto: string, ctx: Contexto = {}): Entendido {
   const etiquetado = etiquetar(texto ?? '', ctx);
   const ents = etiquetado.ents;
   // T-054 · "un X y un Y": varios servicios de la misma orden (no son dos órdenes).
-  const t = etiquetado.t.replace(/(@s\d+) (?:y|e|mas|,) (?=(?:un |una |el |la )?@s\d+)/g, '$1 ');
+  // "entra a las 11 y sale a las 7": una sola orden (no se parte en el "y").
+  const t = etiquetado.t.replace(/(@s\d+) (?:y|e|mas|,) (?=(?:un |una |el |la )?@s\d+)/g, '$1 ')
+    .replace(/(@h\d+|\b\d{1,2}) (?:y|,) (?=(?:sale|se va|cierra|cierro|cerramos|hasta|termina)\b)/g, '$1 ');
+
+  // Voz que actúa · Falta un dato de un cambio ("¿A cuánto lo dejo?") y la respuesta corta lo trae: se completa.
+  if (ctx.espera && !ordenConfig(t, ents, ctx.personas)) {
+    const datos = completarEspera(ctx.espera, t, ents, texto ?? '', ctx.personas);
+    if (datos) {
+      if (datos.nombre && datos.nombre !== ctx.espera.datos.nombre) datos.nombre = comoSeDijo(texto ?? '', datos.nombre);
+      return { ok: true, intenciones: [{ id: 'config.inicio', datos, frase: (texto ?? '').trim(), puntos: UMBRAL + 5 }], sugerencias: sugerencias(ctx, 'config.inicio'), normal: t };
+    }
+  }
+
   const partes = t ? partir(t) : [];
 
-  type Paso = { seg: string; id?: IdIntencion; puntos: number };
+  type Paso = { seg: string; id?: IdIntencion; puntos: number; config?: DatosIntencion };
   const pasos: Paso[] = partes.map((seg) => {
+    // Voz que actúa · Una orden de configuración dicha como sea gana antes que el catálogo.
+    const config = ordenConfig(seg, ents, ctx.personas);
+    if (config) return { seg, id: 'config.inicio' as IdIntencion, puntos: UMBRAL + 6, config };
     // T-050: finanzas gana (son preguntas de dinero que no son ventas).
     if (finanzasDe(seg)) return { seg, id: 'ventas.dia' as IdIntencion, puntos: UMBRAL + 4 };
     const [mejor] = puntuar(seg);
@@ -530,7 +722,13 @@ export function entender(texto: string, ctx: Contexto = {}): Entendido {
   for (const p of pasos) {
     if (p.id) {
       const datos = datosDe(p.seg, ents, ahora);
-      completarAccion(p.id, p.seg, datos, ents);
+      if (p.config) {
+        // El nombre que se dijo manda (aunque se parezca a un cliente: "Carlos" no es "Carlos Vázquez").
+        delete datos.cliente; delete datos.nombreNuevo; delete datos.dia;
+        if (!p.config.persona) delete datos.persona;
+        Object.assign(datos, p.config);
+        if (datos.nombre) datos.nombre = comoSeDijo(texto ?? '', datos.nombre);
+      } else completarAccion(p.id, p.seg, datos, ents);
       const nueva: Intencion = { id: p.id, datos, frase: devolverNombres(p.seg, ents), puntos: p.puntos };
       // "Borra la de Miguel y agéndalo el jueves": el "lo/la" es el cliente de la orden anterior.
       const antes = intenciones[intenciones.length - 1];

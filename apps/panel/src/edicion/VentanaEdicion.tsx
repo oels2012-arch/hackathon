@@ -16,7 +16,7 @@ import { descartarPropuesta } from '../datos/almacen';
 import { confirmarYAnotar } from '../escenas/config/piezasConfig';
 import { TextoArmado } from '../escenas/textoArmado';
 import { useSinMovimiento } from '../graficas/movimiento';
-import { cerrarEdicion, estadoEdicion, observarAlmacen, suscribirEdicion, type FilaEdicion, type VistaEdicion } from './edicion';
+import { cerrarEdicion, enfocarCaja, estadoEdicion, estaEscribiendo, observarAlmacen, suscribirEdicion, type FilaEdicion, type VistaEdicion } from './edicion';
 import './edicion.css';
 
 const SALIDA_MS = 380; // = --dur-media
@@ -78,12 +78,29 @@ function Ventana({ vista, fase, saliendo, n }: { vista: VistaEdicion; fase: 'pro
   const aplicada = fase === 'aplicada';
 
   // El foco entra a la ventana (después de que la barra "¿Lo cambio?" de atrás tome el suyo) y regresa al cerrar.
+  // Voz que actúa (14 dic) · Si el dueño está ESCRIBIENDO en la caja de preguntas, el foco se queda ahí: contesta
+  // escribiendo "sí" o "no, mejor a 300" + Enter (igual que picar Guardar o No). Escape sigue cerrando la ventana.
+  const escribiendo = useRef(false);
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null;
-    const t = setTimeout(() => principal.current?.focus({ preventScroll: true }), 80);
-    return () => { clearTimeout(t); if (antes?.isConnected) antes.focus({ preventScroll: true }); };
+    // Al pasar del orbe grande a la escena, la caja de abajo es otra: se busca la que se ve ahora.
+    escribiendo.current = estaEscribiendo();
+    const t = setTimeout(() => {
+      if (!escribiendo.current) { principal.current?.focus({ preventScroll: true }); return; }
+      enfocarCaja();
+    }, 80);
+    return () => { clearTimeout(t); if (escribiendo.current) enfocarCaja(); else if (antes?.isConnected) antes.focus({ preventScroll: true }); };
   }, []);
-  useEffect(() => { if (aplicada) principal.current?.focus({ preventScroll: true }); }, [aplicada]);
+  useEffect(() => { if (aplicada && !escribiendo.current) principal.current?.focus({ preventScroll: true }); }, [aplicada]);
+  useEffect(() => {
+    const f = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || !(document.activeElement as HTMLElement | null)?.matches?.('.orbe__entrada')) return;
+      e.preventDefault();
+      if (aplicada) cerrarEdicion(); else descartarPropuesta();
+    };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
+  }, [aplicada]);
 
   // Guardado: se cierra sola.
   useEffect(() => {

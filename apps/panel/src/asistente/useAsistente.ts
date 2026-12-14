@@ -19,7 +19,7 @@ import { palabras } from '../palabras';
 import { datosNegocio, ejecutarResponder, resumenParaVoz, type ParamsResponder } from './herramientas';
 import { conDetalle, ponerMicro } from '../voz/micro';
 import { Fichero } from './ficha';
-import { anotarHecho, ejecutarConfig, HERRAMIENTAS_CONFIG, type ParamsConfig } from './herramientasConfig';
+import { anotarHecho, ejecutarConfigVoz, HERRAMIENTAS_CONFIG, type ParamsConfig } from './herramientasConfig';
 import type { IdEscena } from '../app/secciones';
 import { FIJAS } from '../voz/respuestas';
 import { esConexiones, respuestaLocal } from './enrutar';
@@ -31,6 +31,22 @@ import { esConexiones, respuestaLocal } from './enrutar';
  */
 export const SALUDO_VOZ = FIJAS.presentacion;
 let presentado = false;
+
+/**
+ * Voz que actúa (14 dic) · Saludo repetido ("Hola, hola. Hola, don Beto, ¿cómo estás hoy?"). Causa: cuando la sesión de
+ * voz se abría para LEER una frase del panel o contestar algo escrito, se mandaba first_message VACÍO pensando que así
+ * no saludaba; ElevenLabs toma el vacío como "sin cambio" y decía el saludo de su configuración ("Hola, {{dueno}},
+ * ¿cómo estás hoy?") encima de la presentación y de la frase. Ahora la primera frase de cada sesión NUNCA va vacía:
+ *   - el dueño abre la voz con el orbe por primera vez → la presentación (una sola vez por página);
+ *   - lo abre otra vez → "Te escucho." (corto, sin volver a presentarse);
+ *   - se abre para decir una frase del panel → ESA frase es la primera (no se manda aparte: no se dice dos veces);
+ *   - se abre para contestar algo escrito → "Déjame ver." mientras piensa.
+ */
+export function primerMensaje(o: { cual: 'voz' | 'texto'; microAbierto: boolean; presentado: boolean; frase?: string | null }): string {
+  if (o.frase) return o.frase;
+  if (o.cual === 'voz' && o.microAbierto) return o.presentado ? 'Te escucho.' : SALUDO_VOZ;
+  return 'Déjame ver.';
+}
 
 /** T-043 · Con el micrófono en mute y el asistente callado tanto tiempo, la plática se cierra sola (no gasta de más). */
 export const CIERRE_EN_MUTE_MS = 25_000;
@@ -122,6 +138,8 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
   const alCallar = useRef<(() => void) | null>(null);
   const abriendo = useRef<Promise<Sesion> | null>(null);
   const cola = useRef<Promise<void>>(Promise.resolve());
+  /** La frase que el panel quiere decir y abre la sesión: va como su primer mensaje (no se repite después). */
+  const fraseInicial = useRef<string | null>(null);
   /** Frases del panel que el asistente está leyendo (sus mensajes no reemplazan el texto en pantalla). */
   const leyendo = useRef(0);
   /** Desde cuándo habla el asistente (para el contador de gasto de voz cuando el micrófono está cerrado). */
@@ -151,7 +169,7 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     },
     // T-054 · Configurar y registrar: proponen (pregunta) y, con confirmado, guardan (histórico con deshacer).
     ...Object.fromEntries(HERRAMIENTAS_CONFIG.map((nombre) => [nombre, async (p: ParamsConfig) => {
-      const r = ejecutarConfig(nombre, p ?? {});
+      const r = ejecutarConfigVoz(nombre, p ?? {});
       if (r.hecho) anotarHecho(r.hecho);
       const m = manosRef.current;
       if (r.escena) {
@@ -212,7 +230,11 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       // T-050 · El agente saluda solo cuando el dueño abre la voz tocando el orbe (micrófono abierto). Si la sesión se
       // abre para leer una frase del panel o contestar algo escrito, va sin saludo (first_message vacío).
       // Pendiente 10 · Ese saludo ya no es "¿cómo estás?": la primera vez se presenta; después, nada.
-      overrides: { agent: { firstMessage: cual === 'voz' && microAbierto.current && !presentado ? (presentado = true, SALUDO_VOZ) : '' } },
+      overrides: { agent: { firstMessage: (() => {
+        const primero = primerMensaje({ cual, microAbierto: microAbierto.current, presentado, frase: cual === 'voz' ? fraseInicial.current : null });
+        if (primero === SALUDO_VOZ) presentado = true;
+        return primero;
+      })() } },
       clientTools: herramientas(),
       ...eventos(cual),
     } as Parameters<typeof Conversation.startSession>[0]);
@@ -290,7 +312,10 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     cola.current = new Promise<void>((ok) => { soltar = ok; });
     await antes;
     try {
-      const s = await abrirBoca();
+      // Si no hay sesión abierta, la frase va como el primer mensaje de la sesión nueva (no se manda aparte).
+      const nueva = !voz.current && !abriendo.current;
+      if (nueva) { fraseInicial.current = frase; leyendo.current++; }
+      const s = await abrirBoca().catch((x) => { if (nueva) leyendo.current = Math.max(0, leyendo.current - 1); throw x; }).finally(() => { fraseInicial.current = null; });
       alCallar.current?.();
       let fin!: () => void;
       const termino = new Promise<void>((ok) => { fin = ok; });
@@ -299,8 +324,7 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
       alCallar.current = () => { clearTimeout(tope); fin(); };
       void termino.then(soltar);
       setDicho('');
-      leyendo.current++;
-      s.sendUserMessage(pedirLectura(frase));
+      if (!nueva) { leyendo.current++; s.sendUserMessage(pedirLectura(frase)); }
       return { termino, callar: () => { clearTimeout(tope); fin(); } };
     } catch {
       soltar();
@@ -369,6 +393,14 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     return conDetalle(() => Math.max(entrada(), salida()), entrada, salida);
   }, []);
 
+  /**
+   * Voz que actúa · Le cuenta al asistente lo que el panel ya hizo con lo que oyó (sin que lo lea ni conteste a eso):
+   * así no dice "no pude" de algo que el panel sí hizo.
+   */
+  const avisar = useCallback((texto: string) => {
+    try { voz.current?.sendContextualUpdate(texto); } catch { /* sin sesión: nada */ }
+  }, []);
+
   useEffect(() => () => { ponerMicro('apagado'); void voz.current?.endSession(); void texto.current?.endSession(); }, []);
 
   // Mientras la voz está abierta, cuenta los segundos (el tope de la demo los suma).
@@ -434,5 +466,5 @@ export function useAsistente(datos: Datos, manos: Manos, opciones: OpcionesAsist
     if (texto.current) { void texto.current.endSession(); texto.current = null; }
   }, [opciones.bloqueado]);
 
-  return { estado, dicho, oido, modoVoz, sinRed, vozCaida, preguntarTexto, alternarVoz, volumen, decir };
+  return { estado, dicho, oido, modoVoz, sinRed, vozCaida, preguntarTexto, alternarVoz, volumen, decir, avisar };
 }

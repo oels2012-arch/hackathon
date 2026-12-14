@@ -30,6 +30,8 @@ export type CambioConfig =
   | { tipo: 'persona_nueva'; id: string; nombre: string; entra: number; sale: number }
   | { tipo: 'persona_baja'; persona_id: string }
   | { tipo: 'turno'; persona_id: string; entra: number; sale: number }
+  /** Voz que actúa · Un día de la semana que esa persona descansa (`descansa: false` = vuelve a trabajarlo). */
+  | { tipo: 'descanso'; persona_id: string; dia: number; descansa: boolean }
   | { tipo: 'negocio'; campo: CampoNegocio; valor: string }
   | { tipo: 'venta'; id: string; servicios: string[]; persona_id: string; monto_centavos: number; metodo: MetodoPago; cliente_id?: string };
 
@@ -40,7 +42,7 @@ export type PanelConfig = 'servicios' | 'negocio' | 'equipo';
 export const panelDe = (c: CambioConfig): PanelConfig | 'venta' =>
   c.tipo === 'venta' ? 'venta'
     : c.tipo === 'horario' || c.tipo === 'negocio' ? 'negocio'
-      : c.tipo === 'persona_nueva' || c.tipo === 'persona_baja' || c.tipo === 'turno' ? 'equipo' : 'servicios';
+      : c.tipo === 'persona_nueva' || c.tipo === 'persona_baja' || c.tipo === 'turno' || c.tipo === 'descanso' ? 'equipo' : 'servicios';
 
 /** Lo que se dice y se anota en el histórico. */
 export interface Descripcion { que: string; antes: string; despues: string; pregunta: string; listo: string; /** Llave de lo que se resalta en pantalla. */ marca: string }
@@ -143,6 +145,16 @@ export function describir(d: Datos, c: CambioConfig, ahora: Date): Descripcion {
       const p = pers(c.persona_id)!;
       const [e, s] = d.turnos?.[p.nombre] ?? [d.abre, d.cierra];
       return { que: `Turno · ${p.nombre}`, antes: `${horaTexto(e)} a ${horaTexto(s)}`, despues: `${horaTexto(c.entra)} a ${horaTexto(c.sale)}`, pregunta: `¿${p.nombre} entra a las ${horaTexto(c.entra)} y sale a las ${horaTexto(c.sale)}?`, listo: `Listo: ${p.nombre} entra a las ${horaTexto(c.entra)} y sale a las ${horaTexto(c.sale)}.`, marca: `turno:${p.id}` };
+    }
+    case 'descanso': {
+      const p = pers(c.persona_id)!;
+      const dia = DIAS_SEMANA[c.dia]!;
+      const losDias = `los ${dia}${/o$/.test(dia) ? 's' : ''}`;
+      const ya = (d.descansos?.[p.nombre] ?? []).includes(c.dia);
+      const antes = ya ? `Descansa el ${dia}` : `Trabaja el ${dia}`;
+      return c.descansa
+        ? { que: `Descanso · ${p.nombre}`, antes, despues: `Descansa el ${dia}`, pregunta: `¿${p.nombre} descansa ${losDias}?`, listo: `Listo: ${p.nombre} descansa ${losDias}.`, marca: `turno:${p.id}` }
+        : { que: `Descanso · ${p.nombre}`, antes, despues: `Trabaja el ${dia}`, pregunta: `¿${p.nombre} vuelve a trabajar ${losDias}?`, listo: `Listo: ${p.nombre} trabaja ${losDias}.`, marca: `turno:${p.id}` };
     }
     case 'negocio': {
       const antes = c.campo === 'nombre' ? d.negocio.nombre : (c.campo === 'direccion' ? d.local?.direccion : d.local?.telefono) ?? '';
@@ -275,6 +287,14 @@ function aplicar(d: Datos, r: Registro): () => void {
       d.turnos = { ...(turnos ?? {}), [p.nombre]: [c.entra, c.sale] };
       return () => { d.turnos = turnos; };
     }
+    case 'descanso': {
+      const p = d.personas.find((x) => x.id === c.persona_id);
+      if (!p) return nada;
+      const antes = d.descansos;
+      const suyos = (antes?.[p.nombre] ?? []).filter((x) => x !== c.dia);
+      d.descansos = { ...(antes ?? {}), [p.nombre]: c.descansa ? [...suyos, c.dia].sort((a, b) => a - b) : suyos };
+      return () => { d.descansos = antes; };
+    }
     case 'negocio': {
       const nombre = d.negocio.nombre;
       const local = d.local;
@@ -332,7 +352,7 @@ function describirMarca(c: CambioConfig): string {
     case 'servicio_nuevo': return `precio:${c.id}`;
     case 'horario': return `horario:${c.dia}`;
     case 'persona_nueva': return `turno:${c.id}`;
-    case 'turno': return `turno:${c.persona_id}`;
+    case 'turno': case 'descanso': return `turno:${c.persona_id}`;
     case 'negocio': return `negocio:${c.campo}`;
     case 'venta': return 'venta';
     default: return c.tipo;

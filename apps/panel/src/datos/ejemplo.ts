@@ -47,6 +47,8 @@ export interface Datos {
   notas?: Record<string, string>;
   /** Turno de cada persona (nombre → [entra, sale] en horas). */
   turnos?: Record<string, [number, number]>;
+  /** Voz que actúa (14 dic) · Días de descanso de cada persona (nombre → días de la semana, 0 = domingo). */
+  descansos?: Record<string, number[]>;
   /** Dirección y teléfono del local (para "¿dónde estamos?"). */
   local?: { direccion: string; telefono: string };
   /** T-050 · Gastos del negocio (lo pagado) y cómo se calculan los que dependen de las ventas. */
@@ -472,6 +474,7 @@ export function crearDatos(slug: SlugEjemplo = 'el-guero-barberia', ahora: Date 
     servicios: base.servicios.map((s) => ({ ...s })), personas: base.personas.map((x) => ({ ...x, servicios: [...x.servicios] })),
     ...(base.lugares ? { lugares: base.lugares.map((l) => ({ ...l })) } : {}),
     ...(base.turnos ? { turnos: { ...base.turnos } } : {}),
+    ...(base.descansos ? { descansos: Object.fromEntries(Object.entries(base.descansos).map(([k, v]) => [k, [...v]])) } : {}),
     ...(base.local ? { local: { ...base.local } } : {}),
     clientes: p.clientes.map((c) => ({ ...c })), citas, espera, ofertas, nuevos, notas: { ...(p.notas ?? {}) },
     ...(fin ? { finanzas: { comision: { ...fin.comision }, terminal: { ...fin.terminal }, gastos: crearGastos(fin.reglas, hoy, ahora) } } : {}),

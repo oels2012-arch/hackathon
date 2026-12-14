@@ -182,7 +182,8 @@ const CASOS: Record<string, Caso[]> = {
     ['¿A qué hora entra Luis mañana?', 'equipo.horarios', { persona: 'Luis', fecha: '2026-12-10' }],
     ['Ana no viene el sábado', 'equipo.horarios', { persona: 'Ana', accion: 'ausencia', fecha: '2026-12-12' }],
     ['¿Cuál es el horario de Toño?', 'equipo.horarios', { persona: 'Toño' }],
-    ['Memo descansa el lunes', 'equipo.horarios', { persona: 'Memo', accion: 'ausencia' }],
+    // Voz que actúa (14 dic): "descansa el lunes" es su día de descanso (se configura), no una falta de un día.
+    ['Memo descansa el lunes', 'config.inicio', { persona: 'Memo', accion: 'descanso', diaSemana: 1 }],
     ['¿A qué hora sale Beto?', 'equipo.horarios', { persona: 'Beto' }],
     ['¿Quién trabaja el domingo?', 'equipo.horarios'],
   ],
@@ -242,7 +243,8 @@ const EXTRA: Caso[] = [
   ['Toño no viene mañana', 'equipo.horarios', { persona: 'Toño', accion: 'ausencia' }],
   ['Luis llega tarde mañana', 'equipo.horarios', { persona: 'Luis' }],
   ['¿A qué hora cierra Ana el viernes?', 'equipo.horarios', { persona: 'Ana' }],
-  ['Sube el precio del corte', 'config.inicio', { opcion: 'servicios' }],
+  // Voz que actúa (14 dic): ya no solo abre servicios; es un cambio de precio y pregunta a cuánto.
+  ['Sube el precio del corte', 'config.inicio', { accion: 'precio', servicio: 'Corte' }],
   ['¿Cuánto vale un corte?', 'config.inicio'],
   ['Abre mi plan', 'config.inicio', { opcion: 'plan' }],
   ['¿Dónde está mi código QR?', 'config.inicio', { opcion: 'reservas' }],

@@ -204,6 +204,11 @@ export function App() {
     const ric = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     if (ric) ric(traer, { timeout: 4000 }); else setTimeout(traer, 1500);
   }, [asentado]);
+  const ofertaRef = useRef<Oferta | null>(null);
+  /** Voz que actúa · El dueño contestó el aviso hablando (para que la IA no diga "no hay aviso"). */
+  const avisoPorVoz = useRef<{ si: boolean; cuando: number } | null>(null);
+  /** Voz que actúa · Avisarle al asistente de /pro lo que el panel ya hizo (se llena cuando existe el asistente). */
+  const decirAgente = useRef<((t: string) => void) | null>(null);
   /** Demo Pro: la boca del asistente (voz IQUORA). Se llena cuando existe el asistente (más abajo). */
   const decirPro = useRef<((t: string) => Promise<Hablando>) | null>(null);
   /** El dueño ya tocó algo: desde aquí el asistente puede hablar solo (el navegador deja sonar el audio). */
@@ -295,6 +300,17 @@ export function App() {
     abrirPaginaCitas: () => { if (escena !== 'config.inicio') ir('config.inicio'); setRespuesta(null); setConexiones(false); setPaginaCitas(true); },
     alLiberar: (l: Liberado) => { const p = propuestaPara(l); if (p) setOferta(p); },
     alCambiarPlan: setPlan,
+    // Voz que actúa · "Sí, dáselo" / "No" dicho en voz al aviso de la lista de espera = picar su botón (lo dice el dueño).
+    hayAviso: () => !!ofertaRef.current,
+    contestarAviso: (si: boolean) => {
+      const o = ofertaRef.current;
+      if (!o) return false;
+      avisoPorVoz.current = { si, cuando: Date.now() };
+      void contestar(o, si, 'voz');
+      return true;
+    },
+    // Voz que actúa (/pro) · Lo que el panel ya hizo con la voz del dueño se le cuenta al asistente (no dice "no pude").
+    alActuarSolo: (dicho: string) => decirAgente.current?.(`El panel ya se encargó de lo que pidió el dueño y en pantalla dice: «${dicho}». Sí se puede hacer: no digas que no puedes. Dile eso mismo, corto.`),
     // Pendiente 9 · Lo que la voz no entendió pero sí tiene respuesta ("¿cuál fue mi mejor día?"): en pantalla, con su tema.
     consultar: (t: string) => {
       const r = respuestaLocal(t, fuente.datos());
@@ -306,7 +322,6 @@ export function App() {
   });
 
   // Demo Pro: el asistente de ElevenLabs (voz IQUORA) contesta hablando y mueve las escenas con sus herramientas.
-  const ofertaRef = useRef<Oferta | null>(null);
   ofertaRef.current = oferta;
   // Tope de gasto de toda la demo Pro (T-037): al llegar, sin IA ni voz; las escenas siguen.
   const demoGasto = useGastoDemo(DEMO === 'pro');
@@ -330,6 +345,8 @@ export function App() {
     // dueño en "Sí, dáselo" / "No" (los agentes proponen, el dueño decide). `avisar` se ignora a propósito.
     contestarReagendamiento: async () => {
       const o = ofertaRef.current;
+      const v = avisoPorVoz.current;
+      if (!o && v && Date.now() - v.cuando < 20_000) return `El dueño ya lo contestó con su voz (${v.si ? 'sí, que se lo den' : 'no'}). Ya quedó. Dile solo "Listo".`;
       if (o) {
         if (escena === 'citas.espera') ir(ESCENA_INICIO); // ahí el aviso no se pinta
         requestAnimationFrame(() => document.querySelector('.aviso')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
@@ -338,6 +355,7 @@ export function App() {
     },
   }, DEMO === 'pro' ? { conVoz: true, pase: () => pedirPase(), bloqueado: topado, alGastarVoz: (s) => demoGasto.sumar({ vozSegundos: s }) } : {});
   decirPro.current = asistente.decir;
+  decirAgente.current = asistente.avisar;
 
   // Pro: el aviso de la lista de espera también se DICE (en /gratis solo se ve escrito).
   const avisoDicho = useRef<string | null>(null);
@@ -366,6 +384,8 @@ export function App() {
    */
   const preguntar = useCallback((t: string) => {
     interactuo.current = true;
+    // Voz que actúa · Contesta un botón de la pantalla (Sí/No del aviso, "la segunda" de las opciones): como picarlo.
+    if (cerebro.contestaBotones(t)) { cerebro.escribir(t); return; }
     const e = entender(t, contextoDemo(idSeccion));
     const paga = esDePaga(e.normal);
     const [i0] = e.intenciones;

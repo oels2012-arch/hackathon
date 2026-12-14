@@ -59,7 +59,7 @@ const MAX_FILAS = 5;
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0];
 
 export const seccionDe = (c: CambioConfig): SeccionEdicion =>
-  c.tipo === 'venta' ? 'ventas' : c.tipo === 'persona_nueva' || c.tipo === 'persona_baja' || c.tipo === 'turno' ? 'equipo' : 'config';
+  c.tipo === 'venta' ? 'ventas' : c.tipo === 'persona_nueva' || c.tipo === 'persona_baja' || c.tipo === 'turno' || c.tipo === 'descanso' ? 'equipo' : 'config';
 
 function horarioDe(d: Datos, dia: number): string {
   if (!d.dias.includes(dia)) return 'Cerrado';
@@ -68,7 +68,8 @@ function horarioDe(d: Datos, dia: number): string {
 }
 function turnoDe(d: Datos, nombre: string): string {
   const [e, s] = d.turnos?.[nombre] ?? [d.abre, d.cierra];
-  return `${horaTexto(e)} a ${horaTexto(s)}`;
+  const descansa = (d.descansos?.[nombre] ?? []).map((k) => DIAS_SEMANA[k]!.slice(0, 3)).join(', ');
+  return `${horaTexto(e)} a ${horaTexto(s)}${descansa ? ` · descansa ${descansa}` : ''}`;
 }
 
 /** Hasta MAX_FILAS filas, siempre con la que cambia adentro (y sus vecinas de contexto). */
@@ -120,15 +121,16 @@ export function vistaDe(p: Propuesta, d: Datos, ahora: Date): VistaEdicion {
     }
     case 'persona_nueva':
     case 'persona_baja':
+    case 'descanso':
     case 'turno': {
       const filas = d.personas.map<FilaEdicion>((x) => {
         const turno = turnoDe(d, x.nombre);
         if (c.tipo === 'persona_baja' && x.id === c.persona_id) return { id: x.id, etiqueta: x.nombre, antes: turno, despues: p.despues, modo: 'sale' };
-        if (c.tipo === 'turno' && x.id === c.persona_id) return { id: x.id, etiqueta: x.nombre, antes: p.antes, despues: p.despues, modo: 'cambia' };
+        if ((c.tipo === 'turno' || c.tipo === 'descanso') && x.id === c.persona_id) return { id: x.id, etiqueta: x.nombre, antes: p.antes, despues: p.despues, modo: 'cambia' };
         return { id: x.id, etiqueta: x.nombre, antes: turno, modo: 'igual' };
       });
       if (c.tipo === 'persona_nueva') filas.push({ id: c.id, etiqueta: c.nombre, antes: '', despues: p.despues, modo: 'entra' });
-      const titulo = c.tipo === 'persona_nueva' ? 'Sumando a tu equipo' : c.tipo === 'persona_baja' ? 'Quitando del equipo' : 'Cambiando el turno';
+      const titulo = c.tipo === 'persona_nueva' ? 'Sumando a tu equipo' : c.tipo === 'persona_baja' ? 'Quitando del equipo' : c.tipo === 'descanso' ? 'Cambiando su descanso' : 'Cambiando el turno';
       const pregunta = c.tipo === 'persona_nueva' ? '¿La agrego?' : c.tipo === 'persona_baja' ? '¿La quito?' : '¿Lo guardo?';
       return { ...comun, titulo, filas: acotar(filas), pregunta };
     }
@@ -214,4 +216,25 @@ export function cerrarEdicion() { if (estado.fase !== 'cerrada') poner({ fase: '
 export function _reiniciarEdicion() {
   quitarOyente?.(); quitarOyente = null; vigente = null;
   estado = { fase: 'cerrada', vista: null, n: 0 };
+}
+
+// ── Voz que actúa (14 dic) · ¿El dueño está escribiendo en la caja de preguntas? ─────────────────────────────────
+// Si escribió la orden, contesta escribiendo ("sí", "no, mejor a 300") en la misma caja: el foco se queda ahí en vez de
+// irse al botón Guardar. Al pasar del orbe grande a la escena la caja es otra, por eso se recuerda la última tecla.
+let ultimaTecla = -Infinity;
+/** Lo que dura "está escribiendo" (el asistente puede tardar en contestar); un toque fuera de la caja lo apaga. */
+const ESCRIBIENDO_MS = 60_000;
+const CAJA = '.orbe__entrada';
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => { if ((e.target as HTMLElement | null)?.matches?.(CAJA)) ultimaTecla = performance.now(); }, { capture: true });
+  window.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement | null)?.closest?.(CAJA)) ultimaTecla = -Infinity; }, { capture: true });
+}
+export const estaEscribiendo = () =>
+  (typeof document !== 'undefined' && !!(document.activeElement as HTMLElement | null)?.matches?.(CAJA)) || performance.now() - ultimaTecla < ESCRIBIENDO_MS;
+/** El foco a la caja de preguntas que se ve ahora. */
+export function enfocarCaja(intentos = 12) {
+  // La caja del dock entra con la escena: si todavía no está, se reintenta un momento.
+  const caja = [...document.querySelectorAll<HTMLInputElement>(CAJA)].find((x) => x.getClientRects().length > 0 && !x.disabled);
+  if (caja) { if (document.activeElement !== caja) caja.focus({ preventScroll: true }); return; }
+  if (intentos > 0) setTimeout(() => enfocarCaja(intentos - 1), 60);
 }

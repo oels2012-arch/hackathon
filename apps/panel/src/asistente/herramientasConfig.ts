@@ -6,7 +6,7 @@
  * Si el panel ya guardó ese mismo cambio con el "sí" que oyó, no se guarda dos veces.
  */
 import { base } from '../escenas/datos';
-import { cambioDe, pasoHecho, ventaDe } from '../app/acciones';
+import { cambioDe, esperaActual, olvidarEspera, pasoHecho, propuestaLocalReciente, ventaDe } from '../app/acciones';
 import type { Hora, Intencion } from '../voz/entender';
 import {
   confirmarPropuesta, mismoCambio, proponer, propuestaActual, ultimoConfirmado, type CambioConfig, type Hecho,
@@ -111,6 +111,37 @@ export function ejecutarConfig(nombre: HerramientaConfig, p: ParamsConfig): Resu
   const h = confirmarPropuesta(d, ahora)!;
   const paso = pasoHecho({ id: 'config.inicio', datos: {}, frase: '', puntos: 0 }, d, h);
   return { guardado: true, hecho: h, texto: h.propuesta.listo, escena: paso.escena, datos: paso.datos };
+}
+
+/**
+ * Voz que actúa (14 dic) · La herramienta como la llama la IA en una plática de voz. El panel ya oyó al dueño y entiende
+ * TODO lo de Configuración (también lo que estas cinco herramientas no cubren: turnos, descansos, quitar a alguien,
+ * duración, datos del negocio). Así la IA y el panel nunca se contradicen:
+ *   - con `confirmado`: se guarda LO QUE ESTÁ EN PANTALLA (lo mismo que picar Guardar), o se avisa que ya quedó;
+ *   - sin `confirmado`: si el panel ya propuso algo con lo que oyó, la IA pregunta eso; si falta un dato, pregunta ese.
+ */
+export function ejecutarConfigVoz(nombre: HerramientaConfig, p: ParamsConfig): ResultadoConfig {
+  const { d, ahora } = base();
+  const escena: IdEscena = 'config.inicio';
+  if (p.confirmado) {
+    const pend = propuestaActual();
+    if (pend) {
+      olvidarEspera();
+      const h = confirmarPropuesta(d, ahora)!;
+      const paso = pasoHecho({ id: 'config.inicio', datos: {}, frase: '', puntos: 0 }, d, h);
+      return { guardado: true, hecho: h, texto: h.propuesta.listo, escena: paso.escena, datos: paso.datos };
+    }
+    const ya = ultimoConfirmado(20_000);
+    if (ya) return { guardado: false, texto: `Ya quedó guardado. ${ya.propuesta.listo}`, escena };
+    return ejecutarConfig(nombre, p);
+  }
+  const pend = propuestaActual();
+  if (pend && propuestaLocalReciente()) {
+    return { guardado: false, escena, texto: `Todavía NO se guardó. Ya está en pantalla. Pregúntale al dueño exactamente: "${pend.pregunta}". Si dice que sí, llama esta herramienta con confirmado: true.` };
+  }
+  const falta = esperaActual();
+  if (falta && !falta.corrige && falta.pregunta) return { guardado: false, texto: `Falta un dato. Pregúntale al dueño exactamente: "${falta.pregunta}"` };
+  return ejecutarConfig(nombre, p);
 }
 
 /** Lo guardado va al histórico con su deshacer (el refresco de la pantalla lo hace quien llama). */
