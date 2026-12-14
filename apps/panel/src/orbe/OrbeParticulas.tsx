@@ -1,31 +1,30 @@
 /**
- * El orbe: una esfera de partículas con ojos (referencia de Eddy). Las partículas se mueven con la voz.
- * Colores desde los tokens (--orbe-1…3); nada suelto. Con reduced motion: se dibuja quieto.
- * T-031 · Vivo: respira (crece y se encoge despacio), los ojos siguen al cursor y, cuando el cursor
- * se le acerca, brilla más y abre los ojos.
- * T-043 · Una onda para cada quien, lenta y suave:
- *   - HABLA EL ASISTENTE → anillos que nacen del centro y se abren hacia afuera, como respiración.
- *   - ME ESCUCHA → una ola horizontal que cruza la esfera de lado a lado y crece con MI volumen.
- *   El volumen pasa por una envolvente lenta (sube en ~0.35 s, baja en ~0.9 s) y el cambio de una onda a otra
- *   se funde en ~0.7 s: nada nervioso.
- *   Micrófono abierto → partículas "prendidas" (más grandes y brillantes); silenciado → tenues.
- *   Con reduced motion no hay onda: solo cambia el brillo (CSS por data-micro + nivel de voz).
- * T-051 · Cuatro estados que se distinguen a simple vista (pedido de Eddy):
- *   - REPOSO → gira y respira despacio.
- *   - ESCUCHANDO → una ola clara recorre la esfera; su altura sigue MI volumen (curva de percepción: la voz
- *     normal ya mueve bien la ola) y la cresta se ilumina.
- *   - PENSANDO → la esfera se tuerce en remolino, late hacia adentro (ritmo de "procesando") y una parte de las
- *     partículas baja en espiral desde la orilla hasta el centro.
- *   - HABLANDO → anillos desde el centro, más marcados que antes.
- *   Brillo de fondo por estado: lo pone CSS (data-estado) con --voz, que este dibujo escribe en el botón.
- * T-048 · Entrada: con `entrada='espera'` no se dibuja nada; con 'arma' las partículas llegan en espiral desde
- *   alrededor y forman la esfera en su lugar definitivo (mientras tanto el lienzo se agranda hacia afuera, sin mover
- *   la caja del orbe), y al final abre los ojos. Es el mismo lienzo de siempre: al terminar no hay cambio de dibujo.
+ * El orbe v4 (14 dic) · el orbe del manual de marca (design-system/brand-id.html, sección "El orbe").
+ * Una esfera de bolitas planas y translúcidas (reparto fibonacci) que gira lento, con los colores "iris" según la
+ * distancia al centro (burbuja al centro → lila → azul → cian → menta en la orilla), un toque ámbar en un borde,
+ * ondas que nunca se quedan quietas y dos ojos color tinta que parpadean.
+ *
+ * Es la MISMA esfera en todos lados (panel, dock, junto al dato, alta y modo alta). No hay capas encima: ni brillo,
+ * ni halo, ni partículas extra. Cada estado lo hacen sus propias bolitas:
+ *   - REPOSO → gira lento y sus ondas respiran (igual que en el manual).
+ *   - ESCUCHANDO → gira un poco más rápido, las bolitas crecen un poquito y las ondas del borde siguen MI voz.
+ *   - PENSANDO (o "agarra información" en el alta) → las bolitas se juntan hacia el centro y laten: una onda viaja
+ *     de la orilla al centro, una y otra vez, y la esfera gira más rápido. Los ojos miran hacia arriba.
+ *   - HABLANDO → las ondas del borde y el tamaño de las bolitas siguen la voz real, sílaba por sílaba
+ *     (envolvente rápida). Los ojos se achican un poco con cada sílaba, como si sonriera al hablar.
+ *   - Micrófono en silencio → la esfera se ve más tenue (menos opaca), sin filtros.
+ * Entrada del panel (T-048): con `entrada='espera'` no se dibuja; con 'arma' las bolitas llegan en espiral desde
+ * alrededor a su lugar, y al final se abren los ojos.
+ * Rendimiento: las bolitas se agrupan por color y opacidad y cada grupo se pinta de un jalón (≈100 rellenos por
+ * cuadro en vez de 1500). El tamaño del lienzo se lee con ResizeObserver; dónde está en pantalla, cada 8 cuadros.
+ * Si no se ve (fuera de pantalla o pestaña oculta) no se dibuja. Con reduced motion: un solo cuadro quieto y nítido.
  */
 import { useEffect, useRef } from 'react';
+import './orbe.css';
 import type { EstadoAsistente } from '../asistente/useAsistente';
 import { useSinMovimiento } from '../graficas/movimiento';
 import type { EstadoMicro, Volumen } from '../voz/micro';
+import { useEnsayo, volumenDeEnsayo } from './ensayo';
 
 interface Props {
   estado: EstadoAsistente;
@@ -39,20 +38,22 @@ interface Props {
 
 /** Lo que tarda en armarse el orbe en la entrada (ms). */
 export const ARMA_MS = 1100;
-/** Retraso máximo de cada partícula al llegar (fracción del armado). */
+/** Retraso máximo de cada bolita al llegar (fracción del armado). */
 const RETRASO = 0.35;
 
-const N = 900;
+/** Bolitas: 1500 como en el manual; el chico usa menos (más grandes) para verse igual sin gastar de más. */
+const N = 1500;
+const N_CHICO = 560;
 
-/** Constantes de tiempo (segundos) de la envolvente del volumen y de los cambios de onda/brillo. */
+/** Constantes de tiempo (segundos) de la envolvente del volumen y de los cambios de estado. */
 export const SUBE_S = 0.3;
 export const BAJA_S = 0.9;
 const FUNDE_S = 0.7;
-/** 12 dic · Envolvente RÁPIDA de la voz del asistente: sigue cada sílaba (sube en ~40 ms, baja en ~160 ms). */
+/** Envolvente RÁPIDA de la voz del asistente: sigue cada sílaba (sube en ~40 ms, baja en ~160 ms). */
 export const GOLPE_SUBE_S = 0.04;
 export const GOLPE_BAJA_S = 0.16;
 
-/** Envolvente rápida (golpe de voz): así las partículas se mueven claramente CON el sonido, no con un promedio. */
+/** Envolvente rápida (golpe de voz): así las bolitas se mueven CON el sonido, no con un promedio. */
 export function golpeVoz(actual: number, crudo: number, dt: number) {
   return acercar(actual, crudo, dt, crudo > actual ? GOLPE_SUBE_S : GOLPE_BAJA_S);
 }
@@ -69,330 +70,356 @@ export function envolvente(actual: number, crudo: number, dt: number) {
 
 /**
  * T-051 · Volumen crudo (0..1, lo que da el medidor) → qué tanto se mueve el orbe (0..1).
- * Los medidores del navegador dan valores bajos con voz normal (≈0.05–0.25): con una curva de raíz la voz
- * normal ya se ve a media altura y un grito llega al tope, sin que el silencio tiemble.
+ * Con voz normal los medidores dan ≈0.05–0.25: con una curva de raíz la voz normal ya se ve y el silencio no tiembla.
  */
 export function nivelVoz(crudo: number) {
   if (!(crudo > 0.008)) return 0;
   return Math.min(1, Math.pow((crudo - 0.008) * 3.2, 0.6));
 }
 
-/** T-051 · Fracción de partículas que bajan en espiral al pensar. */
-const ESPIRAL = 0.24;
+/* ── Colores del manual ─────────────────────────────────────────────────────────────────────────────────────────
+ * Se leen de los tokens iris del design system. Si aún no existen en tokens.css (otro carril los está metiendo),
+ * se usa el mismo hex del manual como respaldo: funciona antes y después.
+ */
+const RESPALDO: Record<string, string> = {
+  'iris-centro': '#ff7ad8',
+  'iris-lila': '#a67dff',
+  'iris-azul': '#4d86ff',
+  'iris-cian': '#1ad6ff',
+  'iris-menta': '#14ee98',
+  'iris-ambar': '#ffc02e',
+  tinta: '#092727',
+};
+type Rgb = [number, number, number];
 
-function esfera(n: number) {
-  const pts: { x: number; y: number; z: number; s: number; a: number; d: number; r: number; b: number }[] = [];
-  const ga = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (i / (n - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const t = ga * i;
-    // a/d/r: de dónde llega en la entrada (ángulo, distancia en orbes) y cuánto se tarda en salir.
-    pts.push({ x: Math.cos(t) * r, y, z: Math.sin(t) * r, s: Math.random(), a: Math.random() * Math.PI * 2, d: 0.62 + Math.random() * 0.42, r: Math.random() * RETRASO, b: i % 3 });
+/** Convierte cualquier color CSS (hex, oklch, rgb…) a rgb pintando un pixel en un lienzo de 1×1. */
+let lienzoColor: CanvasRenderingContext2D | null = null;
+function aRgb(valor: string, respaldo: string): Rgb {
+  if (!lienzoColor) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    lienzoColor = c.getContext('2d', { willReadFrequently: true });
   }
-  return pts;
+  const ctx = lienzoColor!;
+  ctx.clearRect(0, 0, 1, 1);
+  ctx.fillStyle = respaldo;
+  if (valor) ctx.fillStyle = valor; // si el valor no es un color válido, se queda el respaldo
+  ctx.fillRect(0, 0, 1, 1);
+  const d = ctx.getImageData(0, 0, 1, 1).data;
+  return [d[0]!, d[1]!, d[2]!];
 }
 
-function colores(el: Element): [string, string, string] {
+/** Escalones de color: 24 a lo largo del arcoíris iris × 5 de toque ámbar. Opacidad: 4 escalones por profundidad. */
+const PASOS_IRIS = 24;
+const PASOS_AMBAR = 5;
+const PASOS_ALFA = 4;
+const COLORES = PASOS_IRIS * PASOS_AMBAR;
+const GRUPOS = 2 * COLORES * PASOS_ALFA; // ×2: primero la cara de atrás, luego la de enfrente
+
+const mez = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const PARADAS = [0.08, 0.36, 0.6, 0.82, 1];
+function rampa(cs: Rgb[], t: number): Rgb {
+  for (let i = 0; i < cs.length - 1; i++) {
+    if (t <= PARADAS[i + 1]!) return mez(cs[i]!, cs[i + 1]!, Math.max(0, (t - PARADAS[i]!) / (PARADAS[i + 1]! - PARADAS[i]!)));
+  }
+  return cs[cs.length - 1]!;
+}
+
+interface Paleta { colores: string[]; ojos: string }
+function leerPaleta(el: Element): Paleta {
   const cs = getComputedStyle(el);
-  return [cs.getPropertyValue('--orbe-1').trim(), cs.getPropertyValue('--orbe-2').trim(), cs.getPropertyValue('--orbe-3').trim()];
+  const c = (n: string) => aRgb(cs.getPropertyValue('--' + n).trim(), RESPALDO[n]!);
+  const iris = [c('iris-centro'), c('iris-lila'), c('iris-azul'), c('iris-cian'), c('iris-menta')];
+  const ambar = c('iris-ambar');
+  const colores: string[] = [];
+  for (let i = 0; i < PASOS_IRIS; i++) {
+    const base = rampa(iris, i / (PASOS_IRIS - 1));
+    for (let a = 0; a < PASOS_AMBAR; a++) {
+      const m = mez(base, ambar, (a / (PASOS_AMBAR - 1)) * 0.85);
+      colores.push(`rgb(${m[0] | 0},${m[1] | 0},${m[2] | 0})`);
+    }
+  }
+  const o = c('tinta');
+  return { colores, ojos: `rgb(${o[0]},${o[1]},${o[2]})` };
 }
 
-export function OrbeParticulas({ estado, volumen, chico, micro, entrada }: Props) {
+/** La esfera: puntos en reparto fibonacci (como el manual) y, para la entrada, de dónde llega cada uno. */
+function esfera(n: number) {
+  const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n), s = new Float32Array(n);
+  const a = new Float32Array(n), d = new Float32Array(n), r = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const yy = 1 - (2 * (i + 0.5)) / n, rr = Math.sqrt(1 - yy * yy), th = i * 2.399963;
+    x[i] = Math.cos(th) * rr; y[i] = yy; z[i] = Math.sin(th) * rr;
+    s[i] = 0.6 + ((i * 7919) % 97) / 108; // tamaño propio de cada bolita (fijo: nada de azar que cambie al recargar)
+    a[i] = Math.random() * Math.PI * 2; d[i] = 0.62 + Math.random() * 0.42; r[i] = Math.random() * RETRASO;
+  }
+  return { n, x, y, z, s, a, d, r };
+}
+
+const campana = (v: number, s: number) => Math.exp(-(v * v) / (2 * s * s));
+const giroAng = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const suave = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const DOS_PI = Math.PI * 2;
+
+export function OrbeParticulas({ estado: estadoReal, volumen, chico, micro, entrada }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null);
-  const ojos = useRef<SVGSVGElement>(null);
   const quieto = useSinMovimiento();
+  // Ensayo (solo desarrollo): window.yakedoOrbe.hablar(ms) / .pensar(ms) mueven a CUALQUIER orbe (panel y alta).
+  const modoEnsayo = useEnsayo();
+  const ensayo = modoEnsayo === 'hablando';
+  const estado: EstadoAsistente = modoEnsayo ?? estadoReal;
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
+  const ensayoRef = useRef(ensayo);
+  ensayoRef.current = ensayo;
   const microRef = useRef(micro);
   microRef.current = micro;
   const entradaRef = useRef(entrada);
   entradaRef.current = entrada;
   /** Cuándo empezó a armarse (performance.now); sobrevive si el efecto se reinicia. */
   const armaDesde = useRef<number | null>(null);
+  /** Pide un cuadro (con reduced motion se usa para redibujar el cuadro quieto cuando cambia algo). */
+  const pedir = useRef<() => void>(() => {});
 
   useEffect(() => {
     const c = lienzo.current!;
     const ctx = c.getContext('2d')!;
-    const pts = esfera(chico ? 320 : N);
+    const P = esfera(chico ? N_CHICO : N);
+    const n = P.n;
+    // Con menos bolitas, cada una es más grande: la esfera se ve igual de llena.
+    const tamChico = chico ? Math.sqrt(N / N_CHICO) * 0.9 : 1;
+    // Memoria de cada cuadro (se reutiliza: nada de basura por cuadro).
+    const px = new Float32Array(n), py = new Float32Array(n), pr = new Float32Array(n);
+    const grupo = new Uint16Array(n), orden = new Uint16Array(n), cuenta = new Uint32Array(GRUPOS + 1);
+
     let raf = 0;
-    let ang = 0;
-    let energia = 0;
-    // Envolventes (0..1): mi voz, la del asistente, cuánto pesa cada onda y qué tan prendido/tenue se ve.
-    // golpe = voz del asistente sílaba por sílaba; luzHabla = qué tanto brilla por estar hablando (0..1).
-    let golpe = 0, luzHabla = 0;
-    let yo = 0, el = 0, ondaEl = 0, ondaYo = 0, prendido = 0, tenue = 0, piensa = 0, vozCss = -1;
-    // Fase propia de cada onda: avanza poco a poco (no brinca si cambia la velocidad).
-    let faseEl = 0, faseYo = 0;
+    let ay = 0; // giro acumulado (avanza con dt: no brinca si cambia la velocidad)
+    let tOla = 1.8; // reloj de las ondas (s): también avanza con dt
     let t0 = performance.now();
-    // Los colores se leen en el primer cuadro (no al montar: leerlos aquí forzaba los estilos a media escena).
-    let c1 = '', c2 = '', c3 = '';
-    const tema = new MutationObserver(() => { [c1, c2, c3] = colores(c); });
-    // A dónde mira: el cursor (en coordenadas de la pantalla). null = no se ha movido.
+    // Envolventes (0..1): mi voz, la del asistente (lenta y sílaba por sílaba) y cuánto pesa cada estado.
+    let yo = 0, el = 0, golpe = 0, habla = 0, escucha = 0, piensa = 0, tenue = 0, giroK = 0;
+    let fasePiensa = 0;
+    let paleta: Paleta | null = null;
+    const tema = new MutationObserver(() => { paleta = null; pedir.current(); });
+    tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'data-theme', 'class'] });
+    const esquema = matchMedia('(prefers-color-scheme: dark)');
+    const cambiaEsquema = () => { paleta = null; pedir.current(); };
+    esquema.addEventListener('change', cambiaEsquema);
+
+    // A dónde miran los ojos: el cursor (en coordenadas de la pantalla). null = no se ha movido.
     let cursor: { x: number; y: number } | null = null;
-    let mirX = 0, mirY = 0, abre = 0, apertura = 0;
+    let mirX = 0, mirY = 0;
     const mover = (ev: PointerEvent) => { cursor = { x: ev.clientX, y: ev.clientY }; };
     addEventListener('pointermove', mover, { passive: true });
     const boton = c.closest('button');
-    const bola = c.closest<HTMLElement>('.orbe__bola');
-    tema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
-
-    const caja = c.parentElement as HTMLElement;
-    // Pulido (trabones) · Medidas en caché (ResizeObserver): leer clientWidth en cada cuadro forzaba el layout a media
-    // animación. El cursor encima se sabe por eventos (no :hover en cada cuadro). Si el orbe no se ve (pestaña oculta o
-    // fuera de pantalla), no se dibuja: el lienzo se queda quieto y vuelve al verse.
-    let anchoCaja = caja.clientWidth, anchoLienzo = c.clientWidth;
-    const medida = new ResizeObserver(() => { anchoCaja = caja.clientWidth; anchoLienzo = c.clientWidth; });
-    medida.observe(caja);
-    medida.observe(c);
     let cerca = !!boton?.matches(':hover');
     const entra = () => { cerca = true; };
     const sale = () => { cerca = false; };
     boton?.addEventListener('pointerenter', entra);
     boton?.addEventListener('pointerleave', sale);
+
+    // Medidas en caché (ResizeObserver): leer clientWidth en cada cuadro forzaba el layout a media animación.
+    const caja = c.parentElement as HTMLElement;
+    let anchoCaja = caja.clientWidth, anchoLienzo = c.clientWidth;
+    const medida = new ResizeObserver(() => { anchoCaja = caja.clientWidth; anchoLienzo = c.clientWidth; pedir.current(); });
+    medida.observe(caja);
+    medida.observe(c);
+    // Si no se ve (pestaña oculta o fuera de pantalla), no se dibuja; al volver a verse, sigue.
     let enPantalla = true;
-    const seguir = () => { if (!raf && !quieto && enPantalla && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(dibujar); } };
+    const seguir = () => { if (!raf && enPantalla && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(dibujar); } };
+    pedir.current = seguir;
     const vista = new IntersectionObserver((es) => { enPantalla = es.some((e) => e.isIntersecting); seguir(); });
     vista.observe(c);
     document.addEventListener('visibilitychange', seguir);
-    // Dónde está el lienzo en pantalla: se vuelve a medir cada pocos cuadros (no en cada uno: getBoundingClientRect
-    // a media animación de la escena forzaba el layout ~60 veces por segundo). Los ojos lo siguen igual de suave.
+    // Dónde está el lienzo en pantalla: se mide cada 8 cuadros, no en cada uno.
     let rectLienzo: DOMRect | null = null;
     let cuadro = 0;
     const dondeEsta = () => {
       if (!rectLienzo || cuadro % 8 === 0) rectLienzo = c.getBoundingClientRect();
       return rectLienzo;
     };
+
     const dibujar = (t: number) => {
       raf = 0;
       cuadro++;
       const dpr = Math.min(2, devicePixelRatio || 1);
-      // T-048 · Avance del armado de entrada (0 = nada, 1 = armado). Con reduced motion ya está armado (CSS lo funde).
+      // T-048 · Avance del armado de entrada (0 = nada, 1 = armado). Con reduced motion ya está armado.
       const ent = entradaRef.current;
       if (ent === 'arma' && armaDesde.current === null) armaDesde.current = t;
       const ka = quieto || ent === undefined ? 1 : ent === 'espera' ? 0 : Math.min(1, (t - (armaDesde.current ?? t)) / ARMA_MS);
       const armando = ka < 1;
       if (armando !== ('armando' in caja.dataset)) { if (armando) caja.dataset.armando = ''; else delete caja.dataset.armando; }
       const w = anchoCaja || anchoLienzo;
-      // Mientras se arma, el lienzo es más grande que el orbe (las partículas llegan de afuera); W = lado del lienzo.
-      const W = Math.max(w, anchoLienzo); // el lienzo siempre es más grande que el orbe: nada se recorta
+      // El lienzo es más grande que el orbe (160 %; al armarse, 220 %): las ondas y las bolitas nunca se recortan.
+      const W = Math.max(w, anchoLienzo);
       const o = (W - w) / 2;
-      // Se revisan los dos lados: un lienzo nuevo mide 300×150 y, si el orbe mide justo 300 px, se quedaba aplastado.
       const lado = Math.round(W * dpr);
       if (c.width !== lado || c.height !== lado) { c.width = lado; c.height = lado; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, W);
-      // Si el estilo aún no llegaba al montar (Safari puede correr el JS antes que el CSS), los colores salen vacíos
-      // y el lienzo pinta en negro: se vuelven a leer hasta que existan.
-      if (!c1) [c1, c2, c3] = colores(c);
+      if (!w) return;
+      // Los colores se leen en el primer cuadro (y al cambiar de tema), no al montar: Safari puede correr esto antes del CSS.
+      if (!paleta) paleta = leerPaleta(c);
+      const pal = paleta.colores;
+
       const e = estadoRef.current;
       const mic = microRef.current;
-      const dt = Math.min(0.1, Math.max(0, (t - t0) / 1000));
+      const dt = quieto ? 0 : Math.min(0.1, Math.max(0, (t - t0) / 1000));
       t0 = t;
-      const habla = e === 'hablando';
-      const escucha = e === 'escuchando' && mic !== 'silenciado';
-      // Niveles por separado (si el volumen no trae detalle, el combinado va a quien tiene el turno).
-      const total = habla || escucha ? volumen() : 0;
-      const crudoYo = escucha ? nivelVoz(volumen.entrada?.() ?? total) : 0;
-      const crudoEl = habla ? nivelVoz(volumen.salida?.() ?? total) : 0;
-      yo = envolvente(yo, crudoYo, dt);
-      el = envolvente(el, crudoEl, dt);
-      golpe = golpeVoz(golpe, crudoEl, dt);
-      luzHabla = acercar(luzHabla, habla ? 1 : 0, dt, 0.35);
-      ondaEl = acercar(ondaEl, habla ? 1 : 0, dt, FUNDE_S);
-      ondaYo = acercar(ondaYo, escucha ? 1 : 0, dt, FUNDE_S);
-      prendido = acercar(prendido, mic === 'abierto' || escucha ? 1 : 0, dt, FUNDE_S * 0.6);
-      // Mientras el asistente habla NUNCA se ve tenue (el mute es de MI micrófono, no de su voz).
-      tenue = acercar(tenue, mic === 'silenciado' && !habla ? 1 : 0, dt, FUNDE_S * 0.6);
-      piensa = acercar(piensa, e === 'pensando' || e === 'conectando' ? 1 : 0, dt, FUNDE_S * 0.6);
-      const vol = Math.max(yo, el);
-      // El brillo de fondo (CSS) sigue la voz (al hablar, sílaba por sílaba): se escribe solo cuando cambia de verdad.
-      const vc = Math.round(Math.max(vol, golpe * luzHabla) * 50) / 50;
-      if (bola && vc !== vozCss) { vozCss = vc; bola.style.setProperty('--voz', String(vc)); }
-      const meta = habla || escucha ? 0.1 + vol * 0.25 : e === 'pensando' ? 0.3 : 0.06;
-      energia = acercar(energia, meta, dt, 0.6);
-      // Apertura: el cursor encima la abre un poco; la voz la abre según qué tan fuerte se oye.
-      const metaAbre = Math.max(cerca ? 0.35 : 0, vol * 0.45);
-      apertura = acercar(apertura, metaAbre, dt, 0.5);
-      // Giro lento (antes casi se duplicaba con la voz).
-      ang += dt * (0.22 + energia * 0.35 + piensa * 1.1);
-      faseEl += dt * (0.32 + el * 0.28); // anillos: ~1 cada 2–3 s, un poco más rápido si habla fuerte
-      faseYo += dt * (0.42 + yo * 0.45); // ola: recorre la esfera en ~2 s; con voz fuerte, más viva
-      const respira = 1 + 0.025 * Math.sin((t / 1000) * ((Math.PI * 2) / 4.2)); // --dur-respira
-      // 12 dic · Al hablar la esfera late con cada sílaba (hasta ~10 % más grande).
-      const R = w * 0.5 * respira * 1.6 * (1 + golpe * luzHabla * 0.1); // la esfera llena su lugar (silueta ≈ 0.42 del lienzo)
-      const cx = o + w / 2;
-      const cy = o + w / 2;
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const inc = 0.35;
-      const ci = Math.cos(inc);
-      const si = Math.sin(inc);
-      const tt = t / 1000;
-      const DOS_PI = Math.PI * 2;
-      // Amplitudes: base suave + volumen. Anillos ≤ ~9 % del radio; ola ≤ ~10 % de alto.
-      // T-051 · Antes 3–9 % y 2–10 %: casi no se notaba. Ahora la ola llega a ~25 % del radio con voz fuerte.
-      const aEl = 0.05 + el * 0.12;
-      const aYo = ondaYo * (0.04 + yo * 0.21);
-      // Pensando: latido hacia adentro ~1.1 por segundo y torsión de remolino.
-      const torsion = piensa * 1.5;
-      const latidoF = tt * Math.PI * 2 * 1.1;
-      const Rs = R / 1.9; // radio de la silueta
-      // Brillo: prendido = partículas más grandes y opacas; tenue = chicas y transparentes.
-      // 12 dic · Hablando BRILLA: partículas más opacas y grandes, y más aún en cada sílaba.
-      const alfaK = (1 + prendido * 0.25 + luzHabla * (0.35 + golpe * 0.5)) * (1 - tenue * 0.55);
-      const tamK = (1 + prendido * 0.18 + luzHabla * (0.08 + golpe * 0.4)) * (1 - tenue * 0.3);
-      // El cursor dentro del lienzo empuja a las partículas cercanas (reaccionan a él).
+      const hablando = e === 'hablando';
+      const escuchando = e === 'escuchando' && mic !== 'silenciado';
+      const pensando = e === 'pensando' || e === 'conectando';
+      // Niveles por separado (si el volumen no trae detalle, el total va a quien tiene el turno).
+      const total = hablando || escuchando ? (ensayoRef.current ? volumenDeEnsayo() : volumen()) : 0;
+      const crudoYo = escuchando ? nivelVoz(volumen.entrada?.() ?? total) : 0;
+      const crudoEl = hablando ? nivelVoz(ensayoRef.current ? total : volumen.salida?.() ?? total) : 0;
+      if (quieto) {
+        // Reduced motion: el estado se nota apenas (sin movimiento), y sin animar la transición.
+        habla = hablando ? 1 : 0; escucha = escuchando ? 1 : 0; piensa = pensando ? 1 : 0;
+        tenue = mic === 'silenciado' && !hablando ? 1 : 0;
+      } else {
+        yo = envolvente(yo, crudoYo, dt);
+        el = envolvente(el, crudoEl, dt);
+        golpe = golpeVoz(golpe, crudoEl, dt);
+        habla = acercar(habla, hablando ? 1 : 0, dt, 0.35);
+        escucha = acercar(escucha, escuchando ? 1 : 0, dt, FUNDE_S);
+        piensa = acercar(piensa, pensando ? 1 : 0, dt, FUNDE_S * 0.6);
+        // Mientras el asistente habla NUNCA se ve tenue (el mute es de MI micrófono, no de su voz).
+        tenue = acercar(tenue, mic === 'silenciado' && !hablando ? 1 : 0, dt, FUNDE_S * 0.6);
+      }
+      // Giro: lento en reposo (como el manual), un poco más al escuchar, más rápido al pensar.
+      giroK = acercar(giroK, 0.22 + escucha * 0.1 + piensa * 0.55 + habla * 0.06, dt, 0.6);
+      ay += dt * giroK;
+      tOla += dt * (1 + piensa * 0.6 + habla * golpe * 0.8);
+      fasePiensa += dt * 1.15; // latido de "procesando": ~1.15 por segundo
+      const tm = tOla * 1000; // las ondas del manual van en milisegundos
+
+      // Cuánto se mueven las ondas del borde: base del manual + mi voz o la del asistente (sílaba por sílaba).
+      const vozHabla = habla * Math.min(1, golpe * 0.7 + el * 0.3);
+      const amp = 1 + escucha * (0.2 + yo * 0.8) + vozHabla * 0.7 - piensa * 0.35;
+      // Tamaño de las bolitas: crecen con la voz; tenue = más chicas.
+      const tamK = tamChico * (1 + escucha * (0.06 + yo * 0.3) + vozHabla * 0.45 + piensa * 0.06) * (1 - tenue * 0.2);
+      const alfaK = 1 - tenue * 0.45;
+
+      const R = w * 0.38; // radio de la esfera (en el manual, 0.36 del lienzo)
+      const cx = o + w / 2, cy = o + w / 2;
+      const sy = Math.sin(ay), cyy = Math.cos(ay), sx = Math.sin(0.32), cxx = Math.cos(0.32);
+      const bordeAmbar = 1.75 + 0.3 * Math.sin(tm * 0.0005);
+      const radioBase = R / 86.4; // (1.15 + 1.6f)·s·W/240 del manual, con W = R/0.36
+
+      // El cursor encima empuja un poco a las bolitas cercanas (reaccionan a él).
       let ux = -1e4, uy = -1e4;
-      if (cursor && cerca) { const rr = dondeEsta(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
-      const alcance = w * 0.22;
-      for (const p of pts) {
-        // Entrada: cada partícula sale a su tiempo y llega con ease-out.
+      if (cursor && cerca && !quieto) { const rr = dondeEsta(); ux = cursor.x - rr.left; uy = cursor.y - rr.top; }
+      const alcance = w * 0.2;
+
+      cuenta.fill(0);
+      for (let i = 0; i < n; i++) {
+        const X = P.x[i]!, Y = P.y[i]!, Z = P.z[i]!;
+        // Giro en Y y una inclinación fija en X (como el manual).
+        const x1 = X * cyy + Z * sy, z1 = -X * sy + Z * cyy, y1 = Y * cxx - z1 * sx, z2 = Y * sx + z1 * cxx;
+        const d = Math.sqrt(x1 * x1 + y1 * y1), an = Math.atan2(y1, x1), f = (z2 + 1) / 2;
+        // Ondas del manual (nunca se quedan quietas); se notan más en la orilla. `amp` las agranda con la voz.
+        let k = 1 + (0.07 * Math.sin(3 * an + tm * 0.0021) + 0.045 * Math.sin(5 * an - tm * 0.0017) + 0.035 * Math.sin(Y * 7 + tm * 0.0026)) * (0.3 + 0.7 * d) * amp;
+        // Hablando: una onda fina extra en el borde que corre con cada sílaba.
+        if (vozHabla > 0.01) k += vozHabla * 0.03 * Math.sin(8 * an - tm * 0.006) * d * d;
+        // Pensando: las bolitas se juntan hacia el centro y una onda viaja de la orilla al centro (late).
+        if (piensa > 0.01) k *= 1 - piensa * (0.07 + 0.05 * Math.sin(fasePiensa * DOS_PI + d * 6.5));
+        let X2 = cx + x1 * R * k, Y2 = cy + y1 * R * k;
+        if (ux > -1e3) {
+          const dx = X2 - ux, dy = Y2 - uy, d2 = dx * dx + dy * dy;
+          if (d2 < alcance * alcance) { const dd = Math.sqrt(d2) || 1, fz = (1 - dd / alcance) * w * 0.05; X2 += (dx / dd) * fz; Y2 += (dy / dd) * fz; }
+        }
         let k0 = 1;
         if (armando) {
-          k0 = Math.min(1, Math.max(0, (ka - p.r) / (1 - p.r)));
-          if (k0 <= 0) continue;
+          // Entrada: cada bolita sale a su tiempo y llega en espiral, con ease-out.
+          k0 = Math.min(1, Math.max(0, (ka - P.r[i]!) / (1 - P.r[i]!)));
+          if (k0 < 1) {
+            const kk = 1 - Math.pow(1 - k0, 3);
+            const sx0 = Math.cos(P.a[i]!) * P.d[i]! * w, sy0 = Math.sin(P.a[i]!) * P.d[i]! * w;
+            const lx = sx0 + (X2 - cx - sx0) * kk, ly = sy0 + (Y2 - cy - sy0) * kk;
+            const g = (1 - kk) * 1.1, cg = Math.cos(g), sg = Math.sin(g);
+            X2 = cx + lx * cg - ly * sg; Y2 = cy + lx * sg + ly * cg;
+          }
         }
-        // rotación en Y y una inclinación fija en X
-        const x = p.x * ca - p.z * sa;
-        let z = p.x * sa + p.z * ca;
-        let y = p.y * ci - z * si;
-        z = p.y * si + z * ci;
-        // Onda del asistente: anillos concéntricos que salen del centro de la cara visible.
-        // La cresta es angosta (potencia 3): se lee como un aro de luz que viaja, no como un temblor.
-        const rc = Math.sqrt(x * x + y * y);
-        const cresta = ondaEl > 0.01 ? ondaEl * Math.pow(0.5 + 0.5 * Math.sin(rc * 9 - faseEl * DOS_PI), 3) : 0;
-        const anillo = aEl * cresta;
-        // Mi onda: ola que recorre la esfera de lado a lado; más alta en el ecuador, se calma en los polos.
-        // Además de subir y bajar, la cresta se abre hacia afuera y se ilumina: se lee como ola, no como temblor.
-        let crestaYo = 0;
-        if (aYo > 0.0005) {
-          const sOla = Math.sin(x * 3.4 - faseYo * DOS_PI + p.s * 0.3);
-          const polo = 1 - Math.abs(p.y) * 0.55;
-          y += aYo * sOla * polo;
-          crestaYo = Math.max(0, sOla) * polo;
-        }
-        // Pensando: late hacia adentro (la onda viaja de la orilla al centro).
-        const latido = piensa > 0.01 ? piensa * (0.05 + 0.05 * Math.sin(latidoF + rc * 6)) : 0;
-        const ola = 1 + energia * 0.03 * Math.sin(tt * 1.2 + p.s * 12) + anillo + aYo * 0.55 * crestaYo - latido;
-        // Al abrirse, cada partícula se separa del centro a su propio ritmo (no todas igual): se ve "esponjarse".
-        const abreK = 1 + apertura * (0.02 + p.s * 0.05)
-          // 12 dic · Con cada sílaba cada partícula salta hacia afuera a su ritmo (chispea con el sonido).
-          + golpe * luzHabla * (0.03 + 0.1 * (0.5 + 0.5 * Math.sin(p.s * 41 + tt * 11 + p.b * 2)));
-        const k = (R * ola * abreK) / (1.9 - z * 0.6);
-        let px = cx + x * k;
-        let py = cy + y * k;
-        if (torsion > 0.01) {
-          // Remolino: lo de en medio gira más que la orilla.
-          const g = torsion * (1 - Math.min(1, rc)) * (1 - Math.min(1, rc));
-          const cg = Math.cos(g), sg = Math.sin(g), qx = px - cx, qy = py - cy;
-          px = cx + qx * cg - qy * sg;
-          py = cy + qx * sg + qy * cg;
-        }
-        // Pensando: una parte de las partículas baja en espiral de la orilla al centro, una y otra vez.
-        let espiral = 0;
-        if (piensa > 0.01 && p.s < ESPIRAL) {
-          // Tres brazos: las partículas de un mismo brazo forman una curva que gira y se mete al centro.
-          const u = (tt * 0.35 + (p.s / ESPIRAL)) % 1;
-          const radio = Rs * (1.1 - 0.95 * u);
-          const th = (p.b * DOS_PI) / 3 + u * Math.PI * 2.4 + tt * 1.3;
-          const sx = cx + Math.cos(th) * radio, sy = cy + Math.sin(th) * radio;
-          px += (sx - px) * piensa;
-          py += (sy - py) * piensa;
-          espiral = piensa * Math.sin(Math.PI * u);
-        }
-        const dx = px - ux, dy = py - uy;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < alcance * alcance) {
-          const d = Math.sqrt(d2) || 1;
-          const f = (1 - d / alcance) * w * 0.06;
-          px += (dx / d) * f;
-          py += (dy / d) * f;
-        }
-        if (armando && k0 < 1) {
-          // Llega en espiral: de su punto de salida (alrededor del orbe) a su lugar en la esfera, girando hacia adentro.
-          const k = 1 - Math.pow(1 - k0, 3);
-          const sx = Math.cos(p.a) * p.d * w, sy = Math.sin(p.a) * p.d * w;
-          const lx = sx + (px - cx - sx) * k, ly = sy + (py - cy - sy) * k;
-          const giro = (1 - k) * 1.1, cg = Math.cos(giro), sg = Math.sin(giro);
-          px = cx + lx * cg - ly * sg;
-          py = cy + lx * sg + ly * cg;
-        }
-        const prof = (z + 1) / 2; // 0 atrás, 1 adelante
-        // La cresta del anillo se ilumina y engorda (más en la cara de enfrente): así se lee "sale del centro".
-        const luzAro = cresta * prof * (0.6 + el * 0.4) + crestaYo * ondaYo * prof * (0.35 + yo * 0.65);
-        // Al pensar, la esfera se aparta un poco (más tenue) para que la espiral se lea.
-        const visible = espiral > 0 ? 0.45 + espiral * 0.55 : ((0.3 + prof * 0.7) * alfaK + luzAro * 0.5) * (1 - piensa * 0.45);
-        ctx.globalAlpha = Math.min(1, visible) * Math.min(1, k0 * 2.5);
-        ctx.fillStyle = p.y < -0.25 ? c1 : p.y < 0.35 ? c2 : c3;
-        const r = ((chico ? 0.6 : 1) + prof * (chico ? 1.05 : 1.9) + energia * 0.4 + vol * 0.3 + abre * 0.5) * tamK * (1 + luzAro * 0.9 + espiral * 0.8);
+        px[i] = X2; py[i] = Y2;
+        pr[i] = (1.15 + 1.6 * f) * P.s[i]! * radioBase * tamK * (armando ? Math.min(1, k0 * 1.5) : 1);
+        // Color: arcoíris iris por distancia al centro (con un temblor suave) + toque ámbar en un borde.
+        const dd = Math.min(1, Math.max(0, d + 0.1 * Math.sin(an * 3 + tm * 0.0019) + 0.06 * Math.sin(an * 7 - tm * 0.0013)));
+        const ambar = 0.85 * campana(giroAng(an, bordeAmbar), 0.42) * suave(d, 0.62, 0.95);
+        const ci = Math.round(dd * (PASOS_IRIS - 1)) * PASOS_AMBAR + Math.min(PASOS_AMBAR - 1, Math.round((ambar / 0.85) * (PASOS_AMBAR - 1)));
+        const fa = Math.min(PASOS_ALFA - 1, (f * PASOS_ALFA) | 0);
+        const g = ((z2 < 0 ? 0 : 1) * COLORES + ci) * PASOS_ALFA + fa;
+        if (armando && k0 <= 0) { grupo[i] = GRUPOS; continue; } // aún no llega: no se pinta
+        grupo[i] = g;
+        cuenta[g + 1]!++;
+      }
+      // Orden por grupo (conteo): primero la cara de atrás, luego la de enfrente; dentro, por color y opacidad.
+      for (let g = 1; g <= GRUPOS; g++) cuenta[g]! += cuenta[g - 1]!;
+      for (let i = 0; i < n; i++) { const g = grupo[i]!; if (g < GRUPOS) orden[cuenta[g]!++] = i; }
+      // Ahora cuenta[g] = fin del grupo g. Cada grupo es un solo relleno.
+      let ini = 0;
+      for (let g = 0; g < GRUPOS; g++) {
+        const fin = cuenta[g]!;
+        if (fin === ini) continue;
+        const fa = g % PASOS_ALFA;
+        const ci = ((g / PASOS_ALFA) | 0) % COLORES;
+        ctx.globalAlpha = (0.48 + 0.3 * ((fa + 0.5) / PASOS_ALFA)) * alfaK;
+        ctx.fillStyle = pal[ci]!;
         ctx.beginPath();
-        ctx.arc(px, py, r, 0, DOS_PI);
+        for (let j = ini; j < fin; j++) {
+          const i = orden[j]!;
+          const r = pr[i]!;
+          ctx.moveTo(px[i]! + r, py[i]!);
+          ctx.arc(px[i]!, py[i]!, r, 0, DOS_PI);
+        }
+        ctx.fill();
+        ini = fin;
+      }
+
+      // Ojos color tinta (como el manual), encima de la esfera. Siguen al cursor o pasean solos.
+      const tt = t / 1000;
+      let mx = Math.sin(tt * 0.7) * 0.02 * R, my = Math.cos(tt * 0.5) * 0.015 * R;
+      if (piensa > 0.5) { mx = 0.06 * R; my = -0.08 * R; } // pensando: mira hacia arriba, como quien recuerda
+      else if (cursor && !quieto) {
+        const r = dondeEsta();
+        const dx = cursor.x - (r.left + r.width / 2), dy = cursor.y - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy) || 1, lejos = Math.min(1, d / (r.width * 1.5)), tope = R * 0.09;
+        mx = (dx / d) * tope * lejos; my = (dy / d) * tope * lejos;
+      }
+      if (quieto) { mirX = 0; mirY = 0; } else { mirX += (mx - mirX) * 0.12; mirY += (my - mirY) * 0.12; }
+      // Parpadeo cada ~4.3 s (130 ms); al hablar se achican con cada sílaba; al escuchar, un poco más abiertos.
+      const parpadea = !quieto && t % 4300 < 130 ? 0.12 : 1;
+      const ojosK = Math.min(1, Math.max(0, (ka - 0.78) / 0.22)); // entrada: se abren al final del armado
+      const alto = parpadea * (1 + escucha * 0.08 - habla * golpe * 0.28) * Math.max(0.08, 1 - Math.pow(1 - ojosK, 3));
+      if (ojosK > 0) {
+        ctx.globalAlpha = Math.min(1, ojosK * 3) * (1 - tenue * 0.4);
+        ctx.fillStyle = paleta.ojos;
+        ctx.beginPath();
+        ctx.ellipse(cx - 0.2 * R + mirX, cy + 0.07 * R + mirY, 0.085 * R, 0.115 * R * alto, -0.21, 0, DOS_PI);
+        ctx.moveTo(cx + 0.265 * R + mirX, cy - 0.04 * R + mirY);
+        ctx.ellipse(cx + 0.15 * R + mirX, cy - 0.04 * R + mirY, 0.115 * R, 0.14 * R * alto, -0.14, 0, DOS_PI);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      // Los ojos siguen al cursor (o pasean solos si no hay cursor); con el cursor cerca, se abren más.
-      if (ojos.current) {
-        let mx = Math.sin(tt * 0.7) * 3;
-        let my = Math.cos(tt * 0.5) * 2;
-        if (e === 'pensando') { mx = 6; my = -7; }
-        else if (cursor) {
-          const r = dondeEsta();
-          const dx = cursor.x - (r.left + r.width / 2);
-          const dy = cursor.y - (r.top + r.height / 2);
-          const d = Math.hypot(dx, dy) || 1;
-          const alcance = Math.min(1, d / (r.width * 1.5));
-          const tope = w * 0.07;
-          mx = (dx / d) * tope * alcance;
-          my = (dy / d) * tope * alcance;
-        }
-        mirX += (mx - mirX) * 0.12;
-        mirY += (my - mirY) * 0.12;
-        abre += ((cerca ? 1 : 0) - abre) * 0.1;
-        // Entrada: los ojos se abren al final del armado (de una rayita a abiertos).
-        const ojosK = Math.min(1, Math.max(0, (ka - 0.78) / 0.22));
-        ojos.current.style.opacity = ojosK < 1 ? String(Math.min(1, ojosK * 3)) : '';
-        ojos.current.style.transform = `translate(${mirX.toFixed(2)}px,${mirY.toFixed(2)}px) scale(${(1 + energia * 0.12 + abre * 0.08).toFixed(3)}, ${((1 + energia * 0.12 + abre * 0.28) * Math.max(0.08, 1 - Math.pow(1 - ojosK, 3))).toFixed(3)})`;
-      }
       if (!quieto && enPantalla && !document.hidden) raf = requestAnimationFrame(dibujar);
     };
     raf = requestAnimationFrame(dibujar);
     return () => {
       cancelAnimationFrame(raf); tema.disconnect(); medida.disconnect(); vista.disconnect();
+      esquema.removeEventListener('change', cambiaEsquema);
       document.removeEventListener('visibilitychange', seguir);
       boton?.removeEventListener('pointerenter', entra); boton?.removeEventListener('pointerleave', sale);
-      removeEventListener('pointermove', mover); bola?.style.removeProperty('--voz');
+      removeEventListener('pointermove', mover);
+      pedir.current = () => {};
     };
   }, [chico, quieto, volumen]);
 
-  // Reduced motion: el orbe se queda quieto; con voz solo cambia un poco el brillo según el nivel (envolvente lenta).
-  useEffect(() => {
-    const c = lienzo.current;
-    if (!c || !quieto) return;
-    if (estado !== 'escuchando' && estado !== 'hablando') { c.style.removeProperty('--nivel'); return; }
-    let raf = 0;
-    let nivel = 0;
-    let t0 = performance.now();
-    const brillar = (t: number) => {
-      const dt = Math.min(0.1, Math.max(0, (t - t0) / 1000));
-      t0 = t;
-      nivel = envolvente(nivel, nivelVoz(volumen()), dt);
-      c.style.setProperty('--nivel', nivel.toFixed(3));
-      raf = requestAnimationFrame(brillar);
-    };
-    raf = requestAnimationFrame(brillar);
-    return () => { cancelAnimationFrame(raf); c.style.removeProperty('--nivel'); };
-  }, [quieto, estado, volumen]);
+  // Con reduced motion no hay animación: se redibuja el cuadro quieto cuando cambia el estado o el micrófono.
+  useEffect(() => { if (quieto) pedir.current(); }, [quieto, estado, micro, entrada]);
 
   return (
     <span className={`particulas${chico ? ' particulas--chico' : ''}`} data-estado={estado} data-micro={micro ?? 'apagado'} aria-hidden="true">
       <canvas ref={lienzo} className="particulas__lienzo" />
-      <svg ref={ojos} className="particulas__ojos" viewBox="0 0 100 100">
-        <g className="particulas__parpado">
-          <ellipse cx="36" cy="54" rx="6.5" ry="8.5" transform="rotate(-12 36 54)" />
-          <ellipse cx="62" cy="46" rx="9" ry="10.5" transform="rotate(-8 62 46)" />
-        </g>
-      </svg>
     </span>
   );
 }
