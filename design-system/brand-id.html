@@ -1,0 +1,650 @@
+<title>Identidad YAKéDO</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dosis:wght@500..800&display=swap">
+<style>
+/* Brand ID ¡YAKéDO! — propuesta. Una columna con mucho aire: la portada aplica todo y abajo cada pieza suelta. */
+:root {
+  /* Medidos del logo */
+  --tinta: #092727;
+  --blanco: #fcfefd;
+  --fondo: #f4f8f6;
+  --verde: #01a66e;
+  --azul: #0e82b5;
+  --uva: #6558b2;
+  --rosa: #d45b90;
+  --miel: #ab731d;
+  --ambar: #f5b62e;
+  --ambar-fuerte: #eea316;
+  /* Vivos: íconos, destellos y fondos (nunca texto) */
+  --verde-vivo: #00b877;
+  --azul-vivo: #0a93d6;
+  --uva-vivo: #6f52e6;
+  --rosa-vivo: #ec4a95;
+  --ambar-vivo: #f59a14;
+  /* Iris: los mismos colores de la marca, encendidos, para el orbe */
+  --iris-centro: #ff7ad8;
+  --iris-lila: #a67dff;
+  --iris-azul: #4d86ff;
+  --iris-cian: #1ad6ff;
+  --iris-menta: #14ee98;
+  --iris-ambar: #ffc02e;
+  --iris-coral: #ff5433;
+
+  /* Roles (cambian con el tema) */
+  --bg: var(--fondo);
+  --ink: var(--tinta);
+  --ink-soft: #3b5553;
+  --linea: #d5e0dc;
+  --titulo: #008556;
+  --panel: var(--blanco);
+  --mano-f: var(--blanco);
+  --mano-s: var(--tinta);
+  --foco: var(--uva);
+
+  /* Letras */
+  --f-titulo: "Dosis", sans-serif;
+  --f-texto: "Figtree", sans-serif;
+  --f-logo: "Dosis", sans-serif;
+  --p-titulo: 700;
+  --e-titulo: 1.05;
+  --m-titulo: none;
+  --ls-titulo: 0.01em;
+  --t-seccion: clamp(2.1rem, 6.4vw, 3.9rem);
+  --t-frase: clamp(1.15rem, 2.4vw, 1.45rem);
+
+  --aire: clamp(4.5rem, 11vw, 8rem);
+  --r: 1.75rem;
+  --curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --rebote: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #061b1b; --ink: #eef4f2; --ink-soft: #a9c3bd; --linea: #1d3b39; --titulo: #37d99d;
+    --panel: #0c2a2a; --foco: #b3a7ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #061b1b; --ink: #eef4f2; --ink-soft: #a9c3bd; --linea: #1d3b39; --titulo: #37d99d;
+  --panel: #0c2a2a; --foco: #b3a7ff; color-scheme: dark;
+}
+/* Zonas de muestra que siempre van en claro (así se ven en la web) */
+.claro {
+  --bg: var(--fondo); --ink: var(--tinta); --ink-soft: #3b5553; --linea: #d5e0dc; --titulo: #008556;
+  --panel: var(--blanco); --foco: var(--uva);
+  color: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-texto);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  padding-block: 1rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-font-smoothing: antialiased;
+}
+.hoja { max-width: 76rem; margin-inline: auto; display: flex; flex-direction: column; gap: var(--aire); }
+h1, h2, p { margin: 0; }
+h1, h2 { font-family: var(--f-titulo); font-weight: var(--p-titulo); letter-spacing: var(--ls-titulo); text-transform: var(--m-titulo); text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 4px; border-radius: 0.5rem; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+
+/* Entrada y salida al bajar: parte de un estado visible */
+.js .mov { opacity: 0.3; transform: translateY(1.25rem); transition: opacity 0.9s var(--curva), transform 0.9s var(--curva); }
+.js .mov.dentro { opacity: 1; transform: none; }
+
+/* ---------- Portada: todo aplicado ---------- */
+.portada { position: relative; overflow: hidden; border-radius: clamp(1.5rem, 4vw, 2.5rem); isolation: isolate; }
+.portada__fondo { position: absolute; inset: 0; z-index: -1; }
+.fv { display: block; width: 100%; height: 100%; }
+.portada__barra { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: clamp(1.1rem, 3vw, 2rem) clamp(1.1rem, 3.5vw, 2.5rem) 0; }
+.portada__barra .logo { font-size: clamp(1.15rem, 2.6vw, 1.5rem); }
+.portada__barra span.rot { color: var(--ink); }
+.portada__centro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: clamp(0.9rem, 2.2vw, 1.5rem); padding: clamp(0.5rem, 2vw, 1.5rem) clamp(1rem, 4vw, 3rem) clamp(6.5rem, 12vw, 6rem); }
+.portada h1 { font-size: calc(clamp(2.7rem, 10.5vw, 7.2rem) * var(--e-titulo)); line-height: 1; color: var(--titulo); }
+.portada__sub { font-size: var(--t-frase); max-width: 17em; }
+.orbe { display: block; width: clamp(10.5rem, 30vw, 16rem); aspect-ratio: 1; height: auto; max-width: 100%; }
+.boton {
+  display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none;
+  font-weight: 650; font-size: 1.125rem; color: var(--tinta);
+  background: var(--ambar); padding: 0.95rem 1.6rem; border-radius: 999px;
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--blanco) 60%, transparent), inset 0 -3px 0 color-mix(in oklch, var(--miel) 50%, transparent), 0 0.7rem 1.6rem -0.5rem color-mix(in oklch, var(--miel) 60%, transparent);
+  transition: transform 0.38s var(--rebote), background 0.38s;
+}
+.boton:hover { background: var(--ambar-fuerte); transform: translateY(-2px) scale(1.03); }
+.boton:active { transform: translateY(2px); }
+.flota { position: absolute; width: clamp(3.2rem, 6.5vw, 4.8rem); animation: flota var(--d, 7s) ease-in-out infinite alternate; }
+@keyframes flota { from { transform: translateY(-0.45rem) rotate(calc(var(--g, 4deg) * -1)); } to { transform: translateY(0.45rem) rotate(var(--g, 4deg)); } }
+.flota--1 { left: 5%; top: 24%; --d: 7s; }
+.flota--2 { right: 6%; top: 20%; --d: 8.5s; --g: -5deg; }
+.flota--3, .flota--4 { display: none; }
+.flota--5 { left: 6%; bottom: 7%; --d: 8s; --g: -4deg; }
+.flota--6 { right: 5%; bottom: 8%; --d: 9.5s; }
+@media (max-width: 47.99rem) {
+  .flota--3, .flota--4 { display: none; }
+  .flota--1 { left: 3%; top: 15%; }
+  .flota--2 { right: 3%; top: 15%; }
+  .flota--5 { left: 8%; bottom: 1.25rem; }
+  .flota--6 { right: 8%; bottom: 1.25rem; }
+}
+
+/* ---------- Secciones ---------- */
+.sec { display: flex; flex-direction: column; gap: clamp(2rem, 5vw, 3.5rem); }
+.sec__cab { display: flex; flex-direction: column; gap: 0.6rem; border-top: 1px solid var(--linea); padding-top: 1.25rem; }
+.sec__cab h2 { font-size: calc(var(--t-seccion) * var(--e-titulo)); line-height: 1.05; }
+.sec__cab p { font-size: var(--t-frase); color: var(--ink-soft); max-width: 30em; }
+.rot { font-size: 1rem; font-weight: 560; color: var(--ink-soft); letter-spacing: 0.01em; }
+.fila { display: flex; flex-wrap: wrap; gap: clamp(1.5rem, 4vw, 3rem); align-items: flex-end; }
+.pieza { display: flex; flex-direction: column; gap: 0.75rem; align-items: center; text-align: center; }
+.grupo { display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ---------- La marca y la voz ---------- */
+.lema { font-family: var(--f-titulo); font-weight: var(--p-titulo); font-size: clamp(2rem, 6.2vw, 4.2rem); line-height: 1.04; max-width: 15em; text-wrap: balance; }
+.lema em { font-style: normal; color: var(--titulo); }
+.rasgos { display: grid; gap: 2rem; grid-template-columns: 1fr; }
+@media (min-width: 48rem) { .rasgos { grid-template-columns: repeat(3, 1fr); } }
+.rasgo { display: flex; flex-direction: column; gap: 0.35rem; border-top: 3px solid var(--c); padding-top: 1rem; }
+.rasgo b { font-family: var(--f-titulo); font-weight: var(--p-titulo); font-size: clamp(1.7rem, 4vw, 2.3rem); line-height: 1.05; }
+.rasgo span { font-size: var(--t-frase); color: var(--ink-soft); }
+.voz { display: grid; gap: 0.25rem 2.5rem; grid-template-columns: 1fr; }
+.voz p { font-size: var(--t-frase); padding: 0.9rem 0; border-top: 1px solid var(--linea); display: flex; align-items: center; }
+.voz .si { font-family: var(--f-titulo); font-weight: var(--p-titulo); font-size: clamp(1.4rem, 3.2vw, 1.9rem); }
+.voz .no { color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--rosa-vivo); }
+@media (min-width: 48rem) { .voz { grid-template-columns: 1fr 1fr; align-items: stretch; } }
+.reglas { display: flex; flex-direction: column; gap: 0.5rem; font-size: var(--t-frase); padding: 0; margin: 0; list-style: none; }
+.reglas li { display: flex; gap: 0.75rem; align-items: baseline; }
+.reglas li::before { content: ""; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--verde-vivo); }
+.reglas li.no::before { background: var(--rosa-vivo); }
+.reparto { display: flex; height: 3.5rem; border-radius: 999px; overflow: hidden; border: 1px solid var(--linea); }
+.reparto span { flex: var(--n); background: var(--c); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; padding: 0; margin: 0; list-style: none; }
+.leyenda li { display: flex; align-items: center; gap: 0.5rem; }
+.leyenda li::before { content: ""; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--c); border: 1px solid var(--linea); }
+
+/* ---------- Logo ---------- */
+.logo { display: inline-flex; align-items: center; gap: 0.24em; font-family: var(--f-logo); font-weight: 800; letter-spacing: 0.03em; line-height: 1; color: var(--ink); white-space: nowrap; }
+.logo__pal { display: inline-flex; align-items: baseline; }
+.logo__e { width: 0.7em; height: 0.7em; color: var(--verde); margin-inline: 0.03em; transform: translateY(0.02em); }
+.mano { height: 0.84em; width: auto; overflow: visible; }
+.mano path { stroke: var(--mano-s); stroke-linejoin: round; stroke-linecap: round; }
+.mano__c { fill: var(--mano-f); stroke-width: 4.8; }
+.mano__p { fill: none; stroke-width: 4.3; }
+.mano--espejo { scale: -1 1; }
+.paneles { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 56rem) { .paneles { grid-template-columns: repeat(3, 1fr); } }
+.panel { position: relative; overflow: hidden; isolation: isolate; container-type: inline-size; border-radius: var(--r); min-height: clamp(11rem, 26vw, 15rem); display: grid; place-items: center; background: var(--panel); border: 1px solid var(--linea); }
+.panel .logo { font-size: 10.5cqi; }
+.panel--tinta { background: var(--tinta); --ink: var(--blanco); --mano-f: var(--tinta); --mano-s: var(--blanco); }
+.panel--tinta .logo__e { color: var(--verde-vivo); }
+.panel--vivo { border: 0; }
+.panel__fondo { position: absolute; inset: 0; z-index: -1; }
+.erelo { display: block; color: var(--verde); }
+.app { width: clamp(5.25rem, 15vw, 6.75rem); aspect-ratio: 1; border-radius: 27%; display: grid; place-items: center; box-shadow: 0 1rem 2rem -0.9rem color-mix(in oklch, var(--tinta) 55%, transparent); }
+.app .erelo { width: 56%; color: var(--blanco); filter: drop-shadow(0 2px 5px color-mix(in oklch, var(--tinta) 22%, transparent)); }
+.app--menta { background: radial-gradient(110% 80% at 50% 118%, var(--azul-vivo) 0, transparent 62%), radial-gradient(90% 70% at 12% 0, color-mix(in oklch, var(--verde-vivo) 45%, var(--blanco)) 0, transparent 62%), var(--verde-vivo); }
+.app--tarde { background: radial-gradient(70% 46% at 55% 104%, color-mix(in oklch, var(--azul-vivo) 30%, var(--blanco)) 0, transparent 72%), radial-gradient(115% 80% at 42% 100%, var(--azul-vivo) 0, transparent 60%), radial-gradient(90% 70% at 100% 0, var(--rosa-vivo) 0, transparent 62%), linear-gradient(180deg, var(--ambar-vivo), var(--ambar)); }
+.app--noche { background: radial-gradient(95% 75% at 22% 112%, var(--uva-vivo) 0, transparent 62%), radial-gradient(85% 65% at 104% 100%, var(--verde-vivo) 0, transparent 62%), radial-gradient(70% 50% at 80% 0, color-mix(in oklch, var(--azul-vivo) 55%, transparent) 0, transparent 70%), var(--tinta); }
+
+/* ---------- Color ---------- */
+.muestras { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); gap: 1.75rem 1rem; }
+.muestra { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; text-align: center; border-radius: 1rem; }
+.muestra__c { width: clamp(4.5rem, 16vw, 6rem); aspect-ratio: 1; border-radius: 50%; background: var(--c); border: 1px solid var(--linea); margin-bottom: 0.6rem; transition: transform 0.38s var(--rebote); }
+.muestra:hover .muestra__c { transform: scale(1.08); }
+.muestra b { font-weight: 650; }
+.muestra__hex { font-variant-numeric: tabular-nums; color: var(--ink-soft); text-transform: uppercase; }
+.muestra__voz { color: var(--ink-soft); }
+.degradados { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+@media (min-width: 48rem) { .degradados { grid-template-columns: repeat(3, 1fr); } }
+.deg { display: flex; flex-direction: column; gap: 0.75rem; }
+.deg__c { height: 4.5rem; border-radius: 999px; }
+.deg--agua .deg__c { background: linear-gradient(90deg, var(--verde-vivo), var(--azul-vivo)); }
+.deg--tarde .deg__c { background: linear-gradient(90deg, var(--ambar), var(--rosa-vivo), var(--uva-vivo)); }
+.deg--iris .deg__c { background: linear-gradient(90deg, var(--iris-menta), var(--iris-cian), var(--iris-azul), var(--iris-lila), var(--iris-centro), var(--iris-ambar)); }
+
+/* ---------- Letras ---------- */
+.letras { display: flex; flex-direction: column; }
+.letra { display: grid; gap: 0.5rem 2rem; grid-template-columns: 1fr; padding: 1.75rem 0; border-top: 1px solid var(--linea); }
+.letra:last-child { border-bottom: 1px solid var(--linea); }
+.letra__aa { font-family: var(--f-texto); font-weight: 600; font-size: clamp(3.5rem, 11vw, 6rem); line-height: 0.95; }
+.letra__aa--t { font-family: var(--f-titulo); font-weight: var(--p-titulo); }
+.par__n { display: flex; flex-direction: column; gap: 0.15rem; color: var(--ink-soft); }
+.par__n b { font-weight: 650; font-size: 1.125rem; color: var(--ink); }
+.letra__m { font-size: clamp(1.25rem, 3vw, 1.6rem); font-variant-numeric: tabular-nums; min-width: 0; }
+.letra__m--t { font-family: var(--f-titulo); font-weight: var(--p-titulo); font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; letter-spacing: var(--ls-titulo); }
+@media (min-width: 56rem) { .letra { grid-template-columns: 9.5rem 1fr 1.6fr; align-items: center; } }
+
+/* ---------- Íconos de vidrio ---------- */
+.gi { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0.45rem 0.7rem color-mix(in oklch, var(--c) 20%, transparent)); }
+.gi-a { fill: color-mix(in oklch, var(--c) 92%, var(--blanco)); }
+.gi-lc { fill: none; stroke: color-mix(in oklch, var(--c) 92%, var(--blanco)); stroke-width: 7; stroke-linecap: round; }
+.gi-t { fill: color-mix(in oklch, var(--c) 72%, var(--blanco)); opacity: 0.44; }
+.gi-v { opacity: 0.8; }
+.gi-o { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: 0.3; }
+.gi-g { fill: var(--blanco); filter: drop-shadow(0 1px 2px color-mix(in oklch, var(--c) 80%, transparent)); }
+.gi-ln { fill: none; stroke: var(--blanco); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.gi-b { transform-box: fill-box; transform-origin: center; transition: transform 0.9s var(--rebote); }
+.js .mov:not(.dentro) .gi-b { transform: translate(-9px, 11px) scale(0.8); }
+.pieza:hover .gi-b { transform: translate(4px, -5px) rotate(4deg); }
+.iconos { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.75rem, 4vw, 3rem) 1rem; }
+@media (min-width: 40rem) { .iconos { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 64rem) { .iconos { grid-template-columns: repeat(6, 1fr); } }
+.iconos .gi, .tonos .gi { width: clamp(4.5rem, 17vw, 6.5rem); }
+.receta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem clamp(0.75rem, 3vw, 2rem); }
+.receta .gi { width: clamp(4.75rem, 19vw, 8rem); }
+.receta__s { font-family: var(--f-titulo); font-weight: var(--p-titulo); font-size: clamp(1.5rem, 4vw, 2.5rem); color: var(--ink-soft); padding-bottom: 2rem; }
+.tonos { display: flex; flex-wrap: wrap; gap: 1rem clamp(1rem, 3vw, 2rem); }
+
+/* ---------- Gráficos ---------- */
+.destello { width: clamp(6rem, 22vw, 10rem); height: auto; display: block; overflow: visible; animation: late 3.6s ease-in-out infinite alternate; }
+.destello--2 { width: clamp(4rem, 14vw, 6.5rem); animation-delay: -1.2s; }
+.destello--3 { width: clamp(2.75rem, 9vw, 4rem); animation-delay: -2.4s; }
+@keyframes late { from { transform: scale(0.92) rotate(-4deg); } to { transform: scale(1.04) rotate(4deg); } }
+.carita { position: relative; width: clamp(5rem, 19vw, 7.5rem); aspect-ratio: 1; }
+.carita::before, .carita::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.carita::before { inset: -4%; background: radial-gradient(circle at 32% 26%, var(--c) 0, var(--c2) 100%); filter: blur(12px); opacity: 0.45; }
+.carita::after {
+  background: radial-gradient(circle at 32% 26%, color-mix(in oklch, var(--blanco) 72%, transparent) 0, color-mix(in oklch, var(--c) 58%, transparent) 52%, color-mix(in oklch, var(--c2) 72%, transparent) 100%);
+  box-shadow: inset 0 1.5px 0 color-mix(in oklch, var(--blanco) 90%, transparent), inset 0 0 0 1.5px color-mix(in oklch, var(--blanco) 38%, transparent);
+}
+.carita svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; }
+.carita svg * { stroke: var(--tinta); fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.carita svg ellipse { fill: var(--tinta); stroke: none; }
+.carita svg .fuera { stroke: var(--ink); stroke-width: 3.5; }
+.carita svg .chispa { fill: var(--ink); stroke: none; }
+.zeta { animation: zeta 2.8s ease-in-out infinite; }
+.zeta--2 { animation-delay: 0.45s; }
+.zeta--3 { animation-delay: 0.9s; }
+@keyframes zeta { 0%, 100% { opacity: 0.25; translate: 0 2px; } 50% { opacity: 1; translate: 0 -2px; } }
+.mece { animation: mece var(--d, 9s) ease-in-out infinite alternate; }
+@keyframes mece { from { rotate: -5deg; } to { rotate: 5deg; } }
+.fondos { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 40rem) { .fondos { grid-template-columns: repeat(3, 1fr); } }
+.fondo { display: flex; flex-direction: column; gap: 0.75rem; }
+.fondo__c { aspect-ratio: 4 / 5; max-width: 100%; border-radius: var(--r); overflow: hidden; }
+@media (max-width: 39.99rem) { .fondo__c { aspect-ratio: 5 / 4; } }
+
+/* ---------- Orbe ---------- */
+.orbes { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 2rem clamp(2rem, 7vw, 5rem); }
+.orbes .orbe { width: clamp(14rem, 46vw, 24rem); }
+.orbes .orbe--chico { width: clamp(5.5rem, 16vw, 8rem); }
+.orbes .pieza b { font-weight: 650; font-size: 1.125rem; }
+
+.cierre { border-top: 1px solid var(--linea); padding-top: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; color: var(--ink-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flota, .destello, .zeta, .mece { animation: none; }
+  .js .mov { opacity: 1; transform: none; transition: none; }
+  .js .mov:not(.dentro) .gi-b, .pieza:hover .gi-b { transform: none; }
+  .boton, .muestra__c, .gi-b { transition: none; }
+}
+</style>
+
+<main class="hoja">
+
+  <header class="portada claro">
+    <div class="portada__fondo" data-fondo="portada"></div>
+    <div class="portada__barra">
+      <span data-logo></span>
+      <span class="rot">Manual de marca</span>
+    </div>
+    <span class="flota flota--1" data-ico="agenda" data-c="azul-vivo"></span>
+    <span class="flota flota--2" data-ico="voz" data-c="verde-vivo"></span>
+    <span class="flota flota--3" data-ico="aviso" data-c="ambar-vivo"></span>
+    <span class="flota flota--4" data-ico="cliente" data-c="rosa-vivo"></span>
+    <span class="flota flota--5" data-ico="pago" data-c="rosa-vivo"></span>
+    <span class="flota flota--6" data-ico="ventas" data-c="uva-vivo"></span>
+    <div class="portada__centro">
+      <canvas class="orbe" data-orbe="iris" aria-hidden="true"></canvas>
+      <h1>El panel que se adapta a ti.</h1>
+      <p class="portada__sub">Le hablas a tu negocio y la pantalla te responde.</p>
+      <a class="boton" href="#marca">Ver la identidad <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+
+  <section class="sec" id="marca">
+    <div class="sec__cab mov">
+      <h2>La marca</h2>
+      <p>Para quien atiende su negocio y no tiene tiempo de aprender un sistema.</p>
+    </div>
+    <p class="lema mov">“Ya quedó” es lo que dices cuando algo <em>está resuelto</em>. Eso prometemos.</p>
+    <div class="rasgos mov">
+      <div class="rasgo" style="--c:var(--verde-vivo)"><b>Resuelta</b><span>Menos pasos. Le hablas y pasa.</span></div>
+      <div class="rasgo" style="--c:var(--rosa-vivo)"><b>Cercana</b><span>Habla como tu gente, no como una máquina.</span></div>
+      <div class="rasgo" style="--c:var(--uva-vivo)"><b>Viva</b><span>Color, movimiento y un orbe que te mira.</span></div>
+    </div>
+    <div class="grupo mov">
+      <span class="rot">Cómo hablamos · corto, de tú y con el dato por delante</span>
+      <div class="voz">
+        <p class="si">Tu agenda ya quedó.</p><p class="no">La operación se completó exitosamente.</p>
+        <p class="si">Hoy te quedan 3 lugares.</p><p class="no">Disponibilidad actual: 3 espacios.</p>
+        <p class="si">No pude guardarlo. Intenta otra vez.</p><p class="no">Ocurrió un error inesperado.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="logo">
+    <div class="sec__cab mov">
+      <h2>El logo</h2>
+      <p>La é es un reloj. Las manos dicen “ya quedó”.</p>
+    </div>
+    <div class="paneles mov">
+      <div class="panel claro"><span data-logo></span></div>
+      <div class="panel panel--tinta"><span data-logo></span></div>
+      <div class="panel panel--vivo claro"><div class="panel__fondo" data-fondo="aurora"></div><span data-logo></span></div>
+    </div>
+    <ul class="reglas mov">
+      <li>Siempre con sus dos manos y la é en verde.</li>
+      <li>Sobre claro, sobre tinta o sobre un fondo suave.</li>
+      <li class="no">Nunca estirado, girado, con sombra ni en otro color.</li>
+    </ul>
+    <div class="fila mov">
+      <div class="pieza"><span data-erelo style="width:6rem"></span><span class="rot">La é sola</span></div>
+      <div class="pieza"><span data-erelo style="width:3rem"></span><span class="rot">Chica</span></div>
+      <div class="pieza"><span data-erelo style="width:1.5rem"></span><span class="rot">Pestaña</span></div>
+      <div class="pieza"><span class="app app--menta" data-erelo></span><span class="rot">App · Menta</span></div>
+      <div class="pieza"><span class="app app--tarde" data-erelo></span><span class="rot">App · Atardecer</span></div>
+      <div class="pieza"><span class="app app--noche" data-erelo></span><span class="rot">App · Noche</span></div>
+    </div>
+  </section>
+
+  <section class="sec" id="color">
+    <div class="sec__cab mov">
+      <h2>Color</h2>
+      <p>El verde manda. Los demás acompañan. El ámbar es solo para actuar. Toca un color para copiarlo.</p>
+    </div>
+    <div class="grupo mov"><span class="rot">Base</span><div class="muestras" data-muestras="base"></div></div>
+    <div class="grupo mov"><span class="rot">Del logo · para títulos y gráficos</span><div class="muestras" data-muestras="marca"></div></div>
+    <div class="grupo mov"><span class="rot">Vivos · para íconos, destellos y fondos</span><div class="muestras" data-muestras="vivos"></div></div>
+    <div class="grupo mov">
+      <span class="rot">Cuánto de cada uno en una pantalla</span>
+      <div class="reparto" role="img" aria-label="Fondo 60, tinta 18, verde 12, vivos 7, ámbar 3">
+        <span style="--n:60;--c:var(--fondo)"></span><span style="--n:18;--c:var(--tinta)"></span><span style="--n:12;--c:var(--verde)"></span><span style="--n:7;--c:linear-gradient(90deg,var(--azul-vivo),var(--uva-vivo),var(--rosa-vivo))"></span><span style="--n:3;--c:var(--ambar)"></span>
+      </div>
+      <ul class="leyenda">
+        <li style="--c:var(--fondo)">Fondo claro · casi todo</li>
+        <li style="--c:var(--tinta)">Tinta · textos</li>
+        <li style="--c:var(--verde)">Verde · títulos y logo</li>
+        <li style="--c:var(--uva-vivo)">Vivos · íconos y gráficos</li>
+        <li style="--c:var(--ambar)">Ámbar · solo el botón principal</li>
+      </ul>
+    </div>
+    <div class="grupo mov"><span class="rot">Iris · solo para el orbe y los destellos</span><div class="muestras" data-muestras="iris"></div></div>
+    <div class="degradados mov">
+      <div class="deg deg--agua"><div class="deg__c"></div><span class="rot">Agua · calma</span></div>
+      <div class="deg deg--tarde"><div class="deg__c"></div><span class="rot">Atardecer · calidez</span></div>
+      <div class="deg deg--iris"><div class="deg__c"></div><span class="rot">Iris · el orbe y los destellos</span></div>
+    </div>
+    <p class="rot" aria-live="polite" data-aviso></p>
+  </section>
+
+  <section class="sec" id="letras">
+    <div class="sec__cab mov">
+      <h2>Letras</h2>
+      <p>Dosis para los títulos, siempre en minúsculas. Figtree para todo lo demás. El logo también va en Dosis, en su peso más grueso.</p>
+    </div>
+    <div class="letras mov">
+      <div class="letra">
+        <span class="letra__aa letra__aa--t">Aa</span>
+        <span class="par__n"><b>Dosis · gruesa</b><span>Títulos y cifras grandes</span></span>
+        <span class="letra__m letra__m--t">¡Tu agenda ya quedó!</span>
+      </div>
+      <div class="letra">
+        <span class="letra__aa">Aa</span>
+        <span class="par__n"><b>Figtree · normal y seminegra</b><span>Textos, botones y datos</span></span>
+        <span class="letra__m">Martes 10:30 · Corte y barba · $349</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="iconos">
+    <div class="sec__cab mov">
+      <h2>Íconos de vidrio</h2>
+      <p>Atrás, color. Adelante, vidrio. Un solo dibujo blanco y sencillo. Cada ícono lleva un color, nunca dos.</p>
+    </div>
+    <div class="iconos mov" data-iconos></div>
+    <div class="receta mov">
+      <div class="pieza"><span data-ico="agenda" data-c="azul-vivo" data-modo="atras"></span><span class="rot">Atrás: color</span></div>
+      <span class="receta__s" aria-hidden="true">+</span>
+      <div class="pieza"><span data-ico="agenda" data-c="azul-vivo" data-modo="frente"></span><span class="rot">Adelante: vidrio</span></div>
+      <span class="receta__s" aria-hidden="true">=</span>
+      <div class="pieza"><span data-ico="agenda" data-c="azul-vivo"></span><span class="rot">Juntos</span></div>
+    </div>
+    <div class="grupo mov">
+      <span class="rot">El mismo ícono en cualquier color de la marca</span>
+      <div class="tonos" data-tonos></div>
+    </div>
+  </section>
+
+  <section class="sec" id="graficos">
+    <div class="sec__cab mov">
+      <h2>Gráficos</h2>
+      <p>Destellos para celebrar, caritas para avisar, fondos para dar vida. Siempre suaves y nunca en botones.</p>
+    </div>
+    <div class="fila mov">
+      <div class="pieza"><span data-destello="iris"></span><span class="rot">Destello · Iris</span></div>
+      <div class="pieza"><span data-destello="agua" data-t="2"></span><span class="rot">Agua</span></div>
+      <div class="pieza"><span data-destello="tarde" data-t="3"></span><span class="rot">Atardecer</span></div>
+    </div>
+    <div class="fila mov">
+      <div class="pieza"><span class="carita" style="--c:var(--ambar-vivo);--c2:var(--rosa-vivo)"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 50q7-11 14 0M54 45q9-12 18 0"/><path class="fuera" d="M84 12l6 6 12-14"/></svg></span><span class="rot">Cita confirmada</span></div>
+      <div class="pieza"><span class="carita" style="--c:var(--azul-vivo);--c2:var(--uva-vivo)"><svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="38" cy="46" rx="5" ry="7" transform="rotate(-12 38 46)"/><path d="M58 43q8-5 15 0"/><path class="chispa" d="M92 0Q93.5 9.5 103 11Q93.5 12.5 92 22Q90.5 12.5 81 11Q90.5 9.5 92 0Z"/></svg></span><span class="rot">Guiño</span></div>
+      <div class="pieza"><span class="carita" style="--c:var(--rosa-vivo);--c2:var(--uva-vivo)"><svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="36" cy="49" rx="6" ry="8.5" transform="rotate(-12 36 49)"/><ellipse cx="62" cy="44" rx="7.5" ry="10" transform="rotate(-8 62 44)"/><path class="fuera" d="M84 10l6-9M93 22l10-5M97 36h11"/></svg></span><span class="rot">Atenta</span></div>
+      <div class="pieza"><span class="carita" style="--c:var(--verde-vivo);--c2:var(--azul-vivo)"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 48q7 6 14 0M55 44q8 6 16 0"/><path class="fuera zeta" d="M78 14h8l-8 9h8"/><path class="fuera zeta zeta--2" d="M91 -3h10l-10 11h10"/><path class="fuera zeta zeta--3" d="M105 -23h12l-12 13h12"/></svg></span><span class="rot">Descansando</span></div>
+    </div>
+    <div class="fondos mov">
+      <div class="fondo"><div class="fondo__c" data-fondo="petalos"></div><span class="rot">Fondo · Pétalos</span></div>
+      <div class="fondo"><div class="fondo__c" data-fondo="flores"></div><span class="rot">Fondo · Flores</span></div>
+      <div class="fondo"><div class="fondo__c" data-fondo="aurora"></div><span class="rot">Fondo · Aurora</span></div>
+    </div>
+  </section>
+
+  <section class="sec" id="orbe">
+    <div class="sec__cab mov">
+      <h2>El orbe</h2>
+      <p>Es la cara de la marca: escucha, piensa y responde. Bolitas planas y translúcidas, dos ojos, y ondas que nunca se quedan quietas.</p>
+    </div>
+    <div class="orbes mov">
+      <div class="pieza"><canvas class="orbe" data-orbe="iris" aria-hidden="true"></canvas><span class="rot">Grande · portada y voz</span></div>
+      <div class="pieza"><canvas class="orbe orbe--chico" data-orbe="iris" aria-hidden="true"></canvas><span class="rot">Chico · junto al dato</span></div>
+    </div>
+  </section>
+
+  <footer class="cierre">
+    <span>Manual de marca · versión 1. Falta pasarlo a la web y al panel.</span>
+    <span>¡YAKéDO! · 14 dic 2026</span>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const raiz = document.documentElement;
+  raiz.classList.add("js");
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let uid = 0;
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const v = (n) => `var(--${n})`;
+
+  /* ---------- Logo ---------- */
+  const mano = (espejo) => `<svg class="mano${espejo ? " mano--espejo" : ""}" viewBox="9 1 100 80" aria-hidden="true" focusable="false"><path class="mano__c" d="M56 28 L96 28 C106 28 106 44 96 44 L66 44 C75 44 75 55 66 55 C73 56 72 66 64 66 C70 67 69 76 61 76 L44 76 C26 76 14 66 14 51 C14 38 22 30 32 27 C36 18 42 9 49 7 C56 5 60 11 57 17 C55 21 53 25 56 28 Z"/><path class="mano__p" d="M66 44 L55 45M66 55 L54 55.5M64 66 L53 66.5M40 33 C44 36 46 40 46 45"/></svg>`;
+  const erelo = (cls) => `<svg class="${cls}" viewBox="8 13 84 84" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor"><path d="M84 55 A34 34 0 1 0 76 76.9" stroke-width="15"/><path d="M50 55H78M50 55V31" stroke-width="8" stroke-linecap="round"/></g><circle cx="50" cy="55" r="5.5" fill="currentColor"/></svg>`;
+  $$("[data-logo]").forEach((el) => {
+    el.className = "logo";
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", "YAKéDO");
+    el.innerHTML = `${mano(false)}<span class="logo__pal" aria-hidden="true">YAK${erelo("logo__e")}DO</span>${mano(true)}`;
+  });
+  $$("[data-erelo]").forEach((el) => { el.innerHTML = erelo("erelo"); });
+
+  /* ---------- Íconos de vidrio ---------- */
+  const rr = (x, y, w, h, r, g) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"${g ? ` transform="rotate(${g} ${x + w / 2} ${y + h / 2})"` : ""}/>`;
+  const ci = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  const st = (cx, cy, r, k = 0.16) => { const q = r * k; return `<path d="M${cx} ${cy - r}Q${cx + q} ${cy - q} ${cx + r} ${cy}Q${cx + q} ${cy + q} ${cx} ${cy + r}Q${cx - q} ${cy + q} ${cx - r} ${cy}Q${cx - q} ${cy - q} ${cx} ${cy - r}Z"/>`; };
+  const ln = (d) => `<path class="gi-ln" d="${d}"/>`;
+  const lc = (d) => `<path class="gi-lc" d="${d}"/>`;
+  const puntos = (xs, y) => xs.map((x) => ci(x, y, 4)).join("");
+  const ICONOS = {
+    agenda: { n: "Agenda", c: "azul-vivo", a: rr(42, 16, 58, 58, 16, 12), f: rr(20, 36, 70, 68, 19), g: ln("M41 44v9M69 44v9M33 66h44") },
+    hora: { n: "Hora", c: "uva-vivo", a: rr(40, 14, 60, 60, 18, -14), f: rr(24, 34, 70, 70, 24), g: ln("M59 55v16l11 7") },
+    voz: { n: "Voz", c: "verde-vivo", a: rr(52, 10, 36, 60, 18, 14) + lc("M24 64a30 30 0 0 0 60 0M54 94v14"), f: rr(36, 20, 36, 62, 18), g: ln("M54 38v12") },
+    cliente: { n: "Cliente", c: "rosa-vivo", a: `<path d="M24 102c0-20 16-34 36-34s36 14 36 34a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6z"/>`, f: ci(60, 46, 27), g: `<ellipse cx="51" cy="47" rx="3.8" ry="5.4" transform="rotate(-12 51 47)"/><ellipse cx="68" cy="44" rx="4.8" ry="6.4" transform="rotate(-8 68 44)"/>` },
+    aviso: { n: "Aviso", c: "ambar-vivo", a: ci(86, 30, 16) + `<path d="M48 96a12 12 0 0 0 24 0z"/>`, f: `<path d="M60 20c-17 0-28 13-28 30v13c0 5-3 9-7 13-3 3-1 9 4 9h62c5 0 7-6 4-9-4-4-7-8-7-13V50c0-17-11-30-28-30z"/>`, g: ln("M46 46c2-7 7-11 14-11") },
+    pago: { n: "Pago", c: "rosa-vivo", a: rr(40, 20, 64, 44, 11, -10), f: rr(16, 46, 74, 52, 13), g: ln("M30 82h18") },
+    ventas: { n: "Ventas", c: "uva-vivo", a: rr(70, 16, 28, 80, 11), f: rr(18, 44, 64, 58, 17), g: ln("M36 88v-8M50 88v-18M64 88v-28") },
+    mensaje: { n: "Mensaje", c: "verde-vivo", a: rr(46, 14, 58, 44, 18), f: `<path d="M38 42h26a20 20 0 0 1 20 20v8a20 20 0 0 1-20 20H48l-17 13 2-15a20 20 0 0 1-15-19v-7a20 20 0 0 1 20-20z"/>`, g: puntos([38, 51, 64], 66) },
+    listo: { n: "Ya quedó", c: "verde-vivo", a: ci(76, 44, 28), f: ci(50, 68, 33), g: ln("M35 68l11 11 20-22") },
+    lugar: { n: "Lugar", c: "azul-vivo", a: `<path d="M32 80h56a5 5 0 0 1 5 3l9 20a5 5 0 0 1-5 7H23a5 5 0 0 1-5-7l9-20a5 5 0 0 1 5-3z"/>`, f: `<path d="M60 12c-17 0-30 13-30 29 0 21 22 42 27 47a4 4 0 0 0 6 0c5-5 27-26 27-47 0-16-13-29-30-29z"/>`, g: ci(60, 41, 8) },
+    plan: { n: "Plan", c: "ambar-vivo", a: st(78, 40, 36), f: rr(18, 42, 66, 64, 21), g: st(51, 74, 15) },
+    archivo: { n: "Archivo", c: "azul-vivo", a: rr(44, 12, 54, 70, 11, 10), f: rr(22, 30, 60, 78, 13), g: ln("M36 58h32M36 74h18") },
+  };
+  function vidrio(nombre, color, modo) {
+    const i = ICONOS[nombre], id = ++uid;
+    const abre = `<svg class="gi" viewBox="0 0 120 120" style="--c:${v(color || i.c)}" aria-hidden="true" focusable="false">`;
+    if (modo === "atras") return `${abre}<g class="gi-b gi-a">${i.a}</g></svg>`;
+    const solo = modo === "frente";
+    return `${abre}<defs><clipPath id="gc${id}">${i.f}</clipPath><filter id="gf${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4"/></filter><linearGradient id="gg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--blanco);stop-opacity:.95"/><stop offset="1" style="stop-color:var(--blanco);stop-opacity:.2"/></linearGradient></defs>`
+      + (solo ? "" : `<g class="gi-b gi-a">${i.a}</g>`)
+      + `<g class="gi-t">${i.f}</g>`
+      + (solo ? "" : `<g class="gi-v" clip-path="url(#gc${id})"><g class="gi-b gi-a" filter="url(#gf${id})">${i.a}</g></g>`)
+      + `<g class="gi-o">${i.f}</g><g fill="none" stroke="url(#gg${id})" stroke-width="1.8">${i.f}</g><g class="gi-g">${i.g}</g></svg>`;
+  }
+  $$("[data-ico]").forEach((el) => { el.innerHTML = vidrio(el.dataset.ico, el.dataset.c, el.dataset.modo); });
+  $$("[data-iconos]").forEach((el) => {
+    el.innerHTML = Object.entries(ICONOS).map(([k, i]) => `<div class="pieza">${vidrio(k)}<span class="rot">${i.n}</span></div>`).join("");
+  });
+  $$("[data-tonos]").forEach((el) => {
+    el.innerHTML = ["verde-vivo", "azul-vivo", "uva-vivo", "rosa-vivo", "ambar-vivo"].map((c) => `<div class="pieza">${vidrio("agenda", c)}</div>`).join("");
+  });
+
+  /* ---------- Destellos ---------- */
+  const DEG = { iris: ["azul-vivo", "uva-vivo", "rosa-vivo", "ambar"], agua: ["verde-vivo", "azul-vivo", "azul-vivo", "uva-vivo"], tarde: ["ambar", "ambar-vivo", "rosa-vivo", "uva-vivo"] };
+  $$("[data-destello]").forEach((el) => {
+    const id = ++uid, cs = DEG[el.dataset.destello];
+    const paradas = cs.map((c, k) => `<stop offset="${k / (cs.length - 1)}" style="stop-color:${v(c)}"/>`).join("");
+    el.innerHTML = `<svg class="destello${el.dataset.t ? " destello--" + el.dataset.t : ""}" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs><linearGradient id="dg${id}" x1="0" y1="0.1" x2="1" y2="0.9">${paradas}</linearGradient><filter id="da${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter><filter id="db${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs><g fill="url(#dg${id})" filter="url(#da${id})">${st(100, 100, 90, 0.11)}</g><g style="fill:var(--blanco)" filter="url(#db${id})" opacity=".96">${st(100, 100, 70, 0.1)}</g></svg>`;
+  });
+
+  /* ---------- Fondos vivos: difuminados, sin textura ---------- */
+  const el = (cx, cy, rx, ry, g, c, o) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${g} ${cx} ${cy})" style="fill:${v(c)};opacity:${o}"/>`;
+  const flor = (x, y, s, c1, c2, g, o = 1) => `<g transform="translate(${x} ${y}) rotate(${g}) scale(${s})" opacity="${o}">${el(-34, -22, 52, 68, -18, c1, 0.55)}${el(34, -20, 52, 68, 18, c2, 0.5)}${el(0, 46, 66, 48, 0, c1, 0.38)}<circle cx="-6" cy="4" r="13" style="fill:var(--blanco);opacity:.85"/>${el(16, 12, 20, 20, 0, c2, 0.6)}</g>`;
+  const ESCENAS = {
+    portada: { w: 1200, h: 760, b: 34, d: flor(150, 220, 1.75, "ambar", "rosa-vivo", -12, 0.8) + flor(1050, 520, 1.95, "uva-vivo", "azul-vivo", 14, 0.8) + flor(1020, 100, 1.25, "azul-vivo", "verde-vivo", 30, 0.6) + flor(210, 670, 1.35, "verde-vivo", "azul-vivo", -30, 0.65) },
+    petalos: { w: 400, h: 500, b: 17, d: flor(125, 195, 1.15, "ambar", "rosa-vivo", -8) + flor(295, 345, 1.1, "uva-vivo", "azul-vivo", 12) + flor(345, 85, 0.8, "azul-vivo", "uva-vivo", 30, 0.6) + flor(70, 450, 0.9, "verde-vivo", "azul-vivo", -25, 0.55) },
+    flores: { w: 400, h: 500, b: 14, d:
+      `<path d="M130 500C120 400 128 330 132 250" fill="none" style="stroke:var(--azul-vivo);opacity:.6" stroke-width="15"/>`
+      + `<path d="M292 500C302 430 286 380 291 300" fill="none" style="stroke:var(--verde-vivo);opacity:.5" stroke-width="12"/>`
+      + `<path d="M200 500C190 420 230 360 290 350C280 420 250 470 200 500Z" style="fill:var(--azul-vivo);opacity:.5"/>`
+      + `<path d="M300 500C320 430 360 400 400 390V500Z" style="fill:var(--verde-vivo);opacity:.38"/>`
+      + `<path d="M72 150C72 78 196 68 201 150C206 216 170 256 135 256C100 256 72 216 72 150Z" fill="url(#TU1)" opacity=".8"/>`
+      + `<path d="M236 228C236 172 344 160 350 226C355 280 326 312 293 312C262 312 236 280 236 228Z" fill="url(#TU2)" opacity=".78"/>`,
+      defs: `<linearGradient id="TU1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ambar)"/><stop offset=".55" style="stop-color:var(--rosa-vivo);stop-opacity:.75"/><stop offset="1" style="stop-color:var(--azul-vivo)"/></linearGradient><radialGradient id="TU2" cx=".55" cy=".5" r=".6"><stop offset="0" style="stop-color:var(--iris-coral)"/><stop offset="1" style="stop-color:var(--ambar)"/></radialGradient>` },
+    aurora: { w: 400, h: 500, b: 46, ancho: true, d: el(120, 70, 115, 110, 0, "ambar", 0.6) + el(105, 240, 110, 115, 0, "rosa-vivo", 0.5) + el(195, 360, 100, 95, 0, "uva-vivo", 0.36) + el(315, 405, 130, 125, 0, "azul-vivo", 0.5) + el(340, 130, 70, 80, 0, "verde-vivo", 0.22) },
+  };
+  $$("[data-fondo]").forEach((nodo) => {
+    const e = ESCENAS[nodo.dataset.fondo], id = ++uid;
+    const m = e.ancho ? `x="-45%" y="-45%" width="190%" height="190%"` : `x="-25%" y="-25%" width="150%" height="150%"`;
+    const defs = (e.defs || "").replaceAll("TU", "tu" + id);
+    nodo.innerHTML = `<svg class="fv" viewBox="0 0 ${e.w} ${e.h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><filter id="fb${id}" ${m}><feGaussianBlur stdDeviation="${e.b}"/></filter>${defs}</defs><rect width="${e.w}" height="${e.h}" style="fill:var(--fondo)"/><g filter="url(#fb${id})">${e.d.replaceAll("#TU", "#tu" + id)}</g></svg>`;
+  });
+
+  /* ---------- Color: muestras que se copian ---------- */
+  const COLORES = {
+    base: [["Tinta", "tinta", "seriedad"], ["Blanco", "blanco", "aire"], ["Fondo", "fondo", "calma"]],
+    marca: [["Verde", "verde", "ya quedó"], ["Azul", "azul", "confianza"], ["Uva", "uva", "ingenio"], ["Rosa", "rosa", "cercanía"], ["Miel", "miel", "calidez"], ["Ámbar", "ambar", "acción"]],
+    iris: [["Burbuja", "iris-centro", "ternura"], ["Lila", "iris-lila", "magia"], ["Azul eléctrico", "iris-azul", "calma"], ["Cian", "iris-cian", "frescura"], ["Menta", "iris-menta", "vida"], ["Sol", "iris-ambar", "chispa"], ["Coral", "iris-coral", "calor"]],
+    vivos: [["Verde vivo", "verde-vivo", "energía"], ["Azul vivo", "azul-vivo", "claridad"], ["Uva vivo", "uva-vivo", "magia"], ["Rosa vivo", "rosa-vivo", "alegría"], ["Ámbar vivo", "ambar-vivo", "ánimo"]],
+  };
+  const estilo = getComputedStyle(raiz);
+  const aviso = document.querySelector("[data-aviso]");
+  $$("[data-muestras]").forEach((caja) => {
+    caja.innerHTML = COLORES[caja.dataset.muestras].map(([n, t, voz]) => {
+      const hex = estilo.getPropertyValue("--" + t).trim();
+      return `<button class="muestra" id="color-${t}" data-hex="${hex}" aria-label="Copiar ${n} ${hex}"><span class="muestra__c" style="--c:${v(t)}"></span><b>${n}</b><span class="muestra__hex">${hex}</span><span class="muestra__voz">${voz}</span></button>`;
+    }).join("");
+  });
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".muestra");
+    if (!b) return;
+    const hex = b.dataset.hex;
+    const listo = () => { aviso.textContent = `Copiado ${hex.toUpperCase()}`; };
+    try { navigator.clipboard.writeText(hex).then(listo, () => { aviso.textContent = `Cópialo a mano: ${hex.toUpperCase()}`; }); }
+    catch { aviso.textContent = `Cópialo a mano: ${hex.toUpperCase()}`; }
+  });
+
+  /* ---------- Entrada y salida ---------- */
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("dentro", e.isIntersecting)), { threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
+    $$(".mov").forEach((m) => io.observe(m));
+  } else { $$(".mov").forEach((m) => m.classList.add("dentro")); }
+
+  /* ---------- Orbe de partículas ---------- */
+  const hex = (s) => { s = s.trim().replace("#", ""); if (s.length === 3) s = [...s].map((c) => c + c).join(""); const n = parseInt(s, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const mez = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const rampa = (cs, ps, t) => { for (let i = 0; i < cs.length - 1; i++) if (t <= ps[i + 1]) return mez(cs[i], cs[i + 1], Math.max(0, (t - ps[i]) / (ps[i + 1] - ps[i]))); return cs[cs.length - 1]; };
+  const campana = (x, s) => Math.exp(-(x * x) / (2 * s * s));
+  const giro = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const suave = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const orbes = $$("canvas[data-orbe]").map((cv, k) => {
+    const N = 1500, pts = [];
+    for (let i = 0; i < N; i++) { const y = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - y * y), th = i * 2.399963; pts.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r, s: 0.6 + ((i * 7919) % 97) / 108 }); }
+    return { cv, ctx: cv.getContext("2d"), modo: cv.dataset.orbe, pts, W: 0, col: null, ve: true, des: k * 1300 };
+  });
+  function colores(o) {
+    const cs = getComputedStyle(o.cv), c = (n) => hex(cs.getPropertyValue("--" + n));
+    o.col = { ojos: c("tinta"), blanco: c("blanco"), hoy: [c("verde"), c("azul"), c("uva")], iris: [c("iris-centro"), c("iris-lila"), c("iris-azul"), c("iris-cian"), c("iris-menta")], ambar: c("iris-ambar"), coral: c("iris-coral") };
+  }
+  function medir(o) {
+    const d = Math.min(devicePixelRatio || 1, 2), W = o.cv.clientWidth;
+    if (!W) return;
+    o.W = W; o.cv.width = Math.round(W * d); o.cv.height = Math.round(W * d); o.ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function pinta(o, t) {
+    const { ctx, W, col } = o;
+    if (!W || !col) return;
+    const R = W * 0.36, cx = W / 2, cy = W / 2, iris = o.modo === "iris";
+    ctx.clearRect(0, 0, W, W);
+    const ay = t * 0.00022, sy = Math.sin(ay), cyy = Math.cos(ay), sx = Math.sin(0.32), cxx = Math.cos(0.32);
+    for (let pase = 0; pase < 2; pase++) {
+      for (const p of o.pts) {
+        const x1 = p.x * cyy + p.z * sy, z1 = -p.x * sy + p.z * cyy, y1 = p.y * cxx - z1 * sx, z2 = p.y * sx + z1 * cxx;
+        if ((pase === 0) !== (z2 < 0)) continue;
+        const d = Math.hypot(x1, y1), an = Math.atan2(y1, x1), f = (z2 + 1) / 2;
+        let k = 1, c;
+        if (iris) {
+          k = 1 + (0.07 * Math.sin(3 * an + t * 0.0021) + 0.045 * Math.sin(5 * an - t * 0.0017) + 0.035 * Math.sin(p.y * 7 + t * 0.0026)) * (0.3 + 0.7 * d);
+          const dd = Math.min(1, Math.max(0, d + 0.1 * Math.sin(an * 3 + t * 0.0019) + 0.06 * Math.sin(an * 7 - t * 0.0013)));
+          c = rampa(col.iris, [0.08, 0.36, 0.6, 0.82, 1], dd);
+          c = mez(c, col.ambar, 0.85 * campana(giro(an, 1.75 + 0.3 * Math.sin(t * 0.0005)), 0.42) * suave(d, 0.62, 0.95));
+        } else {
+          c = rampa(col.hoy, [0, 0.5, 1], (y1 + 1) / 2);
+        }
+        const px = cx + x1 * R * k, py = cy + y1 * R * k, pr = ((1.15 + 1.6 * f) * p.s * W) / 240;
+        ctx.globalAlpha = iris ? 0.48 + 0.3 * f : 0.2 + 0.8 * f;
+        ctx.fillStyle = rgba(c, 1);
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, 6.2832); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    const cierra = !quieto && (t + o.des) % 4300 < 130 ? 0.12 : 1;
+    ctx.fillStyle = rgba(col.ojos, 1);
+    [[-0.2, 0.07, 0.085, 0.115, -0.21], [0.15, -0.04, 0.115, 0.14, -0.14]].forEach(([ox, oy, rx, ry, g]) => {
+      ctx.beginPath(); ctx.ellipse(cx + ox * R, cy + oy * R, rx * R, ry * R * cierra, g, 0, 6.2832); ctx.fill();
+    });
+  }
+  const prepara = () => orbes.forEach((o) => { colores(o); medir(o); pinta(o, 1800); });
+  prepara();
+  if ("ResizeObserver" in window) { const ro = new ResizeObserver(() => orbes.forEach((o) => { medir(o); pinta(o, performance.now()); })); orbes.forEach((o) => ro.observe(o.cv)); }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", prepara);
+  new MutationObserver(prepara).observe(raiz, { attributes: true, attributeFilter: ["data-theme"] });
+  if (!quieto) {
+    if ("IntersectionObserver" in window) { const vo = new IntersectionObserver((es) => es.forEach((e) => { const o = orbes.find((x) => x.cv === e.target); if (o) o.ve = e.isIntersecting; })); orbes.forEach((o) => vo.observe(o.cv)); }
+    const cuadro = (t) => { if (!document.hidden) orbes.forEach((o) => o.ve && pinta(o, t)); requestAnimationFrame(cuadro); };
+    requestAnimationFrame(cuadro);
+  }
+})();
+</script>

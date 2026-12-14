@@ -39,7 +39,7 @@ function tokens(): Tok {
   };
 }
 
-const LETRA = "'Geist Variable', 'Geist', sans-serif";
+const LETRA = "'Figtree Variable', 'Figtree', sans-serif";
 const lim = (x: number) => Math.min(1, Math.max(0, x));
 const tramo = (t: number, a: number, b: number) => lim((t - a) / (b - a));
 const sale = (x: number) => 1 - Math.pow(1 - x, 3); // ease-out

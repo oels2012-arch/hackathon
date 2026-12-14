@@ -654,6 +654,21 @@
         "progress/capturas/"
       ],
       "evidencia": "panel typecheck + 16 pruebas t051; capturas t051-{pro,gratis}-{webkit-390,chromium-1440}-*.png; el PNG del QR descargado, leído con jsQR, da la liga; copiar → 'Copiada' y el portapapeles trae la liga (Chromium)"
+    },
+    {
+      "id": "T-057",
+      "title": "Manual de marca (brand ID) y aplicarlo en la web: Dosis + Figtree, logo en Dosis, íconos de vidrio en la portada (mismo orden), orbe de colores de burbuja y fondo con los colores vivos. Mismo orden y recorrido de la web",
+      "status": "done",
+      "owner": "claude",
+      "risk_level": "LOW",
+      "priority": "P1",
+      "spec": "design-system/brand-id.html",
+      "approved_by": "eddy (14 dic, en sesión)",
+      "lane": [
+        "design-system/brand-id.html",
+        "apps/web/"
+      ],
+      "evidencia": "web: astro check 0 errores + build; capturas progress/capturas/marca-web-inicio-{1440,390}.png (Chromium, sin desbordes ni errores). Sin probar en Safari. Sin publicar en deskathon-web. Pendiente: íconos de línea del resto de la web, estrellas de planes y panel."
     }
   ]
 }

@@ -122,7 +122,7 @@ function montarVida(capas: HTMLElement[], quieto: MediaQueryList) {
     vivos.push({
       orbita,
       reac,
-      ico: reac.querySelector<SVGElement>("svg.ico"),
+      ico: reac.querySelector<SVGElement>("svg"),
       ancla,
       rx: 0,
       ry: 0,

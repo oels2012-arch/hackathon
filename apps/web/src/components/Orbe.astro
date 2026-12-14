@@ -4,7 +4,7 @@
 // El lienzo es más grande que el orbe para que las partículas puedan apartarse del cursor sin cortarse. Siempre decorativo.
 // `vivo={false}`: se queda dibujado con CSS (para orbes chiquitos, sin gastar lienzo).
 interface Props { class?: string; id?: string; n?: number; vivo?: boolean; [k: string]: unknown }
-const { class: clase = "", id, n = 900, vivo = true, ...resto } = Astro.props;
+const { class: clase = "", id, n = 1400, vivo = true, ...resto } = Astro.props;
 ---
 <span class:list={["orbe", clase]} id={id} data-orbe={vivo ? "" : undefined} data-orbe-n={n} aria-hidden="true" {...resto}>
   <span class="orbe__respaldo" />

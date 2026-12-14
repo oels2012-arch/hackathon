@@ -12,9 +12,9 @@ export const ANCHO = 1600;
 export const ALTO = 900;
 /** densidad de los mapas de texto (px por unidad): 1600 u → 2560 px, de sobra para la pantalla 2x del diálogo */
 const DENS = 1.6;
-const LETRA = "'Geist Variable', 'Geist', sans-serif";
+const LETRA = "'Figtree Variable', 'Figtree', sans-serif";
 /** letra de títulos de la marca (--letra-titulo): la pregunta grande y los números protagonistas */
-export const TITULO = "'Bricolage Grotesque Variable', 'Geist Variable', sans-serif";
+export const TITULO = "'Dosis Variable', 'Figtree Variable', sans-serif";
 
 export type Rgb = [number, number, number];
 export const rgb = (hex: string): Rgb => {

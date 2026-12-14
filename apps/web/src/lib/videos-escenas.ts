@@ -516,9 +516,9 @@ const LINEAS: Record<string, string[]> = {
 export async function crearVideos(datos: Pantalla[]): Promise<Video[]> {
   try {
     await Promise.all([
-      document.fonts.load(`760 150px "Bricolage Grotesque Variable"`, "¿Quién? $8,450"),
-      document.fonts.load(`700 84px "Geist Variable"`),
-      document.fonts.load(`600 76px "Geist Variable"`),
+      document.fonts.load(`700 150px "Dosis Variable"`, "¿Quién? $8,450"),
+      document.fonts.load(`700 84px "Figtree Variable"`),
+      document.fonts.load(`600 76px "Figtree Variable"`),
     ]);
   } catch { /* sin la letra: usa la de respaldo */ }
   const k = tokens();

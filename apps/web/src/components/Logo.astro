@@ -20,8 +20,9 @@ const { manos = false, class: clase = "", etiqueta = true } = Astro.props;
     gap: 0.35em;
     color: var(--tinta);
     font-family: var(--letra-logo);
+    font-weight: var(--peso-logo);
     line-height: 1;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tracking-logo);
   }
   .logo__palabra {
     display: inline-flex;
@@ -31,9 +32,9 @@ const { manos = false, class: clase = "", etiqueta = true } = Astro.props;
     display: inline-block;
   }
   .logo__letra--e {
-    width: 0.8em;
-    margin-inline: 0.02em;
-    translate: 0 0.08em;
+    width: 0.84em;
+    margin-inline: 0.01em;
+    translate: 0 0.02em;
   }
   .logo :global(.logo__mano) {
     width: 1.35em;

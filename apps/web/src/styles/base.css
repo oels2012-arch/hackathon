@@ -28,9 +28,11 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(42vmax 34vmax at 18% 12%, var(--fondo-mancha-1), transparent 70%),
-    radial-gradient(46vmax 38vmax at 88% 46%, var(--fondo-mancha-2), transparent 70%),
-    radial-gradient(40vmax 34vmax at 30% 94%, var(--fondo-mancha-3), transparent 70%),
+    radial-gradient(34vmax 30vmax at 10% 12%, var(--fondo-mancha-1), transparent 70%),
+    radial-gradient(30vmax 28vmax at 24% 30%, var(--fondo-mancha-4), transparent 70%),
+    radial-gradient(38vmax 32vmax at 92% 8%, var(--fondo-mancha-5), transparent 70%),
+    radial-gradient(46vmax 38vmax at 90% 58%, var(--fondo-mancha-2), transparent 70%),
+    radial-gradient(40vmax 34vmax at 22% 94%, var(--fondo-mancha-3), transparent 70%),
     radial-gradient(120vmax 90vmax at 50% 50%, transparent 55%, var(--fondo-orilla));
   filter: blur(40px);
 }
@@ -111,7 +113,7 @@ button {
   margin-inline: auto;
 }
 
-/* Títulos: Bricolage Grotesque (v7), tracking negativo, se arman por palabra */
+/* Títulos: Dosis (manual de marca), se arman por palabra */
 .titulo {
   font-family: var(--letra-titulo);
   font-optical-sizing: auto;

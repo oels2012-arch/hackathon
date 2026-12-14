@@ -1,0 +1,31 @@
+---
+// Ícono de vidrio (manual de marca): pieza de color atrás, vidrio adelante, el color se difumina donde se cruzan
+// y un dibujo blanco sencillo encima. Siempre decorativo. Los dibujos viven en src/vidrio.ts.
+import { vidrios, siguienteId } from "../vidrio";
+interface Props { nombre: string; color?: string; class?: string }
+const { nombre, color = "verde", class: clase = "" } = Astro.props;
+const i = vidrios[nombre] ?? vidrios.sparkles!;
+const id = siguienteId();
+const html =
+  `<defs><clipPath id="vc${id}">${i.f}</clipPath><filter id="vf${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4"/></filter>` +
+  `<linearGradient id="vg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient></defs>` +
+  `<g class="vidrio__a">${i.a}</g><g class="vidrio__t">${i.f}</g>` +
+  `<g class="vidrio__v" clip-path="url(#vc${id})"><g class="vidrio__a" filter="url(#vf${id})">${i.a}</g></g>` +
+  `<g class="vidrio__o">${i.f}</g><g fill="none" stroke="url(#vg${id})" stroke-width="1.8">${i.f}</g><g class="vidrio__g">${i.g}</g>`;
+---
+<svg class:list={["vidrio", `vidrio--${color}`, clase]} viewBox="0 0 120 120" aria-hidden="true" focusable="false" set:html={html} />
+
+<style is:global>
+  .vidrio { overflow: visible; --c: var(--verde-ico); filter: drop-shadow(0 0.45rem 0.7rem color-mix(in oklch, var(--c) 20%, transparent)); }
+  .vidrio--azul { --c: var(--azul-ico); }
+  .vidrio--uva { --c: var(--uva-ico); }
+  .vidrio--rosa { --c: var(--rosa-ico); }
+  .vidrio--miel { --c: var(--miel-ico); }
+  .vidrio__a { fill: color-mix(in oklch, var(--c) 92%, var(--blanco)); }
+  .vidrio__lc { fill: none; stroke: color-mix(in oklch, var(--c) 92%, var(--blanco)); stroke-width: 7; stroke-linecap: round; }
+  .vidrio__t { fill: color-mix(in oklch, var(--c) 72%, var(--blanco)); opacity: 0.44; }
+  .vidrio__v { opacity: 0.8; }
+  .vidrio__o { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: 0.3; }
+  .vidrio__g { fill: var(--blanco); filter: drop-shadow(0 1px 2px color-mix(in oklch, var(--c) 80%, transparent)); }
+  .vidrio__ln { fill: none; stroke: var(--blanco); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+</style>

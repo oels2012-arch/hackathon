@@ -9,7 +9,27 @@
 import gsap from "gsap";
 
 interface Punto { x: number; y: number; z: number; s: number }
-const NIVELES = 4; // niveles de profundidad (transparencia) para dibujar por grupos
+const NIVELES = 3; // niveles de profundidad (transparencia) para dibujar por grupos
+// Manual de marca (14 dic): colores de burbuja. Rosa al centro → lila → azul → cian → menta en la orilla, con una
+// mancha ámbar abajo. Bolitas planas y translúcidas. Se dibuja por TONOS (pocos rellenos por cuadro, no uno por bolita).
+const TONOS = 10;
+const PARADAS = [0.08, 0.36, 0.6, 0.82, 1];
+const hex = (s: string): [number, number, number] => {
+  s = s.trim().replace("#", "");
+  if (s.length === 3) s = [...s].map((c) => c + c).join("");
+  const n = parseInt(s, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+function rampa(cs: [number, number, number][], t: number): string {
+  let i = 0;
+  while (i < cs.length - 2 && t > PARADAS[i + 1]!) i++;
+  const u = Math.min(1, Math.max(0, (t - PARADAS[i]!) / (PARADAS[i + 1]! - PARADAS[i]!)));
+  const a = cs[i]!, b = cs[i + 1]!;
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * u)},${Math.round(a[1] + (b[1] - a[1]) * u)},${Math.round(a[2] + (b[2] - a[2]) * u)})`;
+}
+const campana = (x: number, s: number) => Math.exp(-(x * x) / (2 * s * s));
+const giro = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const suave = (x: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // v6 (Eddy: "más expresiones"): guiño, sorpresa redonda, sueño, curioso (ladea), mira arriba/abajo, sonrisa entrecerrada,
 // enamorado (ojos de corazón) y doble parpadeo. Cambian solos con naturalidad y reaccionan al cursor:
@@ -108,14 +128,14 @@ export class Orbe {
   private vx: Float32Array;
   private vy: Float32Array;
   private dprMax = 1.5;
-  private grupos: number[][] = Array.from({ length: 3 * NIVELES }, () => []);
+  private grupos: number[][] = Array.from({ length: (TONOS + 1) * NIVELES }, () => []);
   private ang = 0;
   private energia = 0;
   private impulsoMeta = 0;
   private miraX = 0;
   private miraY = 0;
   private t0 = 0;
-  private colores: [string, string, string];
+  private colores: string[];
   private colorOjos: string;
   private corriendo = false;
   // ojos
@@ -140,7 +160,10 @@ export class Orbe {
     this.vx = new Float32Array(n);
     this.vy = new Float32Array(n);
     const cs = getComputedStyle(lienzo);
-    this.colores = [1, 2, 3].map((i) => cs.getPropertyValue(`--orbe-${i}`).trim() || "#01a66e") as [string, string, string];
+    const tono = (n: string, r: string) => hex(cs.getPropertyValue(`--iris-${n}`).trim() || r);
+    const iris = [tono("centro", "#ff7ad8"), tono("lila", "#a67dff"), tono("azul", "#4d86ff"), tono("cian", "#1ad6ff"), tono("menta", "#14ee98")];
+    this.colores = Array.from({ length: TONOS }, (_, i) => rampa(iris, i / (TONOS - 1)));
+    this.colores.push(cs.getPropertyValue("--iris-ambar").trim() || "#ffc02e"); // el último tono es la mancha ámbar
     this.colorOjos = cs.getPropertyValue("--orbe-ojos").trim() || "#092727";
     this.dprMax = parseFloat(cs.getPropertyValue("--dpr-max")) || 1.5;
   }
@@ -271,7 +294,6 @@ export class Orbe {
     const inc = 0.35 + this.miraY * 0.25;
     const ci = Math.cos(inc);
     const si = Math.sin(inc);
-    const [c1, c2, c3] = this.colores;
     const RF = R * 0.62; // radio de la fuerza del puntero
     const RF2 = RF * RF;
     const fuerza = R * 0.05;
@@ -284,7 +306,11 @@ export class Orbe {
       let z = p.x * sa + p.z * ca;
       const y = p.y * ci - z * si;
       z = p.y * si + z * ci;
-      const ola = 1 + this.energia * 0.22 * Math.sin(tt * 6 + p.s * 12 + p.y * 4);
+      // ondas que nunca se quedan quietas: la orilla se mueve más que el centro
+      const d = Math.min(1, Math.hypot(x, y));
+      const an = Math.atan2(y, x);
+      const onda = (0.07 * Math.sin(3 * an + tt * 2.1) + 0.045 * Math.sin(5 * an - tt * 1.7) + 0.035 * Math.sin(p.y * 7 + tt * 2.6)) * (0.3 + 0.7 * d);
+      const ola = 1 + onda + this.energia * 0.22 * Math.sin(tt * 6 + p.s * 12 + p.y * 4);
       const k = (R * 1.45 * ola) / (1.9 - z * 0.6);
       let px = cx + x * k + this.ox[i]!;
       let py = cy + y * k + this.oy[i]!;
@@ -305,17 +331,21 @@ export class Orbe {
       px = cx + x * k + this.ox[i]!;
       py = cy + y * k + this.oy[i]!;
       const prof = (z + 1) / 2;
-      const r = (R / 160) * (0.9 + prof * 1.7 + this.energia * 1.2);
-      // se agrupan por color y profundidad: 12 rellenos por cuadro en vez de uno por partícula
-      const g = (p.y < -0.25 ? 0 : p.y < 0.35 ? 1 : 2) * NIVELES + Math.min(NIVELES - 1, Math.floor(prof * NIVELES));
+      const r = (R / 105) * (1.1 + prof * 1.7 + this.energia * 1.1) * (0.62 + p.s * 0.85);
+      // color por distancia al centro (con un vaivén suave) y mancha ámbar abajo, que entra salpicada
+      const dd = Math.min(1, Math.max(0, d + 0.1 * Math.sin(an * 3 + tt * 1.9) + 0.06 * Math.sin(an * 7 - tt * 1.3)));
+      const ambar = 0.85 * campana(giro(an, 1.75 + 0.3 * Math.sin(tt * 0.5)), 0.42) * suave(d, 0.62, 0.95);
+      const tono = ambar > 0.12 + p.s * 0.6 ? TONOS : Math.round(dd * (TONOS - 1));
+      // se agrupan por tono y profundidad: pocos rellenos por cuadro en vez de uno por partícula
+      const g = tono * NIVELES + Math.min(NIVELES - 1, Math.floor(prof * NIVELES));
       const b = this.grupos[g]!;
       b.push(px, py, r);
     }
-    const cols = [c1, c2, c3];
+    const cols = this.colores;
     for (let g = 0; g < this.grupos.length; g++) {
       const b = this.grupos[g]!;
       if (!b.length) continue;
-      ctx.globalAlpha = 0.18 + ((g % NIVELES) + 0.5) / NIVELES * 0.82;
+      ctx.globalAlpha = 0.48 + (((g % NIVELES) + 0.5) / NIVELES) * 0.3; // planas y translúcidas
       ctx.fillStyle = cols[Math.floor(g / NIVELES)]!;
       ctx.beginPath();
       for (let j = 0; j < b.length; j += 3) {

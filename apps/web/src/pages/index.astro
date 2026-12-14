@@ -1,13 +1,10 @@
 ---
-import "@fontsource-variable/geist/wght.css";
-// v7: Bricolage Grotesque (con tamaño óptico) para TÍTULOS
-import "@fontsource-variable/bricolage-grotesque/opsz.css";
-// Archivo Black: SOLO dentro del wordmark del logo
-import "@fontsource/archivo-black/400.css";
-// v5: las dos fuentes se precargan para que el loader y el titular no "brinquen" al cambiar de letra
-import geistUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
-import bricolageUrl from "@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2?url";
-import archivoUrl from "@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2?url";
+// Manual de marca (14 dic): Dosis para títulos y logo, Figtree para todo lo demás (design-system/brand-id.html)
+import "@fontsource-variable/figtree/wght.css";
+import "@fontsource-variable/dosis/wght.css";
+// las dos se precargan para que el loader y el titular no "brinquen" al cambiar de letra
+import figtreeUrl from "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url";
+import dosisUrl from "@fontsource-variable/dosis/files/dosis-latin-wght-normal.woff2?url";
 import "../styles/marca.css";
 import "../styles/base.css";
 import Loader from "../components/Loader.astro";
@@ -30,9 +27,8 @@ import Cierre from "../components/Cierre.astro";
     <meta name="description" content="Citas que se manejan hablando, para cualquier negocio que agenda citas. Pruébalo gratis." />
     <meta name="theme-color" content="#f4f8f6" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href={archivoUrl} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={geistUrl} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={bricolageUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={dosisUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={figtreeUrl} as="font" type="font/woff2" crossorigin />
     <!-- Movimiento solo si la persona no pidió reducirlo. Si el JS principal falla, el loader se quita solo por CSS. -->
     <script is:inline>
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("mov");

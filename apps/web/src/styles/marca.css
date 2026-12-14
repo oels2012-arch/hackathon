@@ -18,9 +18,12 @@
   --fondo: #f4f8f6;
   /* v9: profundidad del fondo. Manchas de color MUY difuminadas y fijas detrás de todo (nunca detrás de palabras
      como caja: es el fondo de la página entera). Familia menta/agua del logo para que se sienta un solo ambiente. */
-  --fondo-mancha-1: color-mix(in oklch, var(--verde) 22%, transparent);
-  --fondo-mancha-2: color-mix(in oklch, var(--azul) 16%, transparent);
-  --fondo-mancha-3: color-mix(in oklch, var(--verde) 12%, transparent);
+  /* Manual de marca (14 dic): el fondo lleva los colores vivos de la marca, siempre difuminados */
+  --fondo-mancha-1: color-mix(in oklch, #f5b62e 30%, transparent); /* ámbar, arriba izquierda */
+  --fondo-mancha-2: color-mix(in oklch, #6f52e6 20%, transparent); /* uva, derecha */
+  --fondo-mancha-3: color-mix(in oklch, #00b877 20%, transparent); /* verde, abajo izquierda */
+  --fondo-mancha-4: color-mix(in oklch, #ec4a95 22%, transparent); /* rosa, junto al ámbar */
+  --fondo-mancha-5: color-mix(in oklch, #0a93d6 20%, transparent); /* azul, arriba derecha */
   --fondo-orilla: color-mix(in oklch, var(--tinta) 7%, transparent);
   --fondo-deriva: 38s;
   /* Superficie de las mini pantallas de la app (blanco del logo, sin marco pesado) */
@@ -49,7 +52,14 @@
   --azul-ico: #0a93d6;
   --uva-ico: #6f52e6;
   --rosa-ico: #ec4a95;
-  --miel-ico: #db8b0f;
+  --miel-ico: #f59a14; /* ámbar vivo del manual de marca */
+  /* Iris: los colores del orbe (manual de marca). Nunca para texto. */
+  --iris-centro: #ff7ad8;
+  --iris-lila: #a67dff;
+  --iris-azul: #4d86ff;
+  --iris-cian: #1ad6ff;
+  --iris-menta: #14ee98;
+  --iris-ambar: #ffc02e;
 
   /* Velos de color para gráficos (nunca detrás de palabras) */
   --verde-velo: color-mix(in oklch, var(--verde) 16%, transparent);
@@ -81,23 +91,23 @@
   --trazo-ruta: 2.5px; /* v6: línea que une Hablas → Apartan → ¡Ya quedó! */
 
   /* Orbe (el personaje): mismos tonos que el orbe del panel */
-  --orbe-1: var(--verde);
-  --orbe-2: var(--azul);
-  --orbe-3: var(--uva);
+  --orbe-1: var(--iris-menta);
+  --orbe-2: var(--iris-azul);
+  --orbe-3: var(--iris-lila);
   --orbe-ojos: var(--tinta);
 
-  /* Letras: Geist (OFL) en el cuerpo; Archivo Black SOLO dentro del logo.
-     v7 (Eddy, 12 dic: "se ve muy sobrio"): los títulos pasan a Bricolage Grotesque (OFL, variable con tamaño óptico):
-     más amigable y con personalidad, buen ¿¡ñáé. Geist queda de respaldo. */
-  --letra: "Geist Variable", "Geist", sans-serif;
-  --letra-titulo: "Bricolage Grotesque Variable", "Geist Variable", sans-serif;
-  --letra-logo: "Archivo Black", sans-serif;
-  --peso-titulo: 640;
-  --peso-portada: 780; /* titular de la portada: más pesado */
+  /* Manual de marca (14 dic): Dosis en títulos y logo (siempre en minúsculas los títulos), Figtree en lo demás. */
+  --letra: "Figtree Variable", "Figtree", sans-serif;
+  --letra-titulo: "Dosis Variable", "Figtree Variable", sans-serif;
+  --letra-logo: "Dosis Variable", sans-serif;
+  --peso-logo: 800;
+  --tracking-logo: 0.03em;
+  --peso-titulo: 700;
+  --peso-portada: 700;
   --peso-medio: 500;
-  --tracking-titulo: -0.03em;
-  --tracking-gigante: -0.038em;
-  --tracking-escalera: -0.022em; /* v5: "Manejar tus citas…" un poco más suelto */
+  --tracking-titulo: 0.005em;
+  --tracking-gigante: 0em;
+  --tracking-escalera: 0.01em;
   --espacio-palabra: 0.08em;
 
   /* Tamaños (móvil primero, crecen con la pantalla) */
