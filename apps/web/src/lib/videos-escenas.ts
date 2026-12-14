@@ -75,18 +75,20 @@ function mover(g: THREE.Object3D, x: number, y: number, pe: number, ps: number, 
 }
 
 // ---------- piezas comunes ----------
-function fondo(raiz: THREE.Object3D, k: Tok, c: Rgb) {
+function fondo(raiz: THREE.Object3D, k: Tok, c: Rgb, vecino: Rgb) {
   const g = new THREE.Group();
   raiz.add(g);
   new Caja(g, { w: ANCHO, h: ALTO, color: c, x: ANCHO / 2, y: ALTO / 2 });
-  // dos círculos apenas más claros que derivan despacio (profundidad, sin competir con el texto)
-  const tono = mezcla(c, k.blanco, 0.07);
-  const a = new Caja(g, { w: 900, h: 900, r: 450, color: tono });
-  const b = new Caja(g, { w: 620, h: 620, r: 310, color: tono });
+  // manual de marca: fondo líquido. Manchas grandes y muy difuminadas (un tono vecino y luz) que derivan despacio,
+  // sin competir con el texto.
+  const a = new Caja(g, { w: 1100, h: 1100, r: 550, suave: 260, color: vecino, opacidad: 0.6 });
+  const b = new Caja(g, { w: 760, h: 760, r: 380, suave: 220, color: mezcla(c, k.blanco, 0.42), opacidad: 0.55 });
+  const d = new Caja(g, { w: 520, h: 520, r: 260, suave: 200, color: vecino, opacidad: 0.4 });
   return (t: number) => {
     const w = t * Math.PI * 2;
-    a.en(1380 + Math.cos(w) * 40, 840 + Math.sin(w) * 30);
-    b.en(160 + Math.sin(w) * 36, 90 + Math.cos(w) * 30);
+    a.en(1420 + Math.cos(w) * 60, 860 + Math.sin(w) * 44);
+    b.en(140 + Math.sin(w) * 50, 70 + Math.cos(w) * 40);
+    d.en(420 + Math.cos(w + 2) * 40, 900 + Math.sin(w + 2) * 30);
   };
 }
 
@@ -198,12 +200,14 @@ function destello(padre: THREE.Object3D, x: number, y: number, tam: number, colo
   };
 }
 
-/** tarjeta blanca con sombra suave; todo lo que se le agrega vive en sus coordenadas (centro = 0,0) */
+/** tarjeta de vidrio (manual de marca): cuerpo translúcido, filo de luz y sombra muy suave;
+ *  todo lo que se le agrega vive en sus coordenadas (centro = 0,0) */
 function tarjeta(padre: THREE.Object3D, k: Tok, w: number, h: number, color: Rgb = k.blanco) {
   const g = new THREE.Group();
   padre.add(g);
-  new Caja(g, { w, h, r: 44, suave: 30, color: k.tinta, opacidad: 0.2, y: 26 });
-  new Caja(g, { w, h, r: 44, color });
+  new Caja(g, { w, h, r: 52, suave: 36, color: k.tinta, opacidad: 0.13, y: 22 });
+  new Caja(g, { w, h, r: 52, color, opacidad: 0.86 });
+  new Caja(g, { w, h, r: 52, borde: 5, color: k.blanco, opacidad: 0.95 });
   return g;
 }
 
@@ -522,17 +526,21 @@ export async function crearVideos(datos: Pantalla[]): Promise<Video[]> {
     ]);
   } catch { /* sin la letra: usa la de respaldo */ }
   const k = tokens();
-  return datos.map((d) => {
+  const VECINO: Record<Color, keyof Tok> = { verde: "azul", azul: "uva", uva: "rosa", rosa: "uva", miel: "ambar" };
+  const videos: Video[] = [];
+  for (const d of datos) {
+    // una escena por turno: armar las cinco de golpe trababa el scroll (~110 ms seguidos)
+    await new Promise((r) => setTimeout(r, 0));
     const { escena, camara } = nuevaEscena();
     const c = k[d.color];
     // destellos de un solo color: ámbar sobre todos los fondos menos el miel (ahí, blanco)
     const acento = d.color === "miel" ? k.blanco : k.ambar;
-    const fon = fondo(escena, k, c);
+    const fon = fondo(escena, k, c, k[VECINO[d.color]]);
     const respuesta = new THREE.Group();
     escena.add(respuesta);
     const animar = (ESCENAS[d.id] ?? (() => () => {}))(respuesta, k, acento);
     const pregunta = titular(escena, k, c, LINEAS[d.id] ?? [d.pregunta]);
-    return {
+    videos.push({
       escena,
       camara,
       poner(t: number) {
@@ -542,6 +550,7 @@ export async function crearVideos(datos: Pantalla[]): Promise<Video[]> {
         animar(s);
         aplicarCapas(escena);
       },
-    };
-  });
+    });
+  }
+  return videos;
 }

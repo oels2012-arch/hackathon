@@ -43,26 +43,23 @@ const destello = (cx: number, cy: number, r: number, f = 0.16) => {
             </span>
             <span class="plan__estrella" data-plan-estrella aria-hidden="true">
               {/* manual de marca: destello difuminado con corazón de luz; cada plan, su degradado */}
-              <svg class="estrella" viewBox="0 0 100 100" focusable="false">
+              <svg class="estrella estrella--cuerpo" viewBox="0 0 100 100" focusable="false">
                 <defs>
                   <linearGradient id={`eg-${p.color}`} x1="0" y1="0.1" x2="1" y2="0.9">
                     {tonos[p.color]!.map((t, k, a) => <stop offset={k / (a.length - 1)} style={`stop-color:var(--${t})`} />)}
                   </linearGradient>
                   <filter id={`ea-${p.color}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" /></filter>
                   <filter id={`eb-${p.color}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5" /></filter>
-                  <filter id={`ec-${p.color}`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1" /></filter>
                 </defs>
-                <g class="estrella__cuerpo">
-                  <path fill={`url(#eg-${p.color})`} filter={`url(#ea-${p.color})`} d={destello(50, 50, 45, 0.11)} />
-                  <path class="estrella__luz" filter={`url(#eb-${p.color})`} d={destello(50, 50, 35, 0.1)} />
-                </g>
-                {chispas[p.color]!.map(([x, y, r, d]) => (
-                  <g class="estrella__chispa" style={`--d:${d}s`}>
-                    <path fill={`url(#eg-${p.color})`} filter={`url(#ec-${p.color})`} d={destello(x, y, r, 0.11)} />
-                    <path class="estrella__luz" filter={`url(#ec-${p.color})`} d={destello(x, y, r * 0.6, 0.1)} />
-                  </g>
-                ))}
+                <path fill={`url(#eg-${p.color})`} filter={`url(#ea-${p.color})`} d={destello(50, 50, 45, 0.11)} />
+                <path class="estrella__luz" filter={`url(#eb-${p.color})`} d={destello(50, 50, 35, 0.1)} />
               </svg>
+              {chispas[p.color]!.map(([x, y, r, d]) => (
+                <svg class="estrella estrella--chispa" viewBox="0 0 100 100" focusable="false" style={`left:${x - r * 1.4}%;top:${y - r * 1.4}%;width:${r * 2.8}%;--d:${d}s`}>
+                  <path fill={`url(#eg-${p.color})`} filter={`url(#ea-${p.color})`} d={destello(50, 50, 45, 0.11)} />
+                  <path class="estrella__luz" filter={`url(#eb-${p.color})`} d={destello(50, 50, 33, 0.1)} />
+                </svg>
+              ))}
             </span>
             <h3 class="plan__nombre">{p.nombre}</h3>
             <p class="plan__precio">
@@ -112,16 +109,23 @@ const destello = (cx: number, cy: number, r: number, f = 0.16) => {
     min-height: 3rem;
     padding: var(--e-2) var(--e-5);
     margin-top: var(--e-4);
-    border: 2px solid var(--c);
+    border: 1.5px solid color-mix(in oklch, var(--c) 55%, transparent);
     border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in oklch, var(--blanco) 70%, transparent), color-mix(in oklch, var(--c) 14%, transparent));
+    box-shadow: inset 0 1.5px 0 color-mix(in oklch, var(--blanco) 90%, transparent), 0 0.5rem 1.1rem -0.6rem color-mix(in oklch, var(--c) 60%, transparent);
     color: var(--c-texto);
     font-weight: 700;
     text-decoration: none;
     transition: transform var(--dur-rapida) var(--curva), background-color var(--dur-rapida) var(--curva), color var(--dur-rapida) var(--curva);
   }
-  .plan__cta:hover { transform: translateY(-2px); background: color-mix(in oklch, var(--c) 12%, transparent); }
-  .plan__cta--lleno { background: var(--c-texto); color: var(--fondo); border-color: var(--c-texto); }
-  .plan__cta--lleno:hover { background: var(--c); border-color: var(--c); }
+  .plan__cta:hover { transform: translateY(-2px); background: linear-gradient(180deg, color-mix(in oklch, var(--blanco) 55%, transparent), color-mix(in oklch, var(--c) 26%, transparent)); }
+  .plan__cta--lleno {
+    background: linear-gradient(180deg, color-mix(in oklch, var(--c-texto) 86%, var(--blanco)), var(--c-texto));
+    color: var(--fondo);
+    border-color: color-mix(in oklch, var(--blanco) 35%, var(--c-texto));
+    box-shadow: inset 0 1.5px 0 color-mix(in oklch, var(--blanco) 45%, transparent), 0 0.7rem 1.4rem -0.6rem color-mix(in oklch, var(--c) 75%, transparent);
+  }
+  .plan__cta--lleno:hover { background: linear-gradient(180deg, color-mix(in oklch, var(--c-texto) 78%, var(--blanco)), var(--c-texto)); }
   .plan__flecha { margin-left: 0.4em; transition: translate var(--dur-rapida) var(--curva); }
   .plan__cta:hover .plan__flecha { translate: 3px 0; }
   .plan__cta:focus-visible { outline: 3px solid var(--c); outline-offset: 3px; }
@@ -151,22 +155,23 @@ const destello = (cx: number, cy: number, r: number, f = 0.16) => {
   }
 
   /* ---------- La estrella: grande y protagonista ---------- */
-  .plan__estrella { display: block; width: var(--estrella-tam); aspect-ratio: 1; margin-bottom: var(--e-2); }
+  .plan__estrella { position: relative; display: block; width: var(--estrella-tam); aspect-ratio: 1; margin-bottom: var(--e-2); }
   .estrella {
     width: 100%;
     height: 100%;
     overflow: visible;
     transition: rotate var(--dur-lenta) var(--curva-rebote);
   }
-  .plan__col:hover .estrella { rotate: 18deg; }
+  .estrella--chispa { position: absolute; height: auto; aspect-ratio: 1; }
+  /* cada destello es su propia capa: late y titila sin volver a pintar el difuminado */
+  :global(html.mov) .estrella { will-change: transform, opacity; }
+  .plan__col:hover .estrella--cuerpo { rotate: 18deg; }
   .estrella__luz { fill: var(--blanco); opacity: 0.96; }
-  .estrella__cuerpo,
-  .estrella__chispa { transform-box: fill-box; transform-origin: 50% 50%; }
 
   /* Loop suave (solo con movimiento): la estrella late y brilla; los destellitos titilan */
   @media (prefers-reduced-motion: no-preference) {
-    :global(html.mov) .estrella__cuerpo { animation: estrella-late var(--estrella-latido) var(--curva-suave) infinite; }
-    :global(html.mov) .estrella__chispa { animation: estrella-titila var(--estrella-titila) var(--curva-suave) var(--d) infinite; }
+    :global(html.mov) .estrella--cuerpo { animation: estrella-late var(--estrella-latido) var(--curva-suave) infinite; }
+    :global(html.mov) .estrella--chispa { animation: estrella-titila var(--estrella-titila) var(--curva-suave) var(--d) infinite; }
   }
   @keyframes estrella-late {
     0%, 100% { scale: 1; }

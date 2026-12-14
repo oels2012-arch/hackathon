@@ -29,20 +29,19 @@ const { class: clase = "" } = Astro.props;
     gap: var(--e-3);
     min-height: 3.6rem;
     padding: 0.9em 1.7em;
-    /* v10: grano finísimo encima del ámbar (un solo tono) */
-    background: var(--boton-grano), var(--ambar);
-    background-size: 160px 160px;
+    /* manual de marca: ámbar de vidrio (luz arriba, color lleno abajo), sin textura */
+    background: linear-gradient(180deg, color-mix(in oklch, var(--ambar) 78%, var(--blanco)) 0%, var(--ambar) 55%, var(--ambar-fuerte) 100%);
     color: var(--tinta);
     font-family: var(--letra);
     font-weight: var(--peso-portada);
     font-size: clamp(1.1rem, 2.2vw, 1.3rem);
     letter-spacing: -0.015em;
     text-decoration: none;
-    border: 1.5px solid var(--boton-borde);
+    border: 1.5px solid color-mix(in oklch, var(--blanco) 55%, var(--ambar));
     border-radius: var(--r-pastilla);
     /* v10: relieve = filo de luz arriba + sombra de color abajo (interiores) + sombra ámbar afuera */
-    box-shadow: var(--boton-sombra), inset 0 2px 0 var(--boton-luz), inset 0 -4px 0 var(--boton-sombra-baja);
-    transition: background-color var(--dur-rapida) var(--curva), box-shadow var(--dur-media) var(--curva),
+    box-shadow: var(--boton-sombra), inset 0 2px 0 var(--boton-luz), inset 0 -3px 6px -2px var(--boton-sombra-baja);
+    transition: filter var(--dur-rapida) var(--curva), box-shadow var(--dur-media) var(--curva),
       scale var(--dur-rapida) var(--curva), translate var(--dur-rapida) var(--curva);
     white-space: nowrap;
     touch-action: manipulation;
@@ -90,8 +89,8 @@ const { class: clase = "" } = Astro.props;
     22.01%, 100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
   }
   .boton:hover {
-    background-color: var(--ambar-fuerte);
-    box-shadow: var(--boton-sombra-hover), inset 0 2px 0 var(--boton-luz), inset 0 -4px 0 var(--boton-sombra-baja);
+    filter: saturate(1.12) brightness(0.98);
+    box-shadow: var(--boton-sombra-hover), inset 0 2px 0 var(--boton-luz), inset 0 -3px 6px -2px var(--boton-sombra-baja);
   }
   .boton:hover .boton__flecha,
   .boton:focus-visible .boton__flecha { transform: translateX(0.3em); }
@@ -113,12 +112,13 @@ const { class: clase = "" } = Astro.props;
     inset: -1.5px;
     z-index: -1;
     border-radius: inherit;
-    border: 2px solid var(--ambar);
+    border: 2px solid color-mix(in oklch, var(--ambar) 70%, transparent);
     animation: boton-halo 2.8s 1s var(--curva) infinite;
     pointer-events: none;
   }
   @keyframes boton-halo {
-    from { transform: scale(1); opacity: 0.9; }
+    from { transform: scale(1); opacity: 0; }
+    8% { transform: scale(1.02, 1.04); opacity: 0.7; }
     70%, to { transform: scale(1.25, 1.6); opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
