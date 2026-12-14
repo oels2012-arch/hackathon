@@ -11,10 +11,21 @@ import Titulo from "./Titulo.astro";
 import { plan, APP_URL } from "../contenido";
 const liga = (ruta: string) => (APP_URL === "#" ? "#" : `${APP_URL.replace(/\/+$/, "")}${ruta}`);
 const colorIcono: Record<string, string> = { gratis: "azul", voz: "verde", negocio: "uva" };
+// Destellos del manual de marca: Gratis = Agua · Pro = verde · Negocio = Iris. Chispas: [x, y, radio, desfase]
+const tonos: Record<string, string[]> = {
+  gratis: ["verde-ico", "azul-ico", "azul-ico", "uva-ico"],
+  voz: ["iris-menta", "verde-ico", "verde-ico", "azul-ico"],
+  negocio: ["azul-ico", "uva-ico", "rosa-ico", "ambar"],
+};
+const chispas: Record<string, [number, number, number, number][]> = {
+  gratis: [],
+  voz: [[88, 14, 11, 0]],
+  negocio: [[89, 17, 10, 0], [12, 84, 7.5, -1.2]],
+};
 
 /** destello de 4 puntas (lados cóncavos) centrado en cx,cy con radio r */
-const destello = (cx: number, cy: number, r: number) => {
-  const k = r * 0.16;
+const destello = (cx: number, cy: number, r: number, f = 0.16) => {
+  const k = r * f;
   return `M${cx} ${cy - r}Q${cx + k} ${cy - k} ${cx + r} ${cy}Q${cx + k} ${cy + k} ${cx} ${cy + r}Q${cx - k} ${cy + k} ${cx - r} ${cy}Q${cx - k} ${cy - k} ${cx} ${cy - r}Z`;
 };
 ---
@@ -31,24 +42,26 @@ const destello = (cx: number, cy: number, r: number) => {
               {p.etiqueta ?? "Recomendado"}
             </span>
             <span class="plan__estrella" data-plan-estrella aria-hidden="true">
+              {/* manual de marca: destello difuminado con corazón de luz; cada plan, su degradado */}
               <svg class="estrella" viewBox="0 0 100 100" focusable="false">
-                {p.color === "gratis" && (
-                  <path class="estrella__cuerpo estrella__cuerpo--contorno" d={destello(50, 50, 42)} pathLength="1" data-estrella-trazo />
-                )}
-                {p.color === "voz" && (
-                  <>
-                    <path class="estrella__cuerpo" d={destello(45, 55, 40)} />
-                    <path class="estrella__chispa" style="--d:0s" d={destello(84, 15, 11)} />
-                  </>
-                )}
-                {p.color === "negocio" && (
-                  <>
-                    <circle class="estrella__anillo" cx="50" cy="50" r="45" pathLength="1" data-estrella-trazo />
-                    <path class="estrella__cuerpo" d={destello(50, 50, 30)} />
-                    <path class="estrella__chispa" style="--d:0s" d={destello(85, 19, 10)} />
-                    <path class="estrella__chispa" style="--d:-1.2s" d={destello(16, 82, 7.5)} />
-                  </>
-                )}
+                <defs>
+                  <linearGradient id={`eg-${p.color}`} x1="0" y1="0.1" x2="1" y2="0.9">
+                    {tonos[p.color]!.map((t, k, a) => <stop offset={k / (a.length - 1)} style={`stop-color:var(--${t})`} />)}
+                  </linearGradient>
+                  <filter id={`ea-${p.color}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" /></filter>
+                  <filter id={`eb-${p.color}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5" /></filter>
+                  <filter id={`ec-${p.color}`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1" /></filter>
+                </defs>
+                <g class="estrella__cuerpo">
+                  <path fill={`url(#eg-${p.color})`} filter={`url(#ea-${p.color})`} d={destello(50, 50, 45, 0.11)} />
+                  <path class="estrella__luz" filter={`url(#eb-${p.color})`} d={destello(50, 50, 35, 0.1)} />
+                </g>
+                {chispas[p.color]!.map(([x, y, r, d]) => (
+                  <g class="estrella__chispa" style={`--d:${d}s`}>
+                    <path fill={`url(#eg-${p.color})`} filter={`url(#ec-${p.color})`} d={destello(x, y, r, 0.11)} />
+                    <path class="estrella__luz" filter={`url(#ec-${p.color})`} d={destello(x, y, r * 0.6, 0.1)} />
+                  </g>
+                ))}
               </svg>
             </span>
             <h3 class="plan__nombre">{p.nombre}</h3>
@@ -143,15 +156,10 @@ const destello = (cx: number, cy: number, r: number) => {
     width: 100%;
     height: 100%;
     overflow: visible;
-    color: var(--c);
-    filter: drop-shadow(0 var(--e-2) var(--e-4) color-mix(in oklch, var(--c) var(--estrella-brillo), transparent));
     transition: rotate var(--dur-lenta) var(--curva-rebote);
   }
   .plan__col:hover .estrella { rotate: 18deg; }
-  .estrella__cuerpo,
-  .estrella__chispa { fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
-  .estrella__cuerpo--contorno { fill: none; stroke-width: var(--estrella-trazo); stroke-dasharray: 1 1; stroke-dashoffset: 0; }
-  .estrella__anillo { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+  .estrella__luz { fill: var(--blanco); opacity: 0.96; }
   .estrella__cuerpo,
   .estrella__chispa { transform-box: fill-box; transform-origin: 50% 50%; }
 
@@ -159,7 +167,6 @@ const destello = (cx: number, cy: number, r: number) => {
   @media (prefers-reduced-motion: no-preference) {
     :global(html.mov) .estrella__cuerpo { animation: estrella-late var(--estrella-latido) var(--curva-suave) infinite; }
     :global(html.mov) .estrella__chispa { animation: estrella-titila var(--estrella-titila) var(--curva-suave) var(--d) infinite; }
-    :global(html.mov) .estrella { animation: estrella-brilla var(--estrella-latido) var(--curva-suave) infinite; }
   }
   @keyframes estrella-late {
     0%, 100% { scale: 1; }
@@ -170,10 +177,6 @@ const destello = (cx: number, cy: number, r: number) => {
     0% { scale: 0.55; opacity: 0.55; rotate: 0deg; }
     50% { scale: 1.1; opacity: 1; }
     100% { scale: 0.55; opacity: 0.55; rotate: 90deg; }
-  }
-  @keyframes estrella-brilla {
-    0%, 100% { filter: drop-shadow(0 var(--e-2) var(--e-4) color-mix(in oklch, var(--c) var(--estrella-brillo), transparent)); }
-    50% { filter: drop-shadow(0 var(--e-2) var(--e-6) color-mix(in oklch, var(--c) var(--estrella-brillo), transparent)); }
   }
 
   /* ---------- Nombre y precio (centrados) ---------- */

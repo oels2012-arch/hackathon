@@ -33,7 +33,17 @@ import { marca } from "../contenido";
   .cierre__asoma { position: absolute; left: 0; right: 0; top: 0; display: grid; justify-items: center; z-index: 0; }
   .cierre :global(.cierre__orbe) { width: clamp(12rem, 34vw, 26rem); }
   /* de borde a borde: el wordmark mide ~4.9em de ancho */
-  .cierre__logo { position: relative; z-index: 1; font-size: calc((100vw - 2 * var(--orilla)) / 4.9); line-height: 0.82; white-space: nowrap; overflow: clip; padding-bottom: 0.04em; }
+  /* manual de marca: letras más separadas y de vidrio (translúcidas, con filo de luz); el orbe se ve a través */
+  .cierre__logo :global(.logo) { letter-spacing: 0.1em; }
+  .cierre__logo :global(.logo__letra:not(.logo__letra--e)) {
+    color: transparent;
+    background: linear-gradient(180deg, color-mix(in oklch, var(--tinta) 78%, transparent), color-mix(in oklch, var(--tinta) 46%, transparent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-stroke: 1.5px color-mix(in oklch, var(--blanco) 55%, transparent);
+  }
+  .cierre__logo :global(.logo__letra--e) { opacity: 0.72; margin-right: 0.1em; }
+  .cierre__logo { position: relative; z-index: 1; font-size: calc((100vw - 2 * var(--orilla)) / 4.42); line-height: 0.82; white-space: nowrap; overflow: clip; padding-bottom: 0.04em; }
   .pie {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e-2);
     padding: var(--e-5) var(--orilla);
