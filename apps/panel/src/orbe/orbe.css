@@ -1,41 +1,24 @@
 /*
- * 12 dic · Orbe v2 (pendientes 3 y 4 de Eddy).
- * Tokens propios del orbe: salen de los del design system (tokens.css), nada suelto en las reglas.
+ * 14 dic · Orbe v4: el orbe del manual de marca.
+ * Todo lo hace el lienzo con sus propias bolitas (ver OrbeParticulas.tsx). Aquí se APAGAN las capas viejas que se
+ * ponían encima o detrás: filtros de brillo/halo sobre el lienzo, la luz de color que crecía con la voz, el resplandor
+ * borroso de fondo y el aro del alta. Los selectores llevan una clase repetida para ganarle a las reglas viejas de
+ * panel.css / escenario.css / alta.css sin tocarlas ni usar !important.
+ * Este archivo lo importa OrbeParticulas: aplica en el panel, el alta y el modo alta.
  */
-:root {
-  --orbe-habla-luz: 1.22;          /* brillo base al hablar (antes se veía opaco) */
-  --orbe-habla-luz-voz: 0.45;      /* brillo extra con cada sílaba (--voz) */
-  --orbe-habla-color: 1.35;        /* saturación al hablar */
-  /* Halos SIEMPRE claros (luz, no sombra): mezclados con blanco, para que el orbe nunca se vea turbio ni más oscuro. */
-  --orbe-luz-blanca: oklch(100% 0 0);
-  --orbe-habla-halo: color-mix(in oklch, color-mix(in oklch, var(--orbe-2) 35%, var(--orbe-luz-blanca)) 80%, transparent);
-  --orbe-habla-halo-radio: calc(var(--orbe-halo-radio) * 1.5);
-  --orbe-junto-halo-radio: calc(var(--orbe-halo-radio) * 2);
-}
 
 /* El vuelo lo hace motion (resorte): sin transición CSS que pelee con él. */
 .orbe .orbe__cuerpo { transition: none; }
-
-/* HABLANDO = brilla. Gana sobre "silenciado" (eso es mi micrófono, no la voz del asistente). */
-.orbe[data-estado='hablando'] .particulas .particulas__lienzo {
-  opacity: 1;
-  filter: brightness(calc(var(--orbe-habla-luz) + var(--voz, 0) * var(--orbe-habla-luz-voz))) saturate(var(--orbe-habla-color))
-    drop-shadow(0 0 var(--orbe-habla-halo-radio) var(--orbe-habla-halo));
-}
-.orbe[data-estado='hablando'] .particulas .particulas__ojos { opacity: 1; }
-
-/* Junto a un dato: luz clara con un toque del color de la sección (lo está "seleccionando"); nunca sombra oscura. */
-.orbe .orbe__cuerpo[data-junto] .particulas .particulas__lienzo {
-  filter: brightness(calc(var(--orbe-habla-luz) + var(--voz, 0) * var(--orbe-habla-luz-voz))) saturate(var(--orbe-habla-color))
-    drop-shadow(0 0 var(--orbe-junto-halo-radio) color-mix(in oklch, color-mix(in oklch, var(--orbe-tinte, var(--orbe-2)) 30%, var(--orbe-luz-blanca)) 85%, transparent));
-}
-/* Mientras vuela, la etiqueta de estado y la luz de fondo se quedan en casa: solo viaja la esfera. */
+/* Mientras vuela, solo viaja la esfera. */
 .orbe__cuerpo[data-vuela] { z-index: 35; will-change: transform; }
 
-@media (prefers-reduced-motion: reduce) {
-  .orbe[data-estado='hablando'] .particulas .particulas__lienzo { filter: brightness(calc(var(--orbe-habla-luz) + var(--nivel, 0) * var(--orbe-luz-nivel))) saturate(var(--orbe-habla-color)); }
-}
+/* Sin filtros sobre las bolitas (ni brillo, ni halo, ni saturación): el lienzo se ve tal cual, nítido. */
+:root .particulas .particulas__lienzo.particulas__lienzo { filter: none; opacity: 1; transition: none; }
 
-/* Mientras la esfera anda fuera, su luz de fondo no se queda sola en el pie. */
-.orbe__bola:has(.orbe__cuerpo[data-vuela])::after,
-.orbe__bola:has(.orbe__cuerpo[data-vuela])::before { opacity: 0; transition: opacity var(--dur-media) var(--curva-entra); }
+/* Sin luz de color detrás que crezca con la voz ni latido de fondo al pensar (queda solo el velo de contraste). */
+.orbe[data-estado] .orbe__bola.orbe__bola { --orbe-luz: transparent; }
+.orbe[data-estado] .orbe__bola.orbe__bola::after { animation: none; scale: none; }
+/* Sin resplandor borroso detrás de la esfera. */
+.orbe__bola.orbe__bola::before, .alta__bola.alta__bola::before { content: none; }
+/* Sin aro encima del orbe en el alta: la esfera misma dice que te escucha. */
+.particulas ~ .orbe__vivo { display: none; }
