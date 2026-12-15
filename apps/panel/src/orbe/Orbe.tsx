@@ -22,7 +22,7 @@ import { MenuCircular } from './MenuCircular';
 import { PreguntasRotan } from './PreguntasRotan';
 import { alPedirVuelo, puntoJunto } from './vuelo';
 import { BANDA_MOVIL, hayRespuesta, mirarA, puntoPresentador, tamPresentador, xEnTarima } from './presentador';
-import { usePresentaEscena } from './presentaEscena';
+import { usePresentaEscena, useSalidaBajoBarra } from './presentaEscena';
 import { Karaoke } from '../vistas/Karaoke';
 import { useEnsayoHabla, volumenDeEnsayo } from './ensayo';
 import { desbloquearAudio } from '../voz/desbloquear';
@@ -166,9 +166,6 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
         const pad = pie ? parseFloat(getComputedStyle(pie).paddingTop) : 0;
         y = (pr?.top ?? innerHeight - BANDA_MOVIL) + pad + BANDA_MOVIL / 2;
         x = xEnTarima(rect.left + rect.width / 2, W, lado);
-        // Lo que dice va a su lado, a la misma altura (orbe__habla vive en <body>: nada lo desacomoda).
-        const habla = document.querySelector<HTMLElement>('.orbe__habla');
-        if (habla) habla.style.top = `${Math.round(y - BANDA_MOVIL / 2)}px`;
         // La página crece un cuadro después (el pie reserva su alto): entonces se vuelve a asomar lo que explica.
         const quienEl = opciones.presenta.el;
         if (nueva && quienEl) setTimeout(() => asomar(quienEl, techo, pie), 180);
@@ -183,6 +180,30 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
           objetivo = new DOMRect(rect.left, rect.top - delta, rect.width, rect.height);
           if (p.modo === 'lado') y = Math.min(piso - lado / 2, Math.max(techo + lado / 2, objetivo.top + objetivo.height / 2));
         }
+      }
+      // Lo que dice va JUNTO al orbe (orbe__habla vive en <body>): en celular a su derecha, en la tarima; en escritorio
+      // debajo de él (o arriba si no cabe), sin meterse a la columna. Se desliza con él (transform, barato).
+      const habla = document.querySelector<HTMLElement>('.orbe__habla');
+      if (habla) {
+        let hx: number, hy: number, hw: number, hh: number;
+        if (p.modo === 'lado') {
+          const col = opciones.presenta.columna;
+          const libre = x < col.left ? 2 * (col.left - 12 - x) : 2 * (x - (col.left + col.width) - 12);
+          hw = Math.max(160, Math.min(lado + 60, libre, 2 * x - 16));
+          hh = 120;
+          hx = x - hw / 2;
+          hy = y + lado / 2 + 4 + hh <= piso + PISO_AIRE ? y + lado / 2 + 4 : y - lado / 2 - hh - 4;
+          habla.dataset.lado = '';
+        } else {
+          hx = x + lado / 2 + 16;
+          hw = W - hx - 16;
+          hh = BANDA_MOVIL;
+          hy = y - BANDA_MOVIL / 2;
+          delete habla.dataset.lado;
+        }
+        habla.style.width = `${Math.round(hw)}px`;
+        habla.style.height = `${Math.round(hh)}px`;
+        habla.style.transform = `translate(${Math.round(hx)}px, ${Math.round(hy)}px)`;
       }
       // Los ojos miran el centro de lo que explica.
       mirarA({ x: objetivo.left + objetivo.width / 2, y: objetivo.top + objetivo.height / 2 });
@@ -230,6 +251,7 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
   const enEscena = dock && estado === 'hablando' && !!dicho;
   const [dichoHasta, setDichoHasta] = useState('');
   usePresentaEscena(enEscena, dichoHasta);
+  useSalidaBajoBarra(dock);
 
   const cerrarMenu = useCallback((devolverFoco: boolean) => {
     setMenu(false);
@@ -402,5 +424,5 @@ function marcar(pie: HTMLElement | null, modo: 'lado' | 'tarima' | null) {
   const habla = document.querySelector<HTMLElement>('.orbe__habla');
   if (pie) { if (modo === 'tarima') pie.dataset.presenta = 'tarima'; else delete pie.dataset.presenta; }
   if (panel) { if (modo) panel.dataset.presenta = modo; else delete panel.dataset.presenta; }
-  if (habla) { if (modo === 'tarima') habla.dataset.activa = ''; else delete habla.dataset.activa; }
+  if (habla) { if (modo) habla.dataset.activa = ''; else delete habla.dataset.activa; }
 }

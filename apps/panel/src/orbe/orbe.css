@@ -36,7 +36,7 @@
 }
 /* Escritorio: mientras presenta, los accesos de los lados se apagan para dejarle su espacio (vuelven al terminar). */
 @media (min-width: 900px) {
-  .panel[data-presenta] .lados { opacity: 0; pointer-events: none; transition: opacity var(--dur-media) var(--curva); }
+  .panel[data-presenta] .lado { opacity: 0; pointer-events: none; transition: opacity var(--dur-media) var(--curva); }
 }
 
 /* Celular: la "tarima". El pie crece arriba lo que mide el orbe; el contenido se recorre (nada queda debajo). */
@@ -48,7 +48,26 @@
 /* Lo que dice va en la tarima, a la derecha del orbe, palabra por palabra (el Karaoke se pone aquí). */
 .orbe__habla { display: none; }
 .orbe__habla[data-activa] {
-  display: flex; align-items: center; position: fixed; z-index: 36; top: 0; height: var(--banda-movil, 168px);
-  left: calc(clamp(140px, 40vw, 160px) + var(--esp-4) + var(--esp-6)); right: var(--margen-lado, 16px); pointer-events: none;
+  display: flex; align-items: center; position: fixed; z-index: 36; top: 0; left: 0; pointer-events: none;
+  transition: transform var(--dur-media) var(--curva);
 }
+/* Escritorio: debajo del orbe, centrado con él. */
+.orbe__habla[data-lado] { align-items: flex-start; justify-content: center; }
+.orbe__habla[data-lado] .karaoke__frase { text-align: center; }
 .orbe__habla .karaoke__frase { font-size: var(--texto-l); line-height: 1.2; }
+
+/* 14 dic · Lo que se mete bajo la barra de arriba sale (se desvanece y sube un poco) y vuelve a entrar al regresar. */
+#escenario [data-bajo-barra] { opacity: 0; translate: 0 -0.5rem; }
+#escenario :is(h1, h2, h3, p, li, dt, dd, .tabla-viva__fila, .cifra, svg) {
+  transition: opacity var(--dur-media) var(--curva), translate var(--dur-media) var(--curva);
+}
+@media (prefers-reduced-motion: reduce) {
+  #escenario :is(h1, h2, h3, p, li, dt, dd, .tabla-viva__fila, .cifra, svg) { transition: none; }
+  #escenario [data-bajo-barra] { translate: none; }
+  .orbe__habla[data-activa] { transition: none; }
+}
+
+/* Mientras presenta, lo dicho va SOLO junto al orbe: la línea del pie no lo repite (queda para el lector de pantalla). */
+.panel[data-presenta] .orbe--dock :is(.orbe__dicho, .preguntas) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}

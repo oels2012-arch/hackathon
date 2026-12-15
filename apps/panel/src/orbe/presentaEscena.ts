@@ -117,6 +117,45 @@ export function usePresentaEscena(activo: boolean, dichoHasta: string) {
   useEffect(() => () => { if (fuera.current) void dejarDePresentar(); }, []);
 }
 
+/**
+ * 14 dic · Nada se encima detrás de la barra de arriba: cuando la pantalla se recorre (el orbe asoma lo que explica,
+ * o el dueño baja), lo que empieza a meterse bajo la barra SALE (se desvanece y sube un poco) y vuelve a ENTRAR al
+ * regresar. Solo se observan piezas sueltas (títulos, párrafos, renglones), no contenedores.
+ */
+const PIEZAS = 'h1, h2, h3, p, li, dt, dd, .tabla-viva__fila, .cifra, svg';
+
+export function useSalidaBajoBarra(activo: boolean) {
+  useEffect(() => {
+    const zona = document.getElementById('escenario');
+    if (!activo || !zona || typeof IntersectionObserver === 'undefined') return;
+    const alto = Math.ceil(document.querySelector('.barra')?.getBoundingClientRect().bottom ?? 0);
+    if (!alto) return;
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) {
+        const bajo = e.intersectionRatio < 0.98 && e.boundingClientRect.top < (e.rootBounds?.top ?? alto);
+        const el = e.target as HTMLElement;
+        if (bajo) el.dataset.bajoBarra = ''; else delete el.dataset.bajoBarra;
+      }
+    }, { rootMargin: `-${alto}px 0px 0px 0px`, threshold: [0, 0.98, 1] });
+    const vistos = new Set<Element>();
+    let raf = 0;
+    const revisar = () => {
+      raf = 0;
+      const todas = [...zona.querySelectorAll(PIEZAS)].filter((e) => !e.closest('.visually-hidden') && !e.parentElement?.closest('svg'));
+      // Solo las "hojas": si una pieza contiene otra pieza, se observa la de adentro.
+      const hojas = todas.filter((e) => !todas.some((o) => o !== e && e.contains(o)));
+      for (const h of hojas) if (!vistos.has(h)) { vistos.add(h); io.observe(h); }
+    };
+    revisar();
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(revisar); });
+    mo.observe(zona, { childList: true, subtree: true });
+    return () => {
+      io.disconnect(); mo.disconnect(); cancelAnimationFrame(raf);
+      zona.querySelectorAll<HTMLElement>('[data-bajo-barra]').forEach((e) => { delete e.dataset.bajoBarra; });
+    };
+  }, [activo]);
+}
+
 // Para probar desde la consola en desarrollo: window.yakedoDestino('…lo dicho…')
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   (window as unknown as { yakedoDestino: unknown }).yakedoDestino = (t: string) => {
