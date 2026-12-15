@@ -1,0 +1,85 @@
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ * 14 dic · Gráficos de las respuestas, MÁS SIMPLES y con la marca (pedido de Eddy).
+ * Una idea por pantalla: la cifra grande en Dosis, UN gráfico protagonista con trazo limpio en el color VIVO de la
+ * sección (manual: los vivos son para íconos y gráficos, nunca para texto) y ejes/etiquetas mínimas.
+ * Fuera: pistas grises de fondo, líneas guía, estrella de adorno, leyendas y brillos que no ayudan.
+ * Se arma paso a paso (Respuesta.tsx): entra la cifra → el gráfico se dibuja (--curva) → la frase. Sale con su
+ * desarme de siempre (data-fase="sale"). Todo con transform/opacity; reduced motion lo apaga (regla global).
+ * Este archivo va DESPUÉS de panel.css y formas.css: sus reglas llevan .vista--respuesta para ganarles sin !important.
+ * ════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* El vivo de cada sección (el mismo de su ícono de vidrio). */
+[data-seccion='hoy'] { --sec-vivo: var(--icono-hoy); }
+[data-seccion='citas'] { --sec-vivo: var(--icono-citas); }
+[data-seccion='clientes'] { --sec-vivo: var(--icono-clientes); }
+[data-seccion='ventas'] { --sec-vivo: var(--icono-ventas); }
+[data-seccion='equipo'], [data-seccion='historico'] { --sec-vivo: var(--icono-equipo); }
+[data-seccion='config'] { --sec-vivo: var(--azul-vivo); }
+.vista--respuesta { --vivo: var(--sec-vivo, var(--tono)); --vivo-tenue: color-mix(in oklch, var(--vivo) 28%, transparent); }
+.vista--respuesta[data-tono='alerta'] { --vivo: var(--rosa-vivo); }
+
+/* ── Cifra protagonista: grande, en Dosis, sin estrella ni brillo detrás ── */
+.vista--respuesta .respuesta__cifra { padding: var(--esp-4) var(--esp-4) var(--esp-2); }
+.vista--respuesta .cifra__valor { color: var(--tono); }
+.vista--respuesta .cifra__comparacion { font-size: var(--texto-m); }
+
+/* ── Barras: una línea gruesa y redonda que se dibuja; sin pista gris; la protagonista en vivo ── */
+.vista--respuesta .barras__pista { background: none; height: 0.75rem; animation: none; }
+.vista--respuesta .barras--grande .barras__pista { height: 0.875rem; border-radius: var(--radio-total); }
+.vista--respuesta .barras__barra,
+.vista--respuesta .barras--grande .barras__barra {
+  border-radius: var(--radio-total); background: var(--vivo-tenue); opacity: 1; box-shadow: none;
+  animation: crece-x var(--dur-crece) var(--curva) both; animation-delay: calc(var(--t0, 0s) + 0.12s + var(--i) * 110ms);
+}
+.vista--respuesta .barras:not(.barras--foco) .barras__fila:first-child .barras__barra,
+.vista--respuesta .barras--foco .barras__fila.es-foco .barras__barra,
+.vista--respuesta .barras__fila.es-explica .barras__barra { background: var(--vivo); box-shadow: none; }
+
+/* ── Columnas: sin línea base; solo la protagonista dice su cifra ── */
+.vista--respuesta .columnas::after { content: none; }
+.vista--respuesta .columnas__barra {
+  max-width: 2.25rem; border-radius: var(--radio-total); background: var(--vivo-tenue);
+  animation-timing-function: var(--curva);
+}
+.vista--respuesta .columnas__col:is(.es-max, .es-foco, .es-explica) .columnas__barra { background: var(--vivo); box-shadow: none; }
+.vista--respuesta .columnas__col:is(.es-max, .es-foco) .columnas__valor { color: var(--tono); text-shadow: none; font-family: var(--letra-titulo); font-size: var(--texto-l); }
+.vista--respuesta .columnas__etiqueta { font-size: var(--texto-s); }
+
+/* ── Ranking: sin números de lugar; nombre grande y una línea viva debajo ── */
+.vista--respuesta .ranking__pos { display: none; }
+.vista--respuesta :is(.ranking__fila, .ranking__boton) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'n v' 'b b'; }
+.vista--respuesta .ranking__pista { background: none; height: 0.5rem; }
+.vista--respuesta .ranking__barra { background: var(--vivo-tenue); animation-timing-function: var(--curva); }
+.vista--respuesta .ranking__fila:is(.es-primero, .es-explica) .ranking__barra { background: var(--vivo); box-shadow: none; }
+.vista--respuesta .ranking__fila.es-primero .ranking__nombre { filter: none; }
+
+/* ── Medidor: un arco limpio en vivo sobre una pista apenas marcada; la cifra en Dosis al centro ── */
+.vista--respuesta .medidor__pista { stroke: var(--vivo-tenue); stroke-width: 5; opacity: 0.45; }
+.vista--respuesta .medidor__arco { stroke: var(--vivo); stroke-width: 7; filter: none; }
+.vista--respuesta .medidor--varios .medidor__item:not(.es-max) .medidor__arco { stroke: var(--vivo-tenue); }
+.vista--respuesta .medidor__cifra { color: var(--tono); font-family: var(--letra-titulo); }
+.vista--respuesta .medidor__item.es-explica :is(.medidor__nombre, .medidor__cifra) { filter: none; }
+
+/* ── Línea y área: un solo trazo vivo; sin relleno pesado, sin guías ni hilos ── */
+.vista--respuesta .linea__relleno, .vista--respuesta .area__relleno { fill: color-mix(in oklch, var(--vivo) 10%, transparent); }
+.vista--respuesta .linea__trazo, .vista--respuesta .area__linea { stroke: var(--vivo); stroke-width: 3; }
+.vista--respuesta :is(.linea__hilo, .linea__guia, .area__guia, .linea__dato--max) { display: none; }
+.vista--respuesta .linea__ahora, .vista--respuesta .area__punto { background: var(--vivo); color: var(--vivo); }
+.vista--respuesta .linea__dato--fin { filter: none; }
+
+/* ── Partes, par y calor: colores vivos, sin leyendas de muestra ── */
+.vista--respuesta .partes__segmento { box-shadow: none; }
+.vista--respuesta :is(.partes__muestra, .calor__leyenda) { display: none; }
+
+/* ── Las escenas que contestan (ranking, resumen, anillos): el mismo trazo limpio, sin estrellas de adorno ── */
+.escena { --vivo: var(--sec-vivo, var(--tono)); --vivo-tenue: color-mix(in oklch, var(--vivo) 28%, transparent); }
+.escena .barrasv__pista { height: 0.875rem; border-radius: var(--radio-total); background: none; }
+.escena .barrasv__barra { border-radius: var(--radio-total); background: var(--vivo-tenue); }
+.escena .barrasv__fila.es-max .barrasv__barra { background: var(--vivo); }
+.escena .barrasv__marca { display: none; }
+.escena .protagonista__estrella { display: none; }
+.escena .anillo__pista { stroke: var(--vivo-tenue); stroke-width: 5; opacity: 0.45; }
+.escena .anillo__lleno { stroke-width: 7; }
+
+/* ── Lo que el orbe explica se enciende con su color; lo demás baja (sin cajas ni brillos) ── */
+.vista--respuesta[data-explicando='frase'] .respuesta__frase { color: var(--color-texto); }
