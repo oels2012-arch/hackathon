@@ -32,7 +32,6 @@ import { Columnas, type PuntoGrafica } from '../graficas/Columnas';
 import { Area } from '../graficas/Area';
 import { Partes } from '../graficas/Partes';
 import { Par } from '../graficas/Par';
-import { Estrella } from '../graficas/Estrella';
 import { useSinMovimiento } from '../graficas/movimiento';
 import { formaRecordada } from './formas/elegir';
 import { Linea } from './formas/Linea';
@@ -48,7 +47,10 @@ import { citasDeUnDia, entidadDeTexto, esSerieDeTiempo, fechasDeSerie, fichaDe }
 import { etiquetasDichas, useExplicando, type Explicando } from './explicando';
 import { FichaPlana, FichaViva, TablaViva } from './TablaViva';
 import { Karaoke } from './Karaoke';
-import { acompanar, regresarOrbe } from '../orbe/vuelo';
+import { dejarDePresentar, presentar } from '../orbe/vuelo';
+import { respuestaMontada } from '../orbe/presentador';
+import { columnaDe } from '../orbe/presentaEscena';
+import './respuestas.css';
 import './datosVivos.css';
 
 interface Props {
@@ -67,7 +69,7 @@ interface Props {
 const SALIDA_MS = 300;
 
 /** Tiempos del armado (s desde que entra). */
-const T = { pregunta: 0, titulo: 0.08, frase: 0.4, grafico: 0.7 } as const;
+const T = { pregunta: 0, titulo: 0.08, frase: 0.4 } as const;
 
 /** Cuántas palabras tiene un texto (para encadenar el siguiente bloque cuando termina el anterior). */
 const palabrasDe = (t: string) => t.split(/\s+/).filter(Boolean).length;
@@ -134,8 +136,9 @@ export function Respuesta(props: Props) {
 
   // El título espera a la pregunta; la frase, al título; el gráfico, a la frase (ritmo medio, sin huecos largos).
   const tTitulo = Math.min(T.titulo + palabrasDe(pregunta) * 0.025, 0.3);
-  const tFrase = Math.min(Math.max(T.frase, tTitulo + palabrasDe(r.titulo) * 0.07), 0.8);
-  const tGrafico = Math.min(Math.max(T.grafico, tFrase + 0.25), 1.05);
+  // 14 dic · Orden sencillo: primero la cifra (con el título), luego el gráfico se dibuja y al final la frase.
+  const tGrafico = Math.min(Math.max(T.frase, tTitulo + palabrasDe(r.titulo) * 0.07), 0.8);
+  const tFrase = tGrafico + 0.9;
   const paso = (s: number) => ({ '--t': `${s.toFixed(3)}s`, '--s': '0s' }) as CSSProperties;
 
   // Tocar un día de una serie: sus citas. Tocar una barra de personas/servicios: su ficha.
@@ -163,8 +166,6 @@ export function Respuesta(props: Props) {
       style={{ '--t-grafico': `${tGrafico}s` } as CSSProperties}
     >
       <TextoArmado como="p" className="respuesta__pregunta" texto={`“${pregunta}”`} retraso={T.pregunta} acento={false} />
-      {/* La línea guía se traza de lado a lado al entrar (como en las escenas) y se apaga: une la salida con la entrada. */}
-      <span className="respuesta__guia" aria-hidden="true" />
       <header className="respuesta__encabezado">
         <h1 className="respuesta__titulo" tabIndex={-1} data-enfocar>
           <TextoArmado texto={r.titulo} retraso={tTitulo} />
@@ -176,9 +177,6 @@ export function Respuesta(props: Props) {
 
       {r.tipo === 'cifra' && forma === 'cifra' && (
         <div className="respuesta__cifra respuesta__dato">
-          <span className="respuesta__estrella-giro armado__pieza" style={paso(tGrafico)}>
-            <Estrella className="respuesta__estrella" />
-          </span>
           <Cifra {...r.datos} invertir={r.tono === 'alerta'} retraso={tGrafico + 0.15} />
         </div>
       )}
@@ -322,36 +320,40 @@ function rectDeTexto(el: Element): DOMRect {
   return new DOMRect(left, top, right - left, bottom - top);
 }
 
-/** Mientras explica, el orbe acompaña lo que dice; si se mueve la pantalla, lo sigue; al terminar, regresa. */
+/**
+ * Mientras explica, el orbe PRESENTA lo que dice (14 dic): grande, a un lado de la columna (o en su tarima del
+ * celular), mirándolo. Si la pantalla se mueve, lo sigue; al terminar, regresa al pie.
+ */
 function useOrbeExplica(seccion: RefObject<HTMLElement | null>, e: Explicando | null) {
   const clave = e ? `${e.parte}|${e.foco ?? ''}` : '';
   const fuera = useRef(false);
+  useEffect(() => respuestaMontada(), []);
   useEffect(() => {
     const sec = seccion.current;
     if (!sec || !e) {
-      if (fuera.current) { fuera.current = false; void regresarOrbe(); }
+      if (fuera.current) { fuera.current = false; void dejarDePresentar(); }
       return;
     }
     let destino: Element | null = null;
-    let arriba = false;
     let raf = 0;
+    // La columna se mide UNA vez; al desplazarse la pantalla solo se recorre lo mismo que el destino (barato).
+    let base: { col: DOMRect; top: number } | null = null;
+    const tinte = getComputedStyle(sec).getPropertyValue('--tono').trim() || undefined;
     const ir = () => {
-      if (!destino) return;
-      const tinte = getComputedStyle(sec).getPropertyValue('--tono').trim() || undefined;
+      if (!destino || !destino.isConnected) return;
+      const r = rectDeTexto(destino);
+      if (!base) base = { col: columnaDe(sec), top: r.top };
+      const dy = r.top - base.top;
+      const col = new DOMRect(base.col.left, base.col.top + dy, base.col.width, base.col.height);
       fuera.current = true;
-      void acompanar(rectDeTexto(destino), tinte, arriba);
+      void presentar(r, col, tinte, destino);
     };
     // Espera un cuadro: el elemento recién marcado ya tiene su clase (es-explica) y su lugar.
     raf = requestAnimationFrame(() => {
       const d = destinoExplicado(sec, e);
       if (!d) return;
-      destino = d.el; arriba = d.arriba;
-      const r = destino.getBoundingClientRect();
-      const pie = document.querySelector('.pie')?.getBoundingClientRect().top ?? innerHeight;
-      if (r.top < 0 || r.bottom > pie) {
-        destino.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        setTimeout(ir, 380);
-      } else ir();
+      destino = d.el;
+      ir();
     });
     // Si la pantalla se desplaza o cambia de tamaño, el orbe se recoloca junto al mismo elemento.
     let pendiente = 0;
@@ -366,5 +368,5 @@ function useOrbeExplica(seccion: RefObject<HTMLElement | null>, e: Explicando | 
   }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Si la respuesta se va mientras el orbe estaba fuera, regresa.
-  useEffect(() => () => { if (fuera.current) void regresarOrbe(); }, []);
+  useEffect(() => () => { if (fuera.current) void dejarDePresentar(); }, []);
 }

@@ -22,3 +22,33 @@
 .orbe__bola.orbe__bola::before, .alta__bola.alta__bola::before { content: none; }
 /* Sin aro encima del orbe en el alta: la esfera misma dice que te escucha. */
 .particulas ~ .orbe__vivo { display: none; }
+
+/*
+ * 14 dic · El orbe PRESENTA (presentador.ts): mientras explica, crece de verdad (no con escala: así el lienzo se
+ * dibuja nítido a su tamaño) y se para junto a lo que explica. El centro sigue siendo el del botón del pie: el
+ * resorte de motion lo lleva con transform hasta su lugar.
+ */
+.orbe .orbe__cuerpo[data-presenta] {
+  inset: auto; left: 50%; top: 50%;
+  width: var(--lado-presenta); height: var(--lado-presenta);
+  margin: calc(var(--lado-presenta) / -2) 0 0 calc(var(--lado-presenta) / -2);
+  z-index: 35;
+}
+/* Escritorio: mientras presenta, los accesos de los lados se apagan para dejarle su espacio (vuelven al terminar). */
+@media (min-width: 900px) {
+  .panel[data-presenta] .lados { opacity: 0; pointer-events: none; transition: opacity var(--dur-media) var(--curva); }
+}
+
+/* Celular: la "tarima". El pie crece arriba lo que mide el orbe; el contenido se recorre (nada queda debajo). */
+/* Es un hueco DENTRO del pie (no padding): así el panel mide el pie más alto y reserva ese espacio abajo. */
+.pie[data-presenta='tarima']::before {
+  content: ''; display: block; position: static; inset: auto; order: -1; flex: none;
+  width: 1px; height: var(--banda, 168px); background: none; mask-image: none; -webkit-mask-image: none;
+}
+/* Lo que dice va en la tarima, a la derecha del orbe, palabra por palabra (el Karaoke se pone aquí). */
+.orbe__habla { display: none; }
+.orbe__habla[data-activa] {
+  display: flex; align-items: center; position: fixed; z-index: 36; top: 0; height: var(--banda-movil, 168px);
+  left: calc(clamp(140px, 40vw, 160px) + var(--esp-4) + var(--esp-6)); right: var(--margen-lado, 16px); pointer-events: none;
+}
+.orbe__habla .karaoke__frase { font-size: var(--texto-l); line-height: 1.2; }

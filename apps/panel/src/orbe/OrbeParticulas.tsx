@@ -25,6 +25,7 @@ import type { EstadoAsistente } from '../asistente/useAsistente';
 import { useSinMovimiento } from '../graficas/movimiento';
 import type { EstadoMicro, Volumen } from '../voz/micro';
 import { useEnsayo, volumenDeEnsayo } from './ensayo';
+import { miradaActual } from './presentador';
 
 interface Props {
   estado: EstadoAsistente;
@@ -379,8 +380,15 @@ export function OrbeParticulas({ estado: estadoReal, volumen, chico, micro, entr
       // Ojos color tinta (como el manual), encima de la esfera. Siguen al cursor o pasean solos.
       const tt = t / 1000;
       let mx = Math.sin(tt * 0.7) * 0.02 * R, my = Math.cos(tt * 0.5) * 0.015 * R;
+      const objetivo = miradaActual();
       if (piensa > 0.5) { mx = 0.06 * R; my = -0.08 * R; } // pensando: mira hacia arriba, como quien recuerda
-      else if (cursor && !quieto) {
+      else if (objetivo && !quieto) {
+        // 14 dic · Presentando: los ojos apuntan a lo que explica (más que al cursor: se nota a dónde mira).
+        const r = dondeEsta();
+        const dx = objetivo.x - (r.left + r.width / 2), dy = objetivo.y - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy) || 1, tope = R * 0.13;
+        mx = (dx / d) * tope; my = (dy / d) * tope;
+      } else if (cursor && !quieto) {
         const r = dondeEsta();
         const dx = cursor.x - (r.left + r.width / 2), dy = cursor.y - (r.top + r.height / 2);
         const d = Math.hypot(dx, dy) || 1, lejos = Math.min(1, d / (r.width * 1.5)), tope = R * 0.09;

@@ -17,6 +17,13 @@ export interface OpcionesVuelo {
   tinte?: string;
   /** Ponerse arriba del destino (columnas: arriba de su cifra) en vez de a un lado. */
   arriba?: boolean;
+  /**
+   * 14 dic · Presenta: se hace GRANDE y se para junto a lo que explica, sin tapar la columna de contenido
+   * (presentador.ts). `el` = lo que explica (para mirarlo y, si hace falta, recorrer la pantalla).
+   */
+  presenta?: { columna: DOMRect; el?: Element };
+  /** 14 dic · Termina la presentación y regresa al pie (mientras presenta, los demás vuelos se ignoran). */
+  suelta?: boolean;
 }
 export interface PedidoVuelo { rect: DOMRect | null; listo: () => void; opciones?: OpcionesVuelo }
 type Oyente = (p: PedidoVuelo) => void;
@@ -55,6 +62,18 @@ export function volarOrbeA(destino: DestinoVuelo, opciones?: OpcionesVuelo): Pro
 /** 12 dic · Se pone al lado de lo que explica y lo "selecciona" con el color de la sección. */
 export function acompanar(destino: DestinoVuelo, tinte?: string, arriba = false): Promise<void> {
   return volarOrbeA(destino, { junto: true, tinte, arriba });
+}
+
+/** 14 dic · Presenta `destino` (grande, a un lado de la columna o en la tarima del celular) y lo mira. */
+export function presentar(destino: DOMRect, columna: DOMRect, tinte?: string, el?: Element): Promise<void> {
+  // Solo para medir en desarrollo: window.__sinPresentar = true apaga al presentador (comparar cuadros).
+  if (import.meta.env.DEV && (globalThis as { __sinPresentar?: boolean }).__sinPresentar) return Promise.resolve();
+  return pedir(destino, { junto: true, tinte, presenta: { columna, el } });
+}
+
+/** 14 dic · Termina de presentar: regresa al pie y vuelve a obedecer los demás vuelos. */
+export function dejarDePresentar(): Promise<void> {
+  return pedir(null, { suelta: true });
 }
 
 /** Regresa a su lugar. */

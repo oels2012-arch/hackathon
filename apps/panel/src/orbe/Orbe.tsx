@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { animate } from 'motion';
+import { createPortal } from 'react-dom';
 import '../estilo/escenario.css';
 import './orbe.css';
 import type { EstadoAsistente } from '../asistente/useAsistente';
@@ -20,6 +21,9 @@ import { OrbeParticulas } from './OrbeParticulas';
 import { MenuCircular } from './MenuCircular';
 import { PreguntasRotan } from './PreguntasRotan';
 import { alPedirVuelo, puntoJunto } from './vuelo';
+import { BANDA_MOVIL, hayRespuesta, mirarA, puntoPresentador, tamPresentador, xEnTarima } from './presentador';
+import { usePresentaEscena } from './presentaEscena';
+import { Karaoke } from '../vistas/Karaoke';
 import { useEnsayoHabla, volumenDeEnsayo } from './ensayo';
 import { desbloquearAudio } from '../voz/desbloquear';
 import { conDetalle, useMicro, type Volumen } from '../voz/micro';
@@ -63,6 +67,8 @@ const TAM_VUELO = 64;
 const TAM_JUNTO = { movil: 44, escritorio: 58 } as const;
 /** Resorte del vuelo: llega en ~0.55 s, con un rebote mínimo; si cambia de destino a medio camino, conserva la velocidad. */
 const RESORTE = { type: 'spring', visualDuration: 0.55, bounce: 0.18 } as const;
+/** 14 dic · Resorte del presentador: un poco más pausado (camina de un punto a otro, no brinca). */
+const RESORTE_PRESENTA = { type: 'spring', visualDuration: 0.7, bounce: 0.12 } as const;
 
 export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volumenReal, onPreguntar, onVoz, saludo, preguntas, secciones, seccion, onSeccion, modo = 'grande', sugeridas, entrada }: Props) {
   const conMenu = !!secciones?.length;
@@ -89,30 +95,114 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
   ), []);
   const ocupado = estado === 'pensando' || estado === 'conectando';
 
-  // Vuelos: el orbe se mueve con transform (no cambia el lugar de nada más en la pantalla). 12 dic · con resorte (motion):
-  // se hace chico, cruza la pantalla, se queda AL LADO del dato que explica y lo "selecciona" con el color de la sección.
+  // Vuelos: el orbe se mueve con transform (no cambia el lugar de nada más en la pantalla). 12 dic · con resorte (motion).
+  // 14 dic · Además PRESENTA: se hace grande y se para junto a lo que explica (presentador.ts), lo mira y regresa al pie.
   const pos = useRef({ x: 0, y: 0, s: 1 });
+  /** Tamaño (px) del orbe mientras presenta; null = está en su lugar de siempre. */
+  const presenta = useRef<number | null>(null);
+  const turno = useRef(0);
+  const enPresentacion = useRef(false);
   useEffect(() => alPedirVuelo(({ rect, listo, opciones }) => {
     const el = cuerpo.current;
     const junto = Boolean(opciones?.junto);
+    // Mientras presenta, manda quien presenta: los otros vuelos (p. ej. "señalar" la escena) no lo interrumpen.
+    if (opciones?.presenta) enPresentacion.current = true;
+    else if (opciones?.suelta) enPresentacion.current = false;
+    else if (enPresentacion.current) { listo(); return; }
     setSenal(junto ? null : rect);
     if (!el || quieto) { listo(); return; }
     // Si el vuelo se interrumpe con otro, el aviso de "llegué" sale igual (a más tardar en 1.2 s).
     let hecho = false;
     const fin = () => { if (!hecho) { hecho = true; listo(); } };
     setTimeout(fin, 1200);
-    if (!rect) {
-      delete el.dataset.junto;
-      el.style.removeProperty('--orbe-tinte');
-      pos.current = { x: 0, y: 0, s: 1 };
-      void animate(el, { x: 0, y: 0, scale: 1 }, RESORTE).then(() => { if (pos.current.s === 1 && !pos.current.x) delete el.dataset.vuela; fin(); });
-      return;
-    }
+    const mio = ++turno.current;
+    const pie = el.closest<HTMLElement>('.pie');
     // Centro "de casa" y su lado real: se miden en el botón (no se mueve), así no importa si va a medio vuelo.
     const r = (el.parentElement ?? el).getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     const base = r.width;
+    if (!rect) {
+      mirarA(null);
+      delete el.dataset.junto;
+      el.style.removeProperty('--orbe-tinte');
+      const lado = presenta.current;
+      if (lado) {
+        // De regreso al pie: se encoge a su tamaño de casa y, al llegar, deja de ser presentador.
+        marcar(pie, null);
+        pos.current = { x: 0, y: 0, s: base / lado };
+        void animate(el, { x: 0, y: 0, scale: base / lado }, RESORTE).then(() => {
+          if (turno.current === mio) {
+            presenta.current = null;
+            delete el.dataset.presenta; delete el.dataset.vuela;
+            el.style.removeProperty('--lado-presenta');
+            pos.current = { x: 0, y: 0, s: 1 };
+            void animate(el, { scale: 1 }, { duration: 0 });
+          }
+          fin();
+        });
+        return;
+      }
+      pos.current = { x: 0, y: 0, s: 1 };
+      void animate(el, { x: 0, y: 0, scale: 1 }, RESORTE).then(() => { if (pos.current.s === 1 && !pos.current.x) delete el.dataset.vuela; fin(); });
+      return;
+    }
+    if (opciones?.presenta) {
+      const W = innerWidth;
+      const techo = (document.querySelector('.barra')?.getBoundingClientRect().bottom ?? 0) + 8;
+      let lado = tamPresentador(W);
+      let objetivo = rect;
+      const p = puntoPresentador(rect, opciones.presenta.columna, lado, { w: W, h: innerHeight, techo, piso: pie?.getBoundingClientRect().top ?? innerHeight });
+      let x: number, y: number;
+      if (p.modo === 'lado') {
+        marcar(pie, 'lado');
+        ({ x, y, lado } = p);
+      } else {
+        // Celular: el pie crece y le hace su tarima arriba (el contenido se recorre, nada queda debajo).
+        const nueva = !!pie && pie.dataset.presenta !== 'tarima';
+        if (pie) pie.style.setProperty('--banda', `${BANDA_MOVIL}px`);
+        marcar(pie, 'tarima');
+        const pr = pie?.getBoundingClientRect();
+        const pad = pie ? parseFloat(getComputedStyle(pie).paddingTop) : 0;
+        y = (pr?.top ?? innerHeight - BANDA_MOVIL) + pad + BANDA_MOVIL / 2;
+        x = xEnTarima(rect.left + rect.width / 2, W, lado);
+        // Lo que dice va a su lado, a la misma altura (orbe__habla vive en <body>: nada lo desacomoda).
+        const habla = document.querySelector<HTMLElement>('.orbe__habla');
+        if (habla) habla.style.top = `${Math.round(y - BANDA_MOVIL / 2)}px`;
+        // La página crece un cuadro después (el pie reserva su alto): entonces se vuelve a asomar lo que explica.
+        const quienEl = opciones.presenta.el;
+        if (nueva && quienEl) setTimeout(() => asomar(quienEl, techo, pie), 180);
+      }
+      // Si lo que explica quedó fuera de la franja visible (abajo del pie o arriba), la pantalla se recorre.
+      const piso = (pie?.getBoundingClientRect().top ?? innerHeight) - PISO_AIRE;
+      const quien = opciones.presenta.el?.getBoundingClientRect() ?? rect;
+      if (quien.bottom > piso || quien.top < techo) {
+        const delta = deltaAsomar(quien, techo, piso);
+        if (Math.abs(delta) > 2) {
+          scrollBy({ top: delta, behavior: 'smooth' });
+          objetivo = new DOMRect(rect.left, rect.top - delta, rect.width, rect.height);
+          if (p.modo === 'lado') y = Math.min(piso - lado / 2, Math.max(techo + lado / 2, objetivo.top + objetivo.height / 2));
+        }
+      }
+      // Los ojos miran el centro de lo que explica.
+      mirarA({ x: objetivo.left + objetivo.width / 2, y: objetivo.top + objetivo.height / 2 });
+      if (presenta.current !== lado) {
+        // Cambia de tamaño REAL (el lienzo se dibuja nítido a su nuevo tamaño) conservando cómo se ve en este cuadro.
+        const visto = pos.current.s * (presenta.current ?? base);
+        el.style.setProperty('--lado-presenta', `${lado}px`);
+        el.dataset.presenta = '';
+        presenta.current = lado;
+        void animate(el, { x: pos.current.x, y: pos.current.y, scale: visto / lado }, { duration: 0 });
+      }
+      el.dataset.vuela = '';
+      el.dataset.junto = '';
+      if (opciones.tinte) el.style.setProperty('--orbe-tinte', opciones.tinte);
+      // Ya está ahí (p. ej. la pantalla se movió un pelito): no se reinicia el resorte.
+      if (pos.current.s === 1 && Math.abs(pos.current.x - (x - cx)) < 2 && Math.abs(pos.current.y - (y - cy)) < 2) { fin(); return; }
+      pos.current = { x: x - cx, y: y - cy, s: 1 };
+      void animate(el, { x: x - cx, y: y - cy, scale: 1 }, RESORTE_PRESENTA).then(fin);
+      return;
+    }
     let x: number, y: number, escala: number;
     if (junto) {
       const tam = innerWidth < 700 ? TAM_JUNTO.movil : TAM_JUNTO.escritorio;
@@ -133,6 +223,13 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
     pos.current = { x: x - cx, y: y - cy, s: escala };
     void animate(el, { x: x - cx, y: y - cy, scale: escala }, RESORTE).then(fin);
   }), [quieto]);
+  // Si el orbe se va (p. ej. vuelve el reposo) a media presentación, se quitan las marcas: los lados reaparecen.
+  useEffect(() => () => { mirarA(null); marcar(cuerpo.current?.closest<HTMLElement>('.pie') ?? document.querySelector<HTMLElement>('.pie'), null); }, []);
+
+  // 14 dic · En una ESCENA (no en una respuesta) también presenta lo que va diciendo, palabra por palabra.
+  const enEscena = dock && estado === 'hablando' && !!dicho;
+  const [dichoHasta, setDichoHasta] = useState('');
+  usePresentaEscena(enEscena, dichoHasta);
 
   const cerrarMenu = useCallback((devolverFoco: boolean) => {
     setMenu(false);
@@ -260,6 +357,9 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
           ))}
         </ul>
       )}
+      {/* Celular: lo que dice va en la tarima, al lado del orbe presentador (el Karaoke lo pone aquí). */}
+      {dock && createPortal(<div className="orbe__habla" aria-hidden="true" />, document.body)}
+      {enEscena && <KaraokeEscena texto={dicho} onAvance={setDichoHasta} />}
       {senal && (
         <span
           className="senal"
@@ -269,4 +369,38 @@ export function Orbe({ estado: estadoReal, modoVoz, dicho, oido, volumen: volume
       )}
     </div>
   );
+}
+
+/** El karaoke de la escena solo si no hay una respuesta (ella trae el suyo). */
+function KaraokeEscena({ texto, onAvance }: { texto: string; onAvance: (t: string) => void }) {
+  return hayRespuesta() ? null : <Karaoke texto={texto} activo onAvance={onAvance} />;
+}
+
+/** Aire entre lo que se explica y el pie (el desvanecido de arriba del pie no lo debe tapar). */
+const PISO_AIRE = 44;
+
+/** Cuánto recorrer la pantalla para que `r` quede entre `techo` y `piso` (si no cabe, se ve su inicio). */
+function deltaAsomar(r: DOMRect, techo: number, piso: number): number {
+  if (r.top < techo) return r.top - techo;
+  return Math.min(r.bottom - piso, r.top - techo);
+}
+
+/** Recorre la pantalla (suave) para que se vea lo que explica, encima del pie. */
+function asomar(el: Element, techo: number, pie: HTMLElement | null) {
+  if (!el.isConnected) return;
+  const piso = (pie?.getBoundingClientRect().top ?? innerHeight) - PISO_AIRE;
+  const r = el.getBoundingClientRect();
+  if (r.bottom > piso || r.top < techo) scrollBy({ top: deltaAsomar(r, techo, piso), behavior: 'smooth' });
+}
+
+/**
+ * Avisa por atributos (no con :has, que se recalcula con cada palabra del karaoke) cómo está presentando:
+ * pie[data-presenta=tarima] (crece en celular), .panel[data-presenta] (apaga los lados) y orbe__habla[data-activa].
+ */
+function marcar(pie: HTMLElement | null, modo: 'lado' | 'tarima' | null) {
+  const panel = pie?.closest<HTMLElement>('.panel');
+  const habla = document.querySelector<HTMLElement>('.orbe__habla');
+  if (pie) { if (modo === 'tarima') pie.dataset.presenta = 'tarima'; else delete pie.dataset.presenta; }
+  if (panel) { if (modo) panel.dataset.presenta = modo; else delete panel.dataset.presenta; }
+  if (habla) { if (modo === 'tarima') habla.dataset.activa = ''; else delete habla.dataset.activa; }
 }

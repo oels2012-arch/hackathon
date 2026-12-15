@@ -93,8 +93,10 @@ export function Karaoke({ texto, activo, tono, onAvance }: Props) {
   const frase = frases[f]!;
   const color = tono === 'alerta' ? 'var(--tono-alerta)' : 'var(--sec, var(--color-acento))';
   // Vive en la línea del orbe del pie (junto al lugar del orbe); si esa línea no se ve (móvil con aviso), flota encima del pie.
-  const linea = document.querySelector<HTMLElement>('.orbe--dock .orbe__linea');
-  const enLinea = Boolean(linea && linea.offsetParent !== null);
+  // 14 dic · En celular, si el orbe está presentando en su tarima, lo dicho va a su lado (orbe__habla).
+  const habla = document.querySelector('.pie[data-presenta="tarima"]') ? document.querySelector<HTMLElement>('.orbe__habla') : null;
+  const linea = habla ?? document.querySelector<HTMLElement>('.orbe--dock .orbe__linea');
+  const enLinea = Boolean(habla || (linea && linea.offsetParent !== null));
   const destino = enLinea ? linea! : document.querySelector('.panel') ?? document.body;
 
   return createPortal(
